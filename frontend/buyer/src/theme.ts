@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 // Land and plot investment palette: forest green, emerald, champagne gold on soft ivory (matches Seller Studio).
 export const colors = { green: '#0B1F5C', deep: '#0B1F5C', hover: '#071747', emerald: '#1D5FD6', gold: '#F97316', paleGold: '#FFF1E3', peach: '#F97316', saved: '#dc2626', ink: '#0F1B3D', muted: '#5B6788', line: '#DDE3F0', background: '#EEF3FB', surface: '#ffffff', sage: '#E1EAF8', soft: '#E1EAF8' };
 // Soft elevation used on cards and panels so they lift off the page without heavy borders.
-const lift = { boxShadow: '0 1px 2px rgba(11,31,92,0.06), 0 6px 18px rgba(11,31,92,0.06)' } as const;
+const lift = { boxShadow: '0 1px 2px rgba(11,31,92,0.05), 0 8px 24px rgba(11,31,92,0.07)' } as const;
 export const fonts = { regular: 'AgentMartBody', semibold: 'AgentMartBodySemiBold', bold: 'AgentMartBodyBold', heading: 'AgentMartHeading', headingBold: 'AgentMartHeadingExtraBold' };
 export const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
@@ -20,7 +20,7 @@ export const styles = StyleSheet.create({
   heroTitle: { color: colors.deep, fontSize: 31, lineHeight: 38, fontWeight: '800', letterSpacing: -1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  chip: { paddingHorizontal: 15, paddingVertical: 11, minHeight: 44, borderWidth: 1, borderColor: colors.line, borderRadius: 9, backgroundColor: 'white', justifyContent: 'center' },
+  chip: { paddingHorizontal: 16, paddingVertical: 11, minHeight: 44, borderWidth: 1, borderColor: colors.line, borderRadius: 999, backgroundColor: 'white', justifyContent: 'center' },
   chipActive: { backgroundColor: colors.green, borderColor: colors.green },
   chipText: { fontSize: 14, color: colors.green },
   chipTextActive: { color: 'white', fontWeight: '600' },
@@ -29,7 +29,7 @@ export const styles = StyleSheet.create({
   filterLabel: { fontSize: 14, fontWeight: '600', color: colors.muted, marginBottom: 8 },
   filterRow: { flexDirection: 'row', gap: 8, paddingRight: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 18 },
-  card: { backgroundColor: 'white', borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, ...lift },
+  card: { backgroundColor: 'white', borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, ...lift },
   art: { height: 190, backgroundColor: '#dfe4ea' },
   cardBadge: { position: 'absolute', left: 12, top: 12, backgroundColor: '#fffffff0', padding: 7, borderRadius: 6 },
   badgeText: { color: colors.green, fontSize: 12 },
@@ -42,12 +42,12 @@ export const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: colors.line },
   textButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 5 },
   textButtonText: { color: colors.green, fontSize: 14, fontWeight: '600' },
-  primary: { borderRadius: 10, backgroundColor: colors.green, minHeight: 48, padding: 14, alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 6px rgba(11,31,92,0.28)' },
+  primary: { borderRadius: 14, backgroundColor: colors.green, minHeight: 50, padding: 14, alignItems: 'center', justifyContent: 'center', boxShadow: '0 6px 16px rgba(11,31,92,0.25)' },
   primaryText: { color: 'white', fontWeight: '600', fontSize: 16, letterSpacing: 0.2 },
   disabled: { opacity: 0.5 },
   empty: { backgroundColor: 'white', borderRadius: 14, padding: 30, borderWidth: 1, borderColor: colors.line, alignItems: 'center', gap: 16 },
-  panel: { padding: 20, backgroundColor: 'white', borderWidth: 1, borderColor: colors.line, borderRadius: 16, gap: 14, ...lift },
-  message: { minHeight: 120, fontFamily: fonts.regular, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, fontSize: 16, lineHeight: 23, color: colors.ink, backgroundColor: 'white', textAlignVertical: 'top' },
+  panel: { padding: 20, backgroundColor: 'white', borderWidth: 1, borderColor: colors.line, borderRadius: 18, gap: 14, ...lift },
+  message: { minHeight: 120, fontFamily: fonts.regular, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 14, fontSize: 16, lineHeight: 23, color: colors.ink, backgroundColor: 'white', textAlignVertical: 'top' },
   compareColumn: { width: 255, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: 'white', overflow: 'hidden' },
   comparisonValue: { borderTopWidth: 1, borderColor: colors.line, padding: 15, minHeight: 82, gap: 6 },
   toast: { position: 'absolute', left: 16, right: 16, bottom: 18, borderRadius: 12, backgroundColor: colors.deep, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },

@@ -15,13 +15,13 @@ export type Place = { id: string; name: string; category: string; lat: number; l
 export const streetViewUrl = (place: Pick<Place, 'lat' | 'lon'>) => `https://www.google.com/maps/place/${place.lat},${place.lon}/@${place.lat},${place.lon},18z`;
 
 export const categories: Record<string, { label: string; icon: string }> = {
-  school: { label: 'Schools', icon: 'school-outline' }, college: { label: 'Colleges', icon: 'school-outline' }, university: { label: 'Universities', icon: 'school-outline' },
-  kindergarten: { label: 'Schools', icon: 'school-outline' },
-  hospital: { label: 'Hospitals', icon: 'medkit-outline' }, clinic: { label: 'Clinics', icon: 'medkit-outline' }, pharmacy: { label: 'Pharmacies', icon: 'medical-outline' },
-  bank: { label: 'Banks', icon: 'card-outline' }, bus_station: { label: 'Bus stations', icon: 'bus-outline' }, bus_stop: { label: 'Bus stops', icon: 'bus-outline' },
-  railway_station: { label: 'Railway stations', icon: 'train-outline' }, place_of_worship: { label: 'Places of worship', icon: 'sparkles-outline' },
+  school: { label: 'Schools', icon: 'school-outline' }, college: { label: 'Colleges', icon: 'book-outline' }, university: { label: 'Universities', icon: 'ribbon-outline' },
+  kindergarten: { label: 'Schools', icon: 'happy-outline' },
+  hospital: { label: 'Hospitals', icon: 'medkit-outline' }, clinic: { label: 'Clinics', icon: 'fitness-outline' }, pharmacy: { label: 'Pharmacies', icon: 'medical-outline' },
+  bank: { label: 'Banks', icon: 'cash-outline' }, bus_station: { label: 'Bus stations', icon: 'bus-outline' }, bus_stop: { label: 'Bus stops', icon: 'bus-outline' },
+  railway_station: { label: 'Railway stations', icon: 'train-outline' }, place_of_worship: { label: 'Places of worship', icon: 'flower-outline' },
   marketplace: { label: 'Markets', icon: 'basket-outline' }, supermarket: { label: 'Supermarkets', icon: 'cart-outline' }, mall: { label: 'Malls', icon: 'bag-outline' },
-  police: { label: 'Police stations', icon: 'shield-outline' }, fuel: { label: 'Fuel stations', icon: 'car-outline' }, park: { label: 'Parks', icon: 'leaf-outline' },
+  police: { label: 'Police stations', icon: 'shield-checkmark-outline' }, fuel: { label: 'Fuel stations', icon: 'car-outline' }, park: { label: 'Parks', icon: 'leaf-outline' },
   library: { label: 'Libraries', icon: 'library-outline' }, cinema: { label: 'Cinemas', icon: 'film-outline' },
 };
 

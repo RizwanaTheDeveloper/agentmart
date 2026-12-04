@@ -239,3 +239,13 @@ h1, h2, h3, h4 { font-family: 'Manrope', system-ui, sans-serif; color: var(--rd-
 }
 
 .field .req{color:#c62828;font-weight:700}
+
+/* Smooth, consistent motion across Seller Studio */
+html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased}
+button,.btn,a,input,select,textarea,.card,.panel,.row-item{transition:background-color .18s ease,border-color .18s ease,box-shadow .2s ease,transform .15s ease,color .18s ease}
+button:not(:disabled):hover,.btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(11,31,92,.16)}
+button:not(:disabled):active,.btn:active{transform:scale(.98)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#2459E0;box-shadow:0 0 0 3px rgba(29,95,214,.18)}
+dialog.modal[open]{animation:modal-in .22s ease}
+@keyframes modal-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

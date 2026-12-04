@@ -211,6 +211,16 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
       }
       const { user, hash } = await session();
       if (path === 'auth/me' && req.method === 'GET') return json({ user });
+      if (path === 'contact' && req.method === 'GET') {
+        // The full seller mobile number is only given to a signed-in buyer, for a published listing, when they choose to contact the seller.
+        const propertyId = url.searchParams.get('id') || '';
+        if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId)) fail('Choose a listing.');
+        const row = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`).bind(propertyId).first<PropertyRow>();
+        if (!row) fail('Property not found.', 404);
+        const p = JSON.parse(row!.payload), digits = typeof p.phone === 'string' ? p.phone.replace(/D/g, '') : '';
+        if (!/^[6-9]d{9}$/.test(digits)) fail('The seller has not added a mobile number.', 404);
+        return json({ seller: typeof p.seller === 'string' ? p.seller.slice(0, 120) : '', phone: digits });
+      }
       if (path === 'auth/logout' && req.method === 'POST') {
         await database.prepare('DELETE FROM buyer_sessions WHERE token_hash=?').bind(hash).run();
         return json({ ok: true });
