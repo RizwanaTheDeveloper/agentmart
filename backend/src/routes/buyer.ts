@@ -67,6 +67,8 @@ function validateState(value: Record<string, unknown>): State {
   if (new Set(drafts.map(d => d.id)).size !== drafts.length) fail('Draft IDs must be unique.');
   return { saved: ids(value.saved, 200), compared: ids(value.compared, 3), drafts };
 }
+// Buyers only ever receive the last 4 digits of the seller mobile number; the full number stays in the seller workspace.
+function maskPhone(value: unknown) { const digits = typeof value === "string" ? value.replace(/D/g, "") : ""; return digits.length >= 10 ? `XXXXXX${digits.slice(-4)}` : undefined; }
 function listing(row: PropertyRow) {
   const p = JSON.parse(row.payload);
   const string = (value: unknown, max = 250) => typeof value === 'string' ? value.slice(0, max) : '';
@@ -76,7 +78,7 @@ function listing(row: PropertyRow) {
   const coordinates = p.geoConfirmed === true && number(p.lat) !== undefined && number(p.lon) !== undefined && Math.abs(Number(p.lat)) <= 85 && Math.abs(Number(p.lon)) <= 180;
   return { id: row.id, title: p.title, type: p.type, purpose: p.purpose, price: Number(p.price), area: Number(p.area), unit: p.unit,
     city: p.city, locality: p.village, facing: p.facing || 'Not specified', bedrooms: number(p.bhk ?? p.bedrooms),
-    district: string(p.district), mandal: string(p.mandal), plotCode: string(p.plotCode), survey: string(p.survey), approval: string(p.approval), seller: string(p.seller), road: number(p.road),
+    district: string(p.district), mandal: string(p.mandal), plotCode: string(p.plotCode), survey: string(p.survey), approval: string(p.approval), seller: string(p.seller), road: number(p.road), contact: maskPhone(p.phone),
     latitude: coordinates ? Number(p.lat) : undefined, longitude: coordinates ? Number(p.lon) : undefined,
     photo: typeof p.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,[a-z\d+/=]+$/i.test(p.photo) && p.photo.length <= 700000 ? p.photo : undefined,
     insights, amenities: amenities.filter((value: unknown) => typeof value === 'string').slice(0, 20).map((value: string) => value.trim().slice(0, 100)).filter(Boolean),

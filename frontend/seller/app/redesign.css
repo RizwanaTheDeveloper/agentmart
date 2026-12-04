@@ -237,3 +237,5 @@ h1, h2, h3, h4 { font-family: 'Manrope', system-ui, sans-serif; color: var(--rd-
   .detail-actions .icon-btn { grid-column: 1 / -1; width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; }
   .detail-grid { grid-template-columns: 1fr; gap: 18px; margin: 18px 0; }
 }
+
+.field .req{color:#c62828;font-weight:700}
