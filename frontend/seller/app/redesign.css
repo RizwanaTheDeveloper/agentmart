@@ -249,3 +249,13 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#2459E0;box-sh
 dialog.modal[open]{animation:modal-in .22s ease}
 @keyframes modal-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* Dropdowns: one clear down arrow on every select, and on the suggestion field (Listing title) */
+select, .field select, input[list] {
+  -webkit-appearance: none; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235B6788' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px;
+  padding-right: 40px; cursor: pointer;
+}
+input[list]::-webkit-calendar-picker-indicator { opacity: 0; width: 36px; position: absolute; right: 0; }
+input[list] { position: relative; cursor: text; }
