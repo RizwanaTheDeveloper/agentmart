@@ -4,7 +4,8 @@ import type { BuyerListing } from './data/listings';
 
 export type BuyerUser = { id: string; name: string; email: string };
 export type BuyerSession = { token: string; user: BuyerUser; expires: number };
-export type BuyerEnquiry = { id: string; propertyId: string; message: string; created: string; status: string; stage: string };
+export type EnquiryMessage = { from: 'buyer' | 'seller'; body: string; at: string };
+export type BuyerEnquiry = { id: string; propertyId: string; message: string; created: string; status: string; stage: string; updated?: string; messages?: EnquiryMessage[]; followUp?: string };
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }

@@ -11,3 +11,18 @@ export function PropertyCard({p,index=0,onOpen}:{p:Item;index?:number;onOpen:()=
 export function formData(event:any){event.preventDefault();return Object.fromEntries(new FormData(event.currentTarget)) as Record<string,string>}
 export function localTime(iso?:string){return iso?new Date(new Date(iso).getTime()-new Date(iso).getTimezoneOffset()*60000).toISOString().slice(0,16):''}
 export function formatDate(iso?:string){return iso?new Date(iso).toLocaleString('en-IN',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not scheduled'}
+
+// navigator.clipboard only exists on secure (https) pages. On plain http, such as a LAN address during testing,
+// fall back to a hidden text box so copying still works instead of throwing.
+export function copyText(text:string):Promise<void>{
+  if(typeof navigator!=='undefined'&&navigator.clipboard?.writeText)return navigator.clipboard.writeText(text);
+  return new Promise((resolve,reject)=>{
+    try{
+      const box=document.createElement('textarea');box.value=text;box.setAttribute('readonly','');
+      box.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';
+      document.body.appendChild(box);box.focus();box.select();box.setSelectionRange(0,text.length);
+      const ok=document.execCommand('copy');document.body.removeChild(box);
+      ok?resolve():reject(new Error('Copy failed'));
+    }catch(e){reject(e)}
+  });
+}

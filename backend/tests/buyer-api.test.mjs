@@ -118,6 +118,19 @@ test('enquiries arrive in the correct seller workspace without exposing private 
   assert.equal((await call('enquiries', { token: second.token })).data.enquiries.length, 0);
   assert.equal((await call('enquiries', { method: 'POST', token: account.token, body: { ...payload, propertyId: 'public-two' } })).status, 409);
 });
+test('a seller reply, acceptance and follow-up reach the buyer, but private notes stay private', async () => {
+  const row = await db.prepare("SELECT id,payload FROM seller_records WHERE kind='enquiry'").first();
+  const enquiry = JSON.parse(row.payload), later = new Date(Date.now() + 1000).toISOString();
+  enquiry.messages.push({ body: 'Yes, Saturday at 11 works.', sender: 'seller-user-1', at: later });
+  Object.assign(enquiry, { status: 'Accepted', stage: 'Visit planned', nextAt: later, note: 'PRIVATE negotiating note', history: [{ stage: 'x', actor: 'seller', at: later, note: 'PRIVATE history' }] });
+  await db.prepare('UPDATE seller_records SET payload=?,updated=? WHERE id=?').bind(JSON.stringify(enquiry), later, row.id).run();
+  const seen = (await call('enquiries', { token: account.token })).data.enquiries[0];
+  assert.deepEqual(seen.messages.map(m => m.from), ['buyer', 'seller']);
+  assert.equal(seen.messages[1].body, 'Yes, Saturday at 11 works.');
+  assert.equal(seen.status, 'Accepted'); assert.equal(seen.followUp, later); assert.equal(seen.updated, later);
+  assert.ok(!JSON.stringify(seen).includes('PRIVATE'));
+  assert.equal((await call('enquiries', { token: second.token })).data.enquiries.length, 0);
+});
 test('enquiries reject unavailable properties and invalid messages', async () => {
   for (const id of ['private-one', 'sold-one', 'missing', 'private-document']) assert.equal((await call('enquiries', { method: 'POST', token: account.token, body: { propertyId: id, message: 'Question', requestId: id } })).status, 404);
   assert.equal((await call('enquiries', { method: 'POST', token: account.token, body: { propertyId: 'public-one', message: ' ', requestId: 'empty' } })).status, 400);

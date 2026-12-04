@@ -48,11 +48,11 @@ test('the tiles cover every pixel of the map and use valid tile numbers', async 
       assert.ok(m.tiles.some(t => x >= t.left && x < t.left + TILE && y >= t.top && y < t.top + TILE), `pixel ${x},${y} is covered at ${radius} m`);
     }
     for (const t of m.tiles) {
-      const [z, tx, ty] = t.url.match(/\/(\d+)\/(\d+)\/(\d+)\.png$/).slice(1).map(Number);
+      const [z, tx, ty] = t.key.split('/').map(Number);
       assert.equal(z, m.zoom); assert.ok(tx >= 0 && tx < count && ty >= 0 && ty < count, `tile ${t.url}`);
     }
     assert.ok(m.tiles.length <= 9, `only ${m.tiles.length} tiles are requested`);
-    assert.ok(m.tiles.every(t => t.url.startsWith('https://tile.openstreetmap.org/')));
+    assert.ok(m.tiles.every(t => /^https:\/\/.+\/\d+\/\d+\/\d+$/.test(t.url)));
   }
 });
 

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./seller.css";
+import "./redesign.css";
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover", themeColor: "#0B1F5C" };
 

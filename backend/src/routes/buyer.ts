@@ -225,8 +225,10 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         return json({ ...state, version: Number(b.version) + 1 });
       }
       if (path === 'enquiries' && req.method === 'GET') {
-        const rows = await database.prepare("SELECT b.id,b.property_id,b.created,r.payload FROM buyer_enquiries b LEFT JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=? ORDER BY b.created DESC LIMIT 100").bind(user.id).all<{ id: string; property_id: string; created: string; payload: string | null }>();
-        return json({ enquiries: rows.results.map(row => { const p = JSON.parse(row.payload || '{}'); return { id: row.id, propertyId: row.property_id, created: row.created, message: p.buyerMessage || '', status: p.status || 'Closed', stage: p.stage || '' }; }) });
+        const rows = await database.prepare("SELECT b.id,b.property_id,b.created,r.updated,r.payload FROM buyer_enquiries b LEFT JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=? ORDER BY b.created DESC LIMIT 100").bind(user.id).all<{ id: string; property_id: string; created: string; updated: string | null; payload: string | null }>();
+        return json({ enquiries: rows.results.map(row => { const p = JSON.parse(row.payload || '{}'); // What the seller team wrote to this buyer is shared; their private notes and history are not.
+        const messages = (Array.isArray(p.messages) ? p.messages : []).filter((m: { body?: unknown; at?: unknown }) => typeof m?.body === 'string' && typeof m?.at === 'string').slice(-50).map((m: { body: string; at: string; sender?: string }) => ({ from: m.sender === p.buyerId ? 'buyer' : 'seller', body: m.body.slice(0, 2000), at: m.at }));
+        return { id: row.id, propertyId: row.property_id, created: row.created, updated: row.updated || row.created, messages, followUp: typeof p.nextAt === 'string' ? p.nextAt : '', message: p.buyerMessage || '', status: p.status || 'Closed', stage: p.stage || '' }; }) });
       }
       if (path === 'enquiries' && req.method === 'POST') {
         const b = await body(req), requestId = text(b.requestId, 'Request ID', 100), propertyId = text(b.propertyId, 'Property ID', 100), message = text(b.message, 'Message', 2000);

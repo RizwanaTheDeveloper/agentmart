@@ -2,21 +2,28 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
+import GoogleFrame from './GoogleFrame';
 import { categoryInfo, distanceText, streetViewUrl, type Place } from './nearby';
-import { mapView, MAX_ZOOM, MIN_ZOOM, pinColor, TILE } from './nearby-map';
+import { googleMapsKey, googleTileTemplate, mapView, MAX_ZOOM, MIN_ZOOM, pinColor, TILE } from './nearby-map';
 import { colors, styles as s } from './theme';
 
 const HEIGHT = 280, MAX_PINS = 60, PIN = 28;
 const agent = 'AgentMart/1.0 (property listing app)';
 const open = (url: string) => { void Linking.openURL(url).catch(() => undefined); };
+// Google Maps without a key: Google's free map embed is shown at the property's position and zoom, and the ring and landmark pins are laid over it
+// with the same map maths. The embed cannot be dragged, so zooming uses the + and − buttons. With a Map Tiles key the app draws Google's tiles itself.
+const googleEmbedUrl = (lat: number, lon: number, zoom: number) => `https://www.google.com/maps/embed?origin=mfe&pb=!1m3!2m1!1s${lat},${lon}!6i${zoom}!3m1!1sen`;
 
 type Props = { latitude: number; longitude: number; radius: number; places: Place[]; selectedId: string | null; onSelect: (id: string | null) => void };
 
 // Landmarks as pins on an OpenStreetMap background, centred on the property, with a ring for the chosen distance.
 export default function NearbyMap({ latitude, longitude, radius, places, selectedId, onSelect }: Props) {
   const [width, setWidth] = useState(0), [tileFailed, setTileFailed] = useState(false);
-  const [zoomBy, setZoomBy] = useState(0), [pan, setPan] = useState({ x: 0, y: 0 });
-  const view = useMemo(() => (width > 0 ? mapView({ latitude, longitude, radius, width, height: HEIGHT, zoomBy, panX: pan.x, panY: pan.y }) : null), [latitude, longitude, radius, width, zoomBy, pan]);
+  const [zoomBy, setZoomBy] = useState(0), [pan, setPan] = useState({ x: 0, y: 0 }), [google, setGoogle] = useState<string | undefined>();
+  // With a Google Maps key the background is Google's map; if Google cannot be reached the default map is used.
+  useEffect(() => { if (googleMapsKey) googleTileTemplate().then(setGoogle).catch(() => setGoogle(undefined)); }, []);
+  const showGoogle = !googleMapsKey;
+  const view = useMemo(() => (width > 0 ? mapView({ latitude, longitude, radius, width, height: HEIGHT, zoomBy, panX: pan.x, panY: pan.y, template: google }) : null), [latitude, longitude, radius, width, zoomBy, pan, google]);
   // Zooming keeps the middle of the map fixed, so the drag offset grows or shrinks with the zoom.
   const zoomTo = (delta: number) => {
     if (!view) return;
@@ -25,9 +32,9 @@ export default function NearbyMap({ latitude, longitude, radius, places, selecte
     setZoomBy(value => value + (zoom - view.zoom)); setPan(value => ({ x: value.x * scale, y: value.y * scale }));
   };
   const zoomRef = useRef(zoomTo); zoomRef.current = zoomTo;
-  const start = useRef({ x: 0, y: 0 }), current = useRef(pan); current.current = pan;
+  const start = useRef({ x: 0, y: 0 }), current = useRef(pan), locked = useRef(showGoogle); current.current = pan; locked.current = showGoogle;
   const drag = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_event, g) => Math.abs(g.dx) + Math.abs(g.dy) > 6,
+    onMoveShouldSetPanResponder: (_event, g) => !locked.current && Math.abs(g.dx) + Math.abs(g.dy) > 6,
     onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: () => { start.current = current.current; },
     onPanResponderMove: (_event, g) => setPan({ x: start.current.x - g.dx, y: start.current.y - g.dy }),
@@ -56,7 +63,8 @@ export default function NearbyMap({ latitude, longitude, radius, places, selecte
   return <View style={st.wrap}>
     <View accessibilityLabel="Map of nearby landmarks" ref={box as never} style={[st.map, { touchAction: 'none' } as object]} {...drag.panHandlers} onLayout={event => setWidth(Math.round(event.nativeEvent.layout.width))}>
       {view && <>
-        {view.tiles.map(tile => <Image key={tile.key} accessible={false} resizeMode="stretch" onError={() => setTileFailed(true)}
+        {showGoogle && <GoogleFrame url={googleEmbedUrl(latitude, longitude, view.zoom)} />}
+        {!showGoogle && view.tiles.map(tile => <Image key={tile.key} accessible={false} resizeMode="stretch" onError={() => setTileFailed(true)}
           source={Platform.OS === 'web' ? { uri: tile.url } : { uri: tile.url, headers: { 'User-Agent': agent } }}
           style={{ position: 'absolute', left: tile.left, top: tile.top, width: TILE, height: TILE }} />)}
         <View pointerEvents="none" style={[st.ring, { width: view.ringRadiusPx * 2, height: view.ringRadiusPx * 2, borderRadius: view.ringRadiusPx, left: home.x - view.ringRadiusPx, top: home.y - view.ringRadiusPx }]} />
@@ -76,8 +84,8 @@ export default function NearbyMap({ latitude, longitude, radius, places, selecte
         <Pressable accessibilityRole="link" accessibilityLabel={`Open ${selected.name} in Google Maps`} onPress={() => open(streetViewUrl(selected))} style={s.chip}><Text style={s.chipText}>Google Maps</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Close details" onPress={() => onSelect(null)} style={st.close}><Ionicons name="close" size={18} color={colors.muted} /></Pressable>
       </View>
-      : <Text style={s.location}>Tap a pin for details. Use + and − or drag the map to look closer. The ring marks {radius / 1000} km from the property{places.length > MAX_PINS ? `; the nearest ${MAX_PINS} places are pinned` : ''}.</Text>}
-    <Pressable accessibilityRole="link" onPress={() => open('https://www.openstreetmap.org/copyright')}><Text style={st.credit}>© OpenStreetMap contributors</Text></Pressable>
+      : <Text style={s.location}>Tap a pin for details. Use + and −{showGoogle ? '' : ' or drag the map'} to look closer. The ring marks {radius / 1000} km from the property{places.length > MAX_PINS ? `; the nearest ${MAX_PINS} places are pinned` : ''}.</Text>}
+    <Pressable accessibilityRole="link" onPress={() => open('https://www.openstreetmap.org/copyright')}><Text style={st.credit}>{showGoogle || google ? 'Map data © Google' : 'Map © Esri and contributors'} · Places © OpenStreetMap contributors</Text></Pressable>
   </View>;
 }
 
