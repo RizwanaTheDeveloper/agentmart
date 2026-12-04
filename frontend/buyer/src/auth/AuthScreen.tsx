@@ -18,6 +18,9 @@ export default function AuthScreen() {
   const [role, setRole] = useState<'BUYER' | 'SELLER'>(params.workspace === 'seller' ? 'SELLER' : 'BUYER');
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [phone, setPhone] = useState(''), [password, setPassword] = useState(''), [confirm, setConfirm] = useState('');
   const [show, setShow] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const phoneOk = phone.trim() === '' || /^[0-9]{10,15}$/.test(phone.replace(/[\s\-().+]/g, ''));
+  // Say what is missing instead of leaving the Create account button silently greyed out.
+  const hints = create ? [!name.trim() && 'Enter your name', !email.includes('@') && 'Enter a valid email address', !phoneOk && 'Mobile number must be 10 to 15 digits', password.length < 12 && `Password needs at least 12 characters (${password.length}/12)`, password.length >= 12 && confirm !== password && 'Passwords do not match'].filter(Boolean) as string[] : [];
   const disabled = busy || auth.restoring || !email.trim() || !password || (create && (!name.trim() || !email.includes('@') || (phone.trim() !== '' && !/^[0-9]{10,15}$/.test(phone.replace(/[\s\-().+]/g, ''))) || password.length < 12 || confirm !== password));
 
   function openWorkspace(next: 'BUYER' | 'SELLER') {
@@ -52,7 +55,7 @@ export default function AuthScreen() {
     <View style={s.card}>
       <Image source={require('../../assets/icon.png')} accessibilityLabel="AgentMart logo" style={s.logo} />
       <Text style={s.brand}>AgentMart</Text>
-      <Text accessibilityRole="header" style={s.title}>{user ? 'You are signed in' : create ? 'Create account' : 'Welcome back'}</Text>
+      {(user || create) && <Text accessibilityRole="header" style={s.title}>{user ? 'You are signed in' : 'Create account'}</Text>}
       {user ? <>
         <Text style={s.subtitle}>{user.name} · {user.email}</Text>
         <Pressable accessibilityRole="button" onPress={() => openWorkspace(user.role)} style={s.primary}><Text style={s.primaryText}>{user.role === 'SELLER' ? 'Open Seller workspace' : 'Browse properties'}</Text></Pressable>
@@ -68,6 +71,8 @@ export default function AuthScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'} onPress={() => setShow(value => !value)} style={s.showButton}><Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.muted} /></Pressable>
         </View>
         {create && <TextInput accessibilityLabel="Confirm password" placeholder="Confirm password" placeholderTextColor="#6B7691" value={confirm} onChangeText={setConfirm} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} style={s.field} />}
+        {create && !busy && hints.length > 0 && (name || email || password || confirm) && <View accessibilityLiveRegion="polite" style={s.hints}>{hints.map(hint => <Text key={hint} style={s.hint}>• {hint}</Text>)}</View>}
+        {busy && create && <Text style={s.hint}>Creating your account… the server may take up to a minute to wake up the first time.</Text>}
         {!!(error || auth.connectionError) && <Text accessibilityRole="alert" style={s.error}>{error || auth.connectionError}</Text>}
         <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={() => void submit()} style={[s.primary, disabled && s.disabled]}><Text style={s.primaryText}>{busy ? 'Please wait…' : create ? 'Create account' : 'Sign In'}</Text></Pressable>
         <GoogleButton role={role} disabled={busy || auth.restoring} onError={setError} onDone={user => { setError(''); openWorkspace(user.role); }} />
@@ -105,6 +110,8 @@ const s = StyleSheet.create({
   line: { flex: 1, height: 1, backgroundColor: '#E3E9F5' },
   dividerText: { color: colors.muted, fontSize: 14 },
   disabled: { opacity: 0.5 },
+  hints: { gap: 2, backgroundColor: '#FFF7ED', borderRadius: 8, padding: 10 },
+  hint: { color: '#9A3412', fontSize: 13, lineHeight: 19 },
   error: { color: '#a43333', fontSize: 14, lineHeight: 21, textAlign: 'center' },
   footer: { color: colors.muted, fontSize: 14, textAlign: 'center' },
 });

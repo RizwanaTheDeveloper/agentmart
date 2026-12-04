@@ -26,7 +26,9 @@ function address(path: string) {
 
 async function request<T>(path: string, options: { body?: unknown; token?: string; method?: string } = {}): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
+  // The free server sleeps when idle and can take about a minute to wake, so sign-in and sign-up wait longer than other calls.
+  const slow = /^(register|login|google)$/.test(path.split('?')[0]);
+  const timer = setTimeout(() => controller.abort(), slow ? 60000 : 12000);
   try {
     const response = await fetch(address(path), {
       method: options.method || (options.body !== undefined ? 'POST' : 'GET'), signal: controller.signal,
