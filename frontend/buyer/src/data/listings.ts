@@ -18,6 +18,7 @@ export type BuyerListing = {
   survey?: string;
   approval?: string;
   seller?: string;
+  contact?: string;
   road?: number;
   latitude?: number;
   longitude?: number;

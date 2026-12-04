@@ -67,6 +67,8 @@ function validateState(value: Record<string, unknown>): State {
   if (new Set(drafts.map(d => d.id)).size !== drafts.length) fail('Draft IDs must be unique.');
   return { saved: ids(value.saved, 200), compared: ids(value.compared, 3), drafts };
 }
+// Buyers only ever receive the last 4 digits of the seller mobile number; the full number stays in the seller workspace.
+function maskPhone(value: unknown) { const digits = typeof value === "string" ? value.replace(/D/g, "") : ""; return digits.length >= 10 ? `XXXXXX${digits.slice(-4)}` : undefined; }
 function listing(row: PropertyRow) {
   const p = JSON.parse(row.payload);
   const string = (value: unknown, max = 250) => typeof value === 'string' ? value.slice(0, max) : '';
@@ -76,7 +78,7 @@ function listing(row: PropertyRow) {
   const coordinates = p.geoConfirmed === true && number(p.lat) !== undefined && number(p.lon) !== undefined && Math.abs(Number(p.lat)) <= 85 && Math.abs(Number(p.lon)) <= 180;
   return { id: row.id, title: p.title, type: p.type, purpose: p.purpose, price: Number(p.price), area: Number(p.area), unit: p.unit,
     city: p.city, locality: p.village, facing: p.facing || 'Not specified', bedrooms: number(p.bhk ?? p.bedrooms),
-    district: string(p.district), mandal: string(p.mandal), plotCode: string(p.plotCode), survey: string(p.survey), approval: string(p.approval), seller: string(p.seller), road: number(p.road),
+    district: string(p.district), mandal: string(p.mandal), plotCode: string(p.plotCode), survey: string(p.survey), approval: string(p.approval), seller: string(p.seller), road: number(p.road), contact: maskPhone(p.phone),
     latitude: coordinates ? Number(p.lat) : undefined, longitude: coordinates ? Number(p.lon) : undefined,
     photo: typeof p.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,[a-z\d+/=]+$/i.test(p.photo) && p.photo.length <= 700000 ? p.photo : undefined,
     insights, amenities: amenities.filter((value: unknown) => typeof value === 'string').slice(0, 20).map((value: string) => value.trim().slice(0, 100)).filter(Boolean),
@@ -209,6 +211,16 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
       }
       const { user, hash } = await session();
       if (path === 'auth/me' && req.method === 'GET') return json({ user });
+      if (path === 'contact' && req.method === 'GET') {
+        // The full seller mobile number is only given to a signed-in buyer, for a published listing, when they choose to contact the seller.
+        const propertyId = url.searchParams.get('id') || '';
+        if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId)) fail('Choose a listing.');
+        const row = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`).bind(propertyId).first<PropertyRow>();
+        if (!row) fail('Property not found.', 404);
+        const p = JSON.parse(row!.payload), digits = typeof p.phone === 'string' ? p.phone.replace(/D/g, '') : '';
+        if (!/^[6-9]d{9}$/.test(digits)) fail('The seller has not added a mobile number.', 404);
+        return json({ seller: typeof p.seller === 'string' ? p.seller.slice(0, 120) : '', phone: digits });
+      }
       if (path === 'auth/logout' && req.method === 'POST') {
         await database.prepare('DELETE FROM buyer_sessions WHERE token_hash=?').bind(hash).run();
         return json({ ok: true });
@@ -225,8 +237,10 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         return json({ ...state, version: Number(b.version) + 1 });
       }
       if (path === 'enquiries' && req.method === 'GET') {
-        const rows = await database.prepare("SELECT b.id,b.property_id,b.created,r.payload FROM buyer_enquiries b LEFT JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=? ORDER BY b.created DESC LIMIT 100").bind(user.id).all<{ id: string; property_id: string; created: string; payload: string | null }>();
-        return json({ enquiries: rows.results.map(row => { const p = JSON.parse(row.payload || '{}'); return { id: row.id, propertyId: row.property_id, created: row.created, message: p.buyerMessage || '', status: p.status || 'Closed', stage: p.stage || '' }; }) });
+        const rows = await database.prepare("SELECT b.id,b.property_id,b.created,r.updated,r.payload FROM buyer_enquiries b LEFT JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=? ORDER BY b.created DESC LIMIT 100").bind(user.id).all<{ id: string; property_id: string; created: string; updated: string | null; payload: string | null }>();
+        return json({ enquiries: rows.results.map(row => { const p = JSON.parse(row.payload || '{}'); // What the seller team wrote to this buyer is shared; their private notes and history are not.
+        const messages = (Array.isArray(p.messages) ? p.messages : []).filter((m: { body?: unknown; at?: unknown }) => typeof m?.body === 'string' && typeof m?.at === 'string').slice(-50).map((m: { body: string; at: string; sender?: string }) => ({ from: m.sender === p.buyerId ? 'buyer' : 'seller', body: m.body.slice(0, 2000), at: m.at }));
+        return { id: row.id, propertyId: row.property_id, created: row.created, updated: row.updated || row.created, messages, followUp: typeof p.nextAt === 'string' ? p.nextAt : '', message: p.buyerMessage || '', status: p.status || 'Closed', stage: p.stage || '' }; }) });
       }
       if (path === 'enquiries' && req.method === 'POST') {
         const b = await body(req), requestId = text(b.requestId, 'Request ID', 100), propertyId = text(b.propertyId, 'Property ID', 100), message = text(b.message, 'Message', 2000);

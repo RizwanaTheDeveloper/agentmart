@@ -48,7 +48,7 @@ before(async () => {
     const sql = readFileSync(new URL(file, root), 'utf8').replaceAll('--> statement-breakpoint', '');
     await db.batch(sql.split(';').map(s => s.trim()).filter(Boolean).map(s => db.prepare(s)));
   }
-  const property = { title: 'Public plot', type: 'Plot', purpose: 'Sale', price: 1000000, area: 200, unit: 'sq yd', city: 'Guntur', village: 'Test village', published: true, status: 'Available', assignedTo: 'agent-one', phone: '9999999999', confidential: 'PRIVATE', description: 'Public description', bhk: 3, district: 'Guntur', mandal: 'Test mandal', plotCode: 'TEST-PLOT', road: 12, lat: 16.52, lon: 80.46, geoConfirmed: true, insights: { projectName: 'Public project', carpetArea: 850, landUse: 'Residential', amenities: ['Water', 'Power'], phone: '9999999999', privateNotes: 'PRIVATE' }, privateNotes: 'PRIVATE', checkStatus: { title: 'Private review' } };
+  const property = { title: 'Public plot', type: 'Plot', purpose: 'Sale', price: 1000000, area: 200, unit: 'sq yd', city: 'Guntur', village: 'Test village', phone: '9876543210', published: true, status: 'Available', assignedTo: 'agent-one', phone: '9999999999', confidential: 'PRIVATE', description: 'Public description', bhk: 3, district: 'Guntur', mandal: 'Test mandal', plotCode: 'TEST-PLOT', road: 12, lat: 16.52, lon: 80.46, geoConfirmed: true, insights: { projectName: 'Public project', carpetArea: 850, landUse: 'Residential', amenities: ['Water', 'Power'], phone: '9999999999', privateNotes: 'PRIVATE' }, privateNotes: 'PRIVATE', checkStatus: { title: 'Private review' } };
   const insert = (id, kind, payload) => db.prepare('INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,?,?,1,?,?)').bind(id, 'seller-one', kind, JSON.stringify(payload), '2026-11-24T00:00:00Z', '2026-11-24T00:00:00Z');
   await db.batch([insert('public-one', 'property', property), insert('public-two', 'property', { ...property, title: 'Second listing', geoConfirmed: false }), insert('private-one', 'property', { ...property, published: false }), insert('sold-one', 'property', { ...property, status: 'Sold' }), insert('private-document', 'document', { objectKey: 'secret', filename: 'deed.pdf' })]);
   account = (await call('auth/register', { method: 'POST', body: credentials })).data;
@@ -117,6 +117,19 @@ test('enquiries arrive in the correct seller workspace without exposing private 
   assert.equal(inbox.length, 1); assert.equal(inbox[0].message, payload.message); assert.equal(inbox[0].note, undefined);
   assert.equal((await call('enquiries', { token: second.token })).data.enquiries.length, 0);
   assert.equal((await call('enquiries', { method: 'POST', token: account.token, body: { ...payload, propertyId: 'public-two' } })).status, 409);
+});
+test('a seller reply, acceptance and follow-up reach the buyer, but private notes stay private', async () => {
+  const row = await db.prepare("SELECT id,payload FROM seller_records WHERE kind='enquiry'").first();
+  const enquiry = JSON.parse(row.payload), later = new Date(Date.now() + 1000).toISOString();
+  enquiry.messages.push({ body: 'Yes, Saturday at 11 works.', sender: 'seller-user-1', at: later });
+  Object.assign(enquiry, { status: 'Accepted', stage: 'Visit planned', nextAt: later, note: 'PRIVATE negotiating note', history: [{ stage: 'x', actor: 'seller', at: later, note: 'PRIVATE history' }] });
+  await db.prepare('UPDATE seller_records SET payload=?,updated=? WHERE id=?').bind(JSON.stringify(enquiry), later, row.id).run();
+  const seen = (await call('enquiries', { token: account.token })).data.enquiries[0];
+  assert.deepEqual(seen.messages.map(m => m.from), ['buyer', 'seller']);
+  assert.equal(seen.messages[1].body, 'Yes, Saturday at 11 works.');
+  assert.equal(seen.status, 'Accepted'); assert.equal(seen.followUp, later); assert.equal(seen.updated, later);
+  assert.ok(!JSON.stringify(seen).includes('PRIVATE'));
+  assert.equal((await call('enquiries', { token: second.token })).data.enquiries.length, 0);
 });
 test('enquiries reject unavailable properties and invalid messages', async () => {
   for (const id of ['private-one', 'sold-one', 'missing', 'private-document']) assert.equal((await call('enquiries', { method: 'POST', token: account.token, body: { propertyId: id, message: 'Question', requestId: id } })).status, 404);
@@ -214,7 +227,7 @@ test('moved Seller handlers retain auth, publication and Buyer delivery', async 
   const workspace = await request();
   assert.equal(workspace.status, 200);
   assert.equal(workspace.data.user.role, 'owner');
-  const property = { title: 'Moved backend property', type: 'Plot', purpose: 'Sale', price: 1000000, area: 200, unit: 'sq yd', city: 'Guntur', village: 'Test village', status: 'Available', assignedTo: 'test-seller' };
+  const property = { title: 'Moved backend property', type: 'Plot', purpose: 'Sale', price: 1000000, area: 200, unit: 'sq yd', city: 'Guntur', village: 'Test village', phone: '9876543210', status: 'Available', assignedTo: 'test-seller' };
   const made = await request({ action: 'save', kind: 'property', data: property });
   assert.equal(made.status, 200);
   assert.equal((await request({ action: 'publish', id: made.data.id, version: 1, published: true, authorized: true })).status, 200);

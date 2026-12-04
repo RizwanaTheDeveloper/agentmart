@@ -17,7 +17,7 @@ export default function PropertyFacts({ property: p }: { property: BuyerListing 
     <View style={s.card}>
       {row('Listed area', `${p.area.toLocaleString('en-IN')} ${p.unit}`)}
       {row(p.purpose === 'Rent' ? `Monthly rent per ${p.unit}` : `Asking price per ${p.unit}`, p.area > 0 ? `INR ${(p.price / p.area).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : undefined)}
-      {row('Bedrooms', p.bedrooms)}{row('District', p.district)}{row('Mandal', p.mandal)}{row('Village / locality', p.locality)}{row('CRDA plot code', p.plotCode)}{row('Survey / subdivision', p.survey)}{row('Approval reference', p.approval)}{row('Road width (m)', p.road)}{row('Seller / business name', p.seller)}
+      {row('Bedrooms', p.bedrooms)}{row('District', p.district)}{row('Mandal', p.mandal)}{row('Village / locality', p.locality)}{row('CRDA plot code', p.plotCode)}{row('Survey / subdivision', p.survey)}{row('Approval reference', p.approval)}{row('Road width (m)', p.road)}{row('Seller / business name', p.seller)}{row('Seller mobile', p.contact)}
       {row('Latitude', p.latitude?.toFixed(6))}{row('Longitude', p.longitude?.toFixed(6))}
       {p.latitude !== undefined && p.longitude !== undefined && <Pressable accessibilityRole="button" accessibilityLabel="Open property location" onPress={() => { void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}`).catch(() => setError('Could not open the map.')); }} style={s.toggle}><Text style={s.action}>Open property location</Text></Pressable>}
       <Pressable accessibilityRole="button" accessibilityLabel="Get the Encumbrance Certificate" onPress={() => router.push('/ec')} style={s.toggle}><Text style={s.action}>Get Encumbrance Certificate (EC)</Text></Pressable>

@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 import { AppText as Text } from './AppText';
 import type { BuyerListing } from './data/listings';
 import { categoryInfo, distanceText, landmarksAround, streetViewUrl, plotBoundary, radii, type LandmarkServer, type Place, type Radius } from './nearby';
 import NearbyMap from './NearbyMap';
+import { pinColor } from './nearby-map';
 import { sellerAddress } from './seller/config';
 import { colors, styles as s } from './theme';
 
@@ -76,11 +77,11 @@ function NearbyResults({ propertyId, latitude, longitude, radius, retry }: { pro
         <Text style={s.subtitle}>{places.length ? `${places.length} landmark${places.length === 1 ? '' : 's'} within ${radius / 1000} km` : `No mapped landmarks found within ${radius / 1000} km. Try a larger distance.`}</Text>
         {places.length > 0 && <View style={st.row}>{['All', ...groups.keys()].map(label => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: category === label }} onPress={() => setCategory(label)} style={[s.chip, category === label && s.chipActive]}><Text style={[s.chipText, category === label && s.chipTextActive]}>{label === 'All' ? `All (${places.length})` : `${label} (${groups.get(label)})`}</Text></Pressable>)}</View>}
         {shown.length > 0 && <NearbyMap latitude={latitude} longitude={longitude} radius={radius} places={shown} selectedId={selected} onSelect={setSelected} />}
-        {shown.slice(0, 150).map(place => <Pressable key={place.id} accessibilityRole="link" accessibilityLabel={`${place.name}, ${distanceText(place.distanceM)}. Open in Google Maps`} onPress={() => { void Linking.openURL(streetViewUrl(place)); }} style={st.place}>
-          <View style={st.icon}><Ionicons name={categoryInfo(place.category).icon as 'school-outline'} size={19} color={colors.green} /></View>
+        {shown.length > 0 && <ScrollView nestedScrollEnabled showsVerticalScrollIndicator accessibilityLabel="Nearby landmarks list" style={st.list}>{shown.slice(0, 150).map(place => <Pressable key={place.id} accessibilityRole="link" accessibilityLabel={`${place.name}, ${distanceText(place.distanceM)}. Open in Google Maps`} onPress={() => { void Linking.openURL(streetViewUrl(place)); }} style={st.place}>
+          <View style={[st.icon, { backgroundColor: pinColor(place.category) }]}><Ionicons name={categoryInfo(place.category).icon as 'school-outline'} size={19} color="white" /></View>
           <View style={{ flex: 1 }}><Text style={st.name}>{place.name}</Text><Text style={s.location}>{categoryInfo(place.category).label.replace(/s$/, '')}</Text></View>
           <Text style={st.distance}>{distanceText(place.distanceM)}</Text>
-        </Pressable>)}
+        </Pressable>)}</ScrollView>}
         {shown.length > 150 && <Text style={s.location}>Showing the nearest 150. Choose a category to narrow the list.</Text>}
         {places.length > 0 && <Text style={s.location}>Landmarks come from OpenStreetMap community data. Completeness and opening status are not verified.</Text>}
       </>}
@@ -93,6 +94,7 @@ const st = StyleSheet.create({
   center: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   error: { gap: 10, backgroundColor: '#fdf0f0', borderRadius: 10, padding: 12 },
   errorText: { color: '#9b2c2c', fontSize: 14, lineHeight: 20 },
+  list: { maxHeight: 4 * 58, borderBottomWidth: 1, borderBottomColor: colors.line },
   place: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.line },
   icon: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   name: { color: colors.ink, fontSize: 15, fontWeight: '600' },

@@ -14,10 +14,30 @@ export type MapView = {
   point: (latitude: number, longitude: number) => { x: number; y: number };
 };
 
-export function tileUrl(zoom: number, x: number, y: number) { return `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`; }
+// OpenStreetMap's own tile server blocks apps and CARTO's now needs a key, so the default is Esri's World Street Map, which needs none.
+// Set EXPO_PUBLIC_MAP_TILE_URL to use another provider; it must contain {z}, {x} and {y}.
+export const TILE_TEMPLATE = process.env.EXPO_PUBLIC_MAP_TILE_URL?.trim() || 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+export function tileUrl(zoom: number, x: number, y: number, from = TILE_TEMPLATE) { return from.replace('{z}', String(zoom)).replace('{x}', String(x)).replace('{y}', String(y)); }
+
+// Google Maps: Google's Map Tiles API (2D roadmap). Needs EXPO_PUBLIC_GOOGLE_MAPS_API_KEY, with the Map Tiles API enabled and billing turned on in Google Cloud.
+// Without a key, or if Google cannot be reached, the map keeps using the default provider above.
+export const googleMapsKey = (process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY || '').trim();
+let googleSession: Promise<string> | null = null;
+// One session is shared by every tile and lasts for days, so it is created once per app start.
+export function googleTileTemplate(): Promise<string> {
+  if (!googleMapsKey) return Promise.reject(Error('No Google Maps key'));
+  googleSession ||= fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(googleMapsKey)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mapType: 'roadmap', language: 'en-IN', region: 'IN' }),
+  }).then(async response => {
+    const data = await response.json().catch(() => ({})) as { session?: string };
+    if (!response.ok || !data.session) throw Error(`Google Maps session failed (HTTP ${response.status})`);
+    return `https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${encodeURIComponent(data.session)}&key=${encodeURIComponent(googleMapsKey)}`;
+  }).catch(error => { googleSession = null; throw error; });
+  return googleSession;
+}
 
 // zoomBy: whole zoom steps away from the zoom that fits the ring. panX/panY: how far the map was dragged, in pixels at the final zoom.
-export function mapView({ latitude, longitude, radius, width, height, zoomBy = 0, panX = 0, panY = 0 }: { latitude: number; longitude: number; radius: number; width: number; height: number; zoomBy?: number; panX?: number; panY?: number }): MapView {
+export function mapView({ latitude, longitude, radius, width, height, zoomBy = 0, panX = 0, panY = 0, template }: { latitude: number; longitude: number; radius: number; width: number; height: number; zoomBy?: number; panX?: number; panY?: number; template?: string }): MapView {
   const metersZero = earth * Math.cos((latitude * Math.PI) / 180);
   // Largest zoom at which the whole radius circle still fits inside the map with a small margin.
   const room = Math.max(20, Math.min(width, height) / 2 - 14);
@@ -33,7 +53,7 @@ export function mapView({ latitude, longitude, radius, width, height, zoomBy = 0
     if (ty < 0 || ty >= count) continue;
     for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + width - 1) / TILE); tx++) {
       const wrapped = ((tx % count) + count) % count;
-      tiles.push({ key: `${zoom}/${tx}/${ty}`, url: tileUrl(zoom, wrapped, ty), left: tx * TILE - left, top: ty * TILE - top });
+      tiles.push({ key: `${zoom}/${tx}/${ty}`, url: tileUrl(zoom, wrapped, ty, template), left: tx * TILE - left, top: ty * TILE - top });
     }
   }
   const metersPerPixel = metersZero / 2 ** zoom;

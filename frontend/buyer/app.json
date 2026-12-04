@@ -2,7 +2,7 @@
   "expo": {
     "name": "AgentMart",
     "slug": "agentmart",
-    "scheme": "agentmart",
+    "scheme": ["agentmart", "com.agentmart.app", "com.googleusercontent.apps.973890138628-ti07grq435doh0hddh565877eo23k8l0"],
     "plugins": [
       "expo-router",
       "expo-font",

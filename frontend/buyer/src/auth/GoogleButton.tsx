@@ -33,7 +33,9 @@ export const googleConfigured = Platform.OS === 'android' ? !!androidClientId : 
 function LiveGoogleButton({ role, disabled, onError, onDone }: { role: AccountUser['role']; disabled: boolean; onError: (message: string) => void; onDone: (user: AccountUser) => void }) {
   const auth = useAuth();
   const [busy, setBusy] = useState(false);
-  const [request, response, prompt] = Google.useIdTokenAuthRequest({ webClientId, androidClientId, iosClientId, ...(Platform.OS === 'web' && typeof window !== 'undefined' ? { redirectUri: window.location.origin } : {}) });
+  // Google always accepts the reverse-client-ID scheme for an Android client, so use it as the return address.
+  const androidRedirect = Platform.OS === 'android' && androidClientId ? `com.googleusercontent.apps.${androidClientId.replace('.apps.googleusercontent.com', '')}:/oauthredirect` : undefined;
+  const [request, response, prompt] = Google.useIdTokenAuthRequest({ webClientId, androidClientId, iosClientId, ...(Platform.OS === 'web' && typeof window !== 'undefined' ? { redirectUri: window.location.origin } : androidRedirect ? { redirectUri: androidRedirect } : {}) });
 
   useEffect(() => {
     if (!response) return;

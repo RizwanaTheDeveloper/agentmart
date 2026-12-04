@@ -12,7 +12,7 @@ type Store = Data & {
   ready: boolean; notice: string; dismiss: () => void; save: (id: string) => void; compare: (id: string) => void;
   addDraft: (id: string, message: string) => Promise<void>; deleteDraft: (id: string) => void;
   listings: BuyerListing[]; live: boolean; loading: boolean; connectionError: string; session: BuyerSession | null;
-  enquiries: BuyerEnquiry[]; refresh: () => Promise<void>; browse: (live: boolean) => void;
+  enquiries: BuyerEnquiry[]; refresh: () => Promise<void>; refreshEnquiries: () => Promise<void>; browse: (live: boolean) => void;
   authenticate: (create: boolean, name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>; sendEnquiry: (propertyId: string, message: string, requestId: string) => Promise<void>;
 };
@@ -160,9 +160,18 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     const result = await buyerApi<{ enquiries: BuyerEnquiry[] }>('enquiries', { token: session.token });
     if (current === generation.current) { setEnquiries(result.enquiries); setNotice('Enquiry sent to the seller.'); }
   }
+  // A quiet update of just the enquiries, so seller replies show up without reloading the whole app.
+  const refreshEnquiries = useCallback(async () => {
+    if (!session || !live) return;
+    const current = generation.current;
+    try {
+      const result = await buyerApi<{ enquiries: BuyerEnquiry[] }>('enquiries', { token: session.token });
+      if (current === generation.current) setEnquiries(result.enquiries);
+    } catch { /* Keep what is shown; the next check tries again. */ }
+  }, [session, live]);
   function browse(_next: boolean) { /* The sample catalogue was removed: the Buyer app only shows seller-published listings. */ }
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 7000); return () => clearTimeout(timer); }, [notice]);
-  return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, enquiries, refresh, browse, authenticate, signOut, sendEnquiry,
+  return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, enquiries, refresh, refreshEnquiries, browse, authenticate, signOut, sendEnquiry,
     save: id => change(old => ({ ...old, saved: old.saved.includes(id) ? old.saved.filter(x => x !== id) : [...old.saved, id] })),
     compare: id => change(old => { if (!old.compared.includes(id) && old.compared.length >= 3) throw Error('Compare up to three properties. Remove one first.'); return { ...old, compared: old.compared.includes(id) ? old.compared.filter(x => x !== id) : [...old.compared, id] }; }),
     addDraft: (propertyId, message) => { if (!message.trim()) return Promise.resolve(); return change(old => ({ ...old, drafts: [{ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, propertyId, message: message.trim().slice(0, 2000), created: new Date().toISOString() }, ...old.drafts] })); },
