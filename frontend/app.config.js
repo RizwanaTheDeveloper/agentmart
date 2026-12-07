@@ -4,15 +4,17 @@ const { expo } = require('./buyer/app.json');
 // Its existing source and assets stay in buyer/ to preserve existing scripts.
 module.exports = {
   ...expo,
+  slug: 'kavyasriallam',
+  owner: 'kavyasriallam',
   extra: {
     ...expo.extra,
     eas: {
       ...expo.extra?.eas,
-      projectId: '057c0221-222a-4711-8470-9036e8a64235',
+      projectId: '27a87fa6-092e-49f6-a682-51357672d6b3',
     },
   },
   icon: './buyer/assets/icon.png',
-  plugins: [['expo-router', { root: './buyer/src/app' }], 'expo-font', 'expo-secure-store', 'expo-web-browser'],
+  plugins: [['expo-router', { root: './buyer/src/app' }], 'expo-font', 'expo-secure-store', 'expo-web-browser', ['expo-build-properties', { android: { minSdkVersion: 24, targetSdkVersion: 35 } }]],
   android: {
     ...expo.android,
     package: expo.android?.package || 'com.agentmart.app',

@@ -9,7 +9,7 @@ import { useBuyer } from '../state';
 import { useAuth } from './AuthProvider';
 import { GoogleButton } from './GoogleButton';
 
-const blue = '#2459E0';
+const blue = '#0284C7';
 
 export default function AuthScreen() {
   const params = useLocalSearchParams<{ workspace?: string; mode?: string }>();
@@ -51,7 +51,7 @@ export default function AuthScreen() {
   const user = auth.session?.user;
   const [viewH, setViewH] = useState(0);
   const [contentH, setContentH] = useState(0);
-  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} scrollEnabled={contentH > viewH + 1} onLayout={e => setViewH(e.nativeEvent.layout.height)} onContentSizeChange={(_w, h) => setContentH(h)} contentContainerStyle={s.content}>
+  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><ScrollView keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} scrollEnabled={contentH > viewH + 1} onLayout={e => setViewH(e.nativeEvent.layout.height)} onContentSizeChange={(_w, h) => setContentH(h)} contentContainerStyle={s.content}>
     <View style={s.card}>
       <Image source={require('../../assets/icon.png')} accessibilityLabel="AgentMart logo" style={s.logo} />
       <Text style={s.brand}>AgentMart</Text>
@@ -63,14 +63,14 @@ export default function AuthScreen() {
       </> : <>
         <Text style={s.subtitle}>{auth.restoring ? 'Checking your session…' : create ? 'Use a password of at least 12 characters.' : 'Sign in to your AgentMart workspace.'}</Text>
         <View style={s.segment}>{(['BUYER', 'SELLER'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: role === item }} onPress={() => switchRole(item)} style={[s.segmentItem, role === item && s.segmentActive]}><Text style={[s.segmentText, role === item && s.segmentTextActive]}>{item === 'BUYER' ? 'Buyer' : 'Seller'}</Text></Pressable>)}</View>
-        {create && <TextInput accessibilityLabel="Your name" placeholder="Your name" placeholderTextColor="#6B7691" value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
-        <TextInput accessibilityLabel={create ? 'Email' : 'Email or mobile number'} placeholder={create ? 'Email' : 'Email or mobile number'} placeholderTextColor="#6B7691" value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />
-        {create && <TextInput accessibilityLabel="Mobile number (optional)" placeholder="Mobile number (optional)" placeholderTextColor="#6B7691" value={phone} onChangeText={setPhone} autoComplete="tel" keyboardType="phone-pad" maxLength={20} editable={!busy} style={s.field} />}
+        {create && <TextInput accessibilityLabel="Your name" placeholder="Your name" placeholderTextColor="#64748B" value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
+        <TextInput accessibilityLabel={create ? 'Email' : 'Email or mobile number'} placeholder={create ? 'Email' : 'Email or mobile number'} placeholderTextColor="#64748B" value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />
+        {create && <TextInput accessibilityLabel="Mobile number (optional)" placeholder="Mobile number (optional)" placeholderTextColor="#64748B" value={phone} onChangeText={setPhone} autoComplete="tel" keyboardType="phone-pad" maxLength={20} editable={!busy} style={s.field} />}
         <View style={s.passwordRow}>
-          <TextInput accessibilityLabel="Password" placeholder="Password" placeholderTextColor="#6B7691" value={password} onChangeText={setPassword} autoComplete={create ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} onSubmitEditing={() => { if (!create) void submit(); }} style={s.passwordInput} />
+          <TextInput accessibilityLabel="Password" placeholder="Password" placeholderTextColor="#64748B" value={password} onChangeText={setPassword} autoComplete={create ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} onSubmitEditing={() => { if (!create) void submit(); }} style={s.passwordInput} />
           <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'} onPress={() => setShow(value => !value)} style={s.showButton}><Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.muted} /></Pressable>
         </View>
-        {create && <TextInput accessibilityLabel="Confirm password" placeholder="Confirm password" placeholderTextColor="#6B7691" value={confirm} onChangeText={setConfirm} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} style={s.field} />}
+        {create && <TextInput accessibilityLabel="Confirm password" placeholder="Confirm password" placeholderTextColor="#64748B" value={confirm} onChangeText={setConfirm} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} style={s.field} />}
         {create && !busy && hints.length > 0 && (name || email || password || confirm) && <View accessibilityLiveRegion="polite" style={s.hints}>{hints.map(hint => <Text key={hint} style={s.hint}>• {hint}</Text>)}</View>}
         {busy && create && <Text style={s.hint}>Creating your account… the server may take up to a minute to wake up the first time.</Text>}
         {!!(error || auth.connectionError) && <Text accessibilityRole="alert" style={s.error}>{error || auth.connectionError}</Text>}
@@ -85,29 +85,29 @@ export default function AuthScreen() {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#EAF0FB' },
+  screen: { flex: 1, backgroundColor: '#E6F7F5' },
   content: { flexGrow: 1, padding: 12, justifyContent: 'center', alignItems: 'center', gap: 10 },
-  card: { width: '100%', maxWidth: 460, padding: 20, gap: 10, alignItems: 'stretch', borderWidth: 1, borderColor: '#E3E9F5', borderRadius: 28, backgroundColor: 'white' },
+  card: { width: '100%', maxWidth: 460, padding: 20, gap: 10, alignItems: 'stretch', borderWidth: 1, borderColor: '#E8EEF3', borderRadius: 28, backgroundColor: 'white' },
   logo: { alignSelf: 'center', width: 44, height: 44, borderRadius: 10 },
   brand: { alignSelf: 'center', color: colors.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.8 },
   title: { textAlign: 'center', color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -1, marginTop: -4 },
   subtitle: { textAlign: 'center', color: colors.muted, fontSize: 15, lineHeight: 22, marginBottom: 6 },
-  segment: { flexDirection: 'row', padding: 5, gap: 5, borderRadius: 14, backgroundColor: '#EEF3FB' },
+  segment: { flexDirection: 'row', padding: 5, gap: 5, borderRadius: 14, backgroundColor: '#F0FDFA' },
   segmentItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
   segmentActive: { backgroundColor: 'white', borderWidth: 1, borderColor: colors.line },
   segmentText: { color: colors.muted, fontWeight: '700', fontSize: 14 },
   segmentTextActive: { color: blue },
-  field: { minHeight: 46, paddingHorizontal: 16, borderWidth: 1, borderColor: '#D5DDEC', borderRadius: 6, color: colors.ink, fontSize: 16, backgroundColor: 'white' },
-  passwordRow: { flexDirection: 'row', alignItems: 'center', minHeight: 46, borderWidth: 1, borderColor: '#D5DDEC', borderRadius: 6, backgroundColor: 'white' },
+  field: { minHeight: 46, paddingHorizontal: 16, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 6, color: colors.ink, fontSize: 16, backgroundColor: 'white' },
+  passwordRow: { flexDirection: 'row', alignItems: 'center', minHeight: 46, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 6, backgroundColor: 'white' },
   passwordInput: { flex: 1, minHeight: 44, paddingHorizontal: 16, color: colors.ink, fontSize: 16 },
   showButton: { minHeight: 44, minWidth: 60, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   link: { color: blue, fontSize: 15, fontWeight: '700' },
   primary: { minHeight: 48, borderRadius: 10, backgroundColor: blue, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   primaryText: { color: 'white', fontSize: 18, fontWeight: '700' },
-  outline: { minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: '#D5DDEC', alignItems: 'center', justifyContent: 'center' },
+  outline: { minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' },
   outlineText: { color: blue, fontSize: 17, fontWeight: '700' },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
-  line: { flex: 1, height: 1, backgroundColor: '#E3E9F5' },
+  line: { flex: 1, height: 1, backgroundColor: '#E8EEF3' },
   dividerText: { color: colors.muted, fontSize: 14 },
   disabled: { opacity: 0.5 },
   hints: { gap: 2, backgroundColor: '#FFF7ED', borderRadius: 8, padding: 10 },

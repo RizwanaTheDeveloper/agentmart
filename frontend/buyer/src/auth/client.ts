@@ -109,8 +109,10 @@ export const authClient = {
     return current ? { ...current, user: response.user } : null;
   },
   async signOut() {
-    try { await authenticated('logout', 'POST'); }
-    catch (error) { if (!(error instanceof AuthError) || error.status !== 401) throw error; }
-    epoch++; current = null; await authStorage.remove();
+    // Sign out on this device immediately; the server revoke runs in the background so a sleeping or slow server never delays or blocks it.
+    const token = current?.accessToken;
+    epoch++; current = null;
+    try { await authStorage.remove(); } catch { /* Cleared on the next start. */ }
+    if (token) void request('logout', { method: 'POST', token }).catch(() => undefined);
   },
 };

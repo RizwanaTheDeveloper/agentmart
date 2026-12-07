@@ -42,7 +42,8 @@ export default function RootLayout() {
       <Stack.Screen name="seller" options={{ headerShown: false, title: 'AgentMart Seller' }} />
       <Stack.Screen name="account" options={{ headerShown: false, title: 'AgentMart account' }} />
       <Stack.Screen name="login" options={{ headerShown: false, title: 'AgentMart login' }} />
-      <Stack.Screen name="ec" options={{ headerShown: false, title: 'Encumbrance Certificate' }} />
+      <Stack.Screen name="oauthredirect" options={{ headerShown: false, animation: 'none' }} />
+      <Stack.Screen name="ec"options={{ headerShown: false, title: 'Encumbrance Certificate' }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
     </Stack><Notice /></View></BuyerProvider></AuthProvider>;
 }

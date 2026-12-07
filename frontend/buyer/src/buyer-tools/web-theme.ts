@@ -14,9 +14,9 @@ export const webTheme = faces.map(([family, weight, file]) => `@font-face{font-f
   h1,h2,h3,h4,.price{font-family:AgentMartHeading,system-ui,sans-serif}
   h1,h2,h3,h4{color:${colors.ink}}a,.textaction,.classicstatus button,.classiccardlinks button,.classicfoot button{color:${colors.green}}
   .hero,.classicintro{background:${colors.sage};color:${colors.green};border-radius:18px}
-  .hero h1,.classicintro h1{color:${colors.deep}}.hero p,.classicintro p{color:#4A5878}
+  .hero h1,.classicintro h1{color:${colors.deep}}.hero p,.classicintro p{color:#475569}
   .hero .eyebrow,.classicintro .eyebrow,.classicintro em{color:${colors.green}}
-  .hero:after,.classicintro:after{border-color:#0F1B3D08}
+  .hero:after,.classicintro:after{border-color:#0F172A08}
   .btn,.chip.active{background:${colors.green};color:white;border-color:${colors.green};border-radius:9px}
   .classicintro .btn{background:${colors.green};color:white}.classicintro .textaction{color:${colors.green}}
   .btn.secondary,.btn.outline,.btn.white{background:white;color:${colors.green};border:1px solid ${colors.line}}
@@ -26,12 +26,12 @@ export const webTheme = faces.map(([family, weight, file]) => `@font-face{font-f
   .classictools>button,.classicdetailtools button,.intereststage,.interestprogress,.bubble.mine{background:${colors.soft};color:${colors.green};border-color:${colors.line}}
   .savefloat,.categoryline,.classiccard .categoryline,.classiccard .price,.classicfoot b{color:${colors.green}}
   .notice.blue{background:#ebeef2;color:#384655;border-color:#d2d9e0}
-  .tag.amber{background:#f7e6d8;color:#78543e}.tag.gray{background:#edeff1;color:#4A5878}
+  .tag.amber{background:#f7e6d8;color:#78543e}.tag.gray{background:#edeff1;color:#475569}
   .muted,small,.classiccard .cardbody>small,.classicstatus span,.classicstatus small,.classicfoot,.interestcard p,.interestcard small,.interestcounts small,.sectionhead small{color:${colors.muted}}
-  .classiccardlinks{border-color:${colors.line}}input:focus,textarea:focus,select:focus{border-color:#65798f;box-shadow:0 0 0 3px #0F1B3D12}
+  .classiccardlinks{border-color:${colors.line}}input:focus,textarea:focus,select:focus{border-color:#65798f;box-shadow:0 0 0 3px #0F172A12}
   .searchline input{flex:1;min-width:0}.searchline button{flex-shrink:0;white-space:nowrap;min-width:72px}
-  button:focus-visible,a:focus-visible{outline:3px solid #F97316;outline-offset:3px}
-  button,.btn,a.btn{transition:box-shadow .15s ease,filter .15s ease,background-color .15s ease,transform .1s ease}button:not(:disabled):hover,.btn:hover,a.btn:hover{filter:brightness(1.1);box-shadow:0 4px 14px rgba(11,31,92,.2)}button:not(:disabled):active{transform:scale(.98)}button:disabled:hover{filter:none;box-shadow:none}.classiccard:hover,.marketcard:hover,.interestcard:hover{box-shadow:0 8px 24px rgba(11,31,92,.14)}
+  button:focus-visible,a:focus-visible{outline:3px solid #0284C7;outline-offset:3px}
+  button,.btn,a.btn{transition:box-shadow .15s ease,filter .15s ease,background-color .15s ease,transform .1s ease}button.btn:not(:disabled):hover,.btn:hover,a.btn:hover{filter:brightness(1.1);box-shadow:0 4px 14px rgba(11,31,92,.2)}button:not(:disabled):active{transform:scale(.98)}button:disabled:hover{filter:none;box-shadow:none}.classiccard:hover,.marketcard:hover,.interestcard:hover{box-shadow:0 8px 24px rgba(11,31,92,.14)}
   .rolebadge,.bigavatar,.langsheet43>button.selected{background:${colors.soft};color:${colors.green};border-color:#919eac}
   .langbackdrop43{background:#1a293a80}.langsheet43{box-shadow:0 12px 60px #1a293a30}
   .mapbutton,.geodrag44{background:${colors.green};color:white}

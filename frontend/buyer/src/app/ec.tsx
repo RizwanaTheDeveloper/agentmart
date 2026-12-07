@@ -75,7 +75,7 @@ export default function EncumbranceCertificate() {
   const done = !!result && finished(result.status), ok = done && result!.status === 'succeeded' && result!.found !== false;
   const columns = result?.records.length ? Object.keys(result.records[0]).filter(key => typeof result.records[0][key] !== 'object').slice(0, 6) : [];
 
-  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
     <View style={s.card}>
       <Pressable accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))} style={s.back}><Text style={s.link}>‹ Back</Text></Pressable>
       <Text accessibilityRole="header" style={s.title}>e-Encumbrance Service</Text>
@@ -89,18 +89,18 @@ export default function EncumbranceCertificate() {
           <View style={[s.menuItem, s.disabled]}><Text style={s.optionText}>Property details (survey / door no.) — coming soon</Text></View>
         </View>}
         <Text style={s.label}>Enter the Doc No <Text style={s.req}>*</Text></Text>
-        <TextInput accessibilityLabel="Document number" placeholder="Enter the Doc No" placeholderTextColor="#8A94A8" value={docNo} onChangeText={setDocNo} editable={!busy} autoCapitalize="characters" maxLength={20} style={s.field} />
+        <TextInput accessibilityLabel="Document number" placeholder="Enter the Doc No" placeholderTextColor="#94A3B8" value={docNo} onChangeText={setDocNo} editable={!busy} autoCapitalize="characters" maxLength={20} style={s.field} />
         <Text style={s.label}>Year of Registration <Text style={s.req}>*</Text></Text>
-        <TextInput accessibilityLabel="Year of registration" placeholder="Year of Registration" placeholderTextColor="#8A94A8" value={year} onChangeText={text => setYear(text.replace(/D/g, '').slice(0, 4))} editable={!busy} keyboardType="number-pad" style={s.field} />
+        <TextInput accessibilityLabel="Year of registration" placeholder="Year of Registration" placeholderTextColor="#94A3B8" value={year} onChangeText={text => setYear(text.replace(/D/g, '').slice(0, 4))} editable={!busy} keyboardType="number-pad" style={s.field} />
         <Text style={s.label}>Registered at SRO <Text style={s.req}>*</Text></Text>
         <View style={[s.field, s.select]}>
-          <TextInput accessibilityLabel="Registered at SRO" placeholder="Type the SRO name, e.g. Bapatla" placeholderTextColor="#8A94A8" value={sro ? label(sro) : query} onChangeText={text => { setSro(null); setQuery(text); }} editable={!busy} autoCorrect={false} style={s.selectInput} />
+          <TextInput accessibilityLabel="Registered at SRO" placeholder="Type the SRO name, e.g. Bapatla" placeholderTextColor="#94A3B8" value={sro ? label(sro) : query} onChangeText={text => { setSro(null); setQuery(text); }} editable={!busy} autoCorrect={false} style={s.selectInput} />
           {(!!sro || !!query) && <Pressable accessibilityRole="button" accessibilityLabel="Clear SRO" onPress={() => { setSro(null); setQuery(''); setOptions([]); }} hitSlop={10}><Ionicons name="close" size={18} color={colors.muted} /></Pressable>}
         </View>
         {!auth.session && !auth.restoring && <Text style={s.hint}>Sign in to search for the office by name.</Text>}
         {!sro && options.map(option => <Pressable key={option.sro_code} accessibilityRole="button" onPress={() => { setSro(option); setOptions([]); }} style={s.option}><Text style={s.optionText}>{label(option)}</Text></Pressable>)}
         <Text style={s.label}>Applicant name (optional)</Text>
-        <TextInput accessibilityLabel="Applicant name" placeholder="Printed on the certificate" placeholderTextColor="#8A94A8" value={applicant} onChangeText={setApplicant} editable={!busy} maxLength={100} style={s.field} />
+        <TextInput accessibilityLabel="Applicant name" placeholder="Printed on the certificate" placeholderTextColor="#94A3B8" value={applicant} onChangeText={setApplicant} editable={!busy} maxLength={100} style={s.field} />
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {!!result && !done && <View style={s.progress}><ActivityIndicator color={colors.green} /><Text style={s.text}>Checking with the registration office… {result.status === 'awaiting_otp' ? 'waiting for the verification code' : result.status}{result.progress ? ` (${result.progress}%)` : ''}. This usually takes a few minutes, so you can keep this screen open.</Text></View>}
         {done && result!.status !== 'succeeded' && <Text accessibilityRole="alert" style={s.error}>{result!.error || 'The check did not complete. You were not charged. Try again.'}</Text>}
@@ -117,7 +117,7 @@ export default function EncumbranceCertificate() {
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
 
-const blue = '#2459E0', teal = '#1F5F6B';
+const blue = '#0284C7', teal = '#1F5F6B';
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background }, content: { padding: 18, alignItems: 'center' },
   card: { width: '100%', maxWidth: 560, padding: 22, gap: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 20, backgroundColor: 'white' },
@@ -127,13 +127,13 @@ const s = StyleSheet.create({
   hint: { color: colors.muted, fontSize: 13 },
   menu: { borderWidth: 1, borderColor: colors.line, borderRadius: 6, backgroundColor: 'white', overflow: 'hidden' }, menuItem: { minHeight: 46, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   select: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, selectText: { color: colors.ink, fontSize: 15 }, selectInput: { flex: 1, minHeight: 48, color: colors.ink, fontSize: 15 },
-  field: { minHeight: 50, paddingHorizontal: 14, borderWidth: 1, borderColor: '#D5DDEC', borderRadius: 6, color: colors.ink, fontSize: 16, backgroundColor: 'white' },
-  option: { minHeight: 46, paddingHorizontal: 14, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: '#F6F8FD' }, optionText: { color: colors.ink, fontSize: 15 },
+  field: { minHeight: 50, paddingHorizontal: 14, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 6, color: colors.ink, fontSize: 16, backgroundColor: 'white' },
+  option: { minHeight: 46, paddingHorizontal: 14, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: '#FFFFFF' }, optionText: { color: colors.ink, fontSize: 15 },
   primary: { minHeight: 52, borderRadius: 6, backgroundColor: teal, alignItems: 'center', justifyContent: 'center', marginTop: 8 }, primaryText: { color: 'white', fontSize: 17, fontWeight: '700' },
-  outline: { minHeight: 50, borderRadius: 10, borderWidth: 1, borderColor: '#D5DDEC', alignItems: 'center', justifyContent: 'center' }, outlineText: { color: blue, fontSize: 16, fontWeight: '700' },
+  outline: { minHeight: 50, borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' }, outlineText: { color: blue, fontSize: 16, fontWeight: '700' },
   disabled: { opacity: 0.5 }, error: { color: '#a43333', fontSize: 14, lineHeight: 21 },
   progress: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   resultTitle: { color: colors.ink, fontSize: 18, fontWeight: '800', marginTop: 6 },
-  record: { gap: 4, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: '#F6F8FD' },
+  record: { gap: 4, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 10, backgroundColor: '#FFFFFF' },
   recordRow: { flexDirection: 'row', gap: 10 }, recordLabel: { width: 110, color: colors.muted, fontSize: 13 }, recordValue: { flex: 1, color: colors.ink, fontSize: 14 },
 });

@@ -8,9 +8,10 @@ import { useState, type PropsWithChildren } from 'react';
 import { listings, type BuyerListing } from './data/listings';
 import { useBuyer } from './state';
 import { colors, styles as s } from './theme';
+import { useResponsive } from './responsive';
 
 export function money(value: number) { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', notation: 'compact', maximumFractionDigits: 1 }).format(value); }
-export function Screen({ children }: PropsWithChildren) { return <SafeAreaView style={s.screen} edges={['left', 'right', 'bottom']}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>{children}</ScrollView></SafeAreaView>; }
+export function Screen({ children }: PropsWithChildren) { const r = useResponsive(); return <SafeAreaView style={s.screen} edges={['left', 'right', 'bottom']}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content, { padding: r.pad, paddingBottom: r.pad + 16, gap: r.gap }]}>{children}</ScrollView></SafeAreaView>; }
 export function Intro({ title, subtitle }: { title: string; subtitle: string }) {
   const store = useBuyer();
   return <><View style={s.brandRow}><Ionicons name="business-outline" size={30} color={colors.green} /><View><Text style={s.brand}>Agentmart</Text><Text style={s.eyebrow}>BUYER STUDIO</Text></View></View>
@@ -30,14 +31,14 @@ export function PropertyArt({ property }: { property: BuyerListing }) {
 }
 
 export function PropertyCard({ property: p, style }: { property: BuyerListing; style?: ViewStyle }) {
-  const store = useBuyer();
+  const store = useBuyer(), { artHeight } = useResponsive();
   const saved = store.saved.includes(p.id), compared = store.compared.includes(p.id);
   const open = () => router.push({ pathname: '/property/[id]', params: { id: p.id } });
-  return <View style={[s.card, style]}><View style={s.art}><Pressable accessibilityRole="button" accessibilityLabel={`View ${p.title}`} onPress={open} style={{ flex: 1 }}><PropertyArt property={p} /></Pressable><View style={s.cardBadge}><Text style={s.badgeText}>{p.type} · For {p.purpose.toLowerCase()}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`${saved ? 'Unsave' : 'Save'} ${p.title}`} accessibilityState={{ selected: saved, disabled: !store.ready }} disabled={!store.ready} style={s.heart} onPress={() => store.save(p.id)}><Ionicons name={saved ? 'heart' : 'heart-outline'} size={22} color={saved ? colors.saved : colors.green} /></Pressable></View><View style={s.cardBody}><View style={s.row}><Ionicons name="location-outline" size={15} color={colors.muted} /><Text style={s.location}>{p.locality}, {p.city}</Text></View><Pressable accessibilityRole="button" onPress={open}><Text style={s.cardTitle}>{p.title}</Text></Pressable><Text style={s.facts}>{p.area} {p.unit}   ·   {p.bedrooms ? `${p.bedrooms} BHK` : `${p.facing} facing`}</Text><View style={s.divider} /><View style={s.between}><View><Text style={s.price}>{money(p.price)}</Text>{p.purpose === 'Rent' && <Text style={s.location}>per month</Text>}</View><Pressable accessibilityRole="button" accessibilityLabel={`Compare ${p.title}`} accessibilityState={{ selected: compared, disabled: !store.ready }} disabled={!store.ready} style={s.textButton} onPress={() => store.compare(p.id)}><Text style={s.textButtonText}>{compared ? '✓ Comparing' : '+ Compare'}</Text></Pressable></View></View></View>;
+  return <View style={[s.card, style]}><View style={[s.art, { height: artHeight }]}><Pressable accessibilityRole="button" accessibilityLabel={`View ${p.title}`} onPress={open} style={{ flex: 1 }}><PropertyArt property={p} /></Pressable><View style={s.cardBadge}><Text style={s.badgeText}>{p.type} · For {p.purpose.toLowerCase()}</Text></View><Pressable accessibilityRole="button" accessibilityLabel={`${saved ? 'Unsave' : 'Save'} ${p.title}`} accessibilityState={{ selected: saved, disabled: !store.ready }} disabled={!store.ready} style={s.heart} onPress={() => store.save(p.id)}><Ionicons name={saved ? 'heart' : 'heart-outline'} size={22} color={saved ? colors.saved : colors.green} /></Pressable></View><View style={s.cardBody}><View style={s.row}><Ionicons name="location-outline" size={15} color={colors.muted} /><Text style={s.location}>{p.locality}, {p.city}</Text></View><Pressable accessibilityRole="button" onPress={open}><Text style={s.cardTitle}>{p.title}</Text></Pressable><Text style={s.facts}>{p.area} {p.unit}   ·   {p.bedrooms ? `${p.bedrooms} BHK` : `${p.facing} facing`}</Text><View style={s.divider} /><View style={s.between}><View><Text style={s.price}>{money(p.price)}</Text>{p.purpose === 'Rent' && <Text style={s.location}>per month</Text>}</View><Pressable accessibilityRole="button" accessibilityLabel={`Compare ${p.title}`} accessibilityState={{ selected: compared, disabled: !store.ready }} disabled={!store.ready} style={s.textButton} onPress={() => store.compare(p.id)}><Text style={s.textButtonText}>{compared ? '✓ Comparing' : '+ Compare'}</Text></Pressable></View></View></View>;
 }
 
 export function PropertyGrid({ properties }: { properties: BuyerListing[] }) {
   const [width, setWidth] = useState(0);
-  const columns = width > 1000 ? 3 : width > 650 ? 2 : 1;
+  const columns = width >= 900 ? 3 : width >= 560 ? 2 : 1;
   return <View style={s.grid} onLayout={event => setWidth(event.nativeEvent.layout.width)}>{properties.map(p => <PropertyCard key={p.id} property={p} style={{ width: columns === 1 ? '100%' : Math.floor((width - 18 * (columns - 1)) / columns) }} />)}</View>;
 }

@@ -68,7 +68,7 @@ export function GoogleButton(props: Props) {
 }
 
 const s = StyleSheet.create({
-  button: { minHeight: 54, borderRadius: 10, borderWidth: 1, borderColor: '#D5DDEC', backgroundColor: 'white', flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
-  text: { color: '#1F2937', fontSize: 17, fontWeight: '700' },
+  button: { minHeight: 54, borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: 'white', flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
+  text: { color: '#075985', fontSize: 17, fontWeight: '700' },
   disabled: { opacity: 0.5 },
 });

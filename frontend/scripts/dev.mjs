@@ -22,7 +22,7 @@ const apps = [
     cwd: new URL(sellerExpo ? 'seller/expo/' : './', frontend),
     cli: new URL(sellerExpo ? 'seller/expo/node_modules/expo/bin/cli' : 'node_modules/expo/bin/cli', frontend),
     dependency: new URL(sellerExpo ? 'seller/expo/node_modules/expo/package.json' : 'node_modules/expo/package.json', frontend),
-    args: ['start', ...(sellerExpo ? [] : ['--web']), '--port', String(buyerPort), ...expoArgs],
+    args: ['start', '--go', ...(sellerExpo ? [] : ['--web']), '--port', String(buyerPort), ...expoArgs],
     stdin: 'inherit',
   },
 ];

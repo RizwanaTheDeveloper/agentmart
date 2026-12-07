@@ -101,7 +101,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
           if (current !== generation.current) return;
         } catch { /* Keep the device copy and try again next time. */ }
       }
-      setCatalogue(properties); apply(account); version.current = account.version; setEnquiries(incoming.enquiries); setReady(true);
+      setCatalogue([...properties, ...samples]); apply(account); version.current = account.version; setEnquiries(incoming.enquiries); setReady(true);
     } catch (error) {
       if (current !== generation.current) return;
       setConnectionError((error as Error).message);
@@ -147,10 +147,10 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
   }
   async function signOut() {
     if (session) {
-      try { await buyerApi('auth/logout', { method: 'POST', token: session.token }); }
-      catch { throw Error('Could not sign out on the server. Check your connection and try again.'); }
+      // Revoke in the background: a sleeping or slow server must not delay or block signing out on this device.
+      void buyerApi('auth/logout', { method: 'POST', token: session.token }).catch(() => undefined);
     }
-    await sessionStorage.remove();
+    try { await sessionStorage.remove(); } catch { /* Cleared on the next start. */ }
     generation.current++; setReady(false); setSession(null); apply(initial()); setEnquiries([]);
   }
   async function sendEnquiry(propertyId: string, message: string, requestId: string) {

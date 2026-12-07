@@ -2,16 +2,16 @@
 
 /* Tokens copied from the buyer app (frontend/buyer/src/theme.ts). */
 :root {
-  --rd-ink: #0F1B3D;
-  --rd-muted: #5B6788;
-  --rd-line: #DDE3F0;
+  --rd-ink: #0F172A;
+  --rd-muted: #64748B;
+  --rd-line: #E2E8F0;
   --rd-surface: #FFFFFF;
-  --rd-page: #EEF3FB;
-  --rd-navy: #0B1F5C;
-  --rd-hover: #071747;
-  --rd-blue: #2459E0;
-  --rd-accent: #F97316;
-  --rd-sage: #E1EAF8;
+  --rd-page: #F0FDFA;
+  --rd-navy: #075985;
+  --rd-hover: #064A6E;
+  --rd-blue: #0284C7;
+  --rd-accent: #5EEAD4;
+  --rd-sage: #E6F7F5;
   --rd-radius: 16px;
   --rd-shadow: 0 1px 2px rgba(11, 31, 92, .06), 0 6px 18px rgba(11, 31, 92, .06);
 }
@@ -34,7 +34,7 @@ h1, h2, h3, h4 { font-family: 'Manrope', system-ui, sans-serif; color: var(--rd-
   border-radius: 8px;
   font-size: .875rem;
   font-weight: 500;
-  color: #AEB9D3;
+  color: #B6C4D3;
   transition: background .15s ease, color .15s ease;
 }
 .sidebar nav button:hover,
@@ -116,16 +116,16 @@ h1, h2, h3, h4 { font-family: 'Manrope', system-ui, sans-serif; color: var(--rd-
   letter-spacing: .04em;
   text-transform: uppercase;
   color: var(--rd-muted);
-  background: #FAFBFD;
+  background: #FAFFFE;
   padding: 12px 16px;
   border-bottom: 1px solid var(--rd-line);
 }
 .table-wrap td {
   padding: 14px 16px;
-  border-bottom: 1px solid #EFF2F7;
+  border-bottom: 1px solid #F1F5F9;
   vertical-align: middle;
 }
-.table-wrap tbody tr:hover { background: #FAFBFD; }
+.table-wrap tbody tr:hover { background: #FAFFFE; }
 .table-wrap tbody tr:last-child td { border-bottom: 0; }
 
 /* Property grid */
@@ -218,7 +218,7 @@ h1, h2, h3, h4 { font-family: 'Manrope', system-ui, sans-serif; color: var(--rd-
   .modal > header { padding: 14px 16px; gap: 12px; }
   .modal header small { margin-bottom: 2px; }
   .modal header h2 { font-size: 1.1rem; }
-  .modal > header .icon-btn { flex: none; min-width: 44px; min-height: 44px; border-radius: 50%; background: #EEF3FB; color: #0B1F5C; }
+  .modal > header .icon-btn { flex: none; min-width: 44px; min-height: 44px; border-radius: 50%; background: #F0FDFA; color: #075985; }
   .modal-body { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
 
   .detail-cover { height: 190px; }
@@ -243,9 +243,10 @@ h1, h2, h3, h4 { font-family: 'Manrope', system-ui, sans-serif; color: var(--rd-
 /* Smooth, consistent motion across Seller Studio */
 html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased}
 button,.btn,a,input,select,textarea,.card,.panel,.row-item{transition:background-color .18s ease,border-color .18s ease,box-shadow .2s ease,transform .15s ease,color .18s ease}
-button:not(:disabled):hover,.btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(11,31,92,.16)}
-button:not(:disabled):active,.btn:active{transform:scale(.98)}
-input:focus,select:focus,textarea:focus{outline:none;border-color:#2459E0;box-shadow:0 0 0 3px rgba(29,95,214,.18)}
+/* Only filled .btn buttons lift on hover. Tabs, text buttons, icons and menu rows just change their text colour. */
+.btn:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(7,89,133,.16)}
+.btn:not(:disabled):active{transform:scale(.98)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#0284C7;box-shadow:0 0 0 3px rgba(29,95,214,.18)}
 dialog.modal[open]{animation:modal-in .22s ease}
 @keyframes modal-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

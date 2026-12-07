@@ -27,7 +27,7 @@ function Boundary({ code }: { code: string }) {
   const points = (ring: [number, number][]) => ring.map(([lon, lat]) => `${pad + (lon - minLon) * scale},${pad + (maxLat - lat) * scale}`).join(' ');
   return <View style={st.boundary}>
     <Svg width="100%" height={190} viewBox={`0 0 ${width + pad * 2} ${height + pad * 2}`} accessibilityLabel={`Boundary of plot ${code}`}>
-      {rings.map((ring, index) => <Polygon key={index} points={points(ring)} fill="#0B1F5C26" stroke={colors.green} strokeWidth={6} strokeLinejoin="round" />)}
+      {rings.map((ring, index) => <Polygon key={index} points={points(ring)} fill="#07598526" stroke={colors.green} strokeWidth={6} strokeLinejoin="round" />)}
     </Svg>
     <Text style={s.location}>Official APCRDA outline of plot {code}. Verify exact boundaries with a licensed survey.</Text>
   </View>;
@@ -47,7 +47,7 @@ export default function NearbyLandmarks({ property: p }: { property: BuyerListin
     {p.plotCode ? <Boundary key={p.plotCode} code={p.plotCode} /> : null}
     {!located ? <Text style={s.subtitle}>This listing has no confirmed location, so nearby landmarks cannot be shown.</Text> : <>
       <Text style={s.filterLabel}>Show landmarks within</Text>
-      <View style={st.row}>{radii.map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: radius === value }} onPress={() => setRadius(value)} style={[s.chip, radius === value && s.chipActive]}><Text style={[s.chipText, radius === value && s.chipTextActive]}>{value / 1000} km</Text></Pressable>)}</View>
+      <View style={st.segment}>{radii.map(value => <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: radius === value }} onPress={() => setRadius(value)} style={[st.segItem, radius === value && st.segActive]}><Text style={[st.segText, radius === value && st.segTextActive]}>{value / 1000} km</Text></Pressable>)}</View>
       <NearbyResults key={`${p.id}:${p.latitude}:${p.longitude}:${radius}:${attempt}`} propertyId={p.id} latitude={p.latitude!} longitude={p.longitude!} radius={radius} retry={retry} />
     </>}
   </View>;
@@ -75,7 +75,7 @@ function NearbyResults({ propertyId, latitude, longitude, radius, retry }: { pro
       {!!error && <View style={st.error}><Text accessibilityRole="alert" style={st.errorText}>{error}</Text><Pressable accessibilityRole="button" onPress={retry} style={[s.chip, { alignSelf: 'flex-start' }]}><Text style={s.chipText}>Try again</Text></Pressable></View>}
       {places && !loading && <>
         <Text style={s.subtitle}>{places.length ? `${places.length} landmark${places.length === 1 ? '' : 's'} within ${radius / 1000} km` : `No mapped landmarks found within ${radius / 1000} km. Try a larger distance.`}</Text>
-        {places.length > 0 && <View style={st.row}>{['All', ...groups.keys()].map(label => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: category === label }} onPress={() => setCategory(label)} style={[s.chip, category === label && s.chipActive]}><Text style={[s.chipText, category === label && s.chipTextActive]}>{label === 'All' ? `All (${places.length})` : `${label} (${groups.get(label)})`}</Text></Pressable>)}</View>}
+        {places.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.catRow}>{['All', ...groups.keys()].map(label => { const on = category === label; return <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => setCategory(label)} style={[st.cat, on && st.catActive]}><Text style={[st.catText, on && st.catTextActive]}>{label}</Text><View style={[st.count, on && st.countActive]}><Text style={[st.countText, on && st.countTextActive]}>{label === 'All' ? places.length : groups.get(label)}</Text></View></Pressable>; })}</ScrollView>}
         {shown.length > 0 && <NearbyMap latitude={latitude} longitude={longitude} radius={radius} places={shown} selectedId={selected} onSelect={setSelected} />}
         {shown.length > 0 && <ScrollView nestedScrollEnabled showsVerticalScrollIndicator accessibilityLabel="Nearby landmarks list" style={st.list}>{shown.slice(0, 150).map(place => <Pressable key={place.id} accessibilityRole="link" accessibilityLabel={`${place.name}, ${distanceText(place.distanceM)}. Open in Google Maps`} onPress={() => { void Linking.openURL(streetViewUrl(place)); }} style={st.place}>
           <View style={[st.icon, { backgroundColor: pinColor(place.category) }]}><Ionicons name={categoryInfo(place.category).icon as 'school-outline'} size={19} color="white" /></View>
@@ -89,15 +89,29 @@ function NearbyResults({ propertyId, latitude, longitude, radius, retry }: { pro
 }
 
 const st = StyleSheet.create({
-  box: { gap: 12, backgroundColor: 'white', borderRadius: 14, borderWidth: 1, borderColor: colors.line, padding: 16 },
+  segment: { flexDirection: 'row', backgroundColor: colors.soft, borderRadius: 12, padding: 4 },
+  segItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
+  segActive: { backgroundColor: colors.green, boxShadow: '0 2px 6px rgba(11,31,92,0.25)' },
+  segText: { fontSize: 14, fontWeight: '600', color: colors.green },
+  segTextActive: { color: 'white' },
+  catRow: { gap: 8, paddingRight: 8 },
+  cat: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingLeft: 14, paddingRight: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: 'white' },
+  catActive: { backgroundColor: colors.green, borderColor: colors.green },
+  catText: { fontSize: 14, fontWeight: '600', color: colors.ink },
+  catTextActive: { color: 'white' },
+  count: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  countActive: { backgroundColor: 'rgba(255,255,255,0.22)' },
+  countText: { fontSize: 12, fontWeight: '700', color: colors.green },
+  countTextActive: { color: 'white' },
+  box: { gap: 14, backgroundColor: 'white', borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 18, boxShadow: '0 1px 2px rgba(11,31,92,0.05), 0 8px 24px rgba(11,31,92,0.07)' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   center: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   error: { gap: 10, backgroundColor: '#fdf0f0', borderRadius: 10, padding: 12 },
   errorText: { color: '#9b2c2c', fontSize: 14, lineHeight: 20 },
-  list: { maxHeight: 4 * 58, borderBottomWidth: 1, borderBottomColor: colors.line },
-  place: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.line },
-  icon: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  list: { maxHeight: 4 * 64, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: 'white', overflow: 'hidden' },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: '#EEF1F8' },
+  icon: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   name: { color: colors.ink, fontSize: 15, fontWeight: '600' },
-  distance: { color: colors.green, fontSize: 14, fontWeight: '700' },
+  distance: { color: colors.green, fontSize: 13, fontWeight: '700', backgroundColor: colors.soft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden' },
   boundary: { gap: 6, backgroundColor: colors.soft, borderRadius: 12, padding: 12 },
 });

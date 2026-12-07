@@ -85,8 +85,8 @@ const s = StyleSheet.create({
   sidebarContent: { paddingHorizontal: 14, paddingBottom: 20, gap: 8 },
   sidebarScroll: { ...({ scrollbarWidth: 'none' } as object) },
   section: { color: '#a8b2be', fontSize: 10, fontWeight: '600', letterSpacing: 1.5, padding: 12, marginTop: 16, marginBottom: 6 },
-  item: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 10, borderLeftWidth: 3, borderLeftColor: 'transparent' },
-  selected: { backgroundColor: '#16307F', borderLeftColor: colors.peach },
+  item: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 8, borderLeftWidth: 3, borderLeftColor: 'transparent' },
+  selected: { backgroundColor: 'rgba(255,255,255,0.10)', borderLeftColor: colors.peach },
   pressed: { opacity: 0.75 },
   itemText: { color: '#d5dae0', fontSize: 15, flex: 1 },
   selectedText: { color: 'white', fontWeight: '600' },
@@ -100,5 +100,5 @@ const s = StyleSheet.create({
   menuText: { color: colors.green, fontSize: 14, fontWeight: '600' },
   current: { color: colors.muted, fontSize: 14, flexShrink: 1 },
   iconButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
-  overlay: { flex: 1, backgroundColor: '#06143Fb3', flexDirection: 'row' },
+  overlay: { flex: 1, backgroundColor: '#0F172Ab3', flexDirection: 'row' },
 });
