@@ -24,13 +24,25 @@ function address(path: string) {
   return base.toString();
 }
 
+// The free server can still be waking up on the first call, so one automatic retry avoids a false "cannot reach" error.
+// Registration is never retried, to avoid creating the account twice.
 async function request<T>(path: string, options: { body?: unknown; token?: string; method?: string } = {}): Promise<T> {
+  try { return await attempt<T>(path, options); }
+  catch (error) {
+    if (error instanceof AuthError || /^register/.test(path) || !(error as Error).message.startsWith('Cannot reach')) throw error;
+    return attempt<T>(path, options);
+  }
+}
+
+async function attempt<T>(path: string, options: { body?: unknown; token?: string; method?: string } = {}): Promise<T> {
   const controller = new AbortController();
   // The free server sleeps when idle and can take about a minute to wake, so sign-in and sign-up wait longer than other calls.
   const slow = /^(register|login|google)$/.test(path.split('?')[0]);
-  const timer = setTimeout(() => controller.abort(), slow ? 60000 : 12000);
+  const timer = setTimeout(() => controller.abort(), slow ? 60000 : 30000);
+  // Resolve the address first so a missing configuration is reported as such, not as a network failure.
+  const url = address(path);
   try {
-    const response = await fetch(address(path), {
+    const response = await fetch(url, {
       method: options.method || (options.body !== undefined ? 'POST' : 'GET'), signal: controller.signal,
       credentials: web ? 'include' : 'omit',
       headers: { 'X-Auth-Client': web ? 'web' : 'native', ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}) },

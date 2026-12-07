@@ -20,6 +20,7 @@ const initial = (): Data => ({ saved: [], compared: [], drafts: [] });
 const demoKey = 'agentmart-buyer-expo-v1';
 // Properties saved while signed out are kept on this device, and moved into the account at the next sign-in.
 const guestKey = 'agentmart-buyer-guest-v1';
+const listingsKey = 'agentmart-buyer-listings-v1';
 const readGuest = (raw: string | null): Data => {
   const empty = initial();
   if (!raw) return empty;
@@ -84,6 +85,11 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     setLoading(true); setConnectionError(''); setReady(false);
     try {
       if (!live) { apply(demoData.current); setReady(true); return; }
+      // Show the properties from the last visit straight away; the fresh list replaces them when it arrives.
+      void AsyncStorage.getItem(listingsKey).then(raw => {
+        if (!raw || current !== generation.current) return;
+        try { const cached = JSON.parse(raw); if (Array.isArray(cached)) setCatalogue(now => now.length ? now : cached); } catch { /* Ignore a damaged cache. */ }
+      }).catch(() => undefined);
       const [properties, state, incoming] = await Promise.all([
         publishedListings(),
         session ? buyerApi<RemoteState>('state', { token: session.token }) : Promise.resolve({ ...guestData.current, version: 0 }),
@@ -101,7 +107,8 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
           if (current !== generation.current) return;
         } catch { /* Keep the device copy and try again next time. */ }
       }
-      setCatalogue([...properties, ...samples]); apply(account); version.current = account.version; setEnquiries(incoming.enquiries); setReady(true);
+      setCatalogue(properties); apply(account);
+      try { const text = JSON.stringify(properties); if (text.length < 3_000_000) void AsyncStorage.setItem(listingsKey, text).catch(() => undefined); } catch { /* The cache is optional. */ } version.current = account.version; setEnquiries(incoming.enquiries); setReady(true);
     } catch (error) {
       if (current !== generation.current) return;
       setConnectionError((error as Error).message);

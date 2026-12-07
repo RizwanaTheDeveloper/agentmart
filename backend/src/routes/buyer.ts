@@ -69,7 +69,10 @@ function validateState(value: Record<string, unknown>): State {
 }
 // Buyers only ever receive the last 4 digits of the seller mobile number; the full number stays in the seller workspace.
 function maskPhone(value: unknown) { const digits = typeof value === "string" ? value.replace(/D/g, "") : ""; return digits.length >= 10 ? `XXXXXX${digits.slice(-4)}` : undefined; }
-function listing(row: PropertyRow) {
+const photoPattern = /^data:image\/(jpeg|png|webp);base64,[a-z\d+/=]+$/i;
+function photoOf(p: { photo?: unknown }) { return typeof p.photo === 'string' && photoPattern.test(p.photo) && p.photo.length <= 700000 ? p.photo : undefined; }
+// The list sends a small web address for each photo instead of the whole picture, so it loads fast and the phone fetches and caches each image on demand.
+function listing(row: PropertyRow, origin: string) {
   const p = JSON.parse(row.payload);
   const string = (value: unknown, max = 250) => typeof value === 'string' ? value.slice(0, max) : '';
   const number = (value: unknown) => value !== null && value !== '' && value !== undefined && Number.isFinite(Number(value)) ? Number(value) : undefined;
@@ -80,7 +83,7 @@ function listing(row: PropertyRow) {
     city: p.city, locality: p.village, facing: p.facing || 'Not specified', bedrooms: number(p.bhk ?? p.bedrooms),
     district: string(p.district), mandal: string(p.mandal), plotCode: string(p.plotCode), survey: string(p.survey), approval: string(p.approval), seller: string(p.seller), road: number(p.road), contact: maskPhone(p.phone),
     latitude: coordinates ? Number(p.lat) : undefined, longitude: coordinates ? Number(p.lon) : undefined,
-    photo: typeof p.photo === 'string' && /^data:image\/(jpeg|png|webp);base64,[a-z\d+/=]+$/i.test(p.photo) && p.photo.length <= 700000 ? p.photo : undefined,
+    photo: photoOf(p) ? `${origin}/api/buyer/photo?id=${encodeURIComponent(row.id)}&v=${photoOf(p)!.length}` : undefined,
     insights, amenities: amenities.filter((value: unknown) => typeof value === 'string').slice(0, 20).map((value: string) => value.trim().slice(0, 100)).filter(Boolean),
     description: typeof p.description === 'string' ? p.description : '',
     highlights: Array.isArray(p.highlights) ? p.highlights.filter((x: unknown) => typeof x === 'string').slice(0, 20) : [] };
@@ -152,7 +155,19 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         const limitValue = Number(url.searchParams.get('limit') || 50), offset = Number(url.searchParams.get('offset') || 0);
         if (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 100 || !Number.isInteger(offset) || offset < 0 || offset > 100000) fail('Invalid pagination.');
         const rows = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE ${publicWhere} ORDER BY updated DESC,id LIMIT ? OFFSET ?`).bind(limitValue + 1, offset).all<PropertyRow>();
-        return json({ listings: rows.results.slice(0, limitValue).map(listing), nextOffset: rows.results.length > limitValue ? offset + limitValue : null });
+        return json({ listings: rows.results.slice(0, limitValue).map(row => listing(row, url.origin)), nextOffset: rows.results.length > limitValue ? offset + limitValue : null });
+      }
+      if (path === 'photo' && req.method === 'GET') {
+        // Public, like listings: only the picture of a published, available listing.
+        const propertyId = url.searchParams.get('id') || '';
+        if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId)) fail('Property not found.', 404);
+        const row = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`).bind(propertyId).first<PropertyRow>();
+        const photo = row ? photoOf(JSON.parse(row.payload)) : undefined;
+        if (!photo) fail('Photo not found.', 404);
+        const comma = photo!.indexOf(','), type = photo!.slice(5, photo!.indexOf(';'));
+        const binary = atob(photo!.slice(comma + 1)), bytes = new Uint8Array(binary.length);
+        for (let n = 0; n < binary.length; n++) bytes[n] = binary.charCodeAt(n);
+        return new Response(bytes, { headers: { ...headers, 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Resource-Policy': 'cross-origin' } });
       }
       if (path === 'landmarks' && req.method === 'GET') {
         // Public, like listings, but only for a published listing with a confirmed pin, so it cannot be used to search arbitrary places.

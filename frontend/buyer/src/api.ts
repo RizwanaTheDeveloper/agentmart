@@ -9,9 +9,17 @@ export type BuyerEnquiry = { id: string; propertyId: string; message: string; cr
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
+// The free seller server sleeps when idle and can take about a minute to wake, so wait longer and retry a read once.
 export async function buyerApi<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
+  try { return await buyerRequest<T>(path, options); }
+  catch (error) {
+    if (error instanceof ApiError || (options.method && options.method !== 'GET')) throw error;
+    return buyerRequest<T>(path, options);
+  }
+}
+async function buyerRequest<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), 60000);
   try {
     const base = process.env.EXPO_PUBLIC_API_URL || sellerAddress().url;
     const response = await fetch(new URL(`/api/buyer/${path}`, base).toString(), {
