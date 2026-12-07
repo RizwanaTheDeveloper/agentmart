@@ -21,7 +21,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
       status = HttpStatus.BAD_REQUEST; message = 'Invalid JSON body.';
     }
     if (status === HttpStatus.NOT_FOUND) message = 'Route not found.';
-    if (status >= 500) { message = 'Internal server error'; this.logger.error(`Request failed (${error instanceof Error ? error.name : 'UnknownError'}).`); }
+    const deliberate = error instanceof HttpException && status === HttpStatus.SERVICE_UNAVAILABLE && typeof message === 'string';
+    if (status >= 500 && !deliberate) { message = 'Internal server error'; this.logger.error(`Request failed (${error instanceof Error ? error.name : 'UnknownError'}).`); }
     response.status(status).json({ statusCode: status, message, path: request.path, timestamp: new Date().toISOString() });
   }
 }

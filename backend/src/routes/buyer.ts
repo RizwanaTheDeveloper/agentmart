@@ -11,6 +11,7 @@ type State = { saved: string[]; compared: string[]; drafts: { id: string; proper
 const emptyState = (): State => ({ saved: [], compared: [], drafts: [] });
 const encoder = new TextEncoder();
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+const memoryLimits = new Map<string, { attempts: number; expires: number }>();
 const digest = async (text: string) => hex(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
 const fail = (message: string, status = 400): never => { throw Object.assign(new Error(message), { status }); };
@@ -107,8 +108,19 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
       const now = Date.now();
       async function limit(key: string, maximum: number) {
         const hashed = await digest(key);
-        const row = await database.prepare('INSERT INTO buyer_rate_limits(key,attempts,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN expires<=? THEN 1 ELSE attempts+1 END, expires=CASE WHEN expires<=? THEN excluded.expires ELSE expires END RETURNING attempts').bind(hashed, now + 900000, now, now).first<{ attempts: number }>();
-        if ((row?.attempts || 0) > maximum) { headers['Retry-After'] = '900'; fail('Too many attempts. Try again in 15 minutes.', 429); }
+        let attempts = 0;
+        try {
+          const row = await database.prepare('INSERT INTO buyer_rate_limits(key,attempts,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN expires<=? THEN 1 ELSE attempts+1 END, expires=CASE WHEN expires<=? THEN excluded.expires ELSE expires END RETURNING attempts').bind(hashed, now + 900000, now, now).first<{ attempts: number }>()
+          attempts = Number(row?.attempts || 0);
+        } catch (error) {
+          // The shared limiter table is unavailable. Keep the service working by counting in this server's memory instead.
+          console.error('Rate limit table failed:', error);
+          const kept = memoryLimits.get(hashed);
+          const entry = kept && kept.expires > now ? kept : { attempts: 0, expires: now + 900000 };
+          entry.attempts++; memoryLimits.set(hashed, entry); attempts = entry.attempts;
+          if (memoryLimits.size > 5000) for (const [k, v] of memoryLimits) if (v.expires <= now) memoryLimits.delete(k);
+        }
+        if (attempts > maximum) { headers['Retry-After'] = '900'; fail('Too many attempts. Try again in 15 minutes.', 429); }
       }
       async function session() {
         const token = req.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];

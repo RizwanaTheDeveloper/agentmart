@@ -3,7 +3,7 @@ import { useFonts } from 'expo-font';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, Text as NativeText, TextInput, View } from 'react-native';
 import { warmServices } from '../warm-up';
 import { installWebStyles } from '../web-styles';
 import { AppText as Text } from '../AppText';
@@ -15,6 +15,8 @@ import { AuthProvider } from '../auth/AuthProvider';
 
 function Notice() { const store = useBuyer(); const insets = useSafeAreaInsets(); return store.notice ? <View style={[s.toast, { bottom: 18 + insets.bottom }]} accessibilityLiveRegion="polite"><Text style={s.toastText}>{store.notice}</Text><Pressable accessibilityRole="button" accessibilityLabel="Dismiss notification" onPress={store.dismiss} style={{ padding: 10 }}><Text style={{ color: 'white', fontSize: 20 }}>×</Text></Pressable></View> : null; }
 installWebStyles();
+// Phones differ in their font-size setting. Cap how far it can enlarge text so every phone shows the same layout.
+for (const Component of [NativeText, TextInput] as { defaultProps?: { maxFontSizeMultiplier?: number } }[]) Component.defaultProps = { ...Component.defaultProps, maxFontSizeMultiplier: 1.15 };
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({

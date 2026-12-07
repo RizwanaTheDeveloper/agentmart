@@ -151,3 +151,6 @@ label.search-field input,label.search-field input:focus,label.search-field input
 .tabs>button,.tabs>button:hover,.tabs>button:active,.text-btn,.text-btn:hover,.text-btn:active{background:none;box-shadow:none;transform:none;filter:none}
 .tabs>button:hover:not(.active){color:#0284C7}
 .text-btn:hover{color:#0284C7}
+
+/* Compact property cards */
+.property-grid{gap:16px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}.cover{height:130px}.property-content{padding:11px 13px 0}.card-title{font-size:.9rem;padding:4px 0}.property-facts{padding:10px 0;gap:10px;font-size:.76rem}.card-bottom{padding:10px 0}.card-bottom strong{font-size:.92rem}

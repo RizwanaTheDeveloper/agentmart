@@ -71,7 +71,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
       viaAccount.current = true;
       try { await sessionStorage.set(JSON.stringify({ ...next, viaAccount: true })); } catch { /* The session still works until the page closes. */ }
       generation.current++; setReady(false); setSession(next); setLive(true);
-    }).catch(() => { /* Enquiries stay unavailable; the property page explains how to sign in. */ });
+    }).catch(() => { linkedFor.current = ''; /* Sending an enquiry links the account again, so nothing is lost. */ });
   }, [account.session, account.restoring, hydrated, session]);
   useEffect(() => {
     if (!hydrated || account.restoring || account.session || !session || !viaAccount.current) return;
@@ -161,10 +161,18 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     generation.current++; setReady(false); setSession(null); apply(initial()); setEnquiries([]);
   }
   async function sendEnquiry(propertyId: string, message: string, requestId: string) {
-    if (!session || !live) throw Error('Sign in to send an enquiry about a published property.');
+    let active = session;
+    // Signed in to the app but not yet linked (the server was asleep or busy): link now, so there is no second sign-in.
+    if (!active && account.session?.user.role === 'BUYER') {
+      active = await buyerApi<BuyerSession>('auth/account', { method: 'POST', body: { accessToken: account.session.accessToken } });
+      viaAccount.current = true; linkedFor.current = account.session.user.id;
+      try { await sessionStorage.set(JSON.stringify({ ...active, viaAccount: true })); } catch { /* The session still works until the page closes. */ }
+      generation.current++; setReady(false); setSession(active); setLive(true);
+    }
+    if (!active) throw Error('Sign in to send an enquiry about a published property.');
     const current = generation.current;
-    await buyerApi('enquiries', { method: 'POST', token: session.token, body: { propertyId, message, requestId } });
-    const result = await buyerApi<{ enquiries: BuyerEnquiry[] }>('enquiries', { token: session.token });
+    await buyerApi('enquiries', { method: 'POST', token: active.token, body: { propertyId, message, requestId } });
+    const result = await buyerApi<{ enquiries: BuyerEnquiry[] }>('enquiries', { token: active.token });
     if (current === generation.current) { setEnquiries(result.enquiries); setNotice('Enquiry sent to the seller.'); }
   }
   // A quiet update of just the enquiries, so seller replies show up without reloading the whole app.

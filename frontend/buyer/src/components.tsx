@@ -39,6 +39,6 @@ export function PropertyCard({ property: p, style }: { property: BuyerListing; s
 
 export function PropertyGrid({ properties }: { properties: BuyerListing[] }) {
   const [width, setWidth] = useState(0);
-  const columns = width >= 900 ? 3 : width >= 560 ? 2 : 1;
-  return <View style={s.grid} onLayout={event => setWidth(event.nativeEvent.layout.width)}>{properties.map(p => <PropertyCard key={p.id} property={p} style={{ width: columns === 1 ? '100%' : Math.floor((width - 18 * (columns - 1)) / columns) }} />)}</View>;
+  const columns = width >= 820 ? 4 : width >= 600 ? 3 : width >= 440 ? 2 : 1;
+  return <View style={s.grid} onLayout={event => setWidth(event.nativeEvent.layout.width)}>{properties.map(p => <PropertyCard key={p.id} property={p} style={{ width: columns === 1 ? '100%' : Math.floor((width - 14 * (columns - 1)) / columns) }} />)}</View>;
 }
