@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { listings as samples, type BuyerListing } from './data/listings';
-import { ApiError, buyerApi, publishedListings, type BuyerEnquiry, type BuyerSession } from './api';
+import { ApiError, buyerApi, publishedListings, warmBuyerApi, type BuyerEnquiry, type BuyerSession } from './api';
 import { sessionStorage } from './session-storage';
 import { useAuth } from './auth/AuthProvider';
+import { authClient } from './auth/client';
 
 type Draft = { id: string; propertyId: string; message: string; created: string };
 type Data = { saved: string[]; compared: string[]; drafts: Draft[] };
@@ -15,6 +17,7 @@ type Store = Data & {
   enquiries: BuyerEnquiry[]; refresh: () => Promise<void>; refreshEnquiries: () => Promise<void>; browse: (live: boolean) => void;
   authenticate: (create: boolean, name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>; sendEnquiry: (propertyId: string, message: string, requestId: string) => Promise<void>;
+  ensureSession: () => Promise<BuyerSession | null>;
 };
 const initial = (): Data => ({ saved: [], compared: [], drafts: [] });
 const demoKey = 'agentmart-buyer-expo-v1';
@@ -45,6 +48,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    warmBuyerApi();
     Promise.all([AsyncStorage.getItem(demoKey), sessionStorage.get(), AsyncStorage.getItem(guestKey).catch(() => null)]).then(([raw, savedSession, guestRaw]) => {
       if (!active) return;
       guestData.current = readGuest(guestRaw);
@@ -61,18 +65,25 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, []);
 
-  const account = useAuth(), linkedFor = useRef(''), viaAccount = useRef(false);
+  // Links the signed-in AgentMart account using a fresh access token (the stored one may have expired in the background).
+  // If the server still says the token is bad, refresh once more and retry before giving up.
+  async function linkWithAccount() {
+    const link = async () => { const token = await authClient.freshToken(); if (!token) throw new ApiError('Sign in to your AgentMart account again.', 401); return buyerApi<BuyerSession>('auth/account', { method: 'POST', body: { accessToken: token } }); };
+    try { return await link(); }
+    catch (error) { if (!(error instanceof ApiError) || error.status !== 401) throw error; await authClient.restore().catch(() => null); return link(); }
+  }
+  const account = useAuth(), linkedFor = useRef(''), viaAccount = useRef(false), [linkTry, setLinkTry] = useState(0);
   // A signed-in AgentMart buyer account gets a buyer session automatically, so enquiries work without a second sign-in.
   useEffect(() => {
     const acct = account.session;
     if (!hydrated || account.restoring || session || !acct || acct.user.role !== 'BUYER' || linkedFor.current === acct.user.id) return;
     linkedFor.current = acct.user.id;
-    void buyerApi<BuyerSession>('auth/account', { method: 'POST', body: { accessToken: acct.accessToken } }).then(async next => {
+    void linkWithAccount().then(async next => {
       viaAccount.current = true;
       try { await sessionStorage.set(JSON.stringify({ ...next, viaAccount: true })); } catch { /* The session still works until the page closes. */ }
       generation.current++; setReady(false); setSession(next); setLive(true);
-    }).catch(() => { linkedFor.current = ''; /* Sending an enquiry links the account again, so nothing is lost. */ });
-  }, [account.session, account.restoring, hydrated, session]);
+    }).catch(() => { linkedFor.current = ''; /* Try again shortly (the server may have been asleep), so no second sign-in is ever needed. */ setTimeout(() => setLinkTry(n => n + 1), 5000); });
+  }, [account.session, account.restoring, hydrated, session, linkTry]);
   useEffect(() => {
     if (!hydrated || account.restoring || account.session || !session || !viaAccount.current) return;
     viaAccount.current = false; linkedFor.current = '';
@@ -90,8 +101,12 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
         if (!raw || current !== generation.current) return;
         try { const cached = JSON.parse(raw); if (Array.isArray(cached)) setCatalogue(now => now.length ? now : cached); } catch { /* Ignore a damaged cache. */ }
       }).catch(() => undefined);
+      // Show the fresh listings the moment they arrive. They must not wait for (or be lost to a failure of) the saved
+      // properties and enquiries requests below, otherwise a reload keeps showing the old cached list.
+      const listings = publishedListings();
+      void listings.then(list => { if (current === generation.current) setCatalogue(list); }).catch(() => undefined);
       const [properties, state, incoming] = await Promise.all([
-        publishedListings(),
+        listings,
         session ? buyerApi<RemoteState>('state', { token: session.token }) : Promise.resolve({ ...guestData.current, version: 0 }),
         session ? buyerApi<{ enquiries: BuyerEnquiry[] }>('enquiries', { token: session.token }) : Promise.resolve({ enquiries: [] }),
       ]);
@@ -160,18 +175,23 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     try { await sessionStorage.remove(); } catch { /* Cleared on the next start. */ }
     generation.current++; setReady(false); setSession(null); apply(initial()); setEnquiries([]);
   }
+  // Signed in to the app but not yet linked (the server was asleep or busy): link now, so there is no second sign-in.
+  // Returns null only when the user is not signed in to the app at all.
+  async function ensureSession(): Promise<BuyerSession | null> {
+    if (session) return session;
+    if (!account.session) return null;
+    if (account.session.user.role !== 'BUYER') throw Error('You are signed in with a Seller account. Sign in with a Buyer account to send enquiries.');
+    const linked = await linkWithAccount();
+    viaAccount.current = true; linkedFor.current = account.session.user.id;
+    try { await sessionStorage.set(JSON.stringify({ ...linked, viaAccount: true })); } catch { /* The session still works until the page closes. */ }
+    generation.current++; setReady(false); setSession(linked); setLive(true);
+    return linked;
+  }
   async function sendEnquiry(propertyId: string, message: string, requestId: string) {
-    let active = session;
-    // Signed in to the app but not yet linked (the server was asleep or busy): link now, so there is no second sign-in.
-    if (!active && account.session?.user.role === 'BUYER') {
-      active = await buyerApi<BuyerSession>('auth/account', { method: 'POST', body: { accessToken: account.session.accessToken } });
-      viaAccount.current = true; linkedFor.current = account.session.user.id;
-      try { await sessionStorage.set(JSON.stringify({ ...active, viaAccount: true })); } catch { /* The session still works until the page closes. */ }
-      generation.current++; setReady(false); setSession(active); setLive(true);
-    }
+    const active = await ensureSession();
     if (!active) throw Error('Sign in to send an enquiry about a published property.');
     const current = generation.current;
-    await buyerApi('enquiries', { method: 'POST', token: active.token, body: { propertyId, message, requestId } });
+    await buyerApi('enquiries', { method: 'POST', token: active.token, body: { propertyId, message, requestId, phone: account.session?.user.phone || '' } });
     const result = await buyerApi<{ enquiries: BuyerEnquiry[] }>('enquiries', { token: active.token });
     if (current === generation.current) { setEnquiries(result.enquiries); setNotice('Enquiry sent to the seller.'); }
   }
@@ -184,9 +204,20 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
       if (current === generation.current) setEnquiries(result.enquiries);
     } catch { /* Keep what is shown; the next check tries again. */ }
   }, [session, live]);
+  // New or withdrawn listings from Seller Studio appear without a reload: re-check quietly every minute and whenever the app comes back to the front.
+  useEffect(() => {
+    if (!hydrated || !live) return;
+    const check = () => {
+      const current = generation.current;
+      void publishedListings().then(list => { if (current === generation.current) setCatalogue(list); }).catch(() => undefined);
+    };
+    const timer = setInterval(() => { if (AppState.currentState === 'active') check(); }, 60000);
+    const subscription = AppState.addEventListener('change', next => { if (next === 'active') check(); });
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, [hydrated, live]);
   function browse(_next: boolean) { /* The sample catalogue was removed: the Buyer app only shows seller-published listings. */ }
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 7000); return () => clearTimeout(timer); }, [notice]);
-  return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, enquiries, refresh, refreshEnquiries, browse, authenticate, signOut, sendEnquiry,
+  return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, enquiries, refresh, refreshEnquiries, browse, authenticate, signOut, sendEnquiry, ensureSession,
     save: id => change(old => ({ ...old, saved: old.saved.includes(id) ? old.saved.filter(x => x !== id) : [...old.saved, id] })),
     compare: id => change(old => { if (!old.compared.includes(id) && old.compared.length >= 3) throw Error('Compare up to three properties. Remove one first.'); return { ...old, compared: old.compared.includes(id) ? old.compared.filter(x => x !== id) : [...old.compared, id] }; }),
     addDraft: (propertyId, message) => { if (!message.trim()) return Promise.resolve(); return change(old => ({ ...old, drafts: [{ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, propertyId, message: message.trim().slice(0, 2000), created: new Date().toISOString() }, ...old.drafts] })); },

@@ -9,7 +9,7 @@ import type { AuthPrincipal, AuthTokens, PublicUser } from '../../common/interfa
 import type { RegisterDto, LoginDto, GoogleLoginDto } from './dto/auth.dto.js';
 import { refreshPattern, uuidPattern } from '../../common/constants/auth.constants.js';
 
-const publicUser = { id: true, email: true, name: true, role: true } as const;
+const publicUser = { id: true, email: true, name: true, role: true, phone: true } as const;
 const passwordOptions = { algorithm: Algorithm.Argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1, outputLen: 32 };
 export const issuer = 'agentmart-api';
 export const audience = 'agentmart-clients';
@@ -81,7 +81,7 @@ export class AuthService {
     }
     const session = this.newSession(user.id);
     await db.refreshSession.create({ data: session.record });
-    return this.issue({ id: user.id, email: user.email, name: user.name, role: user.role }, session.record.id, session.token, session.record.expiresAt);
+    return this.issue({ id: user.id, email: user.email, name: user.name, role: user.role, phone: user.phone }, session.record.id, session.token, session.record.expiresAt);
   }
 
   // Sign in with Google: the ID token is verified by Google, must be issued to one of our client IDs, and its email must be verified.
@@ -135,6 +135,15 @@ export class AuthService {
     const session = await this.database().refreshSession.findFirst({ where: { id: payload.sid, userId: payload.sub, revokedAt: null, expiresAt: { gt: new Date() } }, include: { user: { select: publicUser } } });
     if (!session) throw new UnauthorizedException('Your session has expired. Sign in again.');
     return { user: session.user, sessionId: session.id };
+  }
+
+  // Lets a signed-in user add or change their own mobile number (10 digits, already validated by the controller).
+  async updatePhone(principal: AuthPrincipal, phone: string): Promise<PublicUser> {
+    try { return await this.database().user.update({ where: { id: principal.user.id }, data: { phone }, select: publicUser }); }
+    catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('An account with this mobile number already exists.');
+      throw error;
+    }
   }
 
   async logout(principal: AuthPrincipal): Promise<void> {

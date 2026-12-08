@@ -18,10 +18,10 @@ export default function AuthScreen() {
   const [role, setRole] = useState<'BUYER' | 'SELLER'>(params.workspace === 'seller' ? 'SELLER' : 'BUYER');
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [phone, setPhone] = useState(''), [password, setPassword] = useState(''), [confirm, setConfirm] = useState('');
   const [show, setShow] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const phoneOk = phone.trim() === '' || /^[0-9]{10,15}$/.test(phone.replace(/[\s\-().+]/g, ''));
+  const phoneOk = /^[0-9]{10}$/.test(phone.replace(/[\s\-().+]/g, ''));
   // Say what is missing instead of leaving the Create account button silently greyed out.
-  const hints = create ? [!name.trim() && 'Enter your name', !email.includes('@') && 'Enter a valid email address', !phoneOk && 'Mobile number must be 10 to 15 digits', password.length < 12 && `Password needs at least 12 characters (${password.length}/12)`, password.length >= 12 && confirm !== password && 'Passwords do not match'].filter(Boolean) as string[] : [];
-  const disabled = busy || auth.restoring || !email.trim() || !password || (create && (!name.trim() || !email.includes('@') || (phone.trim() !== '' && !/^[0-9]{10,15}$/.test(phone.replace(/[\s\-().+]/g, ''))) || password.length < 12 || confirm !== password));
+  const hints = create ? [!name.trim() && 'Enter your name', !email.includes('@') && 'Enter a valid email address', !phoneOk && 'Enter a mobile number (10 digits)', password.length < 10 && `Password needs at least 10 characters (${password.length}/10)`, password.length >= 10 && confirm !== password && 'Passwords do not match'].filter(Boolean) as string[] : [];
+  const disabled = busy || auth.restoring || !email.trim() || !password || (create && (!name.trim() || !email.includes('@') || !phoneOk || password.length < 10 || confirm !== password));
 
   function openWorkspace(next: 'BUYER' | 'SELLER') {
     if (next === 'SELLER') router.replace('/seller');
@@ -61,11 +61,11 @@ export default function AuthScreen() {
         <Pressable accessibilityRole="button" onPress={() => openWorkspace(user.role)} style={s.primary}><Text style={s.primaryText}>{user.role === 'SELLER' ? 'Open Seller workspace' : 'Browse properties'}</Text></Pressable>
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => void signOut()} style={s.outline}><Text style={s.outlineText}>{busy ? 'Signing out…' : 'Sign out'}</Text></Pressable>
       </> : <>
-        <Text style={s.subtitle}>{auth.restoring ? 'Checking your session…' : create ? 'Use a password of at least 12 characters.' : 'Sign in to your AgentMart workspace.'}</Text>
+        <Text style={s.subtitle}>{auth.restoring ? 'Checking your session…' : create ? 'Use a password of at least 10 characters.' : 'Sign in to your AgentMart workspace.'}</Text>
         <View style={s.segment}>{(['BUYER', 'SELLER'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: role === item }} onPress={() => switchRole(item)} style={[s.segmentItem, role === item && s.segmentActive]}><Text style={[s.segmentText, role === item && s.segmentTextActive]}>{item === 'BUYER' ? 'Buyer' : 'Seller'}</Text></Pressable>)}</View>
         {create && <TextInput accessibilityLabel="Your name" placeholder="Your name" placeholderTextColor="#64748B" value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
         <TextInput accessibilityLabel={create ? 'Email' : 'Email or mobile number'} placeholder={create ? 'Email' : 'Email or mobile number'} placeholderTextColor="#64748B" value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />
-        {create && <TextInput accessibilityLabel="Mobile number (optional)" placeholder="Mobile number (optional)" placeholderTextColor="#64748B" value={phone} onChangeText={setPhone} autoComplete="tel" keyboardType="phone-pad" maxLength={20} editable={!busy} style={s.field} />}
+        {create && <TextInput accessibilityLabel="Mobile number" placeholder="Mobile number" placeholderTextColor="#64748B" value={phone} onChangeText={value => setPhone(value.replace(/\D/g, '').slice(0, 10))} autoComplete="tel" keyboardType="number-pad" maxLength={10} editable={!busy} style={s.field} />}
         <View style={s.passwordRow}>
           <TextInput accessibilityLabel="Password" placeholder="Password" placeholderTextColor="#64748B" value={password} onChangeText={setPassword} autoComplete={create ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} onSubmitEditing={() => { if (!create) void submit(); }} style={s.passwordInput} />
           <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'} onPress={() => setShow(value => !value)} style={s.showButton}><Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.muted} /></Pressable>

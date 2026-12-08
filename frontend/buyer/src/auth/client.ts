@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import { sellerAddress } from '../seller/config';
 import { authStorage } from './storage';
 
-export type AccountUser = { id: string; name: string; email: string; role: 'BUYER' | 'SELLER' };
+export type AccountUser = { id: string; name: string; email: string; role: 'BUYER' | 'SELLER'; phone?: string | null };
 export type AccountSession = { accessToken: string; expiresAt: number; user: AccountUser; refreshToken?: string };
 export class AuthError extends Error {
   constructor(message: string, public status: number) { super(message); }
@@ -10,7 +10,10 @@ export class AuthError extends Error {
 let current: AccountSession | null = null;
 let refreshFlight: Promise<AccountSession | null> | null = null;
 let epoch = 0;
-const web = Platform.OS === 'web';
+// A deployed web page and the account server share a site, so the browser cookie flow works there. On the local preview
+// (localhost talking to the hosted server) the browser never sends that cookie, so the login was lost on every reload.
+// There, behave like the phone app: receive the refresh token and keep it in the browser's storage (see storage.ts).
+const web = Platform.OS === 'web' && !__DEV__;
 
 // Account routes live under /auth; the Encumbrance Certificate routes under /ec. A query string may follow the route.
 function address(path: string) {
@@ -58,6 +61,17 @@ async function attempt<T>(path: string, options: { body?: unknown; token?: strin
   } finally { clearTimeout(timer); }
 }
 
+// Wakes the sleeping free server in the background as soon as the app opens, so it is already up when the user taps Sign in.
+let warmed = 0;
+function warmUp() {
+  const configured = process.env.EXPO_PUBLIC_AUTH_API_URL;
+  if (!configured || Date.now() - warmed < 4 * 60 * 1000) return;
+  warmed = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90000);
+  void fetch(`${configured.replace(/\/$/, '')}/health`, { signal: controller.signal }).catch(() => { warmed = 0; }).finally(() => clearTimeout(timer));
+}
+
 async function remember(session: AccountSession, operation: number) {
   if (operation !== epoch) return null;
   if (!web && session.refreshToken) await authStorage.set(session.refreshToken);
@@ -97,6 +111,13 @@ async function authenticated<T>(path: string, method = 'GET', body?: unknown): P
 
 export const authClient = {
   restore: refresh,
+  warmUp,
+  // A valid access token: access tokens last only 15 minutes, and timers pause while the app is in the background,
+  // so the stored one may already have expired. This refreshes it first when needed.
+  async freshToken() {
+    if (!current || current.expiresAt <= Date.now() + 30000) await refresh();
+    return current?.accessToken || null;
+  },
   async signIn(create: boolean, values: { name: string; email: string; phone?: string; password: string; role: AccountUser['role'] }) {
     const operation = ++epoch;
     const identifier = values.email.trim(), phone = values.phone?.trim();

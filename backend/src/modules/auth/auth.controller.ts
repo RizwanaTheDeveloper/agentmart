@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, Patch, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -6,7 +6,7 @@ import type { CookieOptions, Request, Response } from 'express';
 import type { AuthenticatedRequest, AuthTokens } from '../../common/interfaces/auth.interface.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { AuthService } from './auth.service.js';
-import { CurrentUserResponseDto, GoogleLoginDto, LoginDto, LogoutResponseDto, RefreshDto, RegisterDto, SessionResponseDto } from './dto/auth.dto.js';
+import { CurrentUserResponseDto, GoogleLoginDto, LoginDto, LogoutResponseDto, RefreshDto, RegisterDto, SessionResponseDto, UpdatePhoneDto } from './dto/auth.dto.js';
 
 const cookieName = 'agentmart_refresh';
 
@@ -73,6 +73,13 @@ export class AuthController {
   @ApiOkResponse({ type: CurrentUserResponseDto })
   @UseGuards(JwtAuthGuard)
   me(@Req() request: AuthenticatedRequest) { return { user: request.user.user }; }
+
+  @Patch('me')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Add or change your own mobile number' })
+  @ApiOkResponse({ type: CurrentUserResponseDto })
+  @UseGuards(JwtAuthGuard)
+  async updateMe(@Req() request: AuthenticatedRequest, @Body() input: UpdatePhoneDto) { return { user: await this.auth.updatePhone(request.user, input.phone) }; }
 
   @Post('logout')
   @HttpCode(200)

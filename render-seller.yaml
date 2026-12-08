@@ -16,7 +16,7 @@ services:
       - key: AGENTMART_RUNTIME
         value: render
       - key: AUTH_API_URL
-        value: https://agent-mart-customer1.onrender.com/api/v1
+        value: https://agentmart-api-vn05.onrender.com/api/v1
       - key: DATABASE_URL
         sync: false
       - key: SESSION_SECRET

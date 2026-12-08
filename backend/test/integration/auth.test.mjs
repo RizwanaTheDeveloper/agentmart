@@ -23,7 +23,7 @@ const root = new URL('../../', import.meta.url);
 const db = new PrismaClient({ datasources: { db: { url: target.toString() } } });
 let app, base, frontendPort, buyer, seller;
 const password = 'A test password with 123 spaces';
-const credentials = { name: 'API Buyer', email: 'buyer@example.test', password };
+const credentials = { name: 'API Buyer', email: 'buyer@example.test', phone: '9876543210', password };
 async function freePort() {
   const server = net.createServer();
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -48,7 +48,7 @@ before(async () => {
   await app.listen(0, '127.0.0.1');
   base = `http://127.0.0.1:${app.getHttpServer().address().port}`;
   buyer = await call('register', { method: 'POST', body: credentials });
-  seller = await call('register', { method: 'POST', body: { ...credentials, name: 'API Seller', email: 'seller@example.test', role: 'SELLER' } });
+  seller = await call('register', { method: 'POST', body: { ...credentials, name: 'API Seller', email: 'seller@example.test', phone: '9876543211', role: 'SELLER' } });
   assert.equal(buyer.status, 201); assert.equal(seller.status, 201);
 });
 after(async () => { await app?.close(); await db.$disconnect(); });

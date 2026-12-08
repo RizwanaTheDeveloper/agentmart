@@ -8,6 +8,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { useBuyer } from '../../state';
 import { colors } from '../../theme';
 import BuyerPreferencesForm from '../../BuyerPreferencesForm';
+import MobileNumberForm from '../../MobileNumberForm';
 
 export default function BuyerProfile() {
   const auth = useAuth(), buyer = useBuyer();
@@ -30,9 +31,10 @@ export default function BuyerProfile() {
     <Text accessibilityRole="header" style={s.title}>Your profile</Text>
     {auth.restoring ? <ActivityIndicator color={colors.green} /> : user ? <>
       <View style={s.identity}><View style={s.avatar}><Text style={s.initial}>{user.name.slice(0, 1).toUpperCase()}</Text></View><View style={s.details}><Text style={s.name}>{user.name}</Text><Text style={s.email}>{user.email}</Text><Text style={s.caption}>{auth.session?.user.role === 'SELLER' ? 'Seller' : 'Buyer'} account</Text></View></View>
+      {auth.session?.user.role === 'BUYER' && <MobileNumberForm />}
       {auth.session?.user.role !== 'SELLER' && <BuyerPreferencesForm key={user.id} accountId={user.id} />}
       <Pressable accessibilityRole="button" accessibilityLabel="Switch account" disabled={busy} onPress={() => void leave()} style={[s.action, busy && s.disabled]}><Ionicons name="swap-horizontal-outline" size={22} color={colors.green} /><View style={s.details}><Text style={s.actionText}>Switch account</Text><Text style={s.caption}>Sign out and choose another account.</Text></View><Ionicons name="chevron-forward" size={18} color={colors.green} /></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Sign out" disabled={busy} onPress={() => void leave()} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color="#a43333" /><Text style={[s.actionText, s.signOut]}>{busy ? 'Please wait...' : 'Sign out'}</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Buyer logout" disabled={busy} onPress={() => void leave()} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color="#a43333" /><Text style={[s.actionText, s.signOut]}>{busy ? 'Please wait...' : 'Buyer logout'}</Text></Pressable>
     </> : <>
       <Text style={s.caption}>Sign in to view your account details.</Text>
       <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } })} style={s.action}><Ionicons name="log-in-outline" size={22} color={colors.green} /><Text style={s.actionText}>Buyer login</Text></Pressable>

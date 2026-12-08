@@ -17,6 +17,18 @@ export async function buyerApi<T>(path: string, options: { method?: string; toke
     return buyerRequest<T>(path, options);
   }
 }
+// Wakes the sleeping free listings server in the background when the app opens, so the property list is not stuck on the old copy.
+let warmedAt = 0;
+export function warmBuyerApi() {
+  if (Date.now() - warmedAt < 4 * 60 * 1000) return;
+  try {
+    const base = process.env.EXPO_PUBLIC_API_URL || sellerAddress().url;
+    if (!base) return;
+    warmedAt = Date.now();
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 90000);
+    void fetch(new URL('/api/health', base).toString(), { signal: controller.signal }).catch(() => { warmedAt = 0; }).finally(() => clearTimeout(timer));
+  } catch { /* Not configured: nothing to wake. */ }
+}
 async function buyerRequest<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 60000);
