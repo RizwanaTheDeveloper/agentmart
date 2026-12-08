@@ -6,13 +6,13 @@
 // It signs in with YOUR seller account, so nothing secret passes through anyone else. Set the login in the terminal first:
 //   PowerShell:  $env:SELLER_EMAIL="you@example.com"; $env:SELLER_PASSWORD="your password"
 //   Optional:    FROM_URL (default http://localhost:5173), TO_URL (default https://agentmart-seller.onrender.com),
-//                AUTH_API_URL (default https://agent-mart-customer1.onrender.com/api/v1)
+//                AUTH_API_URL (default https://agentmart-api-vn05.onrender.com/api/v1)
 //
 // Copied properties arrive as PRIVATE DRAFTS (the server always saves them that way). Review them in the target
 // Seller Studio and click "Publish listing" yourself. Properties already on the target (same title, place, price and
 // area) are skipped, so running it twice does not create duplicates. Nothing is ever deleted.
 
-const AUTH = (process.env.AUTH_API_URL || 'https://agent-mart-customer1.onrender.com/api/v1').replace(/\/$/, '');
+const AUTH = (process.env.AUTH_API_URL || 'https://agentmart-api-vn05.onrender.com/api/v1').replace(/\/$/, '');
 const FROM = (process.env.FROM_URL || 'http://localhost:5173').replace(/\/$/, '');
 const TO = (process.env.TO_URL || 'https://agentmart-seller.onrender.com').replace(/\/$/, '');
 const apply = process.argv.includes('--apply');
