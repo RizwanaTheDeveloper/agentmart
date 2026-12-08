@@ -49,15 +49,14 @@ export class RegisterDto {
   @MaxLength(254)
   email!: string;
 
-  @ApiPropertyOptional({ example: '9876543210', description: 'Optional mobile number (10–15 digits) that can also be used to sign in.' })
+  @ApiProperty({ example: '9876543210', description: 'Mobile number (exactly 10 digits). Required; it can also be used to sign in.' })
   @Transform(phoneDigits)
-  @IsOptional()
-  @Matches(phonePattern, { message: 'phone must be a valid mobile number' })
-  phone?: string;
+  @Matches(/^[0-9]{10}$/, { message: 'Enter a 10-digit mobile number' })
+  phone!: string;
 
-  @ApiProperty({ minLength: 12, maxLength: 128, format: 'password' })
+  @ApiProperty({ minLength: 10, maxLength: 128, format: 'password' })
   @IsString()
-  @MinLength(12)
+  @MinLength(10)
   @MaxLength(128)
   password!: string;
 
@@ -65,6 +64,13 @@ export class RegisterDto {
   @IsOptional()
   @IsEnum(AccountRole)
   role?: AccountRole;
+}
+
+export class UpdatePhoneDto {
+  @ApiProperty({ example: '9876543210', description: 'Your 10-digit mobile number.' })
+  @Transform(phoneDigits)
+  @Matches(/^[6-9][0-9]{9}$/, { message: 'Enter a valid 10-digit mobile number' })
+  phone!: string;
 }
 
 export class RefreshDto {
@@ -81,6 +87,7 @@ export class UserResponseDto {
   @ApiProperty({ format: 'email' }) email!: string;
   @ApiProperty() name!: string;
   @ApiProperty({ enum: AccountRole }) role!: AccountRole;
+  @ApiPropertyOptional({ nullable: true, example: '9876543210' }) phone?: string | null;
 }
 
 export class SessionResponseDto {

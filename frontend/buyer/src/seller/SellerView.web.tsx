@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { useAuth } from '../auth/AuthProvider';
+import { authClient } from '../auth/client';
 import { View } from 'react-native';
 import { sellerPreviewAddress } from './config';
 import { styles as s } from './theme';
@@ -14,7 +15,8 @@ export default function SellerWebView({ demo = false }: { demo?: boolean }) {
   useEffect(() => {
     if (!address.url) return;
     const origin = new URL(address.url).origin;
-    const send = () => { if (token) frame.current?.contentWindow?.postMessage({ type: 'agentmart:token', token }, origin); };
+    // Login tokens last 15 minutes, so send a freshly renewed one rather than the stored copy, which may have expired.
+    const send = () => { if (token) void authClient.freshToken().then(fresh => { if (fresh) frame.current?.contentWindow?.postMessage({ type: 'agentmart:token', token: fresh }, origin); }).catch(() => undefined); };
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow || event.origin !== origin) return;
       if (event.data === 'agentmart:ready') send();

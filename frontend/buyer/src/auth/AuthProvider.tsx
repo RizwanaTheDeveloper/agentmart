@@ -16,6 +16,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     const operation = ++generation.current;
+    authClient.warmUp();
     void authClient.restore().then(next => { if (active && operation === generation.current) setSession(next); })
       .catch(error => { if (active) setConnectionError((error as Error).message); })
       .finally(() => { if (active) setRestoring(false); });

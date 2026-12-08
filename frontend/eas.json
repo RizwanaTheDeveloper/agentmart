@@ -10,7 +10,9 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_AUTH_API_URL": "https://agent-mart-customer1.onrender.com/api/v1"
+        "EXPO_PUBLIC_AUTH_API_URL": "https://agent-mart-customer1.onrender.com/api/v1",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "973890138628-tomndh0d214sbs8ccsh9q8ugj44b67m7.apps.googleusercontent.com",
+        "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "973890138628-ti07grq435doh0hddh565877eo23k8l0.apps.googleusercontent.com"
       }
     },
     "development": {

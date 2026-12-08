@@ -69,7 +69,7 @@ function validateState(value: Record<string, unknown>): State {
   return { saved: ids(value.saved, 200), compared: ids(value.compared, 3), drafts };
 }
 // Buyers only ever receive the last 4 digits of the seller mobile number; the full number stays in the seller workspace.
-function maskPhone(value: unknown) { const digits = typeof value === "string" ? value.replace(/D/g, "") : ""; return digits.length >= 10 ? `XXXXXX${digits.slice(-4)}` : undefined; }
+function maskPhone(value: unknown) { const digits = typeof value === "string" ? value.replace(/\D/g, "") : ""; return digits.length >= 10 ? `XXXXXX${digits.slice(-4)}` : undefined; }
 const photoPattern = /^data:image\/(jpeg|png|webp);base64,[a-z\d+/=]+$/i;
 function photoOf(p: { photo?: unknown }) { return typeof p.photo === 'string' && photoPattern.test(p.photo) && p.photo.length <= 700000 ? p.photo : undefined; }
 // The list sends a small web address for each photo instead of the whole picture, so it loads fast and the phone fetches and caches each image on demand.
@@ -149,7 +149,7 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         await limit(`auth-ip:${req.headers.get('cf-connecting-ip') || 'local'}`, 50);
         const b = await body(req), email = text(b.email, 'Email', 254).toLowerCase();
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('Enter a valid email.');
-        if (typeof b.password !== 'string' || b.password.length < 12 || b.password.length > 128) fail('Password must contain 12–128 characters.');
+        if (typeof b.password !== 'string' || b.password.length < 10 || b.password.length > 128) fail('Password must contain 10–128 characters.');
         await limit(`auth-email:${email}`, 10);
         if (path === 'auth/register') {
           const name = text(b.name, 'Name', 100), id = crypto.randomUUID(), salt = random();
@@ -244,8 +244,8 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId)) fail('Choose a listing.');
         const row = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`).bind(propertyId).first<PropertyRow>();
         if (!row) fail('Property not found.', 404);
-        const p = JSON.parse(row!.payload), digits = typeof p.phone === 'string' ? p.phone.replace(/D/g, '') : '';
-        if (!/^[6-9]d{9}$/.test(digits)) fail('The seller has not added a mobile number.', 404);
+        const p = JSON.parse(row!.payload), digits = typeof p.phone === 'string' ? p.phone.replace(/\D/g, '') : '';
+        if (!/^[6-9]\d{9}$/.test(digits)) fail('The seller has not added a mobile number.', 404);
         return json({ seller: typeof p.seller === 'string' ? p.seller.slice(0, 120) : '', phone: digits });
       }
       if (path === 'auth/logout' && req.method === 'POST') {
@@ -277,7 +277,9 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         const property = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`).bind(propertyId).first<PropertyRow>();
         if (!property) fail('This property is no longer available.', 404);
         const p = JSON.parse(property!.payload), id = crypto.randomUUID(), created = new Date(now).toISOString();
-        const payload = { name: user.name, email: user.email, buyerId: user.id, buyerMessage: message, propertyId, status: 'Pending', stage: 'New interest', source: 'AgentMart Buyer', assignedTo: p.assignedTo || '', phone: '', note: '', nextAt: '', history: [], messages: [{ body: message, sender: user.id, at: created }] };
+        // The buyer's own mobile number (from their account), so the seller can call back. Anything that is not a valid 10-digit number is dropped.
+        const digits = typeof b.phone === 'string' ? b.phone.replace(/\D/g, '') : '', phone = /^[6-9][0-9]{9}$/.test(digits) ? digits : '';
+        const payload = { name: user.name, email: user.email, buyerId: user.id, buyerMessage: message, propertyId, status: 'Pending', stage: 'New interest', source: 'AgentMart Buyer', assignedTo: p.assignedTo || '', phone, note: '', nextAt: '', history: [], messages: [{ body: message, sender: user.id, at: created }] };
         await database.batch([
           database.prepare(`INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) SELECT ?,workspace_id,'enquiry',?,1,?,? FROM seller_records WHERE id=? AND ${publicWhere}`).bind(id, JSON.stringify(payload), created, created, propertyId),
           database.prepare('INSERT INTO buyer_enquiries(id,buyer_id,request_id,property_id,created) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM seller_records WHERE id=?)').bind(id, user.id, requestId, propertyId, created, id),

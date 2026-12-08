@@ -19,7 +19,7 @@ In another terminal, from `frontend/`:
 npm.cmd run expo -- --port 8083 --lan
 ```
 
-Choose a workspace, then Login or Create account. Registration requires a name, email and password of at least 12 characters. The development app derives the computer address from Expo and connects to port 4000. For a physical Android device, use the same Wi-Fi and allow the backend port through the computer firewall. If necessary set `EXPO_PUBLIC_AUTH_API_URL=http://YOUR_COMPUTER_LAN_IP:4000/api/v1` in `frontend/.env` and restart Expo. Keep the existing `EXPO_PUBLIC_API_URL` for property workspace APIs.
+Choose a workspace, then Login or Create account. Registration requires a name, email and password of at least 10 characters. The development app derives the computer address from Expo and connects to port 4000. For a physical Android device, use the same Wi-Fi and allow the backend port through the computer firewall. If necessary set `EXPO_PUBLIC_AUTH_API_URL=http://YOUR_COMPUTER_LAN_IP:4000/api/v1` in `frontend/.env` and restart Expo. Keep the existing `EXPO_PUBLIC_API_URL` for property workspace APIs.
 
 For local test credentials, run `npm.cmd run auth:demo` from `backend/`. This creates `buyer@agentmart.test` and `seller@agentmart.test` with separate random passwords saved in the ignored `backend/.env.demo-accounts` file. Existing accounts and passwords are preserved. The command only accepts a local development database. These accounts sign in through `/login`; existing property workspace authentication remains separate.
 

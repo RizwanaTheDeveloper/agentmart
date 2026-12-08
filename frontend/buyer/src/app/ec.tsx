@@ -91,7 +91,7 @@ export default function EncumbranceCertificate() {
         <Text style={s.label}>Enter the Doc No <Text style={s.req}>*</Text></Text>
         <TextInput accessibilityLabel="Document number" placeholder="Enter the Doc No" placeholderTextColor="#94A3B8" value={docNo} onChangeText={setDocNo} editable={!busy} autoCapitalize="characters" maxLength={20} style={s.field} />
         <Text style={s.label}>Year of Registration <Text style={s.req}>*</Text></Text>
-        <TextInput accessibilityLabel="Year of registration" placeholder="Year of Registration" placeholderTextColor="#94A3B8" value={year} onChangeText={text => setYear(text.replace(/D/g, '').slice(0, 4))} editable={!busy} keyboardType="number-pad" style={s.field} />
+        <TextInput accessibilityLabel="Year of registration" placeholder="Year of Registration" placeholderTextColor="#94A3B8" value={year} onChangeText={text => setYear(text.replace(/\D/g, '').slice(0, 4))} editable={!busy} keyboardType="number-pad" style={s.field} />
         <Text style={s.label}>Registered at SRO <Text style={s.req}>*</Text></Text>
         <View style={[s.field, s.select]}>
           <TextInput accessibilityLabel="Registered at SRO" placeholder="Type the SRO name, e.g. Bapatla" placeholderTextColor="#94A3B8" value={sro ? label(sro) : query} onChangeText={text => { setSro(null); setQuery(text); }} editable={!busy} autoCorrect={false} style={s.selectInput} />
