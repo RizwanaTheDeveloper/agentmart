@@ -30,9 +30,19 @@ export const webTheme = faces.map(([family, weight, file]) => `@font-face{font-f
   .muted,small,.classiccard .cardbody>small,.classicstatus span,.classicstatus small,.classicfoot,.interestcard p,.interestcard small,.interestcounts small,.sectionhead small{color:${colors.muted}}
   .classiccardlinks{border-color:${colors.line}}input:focus,textarea:focus,select:focus{border-color:#65798f;box-shadow:0 0 0 3px #0F172A12}
   .searchline input{flex:1;min-width:0}.searchline button{flex-shrink:0;white-space:nowrap;min-width:72px}
-  button:focus-visible,a:focus-visible{outline:3px solid #0284C7;outline-offset:3px}
+  button:focus-visible,a:focus-visible{outline:3px solid ${colors.green};outline-offset:3px}
   button,.btn,a.btn{transition:box-shadow .15s ease,filter .15s ease,background-color .15s ease,transform .1s ease}button.btn:not(:disabled):hover,.btn:hover,a.btn:hover{filter:brightness(1.1);box-shadow:0 4px 14px rgba(11,31,92,.2)}button:not(:disabled):active{transform:scale(.98)}button:disabled:hover{filter:none;box-shadow:none}.classiccard:hover,.marketcard:hover,.interestcard:hover{box-shadow:0 8px 24px rgba(11,31,92,.14)}
   .rolebadge,.bigavatar,.langsheet43>button.selected{background:${colors.soft};color:${colors.green};border-color:#919eac}
   .langbackdrop43{background:#1a293a80}.langsheet43{box-shadow:0 12px 60px #1a293a30}
   .mapbutton,.geodrag44{background:${colors.green};color:white}
+  .panel,details,.classiccard,.marketcard,.interestcard,.interestcounts>div{border-radius:14px;box-shadow:0 2px 8px rgba(32,50,55,.025)}
+  .panel,.classiccard .cardbody,.marketcard .cardbody,.interestcard{padding:16px}
+  .btn,.chip{border-radius:10px;min-height:44px;font-size:13px}
+  .classiccard h3,.marketcard h3,.interestcard h3{font-size:16px;line-height:1.5}
+  .classiccard .price,.marketcard .price{font-size:20px}
+  input,select,textarea{font-size:16px;min-height:44px}
+  input:focus,textarea:focus,select:focus{border-color:${colors.green};box-shadow:0 0 0 3px rgba(22,117,111,.12)}
+  .classiccard:hover,.marketcard:hover,.interestcard:hover{box-shadow:0 4px 14px rgba(32,50,55,.06)}
+  @media(max-width:600px){.panel,.classiccard .cardbody,.marketcard .cardbody,.interestcard{padding:14px}.panel,details,.classiccard,.marketcard,.interestcard,.interestcounts>div{border-radius:12px}}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 `;

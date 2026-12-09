@@ -1,19 +1,22 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../AppText';
-import { colors } from '../theme';
+import { colors, fonts } from '../theme';
+import { useResponsive } from '../responsive';
 import { useBuyer } from '../state';
 import { useAuth } from './AuthProvider';
 import { GoogleButton } from './GoogleButton';
 
-const blue = '#0284C7';
+const blue = colors.green;
 
 export default function AuthScreen() {
   const params = useLocalSearchParams<{ workspace?: string; mode?: string }>();
   const auth = useAuth(), buyer = useBuyer();
+  const { width, pad } = useResponsive();
+  const wide = width >= 1000;
   const [create, setCreate] = useState(params.mode === 'create');
   const [role, setRole] = useState<'BUYER' | 'SELLER'>(params.workspace === 'seller' ? 'SELLER' : 'BUYER');
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [phone, setPhone] = useState(''), [password, setPassword] = useState(''), [confirm, setConfirm] = useState('');
@@ -49,28 +52,39 @@ export default function AuthScreen() {
     finally { setBusy(false); }
   }
   const user = auth.session?.user;
+  // Already signed in: go straight to the workspace instead of showing the Welcome back page every time. Sign out lives on the Profile tab.
+  useEffect(() => { if (user && !auth.restoring && !busy) openWorkspace(user.role); }, [user?.id, auth.restoring]);
   const [viewH, setViewH] = useState(0);
   const [contentH, setContentH] = useState(0);
-  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><ScrollView keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} scrollEnabled={contentH > viewH + 1} onLayout={e => setViewH(e.nativeEvent.layout.height)} onContentSizeChange={(_w, h) => setContentH(h)} contentContainerStyle={s.content}>
+  // While the saved sign-in is restored, or while a signed-in user is being sent on, show a blank screen so the sign-in and Welcome back cards never flash.
+  if (auth.restoring || (user && !busy)) return <View style={[s.screen, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={colors.green} /></View>;
+  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><ScrollView keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} scrollEnabled={contentH > viewH + 1} onLayout={e => setViewH(e.nativeEvent.layout.height)} onContentSizeChange={(_w, h) => setContentH(h)} contentContainerStyle={[s.content, { padding: pad }]}>
+    <View style={[s.shell, { flexDirection: wide ? 'row' : 'column' }]}>
+    {wide && <View style={s.story}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Ionicons name="layers-outline" size={28} color={colors.gold} /><Text style={s.storyBrand}>AgentMart</Text></View>
+      <View style={{ gap: 24, paddingVertical: 54 }}><Text style={s.storyEyebrow}>YOUR NEXT CHAPTER STARTS HERE</Text><Text style={s.storyTitle}>A better place.{'\n'}A brighter future.</Text><Text style={s.storyCopy}>From finding your first home to growing your property portfolio. Bring every possibility together in one thoughtful workspace.</Text></View>
+      <View style={s.storyFeatures}>{([{ icon: 'search-outline', title: 'Discover your space', copy: 'Homes, land and commercial properties.' }, { icon: 'git-compare-outline', title: 'Make informed choices', copy: 'Save favourites and compare the details.' }, { icon: 'business-outline', title: 'Manage with clarity', copy: 'A dedicated workspace for property owners.' }] as const).map(item => <View key={item.title} style={s.feature}><View style={s.featureIcon}><Ionicons name={item.icon} size={23} color={colors.gold} /></View><View style={{ flex: 1, gap: 5 }}><Text style={s.featureTitle}>{item.title}</Text><Text style={s.featureCopy}>{item.copy}</Text></View></View>)}</View>
+    </View>}
+    <View style={[s.formSide, { padding: wide ? 40 : 0 }]}>
     <View style={s.card}>
       <Image source={require('../../assets/icon.png')} accessibilityLabel="AgentMart logo" style={s.logo} />
       <Text style={s.brand}>AgentMart</Text>
-      {(user || create) && <Text accessibilityRole="header" style={s.title}>{user ? 'You are signed in' : 'Create account'}</Text>}
+      <Text accessibilityRole="header" style={s.title}>{user ? 'Welcome back' : create ? 'Create your account' : 'Welcome home.'}</Text>
       {user ? <>
         <Text style={s.subtitle}>{user.name} · {user.email}</Text>
         <Pressable accessibilityRole="button" onPress={() => openWorkspace(user.role)} style={s.primary}><Text style={s.primaryText}>{user.role === 'SELLER' ? 'Open Seller workspace' : 'Browse properties'}</Text></Pressable>
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => void signOut()} style={s.outline}><Text style={s.outlineText}>{busy ? 'Signing out…' : 'Sign out'}</Text></Pressable>
       </> : <>
         <Text style={s.subtitle}>{auth.restoring ? 'Checking your session…' : create ? 'Use a password of at least 10 characters.' : 'Sign in to your AgentMart workspace.'}</Text>
-        <View style={s.segment}>{(['BUYER', 'SELLER'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: role === item }} onPress={() => switchRole(item)} style={[s.segmentItem, role === item && s.segmentActive]}><Text style={[s.segmentText, role === item && s.segmentTextActive]}>{item === 'BUYER' ? 'Buyer' : 'Seller'}</Text></Pressable>)}</View>
-        {create && <TextInput accessibilityLabel="Your name" placeholder="Your name" placeholderTextColor="#64748B" value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
-        <TextInput accessibilityLabel={create ? 'Email' : 'Email or mobile number'} placeholder={create ? 'Email' : 'Email or mobile number'} placeholderTextColor="#64748B" value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />
-        {create && <TextInput accessibilityLabel="Mobile number" placeholder="Mobile number" placeholderTextColor="#64748B" value={phone} onChangeText={value => setPhone(value.replace(/\D/g, '').slice(0, 10))} autoComplete="tel" keyboardType="number-pad" maxLength={10} editable={!busy} style={s.field} />}
+        <View style={s.segment}>{(['BUYER', 'SELLER'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: role === item }} aria-pressed={role === item} onPress={() => switchRole(item)} style={[s.segmentItem, role === item && s.segmentActive]}><Text style={[s.segmentText, role === item && s.segmentTextActive]}>{item === 'BUYER' ? 'Buyer' : 'Seller'}</Text></Pressable>)}</View>
+        {create && <TextInput accessibilityLabel="Your name" placeholder="Your name" placeholderTextColor="#687980" value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
+        <TextInput accessibilityLabel={create ? 'Email' : 'Email or mobile number'} placeholder={create ? 'Email' : 'Email or mobile number'} placeholderTextColor="#687980" value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />
+        {create && <TextInput accessibilityLabel="Mobile number" placeholder="Mobile number" placeholderTextColor="#687980" value={phone} onChangeText={value => setPhone(value.replace(/\D/g, '').slice(0, 10))} autoComplete="tel" keyboardType="number-pad" maxLength={10} editable={!busy} style={s.field} />}
         <View style={s.passwordRow}>
-          <TextInput accessibilityLabel="Password" placeholder="Password" placeholderTextColor="#64748B" value={password} onChangeText={setPassword} autoComplete={create ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} onSubmitEditing={() => { if (!create) void submit(); }} style={s.passwordInput} />
+          <TextInput accessibilityLabel="Password" placeholder="Password" placeholderTextColor="#687980" value={password} onChangeText={setPassword} autoComplete={create ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} onSubmitEditing={() => { if (!create) void submit(); }} style={s.passwordInput} />
           <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'} onPress={() => setShow(value => !value)} style={s.showButton}><Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.muted} /></Pressable>
         </View>
-        {create && <TextInput accessibilityLabel="Confirm password" placeholder="Confirm password" placeholderTextColor="#64748B" value={confirm} onChangeText={setConfirm} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} style={s.field} />}
+        {create && <TextInput accessibilityLabel="Confirm password" placeholder="Confirm password" placeholderTextColor="#687980" value={confirm} onChangeText={setConfirm} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} style={s.field} />}
         {create && !busy && hints.length > 0 && (name || email || password || confirm) && <View accessibilityLiveRegion="polite" style={s.hints}>{hints.map(hint => <Text key={hint} style={s.hint}>• {hint}</Text>)}</View>}
         {busy && create && <Text style={s.hint}>Creating your account… the server may take up to a minute to wake up the first time.</Text>}
         {!!(error || auth.connectionError) && <Text accessibilityRole="alert" style={s.error}>{error || auth.connectionError}</Text>}
@@ -81,31 +95,45 @@ export default function AuthScreen() {
       </>}
     </View>
     <Text style={s.footer}>One workspace. Every property connected.</Text>
+    </View></View>
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#E6F7F5' },
-  content: { flexGrow: 1, padding: 12, justifyContent: 'center', alignItems: 'center', gap: 10 },
-  card: { width: '100%', maxWidth: 460, padding: 20, gap: 10, alignItems: 'stretch', borderWidth: 1, borderColor: '#E8EEF3', borderRadius: 28, backgroundColor: 'white' },
+  shell: { width: '100%', maxWidth: 1180, overflow: 'hidden', borderRadius: 32 },
+  formSide: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24, minWidth: 0 },
+  story: { flex: 1, padding: 44, backgroundColor: colors.deep, borderRadius: 32, justifyContent: 'space-between' },
+  storyBrand: { color: 'white', fontSize: 25, fontFamily: fonts.heading, letterSpacing: -0.8 },
+  storyEyebrow: { color: colors.gold, fontSize: 10, letterSpacing: 2, fontWeight: '700' },
+  storyTitle: { color: 'white', fontFamily: fonts.headingBold, fontSize: 44, lineHeight: 55, letterSpacing: -1.8 },
+  storyCopy: { color: '#D3E6E7', fontSize: 16, lineHeight: 27 },
+  storyFeatures: { gap: 26 },
+  feature: { flexDirection: 'row', gap: 16, alignItems: 'center' },
+  featureIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#31565A', alignItems: 'center', justifyContent: 'center' },
+  featureTitle: { color: 'white', fontSize: 15, fontWeight: '600' },
+  featureCopy: { color: '#BED6D8', fontSize: 13, lineHeight: 20 },
+  storyFoot: { color: '#BED6D8', fontSize: 12, paddingTop: 48 },
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { flexGrow: 1, padding: 20, justifyContent: 'center', alignItems: 'center' },
+  card: { width: '100%', maxWidth: 440, padding: 24, gap: 14, alignItems: 'stretch', borderWidth: 1, borderColor: colors.line, borderRadius: 24, backgroundColor: colors.surface, boxShadow: '0 12px 48px rgba(32,50,55,0.06)' },
   logo: { alignSelf: 'center', width: 44, height: 44, borderRadius: 10 },
   brand: { alignSelf: 'center', color: colors.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.8 },
   title: { textAlign: 'center', color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -1, marginTop: -4 },
   subtitle: { textAlign: 'center', color: colors.muted, fontSize: 15, lineHeight: 22, marginBottom: 6 },
-  segment: { flexDirection: 'row', padding: 5, gap: 5, borderRadius: 14, backgroundColor: '#F0FDFA' },
+  segment: { flexDirection: 'row', padding: 5, gap: 5, borderRadius: 14, backgroundColor: colors.soft },
   segmentItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
   segmentActive: { backgroundColor: 'white', borderWidth: 1, borderColor: colors.line },
   segmentText: { color: colors.muted, fontWeight: '700', fontSize: 14 },
   segmentTextActive: { color: blue },
-  field: { minHeight: 46, paddingHorizontal: 16, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 6, color: colors.ink, fontSize: 16, backgroundColor: 'white' },
-  passwordRow: { flexDirection: 'row', alignItems: 'center', minHeight: 46, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 6, backgroundColor: 'white' },
+  field: { minHeight: 52, paddingHorizontal: 16, borderWidth: 1, borderColor: '#DEE7E9', borderRadius: 12, color: colors.ink, fontSize: 16, backgroundColor: 'white' },
+  passwordRow: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderWidth: 1, borderColor: '#DEE7E9', borderRadius: 12, backgroundColor: 'white' },
   passwordInput: { flex: 1, minHeight: 44, paddingHorizontal: 16, color: colors.ink, fontSize: 16 },
   showButton: { minHeight: 44, minWidth: 60, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   link: { color: blue, fontSize: 15, fontWeight: '700' },
   primary: { minHeight: 48, borderRadius: 10, backgroundColor: blue, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  primaryText: { color: 'white', fontSize: 18, fontWeight: '700' },
-  outline: { minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' },
-  outlineText: { color: blue, fontSize: 17, fontWeight: '700' },
+  primaryText: { color: 'white', fontSize: 16, fontWeight: '700' },
+  outline: { minHeight: 52, borderRadius: 10, borderWidth: 1, borderColor: '#DEE7E9', alignItems: 'center', justifyContent: 'center' },
+  outlineText: { color: blue, fontSize: 15, fontWeight: '700' },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
   line: { flex: 1, height: 1, backgroundColor: '#E8EEF3' },
   dividerText: { color: colors.muted, fontSize: 14 },

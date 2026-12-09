@@ -8,6 +8,7 @@ export default function BuyerLayout() {
     <Stack.Screen name="saved" />
     <Stack.Screen name="compare" />
     <Stack.Screen name="drafts" />
+    <Stack.Screen name="chats" />
     <Stack.Screen name="notifications" />
     <Stack.Screen name="tools" />
     <Stack.Screen name="profile" />

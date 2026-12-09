@@ -16,7 +16,7 @@ type Store = Data & {
   listings: BuyerListing[]; live: boolean; loading: boolean; connectionError: string; session: BuyerSession | null;
   enquiries: BuyerEnquiry[]; refresh: () => Promise<void>; refreshEnquiries: () => Promise<void>; browse: (live: boolean) => void;
   authenticate: (create: boolean, name: string, email: string, password: string) => Promise<void>;
-  signOut: () => Promise<void>; sendEnquiry: (propertyId: string, message: string, requestId: string) => Promise<void>;
+  signOut: () => Promise<void>; sendEnquiry: (propertyId: string, message: string, requestId: string) => Promise<string>;
   ensureSession: () => Promise<BuyerSession | null>;
 };
 const initial = (): Data => ({ saved: [], compared: [], drafts: [] });
@@ -191,9 +191,9 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     const active = await ensureSession();
     if (!active) throw Error('Sign in to send an enquiry about a published property.');
     const current = generation.current;
-    await buyerApi('enquiries', { method: 'POST', token: active.token, body: { propertyId, message, requestId, phone: account.session?.user.phone || '' } });
-    const result = await buyerApi<{ enquiries: BuyerEnquiry[] }>('enquiries', { token: active.token });
-    if (current === generation.current) { setEnquiries(result.enquiries); setNotice('Enquiry sent to the seller.'); }
+    const sent = await buyerApi<{ id: string }>('enquiries', { method: 'POST', token: active.token, body: { propertyId, message, requestId } });
+    if (current === generation.current) setNotice('Message sent to the seller.');
+    return sent.id;
   }
   // A quiet update of just the enquiries, so seller replies show up without reloading the whole app.
   const refreshEnquiries = useCallback(async () => {

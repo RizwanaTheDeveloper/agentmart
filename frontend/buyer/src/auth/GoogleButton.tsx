@@ -4,6 +4,7 @@ import { createElement, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AppText as Text } from '../AppText';
+import { colors } from '../theme';
 import { useAuth } from './AuthProvider';
 import type { AccountUser } from './client';
 
@@ -68,7 +69,7 @@ export function GoogleButton(props: Props) {
 }
 
 const s = StyleSheet.create({
-  button: { minHeight: 54, borderRadius: 10, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: 'white', flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
-  text: { color: '#075985', fontSize: 17, fontWeight: '700' },
+  button: { minHeight: 54, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
+  text: { color: colors.green, fontSize: 16, fontWeight: '700' },
   disabled: { opacity: 0.5 },
 });

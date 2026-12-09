@@ -42,6 +42,7 @@
     "verify": "node scripts/verify-buyer.mjs",
     "verify:seller": "node scripts/verify-seller-workspace.mjs",
     "verify:responsive": "node scripts/verify-responsive.mjs",
+    "verify:redesign": "node --experimental-strip-types scripts/verify-redesign.mjs",
     "verify:sidebar": "node scripts/verify-sidebar.mjs",
     "verify:backend": "node scripts/verify-backend-ui.mjs"
   },

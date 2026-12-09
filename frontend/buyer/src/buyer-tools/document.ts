@@ -122,7 +122,7 @@ export function toolsDocument(storage: Record<string, string>, channel: string) 
     const currentRender=render;render=function(){currentRender();refreshMode();relabel();send('history',{depth:stack.length})};refreshMode();
     send('ready',{});
   `;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob: https://tile.openstreetmap.org; connect-src https:; base-uri 'none'; form-action 'none'"><style>${assets.css}
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob: https:; connect-src https:; base-uri 'none'; form-action 'none'"><style>${assets.css}
     :root{--green:#0F172A;--ink:#0F172A}html,body{max-width:100%;overflow-x:hidden}body{padding:0!important;background:#EEF3FB!important}
     #header,#nav{display:none!important}#app{padding:16px!important;max-width:1100px;margin:auto;padding-bottom:36px!important;min-width:0}
     #toolsStatus{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;padding:16px;background:#dbe2ea;color:#0F172A;font-size:13px}

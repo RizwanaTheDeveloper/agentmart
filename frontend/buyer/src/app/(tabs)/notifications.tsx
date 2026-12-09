@@ -21,7 +21,7 @@ export default function Notifications() {
       : !notices.length ? <Empty title="Nothing new yet." message="When a seller replies to your enquiry, you will see it here." />
         : notices.map(n => {
           const fresh = Date.parse(n.at) > (before.current ?? lastSeen), property = store.listings.find(p => p.id === n.propertyId);
-          return <Pressable key={n.id} accessibilityRole="button" accessibilityLabel={`${n.title}. ${property?.title || 'Property'}`} onPress={() => router.push({ pathname: '/property/[id]', params: { id: n.propertyId } })} style={[s.panel, fresh && { borderColor: colors.green, borderWidth: 2 }]}>
+          return <Pressable key={n.id} accessibilityRole="button" accessibilityLabel={`${n.title}. ${property?.title || 'Property'}`} onPress={() => router.push({ pathname: '/chats', params: { id: n.enquiryId } })} style={[s.panel, fresh && { borderColor: colors.green, borderWidth: 2 }]}>
             <View style={s.between}><Text style={s.eyebrow}>{fresh ? 'NEW · ' : ''}{n.title.toUpperCase()}</Text><Ionicons name={n.title.includes('declined') ? 'close-circle-outline' : n.title.includes('accepted') ? 'checkmark-circle-outline' : 'chatbubble-ellipses-outline'} size={22} color={colors.green} /></View>
             <Text style={s.heading}>{property?.title || 'Property enquiry'}</Text>
             <Text style={s.subtitle}>{n.body}</Text>
