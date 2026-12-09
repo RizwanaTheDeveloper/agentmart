@@ -191,7 +191,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     const active = await ensureSession();
     if (!active) throw Error('Sign in to send an enquiry about a published property.');
     const current = generation.current;
-    const sent = await buyerApi<{ id: string }>('enquiries', { method: 'POST', token: active.token, body: { propertyId, message, requestId } });
+    const sent = await buyerApi<{ id: string }>('enquiries', { method: 'POST', token: active.token, body: { propertyId, message, requestId, phone: account.session?.user.phone || '' } });
     if (current === generation.current) setNotice('Message sent to the seller.');
     return sent.id;
   }
