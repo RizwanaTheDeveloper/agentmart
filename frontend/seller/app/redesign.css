@@ -565,3 +565,53 @@ button:focus-visible, a:focus-visible { outline: 3px solid #388D86; outline-offs
 
 /* Overview shows three summary cards now that Site visits is gone. */
 .overview-page .metrics, .main-shell section.metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Property cards: tight spacing above and below the "House / Sale" line (must out-rank the rules above) */
+.property-grid .property-card .property-content{padding-top:2px}
+.property-grid .property-card .property-content>.row:first-child{height:18px;min-height:0;gap:2px;align-items:center}
+.property-grid .property-card .property-content>.row:first-child .icon-btn{width:22px;min-width:22px;min-height:22px;height:22px;padding:2px}
+/* Property cards: pull the title up closer to the "House / Sale" line */
+.property-grid .property-card .property-content>.row:first-child{margin-bottom:0}
+.property-grid .property-card .property-content>.card-title{margin:-2px 0 0;padding:0;line-height:1.25}
+
+/* Profile: Sign out button sits in the middle of the card, on its own row */
+.account-details~.btn{display:flex;width:fit-content;margin:18px auto 0}
+
+/* Overview: narrower top 3 cards, centered */
+.overview-page .metrics{width:calc(100% - 28px);max-width:640px;margin-left:auto;margin-right:auto}
+/* Overview: shorter top 3 cards */
+.overview-page .metrics .metric{min-height:0;height:auto;padding:8px 8px 10px;gap:2px;row-gap:2px}
+.overview-page .metrics .metric-icon{width:24px;height:24px;border-radius:7px}
+.overview-page .metrics .metric-icon svg{width:15px;height:15px}
+.overview-page .metrics .metric h3,.overview-page .metrics .metric strong{font-size:1.2rem;line-height:1.1;margin:0}
+.overview-page .metrics .metric-label{min-height:0;font-size:.64rem;line-height:1.25;margin:0}
+.overview-page .metrics .metric-copy{gap:1px}
+
+/* Phone menu: narrower side navigation drawer */
+@media(max-width:760px){.sidebar{width:min(230px,calc(100vw - 90px));padding-left:14px;padding-right:14px}}
+
+/* Properties list view on phones: each property is a clean stacked row instead of a squeezed table */
+@media(max-width:760px){
+  .prop-table{overflow:hidden;padding:0}
+  .prop-table table,.prop-table tbody{display:block;width:100%}
+  .prop-table thead{display:none}
+  .prop-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"prop price" "loc status" "vis vis";column-gap:12px;row-gap:6px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--rd-line,#e6ecee)}
+  .prop-table tbody tr:last-child{border-bottom:0}
+  .prop-table td{display:block;padding:0;border:0;min-width:0;text-align:left}
+  .prop-table .c-prop{grid-area:prop}
+  .prop-table .c-prop .text-btn{display:block;text-align:left;white-space:normal;font-weight:600;font-size:.95rem;line-height:1.3;padding:0;color:#16756F}
+  .prop-table .c-prop small{display:block;margin-top:3px;font-size:.74rem;color:#7e8996}
+  .prop-table .c-price{grid-area:price;text-align:right;font-weight:700;font-size:.95rem;color:#243238;white-space:nowrap}
+  .prop-table .c-loc{grid-area:loc;font-size:.8rem;color:#616e7d;line-height:1.35}
+  .prop-table .c-status{grid-area:status;justify-self:end}
+  .prop-table .c-vis{grid-area:vis;font-size:.72rem;color:#7e8996}
+}
+
+/* Reports: the three summary cards stay in one row, also on phones */
+.mini-stats.reports-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:760px){
+  .mini-stats.reports-stats{gap:6px}
+  .mini-stats.reports-stats>div{padding:18px 6px;min-height:96px;display:flex;flex-direction:column;justify-content:center}
+  .mini-stats.reports-stats strong{font-size:1.05rem;overflow-wrap:anywhere}
+  .mini-stats.reports-stats span{font-size:.62rem;line-height:1.25;margin-top:4px}
+}

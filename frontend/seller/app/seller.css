@@ -154,3 +154,19 @@ label.search-field input,label.search-field input:focus,label.search-field input
 
 /* Compact property cards */
 .property-grid{gap:16px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}.cover{height:130px}.property-content{padding:11px 13px 0}.card-title{font-size:.9rem;padding:4px 0}.property-facts{padding:10px 0;gap:10px;font-size:.76rem}.card-bottom{padding:10px 0}.card-bottom strong{font-size:.92rem}
+
+/* Enquiries: summary cards fill the screen width with a small even gutter on phones and tablets */
+@media(max-width:760px){.enquiry-metrics{--gutter:clamp(6px,2vw,14px);width:calc(100vw - 2*var(--gutter));margin-left:calc(50% - 50vw + var(--gutter));margin-right:0;gap:clamp(6px,1.8vw,12px)}}
+@media(max-width:360px){.enquiry-metrics{--gutter:6px;gap:6px}}
+
+/* Properties: keep the grid/list icons on the same row as the type and sort dropdowns on phones */
+@media(max-width:760px){.filterbar{flex-wrap:wrap;align-items:stretch;gap:6px;margin-bottom:8px}.filterbar>select,.filterbar>.view-toggle{min-height:38px}.filterbar>select{padding-top:6px;padding-bottom:6px}.filterbar>.view-toggle{padding:2px}.filterbar+.result-label{margin-top:0}.filterbar>select{flex:1 1 0;min-width:0;padding-left:9px;padding-right:32px;background-position:right 8px center;font-size:.76rem;text-overflow:ellipsis}.filterbar>.view-toggle{flex:none;align-self:stretch;align-items:center}}
+
+/* Property form: less space above and below the Property type and Purpose (Sale/Rent) fields */
+.field:has(select[name="type"]),.field:has(select[name="purpose"]){margin-top:4px;margin-bottom:4px;gap:5px}
+
+/* Property cards: less space above and below the "House / Sale" line */
+.property-card .property-content{padding-top:2px}
+.property-card .property-content>.row:first-child{height:20px;min-height:0;align-items:center}
+.property-card .property-content>.row:first-child .icon-btn{min-width:22px;min-height:22px;width:22px;height:22px;padding:2px}
+.property-card .card-title{padding:0;margin:0;line-height:1.2}
