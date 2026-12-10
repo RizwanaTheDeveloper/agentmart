@@ -14,9 +14,7 @@
     "**/node_modules/**",
     "**/dist/**",
     "**/.next/**",
-    "**/.vinext/**",
     "**/.expo/**",
-    "**/.wrangler/**",
     "frontend/buyer/reference/**"
   ]
 }

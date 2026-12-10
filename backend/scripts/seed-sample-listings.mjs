@@ -1,13 +1,14 @@
-import { spawnSync } from 'node:child_process';
+import { createPool, PostgresDatabase } from '../../frontend/seller/lib/render-postgres.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import nextEnv from '../../frontend/seller/node_modules/@next/env/dist/index.js';
+
+nextEnv.loadEnvConfig(fileURLToPath(new URL('../../frontend/seller/', import.meta.url)), true);
 
 // Stores the buyer sample properties as published records in the database (seller_records), so the
 // buyer app reads them from the API like any seller listing. Safe to run repeatedly: existing rows are
 // left alone, so edits made later are never overwritten.
-//   npm run seed:listings            -> local D1 database (same one `npm run setup` prepares)
-//   npm run seed:listings -- --sql   -> only writes backend/.seed/sample-listings.sql, to run on a remote D1:
-//                                       wrangler d1 execute <database> --remote --file .seed/sample-listings.sql
+// Run after setup with DATABASE_URL set; --sql only writes the SQL file.
 const root = new URL('../', import.meta.url);
 const repo = new URL('../../', import.meta.url);
 const { listings } = await import(new URL('frontend/buyer/src/data/listings.ts', repo).href);
@@ -38,6 +39,10 @@ writeFileSync(file, sql);
 console.log(`Prepared ${rows.length} sample properties in ${file}`);
 if (process.argv.includes('--sql')) process.exit(0);
 
-const seller = fileURLToPath(new URL('frontend/seller/', repo));
-const result = spawnSync(process.execPath, ['--import', new URL('frontend/seller/scripts/sites-env.mjs', repo).href, fileURLToPath(new URL('node_modules/wrangler/bin/wrangler.js', root)), 'd1', 'execute', 'DB', '--local', '--config', fileURLToPath(new URL('wrangler.jsonc', root)), '--persist-to', fileURLToPath(new URL('frontend/seller/.wrangler/state', repo)), '--file', file], { cwd: seller, stdio: 'inherit', windowsHide: true });
-process.exit(result.status || 0);
+if (!process.env.DATABASE_URL) throw Error('DATABASE_URL is required.');
+const pool = createPool(process.env.DATABASE_URL);
+try {
+  const db = new PostgresDatabase(pool);
+  // Drop each statement's trailing ';' so the PostgreSQL translation can append ON CONFLICT DO NOTHING.
+  await db.batch(sql.split('\n').filter(Boolean).map(statement => db.prepare(statement.replace(/;\s*$/, ''))));
+} finally { await pool.end(); }

@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { before, after, test } from 'node:test';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Miniflare } from 'miniflare';
+import { createHarness } from './sqlite-harness.mjs';
 import ts from 'typescript';
 
 const root = new URL('../', import.meta.url);
 const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import .*\r?\n/gm, '')).join('\n');
-const script = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1"})(request)}};';
+const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1"})(request)}};';
+const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 const persist = fileURLToPath(new URL(`outputs/buyer-tests-${crypto.randomUUID()}/`, root));
 mkdirSync(persist, { recursive: true });
 // Stand-ins for the free public map services, so the tests never touch the internet.
@@ -31,7 +32,7 @@ const outbound = async request => {
   if (url.hostname === 'api.openstreetmap.org') return new Response(mapDataAnswer, { headers: { 'Content-Type': 'application/xml' } });
   return Response.json(upstream.mode === 'empty' ? { elements: [] } : overpassAnswer);
 };
-const options = { modules: true, script, compatibilityDate: '2026-05-15', d1Databases: { DB: 'buyer-test-db' }, d1Persist: persist, outboundService: outbound };
+const startHarness = () => createHarness(persist + '/test.sqlite', script, outbound);
 let mf, db, account, second;
 async function call(path, { method = 'GET', token, body, headers = {} } = {}) {
   const response = await mf.dispatchFetch(`http://localhost:5173/api/buyer/${path}`, { method,
@@ -42,8 +43,8 @@ async function call(path, { method = 'GET', token, body, headers = {} } = {}) {
 }
 const credentials = { name: 'Buyer One', email: 'one@example.test', password: 'a-long-test-password-123' };
 before(async () => {
-  mf = new Miniflare(options);
-  db = await mf.getD1Database('DB');
+  mf = startHarness();
+  db = mf.db;
   for (const file of ['scripts/sql/bootstrap-seller.sql', 'migrations/0001_buyer_backend.sql']) {
     const sql = readFileSync(new URL(file, root), 'utf8').replaceAll('--> statement-breakpoint', '');
     await db.batch(sql.split(';').map(s => s.trim()).filter(Boolean).map(s => db.prepare(s)));
@@ -212,8 +213,8 @@ test('oversized and malformed payloads are rejected', async () => {
   const response = await mf.dispatchFetch('http://localhost:5173/api/buyer/state', { method: 'PUT', headers: { Authorization: `Bearer ${account.token}`, 'Content-Type': 'application/json' }, body: '{invalid' });
   assert.equal(response.status, 400);
 });
-test('database state survives a worker restart', async () => {
-  await mf.dispose(); mf = new Miniflare(options); db = await mf.getD1Database('DB');
+test('database state survives a server restart', async () => {
+  await mf.dispose(); mf = startHarness(); db = mf.db;
   assert.deepEqual((await call('state', { token: account.token })).data.saved, ['public-one']);
   assert.equal((await call('enquiries', { token: account.token })).data.enquiries.length, 1);
 });

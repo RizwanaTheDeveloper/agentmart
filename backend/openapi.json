@@ -3,7 +3,7 @@
   "info": {
     "title": "AgentMart Buyer API",
     "version": "1.0.0",
-    "description": "Extends the existing Seller Cloudflare Worker and D1 database. JSON bodies are limited to 64 KiB. Native clients use Bearer tokens; browser origins must be allowed. Seller administration remains at /api/workspace."
+    "description": "Extends the existing Seller Node.js server and PostgreSQL database. JSON bodies are limited to 64 KiB. Native clients use Bearer tokens; browser origins must be allowed. Seller administration remains at /api/workspace."
   },
   "servers": [
     {

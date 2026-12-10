@@ -3,7 +3,7 @@
 import { propertyDetailLabels } from '../../../frontend/shared/property-fields';
 import { landmarkRadii } from '../../../frontend/shared/landmarks';
 import { fetchLandmarksWithGoogle as fetchLandmarks } from '../lib/landmarks-server';
-type Database = Pick<D1Database, 'prepare' | 'batch'>;
+type Database = import('../types').Database;
 type User = { id: string; email: string; name: string };
 type UserRow = User & { password_hash: string; salt: string };
 type PropertyRow = { id: string; workspace_id: string; payload: string };

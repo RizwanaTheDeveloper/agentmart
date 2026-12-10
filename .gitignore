@@ -58,3 +58,6 @@ frontend/seller/mobile/android/local.properties
 frontend/seller/mobile/android/app/build/
 frontend/seller/mobile/ios/App/Pods/
 frontend/seller/mobile/ios/App/build/
+
+# Personal Claude Code settings
+.claude/settings.local.json

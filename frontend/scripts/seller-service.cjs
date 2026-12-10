@@ -30,7 +30,7 @@ async function ensureSellerService() {
     return;
   }
   const seller = path.resolve(__dirname, '../seller');
-  if (!existsSync(path.join(seller, 'node_modules/vinext/package.json'))) {
+  if (!existsSync(path.join(seller, 'node_modules/next/package.json'))) {
     throw Error('Seller dependencies are missing. Run npm.cmd --prefix seller ci from frontend/.');
   }
   const logs = path.resolve(__dirname, '../outputs');

@@ -536,21 +536,29 @@ button:focus-visible, a:focus-visible { outline: 3px solid #388D86; outline-offs
 .workspace-page .account-details p { font-size: .75rem; overflow-wrap: anywhere; }
 .workspace-page .map-legend { gap: 12px; padding: 10px 14px; font-size: .75rem; flex-wrap: wrap; }
 .workspace-page .map-missing .followup-row { padding-inline: 0; }
-.enquiry-list { display: none; }
+/* Enquiries: chat-list look at every screen size, matching the Buyer app's Chats tab (the table is no longer shown). */
+.enquiry-table { display: none; }
+.enquiry-panel:has(.enquiry-list) { background: transparent; border: 0; box-shadow: none; overflow: visible; padding: 0; }
+.enquiry-list { display: grid; gap: 0; background: var(--rd-surface); border: 1px solid var(--rd-line); border-radius: 14px; overflow: hidden; }
+.enquiry-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 20px; text-align: left; border: 0; border-bottom: 1px solid var(--rd-line); border-radius: 0; background: var(--rd-surface); box-shadow: none; cursor: pointer; }
+.enquiry-card:last-child { border-bottom: 0; }
+.enquiry-card:hover { background: var(--rd-soft, #F3F8F7); }
+.enquiry-card > .avatar { width: 52px; height: 52px; flex: none; font-size: 1.35rem; font-weight: 700; background: #CDE8E3; color: var(--rd-navy); }
+.enquiry-card-copy { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.enquiry-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.enquiry-card-top > strong { font-size: 1.0625rem; font-weight: 700; color: var(--rd-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enquiry-card-top > small { flex: none; font-size: .75rem; color: var(--rd-muted); }
+.enquiry-card-property { font-size: .875rem; color: var(--rd-navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enquiry-card-preview { font-size: .9375rem; color: var(--rd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 760px) {
-  .enquiry-table { display: none; }
-  .enquiry-list { display: grid; gap: 6px; }
-  .enquiry-panel:has(.enquiry-list) { background: transparent; border: 0; box-shadow: none; overflow: visible; }
-  /* Chat-list look, matching the Buyer app's Chats tab. */
-  .enquiry-list { gap: 0; background: var(--rd-surface); }
-  .enquiry-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; text-align: left; border: 0; border-bottom: 1px solid var(--rd-line); border-radius: 0; background: var(--rd-surface); box-shadow: none; }
-  .enquiry-card > .avatar { width: 48px; height: 48px; flex: none; font-size: 1.3rem; font-weight: 700; background: #CDE8E3; color: var(--rd-navy); }
-  .enquiry-card-copy { display: grid; gap: 3px; min-width: 0; flex: 1; }
-  .enquiry-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .enquiry-card-top > strong { font-size: 1rem; font-weight: 700; color: var(--rd-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .enquiry-card-top > small { flex: none; font-size: .6875rem; color: var(--rd-muted); }
-  .enquiry-card-property { font-size: .75rem; color: var(--rd-navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .enquiry-card-preview { font-size: .875rem; color: var(--rd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Phone: edge-to-edge list, slightly tighter, as before. */
+  .enquiry-list { border: 0; border-radius: 0; }
+  .enquiry-card { gap: 12px; padding: 14px 16px; }
+  .enquiry-card > .avatar { width: 48px; height: 48px; font-size: 1.3rem; }
+  .enquiry-card-top > strong { font-size: 1rem; }
+  .enquiry-card-top > small { font-size: .6875rem; }
+  .enquiry-card-property { font-size: .75rem; }
+  .enquiry-card-preview { font-size: .875rem; }
 }
 
 /* Phones: no left/right margin, so cards and tables use the full screen width. Text-only blocks keep a small inset. */
@@ -565,3 +573,75 @@ button:focus-visible, a:focus-visible { outline: 3px solid #388D86; outline-offs
 
 /* Overview shows three summary cards now that Site visits is gone. */
 .overview-page .metrics, .main-shell section.metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Property cards: tight spacing above and below the "House / Sale" line (must out-rank the rules above) */
+.property-grid .property-card .property-content{padding-top:2px}
+.property-grid .property-card .property-content>.row:first-child{height:18px;min-height:0;gap:2px;align-items:center}
+.property-grid .property-card .property-content>.row:first-child .icon-btn{width:22px;min-width:22px;min-height:22px;height:22px;padding:2px}
+/* Property cards: pull the title up closer to the "House / Sale" line */
+.property-grid .property-card .property-content>.row:first-child{margin-bottom:0}
+.property-grid .property-card .property-content>.card-title{margin:-2px 0 0;padding:0;line-height:1.25}
+
+/* Profile: Sign out button sits in the middle of the card, on its own row */
+.account-details~.btn{display:flex;width:fit-content;margin:18px auto 0}
+
+/* Overview: narrower top 3 cards, centered */
+.overview-page .metrics{width:calc(100% - 28px);max-width:640px;margin-left:auto;margin-right:auto}
+/* Overview: shorter top 3 cards */
+.overview-page .metrics .metric{min-height:0;height:auto;padding:8px 8px 10px;gap:2px;row-gap:2px}
+.overview-page .metrics .metric-icon{width:24px;height:24px;border-radius:7px}
+.overview-page .metrics .metric-icon svg{width:15px;height:15px}
+.overview-page .metrics .metric h3,.overview-page .metrics .metric strong{font-size:1.2rem;line-height:1.1;margin:0}
+.overview-page .metrics .metric-label{min-height:0;font-size:.64rem;line-height:1.25;margin:0}
+.overview-page .metrics .metric-copy{gap:1px}
+
+/* Phone menu: narrower side navigation drawer */
+@media(max-width:760px){.sidebar{width:min(230px,calc(100vw - 90px));padding-left:14px;padding-right:14px}}
+
+/* Properties list view on phones: each property is a clean stacked row instead of a squeezed table */
+@media(max-width:760px){
+  .prop-table{overflow:hidden;padding:0}
+  .prop-table table,.prop-table tbody{display:block;width:100%}
+  .prop-table thead{display:none}
+  .prop-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"prop price" "loc status" "vis vis";column-gap:12px;row-gap:6px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--rd-line,#e6ecee)}
+  .prop-table tbody tr:last-child{border-bottom:0}
+  .prop-table td{display:block;padding:0;border:0;min-width:0;text-align:left}
+  .prop-table .c-prop{grid-area:prop}
+  .prop-table .c-prop .text-btn{display:block;text-align:left;white-space:normal;font-weight:600;font-size:.95rem;line-height:1.3;padding:0;color:#16756F}
+  .prop-table .c-prop small{display:block;margin-top:3px;font-size:.74rem;color:#7e8996}
+  .prop-table .c-price{grid-area:price;text-align:right;font-weight:700;font-size:.95rem;color:#243238;white-space:nowrap}
+  .prop-table .c-loc{grid-area:loc;font-size:.8rem;color:#616e7d;line-height:1.35}
+  .prop-table .c-status{grid-area:status;justify-self:end}
+  .prop-table .c-vis{grid-area:vis;font-size:.72rem;color:#7e8996}
+}
+
+/* Reports: the three summary cards stay in one row, also on phones */
+.mini-stats.reports-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:760px){
+  .mini-stats.reports-stats{gap:6px}
+  .mini-stats.reports-stats>div{padding:18px 6px;min-height:96px;display:flex;flex-direction:column;justify-content:center}
+  .mini-stats.reports-stats strong{font-size:1.05rem;overflow-wrap:anywhere}
+  .mini-stats.reports-stats span{font-size:.62rem;line-height:1.25;margin-top:4px}
+}
+
+/* Research: more space between the three tabs */
+.tabs.research-tabs{gap:34px}
+@media(max-width:760px){.tabs.research-tabs{gap:28px}}
+
+
+/* Overview: a little more space above "View all properties" */
+.properties-view-all{margin-top:18px}
+
+/* Property details: listing-facts summary as a one-per-line list */
+.summary-list{display:flex;flex-direction:column;gap:0}
+.summary-list>p{margin:0 0 8px;font-size:.85rem;color:#616e7d}
+.summary-list>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-top:1px solid var(--rd-line,#e6ecee);font-size:.875rem}
+.summary-list>div>span{color:#7e8996}
+.summary-list>div>b{font-weight:600;color:#243238;text-align:right}
+
+/* Add property: several photos at once */
+.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.photo-tile{position:relative;aspect-ratio:4/3;border-radius:8px;overflow:hidden;border:1px solid var(--rd-line,#dee7e9);background:#eef3f3}
+.photo-tile img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-tile button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center}
+.photo-main{position:absolute;left:4px;bottom:4px;background:rgba(22,117,111,.92);color:#fff;font-size:.62rem;padding:2px 6px;border-radius:4px;font-weight:600}

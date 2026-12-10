@@ -42,7 +42,7 @@ The schema covers users, firms, memberships, branches, property types, listings/
 
 ## Existing application compatibility
 
-The running Buyer/Seller application still uses its established Cloudflare/D1 APIs on port 5173. Existing `dev`, `start`, `setup`, `test` and Drizzle commands are retained. The Nest development command is **`start:dev`**; production is **`start:prod`** after `npm.cmd run build`.
+The running Buyer/Seller application still uses its established Node.js/PostgreSQL APIs on port 5173. Existing `dev`, `start`, `setup`, `test` and Drizzle commands are retained. The Nest development command is **`start:dev`**; production is **`start:prod`** after `npm.cmd run build`.
 
 The Nest app exposes health and PostgreSQL account authentication endpoints. See [authentication setup](AUTHENTICATION.md) for the frontend login screen and API contract. Existing `routes/`, `db/` and `lib/` continue to serve property workspace functions through the framework host. No SQLite records, platform identities, password hashes or encrypted objects were automatically imported or deleted. Such a migration requires explicit ID/identity mapping and password-format compatibility work.
 

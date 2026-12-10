@@ -33,7 +33,8 @@ export default function PropertyMap({properties,onOpen,onEdit,canEdit}:{properti
         const ll=[Number(p.lat),Number(p.lon)];pts.push(ll);
         const icon=L.divIcon({className:'',html:`<span class="map-pin ${p.published?'live':''}"></span>`,iconSize:[22,22],iconAnchor:[11,11]});
         const m=L.marker(ll,{icon,title:p.title}).addTo(layer.current);
-        m.on('click',()=>window.open(`https://www.google.com/maps/place/${ll[0]},${ll[1]}/@${ll[0]},${ll[1]},18z`,'_blank','noopener,noreferrer'));
+        const esc=(v:any)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] as string));
+        m.bindPopup(`<div style="min-width:150px"><strong style="display:block;margin-bottom:6px;font-size:14px">${esc(p.title)}</strong><a href="https://www.google.com/maps/search/?api=1&query=${ll[0]},${ll[1]}" target="_blank" rel="noopener noreferrer" style="color:#16756F;font-weight:600">Open in Google Maps</a></div>`);
       });
       if(pts.length)map.current.fitBounds(pts,{padding:[40,40],maxZoom:pts.length>1?15:13});
       setTimeout(()=>map.current&&map.current.invalidateSize(),50);

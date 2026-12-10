@@ -32,48 +32,39 @@
     "auth:demo": "node --env-file-if-exists=.env scripts/create-demo-accounts.mjs"
   },
   "dependencies": {
+    "drizzle-orm": "0.45.2",
     "@nestjs/common": "11.2.11",
-    "@nestjs/config": "4.0.4",
     "@nestjs/core": "11.2.11",
-    "@nestjs/jwt": "^11.0.0",
-    "@nestjs/passport": "^11.0.0",
     "@nestjs/platform-express": "11.2.11",
+    "@nestjs/config": "4.0.4",
     "@nestjs/swagger": "11.4.8",
     "@nestjs/throttler": "6.8.0",
-    "@node-rs/argon2": "^2.0.0",
     "@prisma/client": "6.19.0",
-    "class-transformer": "^0.5.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
     "class-validator": "^0.14.2",
-    "cookie-parser": "^1.4.7",
-    "drizzle-orm": "0.45.2",
-    "expo": "^58.1.2",
+    "class-transformer": "^0.5.1",
     "express": "^5.1.0",
     "helmet": "^8.1.0",
+    "@nestjs/jwt": "^11.0.0",
+    "@nestjs/passport": "^11.0.0",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
-    "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "@node-rs/argon2": "^2.0.0",
+    "cookie-parser": "^1.4.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "4.20260515.1",
-    "@eslint/js": "9.39.4",
-    "@nestjs/cli": "^11.0.0",
-    "@types/cookie-parser": "^1.4.0",
-    "@types/express": "^5.0.0",
     "@types/node": "22.19.19",
-    "@types/passport-jwt": "^4.0.1",
     "drizzle-kit": "0.31.10",
-    "eslint": "9.39.4",
-    "globals": "^16.0.0",
-    "miniflare": "4.20260515.0",
-    "prisma": "6.19.0",
     "typescript": "5.9.3",
+    "@nestjs/cli": "^11.0.0",
+    "prisma": "6.19.0",
+    "@types/express": "^5.0.0",
+    "eslint": "9.39.4",
+    "@eslint/js": "9.39.4",
+    "globals": "^16.0.0",
     "typescript-eslint": "8.74.0",
-    "wrangler": "4.92.0"
-  },
-  "overrides": {
-    "miniflare": {
-      "sharp": "0.35.4"
-    }
+    "@types/passport-jwt": "^4.0.1",
+    "@types/cookie-parser": "^1.4.0"
   }
 }

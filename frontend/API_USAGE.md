@@ -29,7 +29,7 @@ The Buyer app asks `GET /api/buyer/landmarks?id=<listing>&radius=<1000|3000|5000
 - If the server cannot be reached or does not have the endpoint yet, the app falls back to the direct public Overpass search described above.
 - The matching rules (what counts as a landmark, the distance filter and the de-duplication) live in `frontend/shared/landmarks.ts`, so the app and the server cannot disagree.
 - Saved copies are stored as `landmarks` records beside the listing and are excluded from the seller workspace data.
-- Parsing OpenStreetMap's map-data answer reads several megabytes of XML, so this endpoint is meant for the Node-based Render server. It is not suited to Cloudflare's 10 ms free CPU limit.
+- Parsing OpenStreetMap's map-data answer reads several megabytes of XML, so this endpoint is meant for the Node-based Render server.
 
 Run `npm.cmd run test:landmarks` and `npm.cmd run test:api-requests` from `frontend/`, and `npm.cmd test` from `backend/`.
 

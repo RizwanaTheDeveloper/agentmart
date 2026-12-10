@@ -32,7 +32,7 @@ async function freePort() {
     closeSync(fd); children.push(child); return child;
   }
   launch(frontend, ['node_modules/expo/bin/cli', 'start', '--localhost', '--port', String(buyerPort)], 'expo', { CI: '1', AGENTMART_SELLER_MANAGED: '1' });
-  launch(seller, ['node_modules/vinext/dist/cli.js', 'dev', '--hostname', '127.0.0.1', '--port', String(sellerPort)], 'seller');
+  launch(seller, ['scripts/run-framework.mjs', 'dev', '--hostname', '127.0.0.1', '--port', String(sellerPort)], 'seller');
   let browser;
   try {
     for (const port of [buyerPort, sellerPort]) {
