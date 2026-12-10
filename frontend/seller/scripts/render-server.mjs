@@ -1,5 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { createPool } from '../lib/render-postgres.mjs';
+import nextEnv from '@next/env';
+
+nextEnv.loadEnvConfig(process.cwd());
 
 if (!process.env.DATABASE_URL) throw Error('DATABASE_URL is required for Seller Studio.');
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) throw Error('SESSION_SECRET must contain at least 32 characters.');

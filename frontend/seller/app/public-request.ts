@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:workers';
+import { env } from '../lib/render-bindings.mjs';
 
 // Next's custom Node server can expose its internal bind address in Request.url.
 // Restore the public origin before the shared handlers enforce same-origin writes.

@@ -1,4 +1,4 @@
-import { colors, isDarkTheme } from '../theme';
+import { colors, isDarkTheme } from '../palette';
 
 // The Map, Legal and CRDA tools are web pages with their own fixed light colours. In the dark theme their CSS is rewritten:
 // light backgrounds become dark surfaces, dark text becomes light, pale borders become subtle dark lines. Hues are kept,

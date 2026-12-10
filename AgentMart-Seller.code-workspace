@@ -9,10 +9,8 @@
     "files.exclude": {
       "**/node_modules": true,
       "**/dist": true,
-      "**/.wrangler": true,
       "**/.sites-runtime": true,
       "**/.next": true,
-      "**/.vinext": true,
       "**/.expo": true,
       "**/*.tsbuildinfo": true,
       "**/outputs": true

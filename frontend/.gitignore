@@ -3,8 +3,6 @@
 **/.expo/
 **/dist/
 **/.next/
-**/.vinext/
-**/.wrangler/
 **/.sites-runtime/
 **/outputs/
 **/coverage/

@@ -536,21 +536,29 @@ button:focus-visible, a:focus-visible { outline: 3px solid #388D86; outline-offs
 .workspace-page .account-details p { font-size: .75rem; overflow-wrap: anywhere; }
 .workspace-page .map-legend { gap: 12px; padding: 10px 14px; font-size: .75rem; flex-wrap: wrap; }
 .workspace-page .map-missing .followup-row { padding-inline: 0; }
-.enquiry-list { display: none; }
+/* Enquiries: chat-list look at every screen size, matching the Buyer app's Chats tab (the table is no longer shown). */
+.enquiry-table { display: none; }
+.enquiry-panel:has(.enquiry-list) { background: transparent; border: 0; box-shadow: none; overflow: visible; padding: 0; }
+.enquiry-list { display: grid; gap: 0; background: var(--rd-surface); border: 1px solid var(--rd-line); border-radius: 14px; overflow: hidden; }
+.enquiry-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 20px; text-align: left; border: 0; border-bottom: 1px solid var(--rd-line); border-radius: 0; background: var(--rd-surface); box-shadow: none; cursor: pointer; }
+.enquiry-card:last-child { border-bottom: 0; }
+.enquiry-card:hover { background: var(--rd-soft, #F3F8F7); }
+.enquiry-card > .avatar { width: 52px; height: 52px; flex: none; font-size: 1.35rem; font-weight: 700; background: #CDE8E3; color: var(--rd-navy); }
+.enquiry-card-copy { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.enquiry-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.enquiry-card-top > strong { font-size: 1.0625rem; font-weight: 700; color: var(--rd-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enquiry-card-top > small { flex: none; font-size: .75rem; color: var(--rd-muted); }
+.enquiry-card-property { font-size: .875rem; color: var(--rd-navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enquiry-card-preview { font-size: .9375rem; color: var(--rd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 760px) {
-  .enquiry-table { display: none; }
-  .enquiry-list { display: grid; gap: 6px; }
-  .enquiry-panel:has(.enquiry-list) { background: transparent; border: 0; box-shadow: none; overflow: visible; }
-  /* Chat-list look, matching the Buyer app's Chats tab. */
-  .enquiry-list { gap: 0; background: var(--rd-surface); }
-  .enquiry-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; text-align: left; border: 0; border-bottom: 1px solid var(--rd-line); border-radius: 0; background: var(--rd-surface); box-shadow: none; }
-  .enquiry-card > .avatar { width: 48px; height: 48px; flex: none; font-size: 1.3rem; font-weight: 700; background: #CDE8E3; color: var(--rd-navy); }
-  .enquiry-card-copy { display: grid; gap: 3px; min-width: 0; flex: 1; }
-  .enquiry-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .enquiry-card-top > strong { font-size: 1rem; font-weight: 700; color: var(--rd-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .enquiry-card-top > small { flex: none; font-size: .6875rem; color: var(--rd-muted); }
-  .enquiry-card-property { font-size: .75rem; color: var(--rd-navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .enquiry-card-preview { font-size: .875rem; color: var(--rd-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Phone: edge-to-edge list, slightly tighter, as before. */
+  .enquiry-list { border: 0; border-radius: 0; }
+  .enquiry-card { gap: 12px; padding: 14px 16px; }
+  .enquiry-card > .avatar { width: 48px; height: 48px; font-size: 1.3rem; }
+  .enquiry-card-top > strong { font-size: 1rem; }
+  .enquiry-card-top > small { font-size: .6875rem; }
+  .enquiry-card-property { font-size: .75rem; }
+  .enquiry-card-preview { font-size: .875rem; }
 }
 
 /* Phones: no left/right margin, so cards and tables use the full screen width. Text-only blocks keep a small inset. */
@@ -615,3 +623,25 @@ button:focus-visible, a:focus-visible { outline: 3px solid #388D86; outline-offs
   .mini-stats.reports-stats strong{font-size:1.05rem;overflow-wrap:anywhere}
   .mini-stats.reports-stats span{font-size:.62rem;line-height:1.25;margin-top:4px}
 }
+
+/* Research: more space between the three tabs */
+.tabs.research-tabs{gap:34px}
+@media(max-width:760px){.tabs.research-tabs{gap:28px}}
+
+
+/* Overview: a little more space above "View all properties" */
+.properties-view-all{margin-top:18px}
+
+/* Property details: listing-facts summary as a one-per-line list */
+.summary-list{display:flex;flex-direction:column;gap:0}
+.summary-list>p{margin:0 0 8px;font-size:.85rem;color:#616e7d}
+.summary-list>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-top:1px solid var(--rd-line,#e6ecee);font-size:.875rem}
+.summary-list>div>span{color:#7e8996}
+.summary-list>div>b{font-weight:600;color:#243238;text-align:right}
+
+/* Add property: several photos at once */
+.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.photo-tile{position:relative;aspect-ratio:4/3;border-radius:8px;overflow:hidden;border:1px solid var(--rd-line,#dee7e9);background:#eef3f3}
+.photo-tile img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-tile button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center}
+ .photo-main{position:absolute;left:4px;bottom:4px;background:rgba(22,117,111,.92);color:#fff;font-size:.62rem;padding:2px 6px;border-radius:4px;font-weight:600}

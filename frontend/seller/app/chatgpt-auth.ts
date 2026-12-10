@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { env } from "cloudflare:workers";
+import { env } from '../lib/render-bindings.mjs';
 import { readSession } from "./app-session";
 
 export type ChatGPTUser = {

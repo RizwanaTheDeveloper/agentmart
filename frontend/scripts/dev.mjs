@@ -13,7 +13,7 @@ const apps = [
     name: 'Seller',
     cwd: new URL('seller/', frontend),
     cli: new URL('seller/scripts/run-framework.mjs', frontend),
-    dependency: new URL('seller/node_modules/vinext/package.json', frontend),
+    dependency: new URL('seller/node_modules/next/package.json', frontend),
     args: ['dev', '--port', String(sellerPort), '--hostname', '0.0.0.0'],
     stdin: 'ignore',
   },

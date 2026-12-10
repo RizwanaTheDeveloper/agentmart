@@ -15,7 +15,7 @@ AgentMart/
 │   │   ├── lib/                  Models, validation and access rules
 │   │   ├── db/                   Database connection and schema
 │   │   ├── drizzle/              Database migrations
-│   │   ├── worker/               Cloudflare Worker entry
+│   │   ├── lib/                  Node.js runtime and PostgreSQL storage
 │   │   ├── mobile/               Capacitor Android and iOS projects
 │   │   ├── expo/                 Seller Expo shell for Android, iOS and web
 │   │   ├── public/               Icons and static assets

@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:workers';
+import { env } from '../../../lib/render-bindings.mjs';
 import { getChatGPTUser } from '../../chatgpt-auth';
 import { createWorkspaceHandler } from '../../../../../backend/src/routes/workspace';
 import type { BackendBindings } from '../../../../../backend/src/types';

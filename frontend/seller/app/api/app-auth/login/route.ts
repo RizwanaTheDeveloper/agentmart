@@ -1,4 +1,4 @@
-import { env } from 'cloudflare:workers';
+import { env } from '../../../../lib/render-bindings.mjs';
 import { authApiFor, cookieHeader, signSession } from '../../../app-session';
 
 export const dynamic = 'force-dynamic';

@@ -55,9 +55,9 @@ must be a base64-encoded 32-byte key. The Blueprint generates correctly sized ke
 
 Startup creates the new `seller_*` and `buyer_*` workspace tables if missing. The
 schema is additive and does not replace the Nest account tables. It does not import
-records from the previous private Cloudflare deployment. Documents are encrypted by
+records from the previous private deployment. Documents are encrypted by
 the existing workspace handler before their bytes are stored in Postgres, so they
-survive service restarts without a Render disk or Cloudflare bucket.
+survive service restarts without a Render disk or an external object bucket.
 
 Open the new service URL. `/api/health` must return `{"status":"ok"}`. Sign in
 with an existing **seller** account from the AgentMart app. Check property creation,

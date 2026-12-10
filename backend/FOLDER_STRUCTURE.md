@@ -1,6 +1,6 @@
 # Backend folder structure
 
-The requested backend directories are available. Previously empty foundation files now contain NestJS and Prisma code; existing Cloudflare business handlers remain in place. Empty candidate directories use .gitkeep so they remain in source control.
+The requested backend directories are available. Previously empty foundation files now contain NestJS and Prisma code; existing shared business handlers remain in place. Empty candidate directories use .gitkeep so they remain in source control.
 
 ```text
 backend/
@@ -53,7 +53,7 @@ properties/ also includes dto/, repositories/ and policies/ for the standard fea
 - Seller workspaces, properties, invitations, permissions, documents and visit workflows currently live in src/routes/workspace.ts, with shared rules under src/lib/.
 - Existing GIS research lives in src/routes/research.ts.
 - NestJS entry, AppModule, configuration, Prisma module/service, schema, seed, build and lint files are implemented. Health and account authentication modules are registered. Other candidate module folders remain pending business migration.
-- PostgreSQL account authentication includes registration, login, refresh rotation and logout; the frontend `/login` screen uses this API. The local Prisma migration is applied. Existing Cloudflare/D1 property APIs have not been replaced and existing identities are not automatically imported.
+- PostgreSQL account authentication includes registration, login, refresh rotation and logout; the frontend `/login` screen uses this API. The local Prisma migration is applied. Existing Node.js/PostgreSQL property APIs have not been replaced and existing identities are not automatically imported.
 - .env.example configures the Nest app, and Dockerfile builds its production runtime from repository-root context. Docker execution is unverified. See NEST_SETUP.md.
 - The existing integration suite remains tests/buyer-api.test.mjs and continues through npm test. test/integration/auth.test.mjs exercises Nest authentication against isolated PostgreSQL, including browser login; run npm run test:auth.
 
