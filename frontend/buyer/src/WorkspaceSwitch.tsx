@@ -4,7 +4,7 @@ import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from './AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { colors } from './theme';
+import { colors, themed } from './theme';
 
 export default function WorkspaceSwitch() {
   const pathname = usePathname();
@@ -26,7 +26,7 @@ export default function WorkspaceSwitch() {
   </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   safe: { backgroundColor: colors.green, borderBottomWidth: 1, borderBottomColor: colors.green },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
   compactBar: { minHeight: 64, flexWrap: 'wrap', paddingHorizontal: 14, gap: 8 },
@@ -39,4 +39,4 @@ const styles = StyleSheet.create({
   hidden: { display: 'none' },
   tagline: { color: colors.muted, fontSize: 8, letterSpacing: 1.6, marginTop: 3 },
   breadcrumb: { color: 'rgba(255,255,255,0.85)', fontSize: 12, flexShrink: 1, marginLeft: 18 },
-});
+}));

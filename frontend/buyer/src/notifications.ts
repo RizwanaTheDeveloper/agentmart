@@ -3,9 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import type { BuyerEnquiry } from './api';
 import { useBuyer } from './state';
+import { useNotificationPrefs, type NotificationPrefs } from './buyer-settings';
 
 // In-app notifications for the buyer, built from what sellers write on an enquiry: replies, acceptance or decline, and a planned follow-up.
-export type Notice = { id: string; enquiryId: string; propertyId: string; title: string; body: string; at: string };
+export type Notice = { kind: keyof NotificationPrefs; id: string; enquiryId: string; propertyId: string; title: string; body: string; at: string };
 
 const POLL_MS = 45000;
 const seenKey = (userId: string) => `agentmart-notices-seen-v1:${userId}`;
@@ -14,9 +15,9 @@ export function buildNotices(enquiries: BuyerEnquiry[]): Notice[] {
   const notices: Notice[] = [];
   for (const e of enquiries) {
     const base = { enquiryId: e.id, propertyId: e.propertyId };
-    for (const m of e.messages || []) if (m.from === 'seller') notices.push({ ...base, id: `${e.id}:m:${m.at}`, title: 'The seller replied', body: m.body, at: m.at });
-    if (e.status === 'Accepted' || e.status === 'Declined') notices.push({ ...base, id: `${e.id}:s:${e.status}`, title: e.status === 'Accepted' ? 'Your enquiry was accepted' : 'Your enquiry was declined', body: e.status === 'Accepted' ? 'The seller will be in touch about this property.' : 'The seller cannot take this enquiry forward.', at: e.updated || e.created });
-    if (e.followUp && Number.isFinite(Date.parse(e.followUp))) notices.push({ ...base, id: `${e.id}:f:${e.followUp}`, title: 'A follow-up is planned', body: `The seller plans to follow up on ${new Date(e.followUp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}.`, at: e.updated || e.created });
+    for (const m of e.messages || []) if (m.from === 'seller') notices.push({ ...base, kind: 'replies', id: `${e.id}:m:${m.at}`, title: 'The seller replied', body: m.body, at: m.at });
+    if (e.status === 'Accepted' || e.status === 'Declined') notices.push({ ...base, kind: 'status', id: `${e.id}:s:${e.status}`, title: e.status === 'Accepted' ? 'Your enquiry was accepted' : 'Your enquiry was declined', body: e.status === 'Accepted' ? 'The seller will be in touch about this property.' : 'The seller cannot take this enquiry forward.', at: e.updated || e.created });
+    if (e.followUp && Number.isFinite(Date.parse(e.followUp))) notices.push({ ...base, kind: 'followUps', id: `${e.id}:f:${e.followUp}`, title: 'A follow-up is planned', body: `The seller plans to follow up on ${new Date(e.followUp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}.`, at: e.updated || e.created });
   }
   return notices.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
@@ -31,7 +32,9 @@ export function useNotifications({ poll = false }: { poll?: boolean } = {}) {
   const store = useBuyer();
   const userId = store.session?.user.id || '';
   const [, bump] = useState(0);
-  const notices = useMemo(() => (userId ? buildNotices(store.enquiries) : []), [userId, store.enquiries]);
+  // Only the kinds the buyer left switched on in Settings.
+  const { prefs } = useNotificationPrefs(userId);
+  const notices = useMemo(() => (userId ? buildNotices(store.enquiries).filter(n => prefs[n.kind]) : []), [userId, store.enquiries, prefs]);
 
   useEffect(() => { const listener = () => bump(value => value + 1); listeners.add(listener); return () => { listeners.delete(listener); }; }, []);
   useEffect(() => {

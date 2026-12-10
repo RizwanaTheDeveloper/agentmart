@@ -4,13 +4,13 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../AppText';
-import { colors, fonts } from '../theme';
+import { colors, fonts, themed } from '../theme';
 import { useResponsive } from '../responsive';
 import { useBuyer } from '../state';
 import { useAuth } from './AuthProvider';
 import { GoogleButton } from './GoogleButton';
+import { t } from '../i18n';
 
-const blue = colors.green;
 
 export default function AuthScreen() {
   const params = useLocalSearchParams<{ workspace?: string; mode?: string }>();
@@ -23,7 +23,7 @@ export default function AuthScreen() {
   const [show, setShow] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const phoneOk = /^[0-9]{10}$/.test(phone.replace(/[\s\-().+]/g, ''));
   // Say what is missing instead of leaving the Create account button silently greyed out.
-  const hints = create ? [!name.trim() && 'Enter your name', !email.includes('@') && 'Enter a valid email address', !phoneOk && 'Enter a mobile number (10 digits)', password.length < 10 && `Password needs at least 10 characters (${password.length}/10)`, password.length >= 10 && confirm !== password && 'Passwords do not match'].filter(Boolean) as string[] : [];
+  const hints = create ? [!name.trim() && t('Enter your name'), !email.includes('@') && t('Enter a valid email address'), !phoneOk && t('Enter a mobile number (10 digits)'), password.length < 10 && t('Password needs at least 10 characters ({count}/10)', { count: password.length }), password.length >= 10 && confirm !== password && t('Passwords do not match')].filter(Boolean) as string[] : [];
   const disabled = busy || auth.restoring || !email.trim() || !password || (create && (!name.trim() || !email.includes('@') || !phoneOk || password.length < 10 || confirm !== password));
 
   function openWorkspace(next: 'BUYER' | 'SELLER') {
@@ -62,44 +62,44 @@ export default function AuthScreen() {
     <View style={[s.shell, { flexDirection: wide ? 'row' : 'column' }]}>
     {wide && <View style={s.story}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Ionicons name="layers-outline" size={28} color={colors.gold} /><Text style={s.storyBrand}>AgentMart</Text></View>
-      <View style={{ gap: 24, paddingVertical: 54 }}><Text style={s.storyEyebrow}>YOUR NEXT CHAPTER STARTS HERE</Text><Text style={s.storyTitle}>A better place.{'\n'}A brighter future.</Text><Text style={s.storyCopy}>From finding your first home to growing your property portfolio. Bring every possibility together in one thoughtful workspace.</Text></View>
-      <View style={s.storyFeatures}>{([{ icon: 'search-outline', title: 'Discover your space', copy: 'Homes, land and commercial properties.' }, { icon: 'git-compare-outline', title: 'Make informed choices', copy: 'Save favourites and compare the details.' }, { icon: 'business-outline', title: 'Manage with clarity', copy: 'A dedicated workspace for property owners.' }] as const).map(item => <View key={item.title} style={s.feature}><View style={s.featureIcon}><Ionicons name={item.icon} size={23} color={colors.gold} /></View><View style={{ flex: 1, gap: 5 }}><Text style={s.featureTitle}>{item.title}</Text><Text style={s.featureCopy}>{item.copy}</Text></View></View>)}</View>
+      <View style={{ gap: 24, paddingVertical: 54 }}><Text style={s.storyEyebrow}>{t('YOUR NEXT CHAPTER STARTS HERE')}</Text><Text style={s.storyTitle}>{t('A better place.')}{'\n'}{t('A brighter future.')}</Text><Text style={s.storyCopy}>{t('From finding your first home to growing your property portfolio. Bring every possibility together in one thoughtful workspace.')}</Text></View>
+      <View style={s.storyFeatures}>{([{ icon: 'search-outline', title: 'Discover your space', copy: 'Homes, land and commercial properties.' }, { icon: 'git-compare-outline', title: 'Make informed choices', copy: 'Save favourites and compare the details.' }, { icon: 'business-outline', title: 'Manage with clarity', copy: 'A dedicated workspace for property owners.' }] as const).map(item => <View key={item.title} style={s.feature}><View style={s.featureIcon}><Ionicons name={item.icon} size={23} color={colors.gold} /></View><View style={{ flex: 1, gap: 5 }}><Text style={s.featureTitle}>{t(item.title)}</Text><Text style={s.featureCopy}>{t(item.copy)}</Text></View></View>)}</View>
     </View>}
     <View style={[s.formSide, { padding: wide ? 40 : 0 }]}>
     <View style={s.card}>
       <Image source={require('../../assets/icon.png')} accessibilityLabel="AgentMart logo" style={s.logo} />
       <Text style={s.brand}>AgentMart</Text>
-      <Text accessibilityRole="header" style={s.title}>{user ? 'Welcome back' : create ? 'Create your account' : 'Welcome home.'}</Text>
+      <Text accessibilityRole="header" style={s.title}>{user ? t('Welcome back') : create ? t('Create your account') : t('Welcome home.')}</Text>
       {user ? <>
         <Text style={s.subtitle}>{user.name} · {user.email}</Text>
-        <Pressable accessibilityRole="button" onPress={() => openWorkspace(user.role)} style={s.primary}><Text style={s.primaryText}>{user.role === 'SELLER' ? 'Open Seller workspace' : 'Browse properties'}</Text></Pressable>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => void signOut()} style={s.outline}><Text style={s.outlineText}>{busy ? 'Signing out…' : 'Sign out'}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => openWorkspace(user.role)} style={s.primary}><Text style={s.primaryText}>{user.role === 'SELLER' ? t('Open Seller workspace') : t('Browse properties')}</Text></Pressable>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => void signOut()} style={s.outline}><Text style={s.outlineText}>{busy ? t('Signing out…') : t('Sign out')}</Text></Pressable>
       </> : <>
-        <Text style={s.subtitle}>{auth.restoring ? 'Checking your session…' : create ? 'Use a password of at least 10 characters.' : 'Sign in to your AgentMart workspace.'}</Text>
-        <View style={s.segment}>{(['BUYER', 'SELLER'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: role === item }} aria-pressed={role === item} onPress={() => switchRole(item)} style={[s.segmentItem, role === item && s.segmentActive]}><Text style={[s.segmentText, role === item && s.segmentTextActive]}>{item === 'BUYER' ? 'Buyer' : 'Seller'}</Text></Pressable>)}</View>
-        {create && <TextInput accessibilityLabel="Your name" placeholder="Your name" placeholderTextColor="#687980" value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
-        <TextInput accessibilityLabel={create ? 'Email' : 'Email or mobile number'} placeholder={create ? 'Email' : 'Email or mobile number'} placeholderTextColor="#687980" value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />
-        {create && <TextInput accessibilityLabel="Mobile number" placeholder="Mobile number" placeholderTextColor="#687980" value={phone} onChangeText={value => setPhone(value.replace(/\D/g, '').slice(0, 10))} autoComplete="tel" keyboardType="number-pad" maxLength={10} editable={!busy} style={s.field} />}
+        <Text style={s.subtitle}>{auth.restoring ? t('Checking your session…') : create ? t('Use a password of at least 10 characters.') : t('Sign in to your AgentMart workspace.')}</Text>
+        <View style={s.segment}>{(['BUYER', 'SELLER'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: role === item }} aria-pressed={role === item} onPress={() => switchRole(item)} style={[s.segmentItem, role === item && s.segmentActive]}><Text style={[s.segmentText, role === item && s.segmentTextActive]}>{item === 'BUYER' ? t('Buyer') : t('Seller')}</Text></Pressable>)}</View>
+        {create && <TextInput accessibilityLabel={t('Your name')} placeholder={t('Your name')} placeholderTextColor="#687980" value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
+        <TextInput accessibilityLabel={create ? t('Email') : t('Email or mobile number')} placeholder={create ? t('Email') : t('Email or mobile number')} placeholderTextColor="#687980" value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />
+        {create && <TextInput accessibilityLabel={t('Mobile number')} placeholder={t('Mobile number')} placeholderTextColor="#687980" value={phone} onChangeText={value => setPhone(value.replace(/\D/g, '').slice(0, 10))} autoComplete="tel" keyboardType="number-pad" maxLength={10} editable={!busy} style={s.field} />}
         <View style={s.passwordRow}>
-          <TextInput accessibilityLabel="Password" placeholder="Password" placeholderTextColor="#687980" value={password} onChangeText={setPassword} autoComplete={create ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} onSubmitEditing={() => { if (!create) void submit(); }} style={s.passwordInput} />
-          <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide password' : 'Show password'} onPress={() => setShow(value => !value)} style={s.showButton}><Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.muted} /></Pressable>
+          <TextInput accessibilityLabel={t('Password')} placeholder={t('Password')} placeholderTextColor="#687980" value={password} onChangeText={setPassword} autoComplete={create ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} onSubmitEditing={() => { if (!create) void submit(); }} style={s.passwordInput} />
+          <Pressable accessibilityRole="button" accessibilityLabel={show ? t('Hide password') : t('Show password')} onPress={() => setShow(value => !value)} style={s.showButton}><Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.muted} /></Pressable>
         </View>
-        {create && <TextInput accessibilityLabel="Confirm password" placeholder="Confirm password" placeholderTextColor="#687980" value={confirm} onChangeText={setConfirm} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} style={s.field} />}
+        {create && <TextInput accessibilityLabel={t('Confirm password')} placeholder={t('Confirm password')} placeholderTextColor="#687980" value={confirm} onChangeText={setConfirm} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} style={s.field} />}
         {create && !busy && hints.length > 0 && (name || email || password || confirm) && <View accessibilityLiveRegion="polite" style={s.hints}>{hints.map(hint => <Text key={hint} style={s.hint}>• {hint}</Text>)}</View>}
-        {busy && create && <Text style={s.hint}>Creating your account… the server may take up to a minute to wake up the first time.</Text>}
+        {busy && create && <Text style={s.hint}>{t('Creating your account… the server may take up to a minute to wake up the first time.')}</Text>}
         {!!(error || auth.connectionError) && <Text accessibilityRole="alert" style={s.error}>{error || auth.connectionError}</Text>}
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={() => void submit()} style={[s.primary, disabled && s.disabled]}><Text style={s.primaryText}>{busy ? 'Please wait…' : create ? 'Create account' : 'Sign In'}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={() => void submit()} style={[s.primary, disabled && s.disabled]}><Text style={s.primaryText}>{busy ? t('Please wait…') : create ? t('Create account') : t('Sign In')}</Text></Pressable>
         <GoogleButton role={role} disabled={busy || auth.restoring} onError={setError} onDone={user => { setError(''); openWorkspace(user.role); }} />
-        <View style={s.dividerRow}><View style={s.line} /><Text style={s.dividerText}>{create ? 'Already registered?' : 'New to AgentMart?'}</Text><View style={s.line} /></View>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={switchMode} style={s.outline}><Text style={s.outlineText}>{create ? 'Sign in instead' : 'Create an account'}</Text></Pressable>
+        <View style={s.dividerRow}><View style={s.line} /><Text style={s.dividerText}>{create ? t('Already registered?') : t('New to AgentMart?')}</Text><View style={s.line} /></View>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={switchMode} style={s.outline}><Text style={s.outlineText}>{create ? t('Sign in instead') : t('Create an account')}</Text></Pressable>
       </>}
     </View>
-    <Text style={s.footer}>One workspace. Every property connected.</Text>
+    <Text style={s.footer}>{t('One workspace. Every property connected.')}</Text>
     </View></View>
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   shell: { width: '100%', maxWidth: 1180, overflow: 'hidden', borderRadius: 32 },
   formSide: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24, minWidth: 0 },
   story: { flex: 1, padding: 44, backgroundColor: colors.deep, borderRadius: 32, justifyContent: 'space-between' },
@@ -122,24 +122,24 @@ const s = StyleSheet.create({
   subtitle: { textAlign: 'center', color: colors.muted, fontSize: 15, lineHeight: 22, marginBottom: 6 },
   segment: { flexDirection: 'row', padding: 5, gap: 5, borderRadius: 14, backgroundColor: colors.soft },
   segmentItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
-  segmentActive: { backgroundColor: 'white', borderWidth: 1, borderColor: colors.line },
+  segmentActive: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   segmentText: { color: colors.muted, fontWeight: '700', fontSize: 14 },
-  segmentTextActive: { color: blue },
-  field: { minHeight: 52, paddingHorizontal: 16, borderWidth: 1, borderColor: '#DEE7E9', borderRadius: 12, color: colors.ink, fontSize: 16, backgroundColor: 'white' },
-  passwordRow: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderWidth: 1, borderColor: '#DEE7E9', borderRadius: 12, backgroundColor: 'white' },
+  segmentTextActive: { color: colors.green },
+  field: { minHeight: 52, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.line, borderRadius: 12, color: colors.ink, fontSize: 16, backgroundColor: colors.surface },
+  passwordRow: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.surface },
   passwordInput: { flex: 1, minHeight: 44, paddingHorizontal: 16, color: colors.ink, fontSize: 16 },
   showButton: { minHeight: 44, minWidth: 60, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
-  link: { color: blue, fontSize: 15, fontWeight: '700' },
-  primary: { minHeight: 48, borderRadius: 10, backgroundColor: blue, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  link: { color: colors.green, fontSize: 15, fontWeight: '700' },
+  primary: { minHeight: 48, borderRadius: 10, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   primaryText: { color: 'white', fontSize: 16, fontWeight: '700' },
-  outline: { minHeight: 52, borderRadius: 10, borderWidth: 1, borderColor: '#DEE7E9', alignItems: 'center', justifyContent: 'center' },
-  outlineText: { color: blue, fontSize: 15, fontWeight: '700' },
+  outline: { minHeight: 52, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  outlineText: { color: colors.green, fontSize: 15, fontWeight: '700' },
   dividerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
-  line: { flex: 1, height: 1, backgroundColor: '#E8EEF3' },
+  line: { flex: 1, height: 1, backgroundColor: colors.line },
   dividerText: { color: colors.muted, fontSize: 14 },
   disabled: { opacity: 0.5 },
   hints: { gap: 2, backgroundColor: '#FFF7ED', borderRadius: 8, padding: 10 },
   hint: { color: '#9A3412', fontSize: 13, lineHeight: 19 },
-  error: { color: '#a43333', fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  error: { color: colors.danger, fontSize: 14, lineHeight: 21, textAlign: 'center' },
   footer: { color: colors.muted, fontSize: 14, textAlign: 'center' },
-});
+}));

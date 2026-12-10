@@ -3,7 +3,8 @@ import * as Linking from 'expo-linking';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
-import { colors } from './theme';
+import { colors, themed } from './theme';
+import { t } from './i18n';
 
 const banners = [
   { image: require('../assets/ads/apartments-banner.jpg'), title: 'Find your next home', label: 'apartments', type: 'Apartment' },
@@ -28,7 +29,7 @@ export default function BuyerAdCarousel() {
 
   return <View style={styles.section}>
     <View style={styles.heading}>
-      <Text style={styles.label}>ADVERTISEMENT · AGENTMART</Text>
+      <Text style={styles.label}>{t('ADVERTISEMENT · AGENTMART')}</Text>
       <Text style={styles.counter} accessibilityLiveRegion="polite">{active + 1} / {banners.length}</Text>
     </View>
     <View style={styles.frame} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
@@ -39,14 +40,14 @@ export default function BuyerAdCarousel() {
           selected.current = index; setActive(index);
         }}>
         {banners.map((banner, index) => <Pressable key={banner.type} accessibilityRole="link"
-          accessibilityLabel={`Explore ${banner.label}: ${banner.title}`}
-          accessibilityHint="Open the 1acre buy-land website in your browser"
+          accessibilityLabel={`${t(banner.title)}`}
+          accessibilityHint={t('Open the 1acre buy-land website in your browser')}
           accessibilityElementsHidden={index !== active} importantForAccessibility={index === active ? 'auto' : 'no-hide-descendants'}
           {...(Platform.OS === 'web'
             ? { href: advertiserUrl, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } }
             : { onPress: () => {
               setLinkError('');
-              void Linking.openURL(advertiserUrl).catch(() => setLinkError('Could not open 1acre.in. Please try again.'));
+              void Linking.openURL(advertiserUrl).catch(() => setLinkError(t('Could not open 1acre.in. Please try again.')));
             } })}
           style={({ pressed }) => [{ width: width || 1, aspectRatio: 2 }, pressed && styles.pressed]}>
           <Image source={banner.image} accessible={false} resizeMode="contain" style={styles.image} />
@@ -54,24 +55,24 @@ export default function BuyerAdCarousel() {
       </ScrollView>
     </View>
     <View style={styles.controls}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Previous advertisement" onPress={() => show(selected.current - 1)} style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Previous advertisement')} onPress={() => show(selected.current - 1)} style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}>
         <Ionicons name="chevron-back" size={20} color={colors.green} />
       </Pressable>
       <View style={styles.dots}>{banners.map((banner, index) => <Pressable key={banner.type}
-        accessibilityRole="button" accessibilityLabel={`Show ${banner.label} advertisement`} accessibilityState={{ selected: index === active }} aria-pressed={index === active}
+        accessibilityRole="button" accessibilityLabel={`${t(banner.title)}`} accessibilityState={{ selected: index === active }} aria-pressed={index === active}
         onPress={() => show(index)} style={styles.dotTarget}>
         <View style={[styles.dot, index === active && styles.dotActive]} />
       </Pressable>)}</View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Next advertisement" onPress={() => show(selected.current + 1)} style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Next advertisement')} onPress={() => show(selected.current + 1)} style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}>
         <Ionicons name="chevron-forward" size={20} color={colors.green} />
       </Pressable>
     </View>
-    <Text style={styles.note}>Promotional imagery. Explore opens 1acre.in in your browser.</Text>
+    <Text style={styles.note}>{t('Promotional imagery. Explore opens 1acre.in in your browser.')}</Text>
     {!!linkError && <Text accessibilityRole="alert" style={styles.note}>{linkError}</Text>}
   </View>;
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   section: { gap: 8, width: '100%' },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   label: { fontSize: 10, letterSpacing: 1.2, color: colors.muted, flexShrink: 1 },
@@ -86,4 +87,4 @@ const styles = StyleSheet.create({
   dotActive: { width: 22, backgroundColor: colors.green },
   note: { fontSize: 11, lineHeight: 16, color: colors.muted },
   pressed: { opacity: 0.8 },
-});
+}));

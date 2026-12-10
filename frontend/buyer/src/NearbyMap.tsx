@@ -3,9 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import GoogleFrame from './GoogleFrame';
-import { categoryInfo, distanceText, streetViewUrl, type Place } from './nearby';
+import { showDistance, showRadius } from './units';
+import { categoryInfo, streetViewUrl, type Place } from './nearby';
 import { googleMapsKey, googleTileTemplate, mapView, MAX_ZOOM, MIN_ZOOM, pinColor, TILE } from './nearby-map';
-import { colors, styles as s } from './theme';
+import { colors, styles as s, themed } from './theme';
+import { t } from './i18n';
 
 const HEIGHT = 280, MAX_PINS = 60, PIN = 28;
 const agent = 'AgentMart/1.0 (property listing app)';
@@ -61,7 +63,7 @@ export default function NearbyMap({ latitude, longitude, radius, places, selecte
   if (selected && !pins.includes(selected)) pins.push(selected);
 
   return <View style={st.wrap}>
-    <View accessibilityLabel="Map of nearby landmarks" ref={box as never} style={[st.map, { touchAction: 'none' } as object]} {...drag.panHandlers} onLayout={event => setWidth(Math.round(event.nativeEvent.layout.width))}>
+    <View accessibilityLabel={t('Map of nearby landmarks')} ref={box as never} style={[st.map, { touchAction: 'none' } as object]} {...drag.panHandlers} onLayout={event => setWidth(Math.round(event.nativeEvent.layout.width))}>
       {view && <>
         {showGoogle && <GoogleFrame url={googleEmbedUrl(latitude, longitude, view.zoom)} />}
         {!showGoogle && view.tiles.map(tile => <Image key={tile.key} accessible={false} resizeMode="stretch" onError={() => setTileFailed(true)}
@@ -69,22 +71,22 @@ export default function NearbyMap({ latitude, longitude, radius, places, selecte
           style={{ position: 'absolute', left: tile.left, top: tile.top, width: TILE, height: TILE }} />)}
         <View pointerEvents="none" style={[st.ring, { width: view.ringRadiusPx * 2, height: view.ringRadiusPx * 2, borderRadius: view.ringRadiusPx, left: home.x - view.ringRadiusPx, top: home.y - view.ringRadiusPx }]} />
         {pins.filter(place => place.id !== selectedId).map(place => <Pin key={place.id} place={place} view={view} width={width} selected={false} onSelect={onSelect} />)}
-        <View accessibilityLabel="This property" style={[st.home, { left: home.x - 17, top: home.y - 17 }]}><Ionicons name="home" size={18} color="white" /></View>
+        <View accessibilityLabel={t('This property')} style={[st.home, { left: home.x - 17, top: home.y - 17 }]}><Ionicons name="home" size={18} color="white" /></View>
         {selected && <Pin place={selected} view={view} width={width} selected onSelect={onSelect} />}
-        {zoomButton('Zoom in', 'add', 1, view.zoom >= MAX_ZOOM, 10)}
-        {zoomButton('Zoom out', 'remove', -1, view.zoom <= MIN_ZOOM, 56)}
-        {(zoomBy !== 0 || pan.x !== 0 || pan.y !== 0) && <Pressable accessibilityRole="button" accessibilityLabel="Reset map" onPress={() => { setZoomBy(0); setPan({ x: 0, y: 0 }); }} style={[st.zoom, { top: 102 }]}><Ionicons name="locate" size={20} color={colors.ink} /></Pressable>}
+        {zoomButton(t('Zoom in'), 'add', 1, view.zoom >= MAX_ZOOM, 10)}
+        {zoomButton(t('Zoom out'), 'remove', -1, view.zoom <= MIN_ZOOM, 56)}
+        {(zoomBy !== 0 || pan.x !== 0 || pan.y !== 0) && <Pressable accessibilityRole="button" accessibilityLabel={t('Reset map')} onPress={() => { setZoomBy(0); setPan({ x: 0, y: 0 }); }} style={[st.zoom, { top: 102 }]}><Ionicons name="locate" size={20} color={colors.ink} /></Pressable>}
       </>}
     </View>
-    {tileFailed && <Text style={s.location}>The map background could not load. Pins are still placed by distance from the property.</Text>}
+    {tileFailed && <Text style={s.location}>{t('The map background could not load. Pins are still placed by distance from the property.')}</Text>}
     {selected
       ? <View style={st.callout}>
         <View style={[st.dot, { backgroundColor: pinColor(selected.category) }]}><Ionicons name={categoryInfo(selected.category).icon as 'school-outline'} size={18} color="white" /></View>
-        <View style={{ flex: 1 }}><Text style={st.title}>{selected.name}</Text><Text style={s.location}>{categoryInfo(selected.category).label.replace(/s$/, '')} · {distanceText(selected.distanceM)} away</Text></View>
-        <Pressable accessibilityRole="link" accessibilityLabel={`Open ${selected.name} in Google Maps`} onPress={() => open(streetViewUrl(selected))} style={s.chip}><Text style={s.chipText}>Google Maps</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close details" onPress={() => onSelect(null)} style={st.close}><Ionicons name="close" size={18} color={colors.muted} /></Pressable>
+        <View style={{ flex: 1 }}><Text style={st.title}>{selected.name}</Text><Text style={s.location}>{t(categoryInfo(selected.category).label)} · {t('{distance} away', { distance: showDistance(selected.distanceM) })}</Text></View>
+        <Pressable accessibilityRole="link" accessibilityLabel={`${selected.name} · Google Maps`} onPress={() => open(streetViewUrl(selected))} style={s.chip}><Text style={s.chipText}>Google Maps</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Close details')} onPress={() => onSelect(null)} style={st.close}><Ionicons name="close" size={18} color={colors.muted} /></Pressable>
       </View>
-      : <Text style={s.location}>Tap a pin for details. Use + and −{showGoogle ? '' : ' or drag the map'} to look closer. The ring marks {radius / 1000} km from the property{places.length > MAX_PINS ? `; the nearest ${MAX_PINS} places are pinned` : ''}.</Text>}
+      : <Text style={s.location}>{t(showGoogle ? 'Tap a pin for details. Use + and − to look closer.' : 'Tap a pin for details. Use + and − or drag the map to look closer.')} {t('The ring marks {distance} from the property.', { distance: showRadius(radius) })}{places.length > MAX_PINS ? ` ${t('The nearest {count} places are pinned.', { count: MAX_PINS })}` : ''}</Text>}
     <Pressable accessibilityRole="link" onPress={() => open('https://www.openstreetmap.org/copyright')}><Text style={st.credit}>{showGoogle || google ? 'Map data © Google' : 'Map © Esri and contributors'} · Places © OpenStreetMap contributors</Text></Pressable>
   </View>;
 }
@@ -93,18 +95,18 @@ function Pin({ place, view, width, selected, onSelect }: { place: Place; view: N
   const { x, y } = view.point(place.lat, place.lon);
   if (x < -PIN || y < -PIN || x > width + PIN || y > HEIGHT + PIN) return null;
   const size = selected ? PIN + 8 : PIN;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${place.name}, ${distanceText(place.distanceM)}`} accessibilityState={{ selected }} hitSlop={6}
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${place.name}, ${showDistance(place.distanceM)}`} accessibilityState={{ selected }} hitSlop={6}
     onPress={() => onSelect(selected ? null : place.id)}
     style={[st.pin, { left: x - size / 2, top: y - size / 2, width: size, height: size, borderRadius: size / 2, backgroundColor: pinColor(place.category), zIndex: selected ? 5 : 2 }, selected && st.pinOn]}>
     <Ionicons name={categoryInfo(place.category).icon as 'school-outline'} size={selected ? 20 : 15} color="white" />
   </Pressable>;
 }
 
-const st = StyleSheet.create({
+const st = themed(() => StyleSheet.create({
   wrap: { gap: 8 },
   map: { height: HEIGHT, borderRadius: 12, overflow: 'hidden', backgroundColor: '#e3e9f0', borderWidth: 1, borderColor: colors.line },
   ring: { position: 'absolute', borderWidth: 2, borderColor: colors.green, backgroundColor: 'rgba(30,90,168,0.08)' },
-  zoom: { position: 'absolute', right: 10, width: 38, height: 38, borderRadius: 19, backgroundColor: 'white', borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', zIndex: 10 },
+  zoom: { position: 'absolute', right: 10, width: 38, height: 38, borderRadius: 19, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', zIndex: 10 },
   home: { position: 'absolute', width: 34, height: 34, borderRadius: 17, backgroundColor: colors.deep, borderWidth: 3, borderColor: 'white', alignItems: 'center', justifyContent: 'center', zIndex: 4 },
   pin: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'white' },
   pinOn: { borderColor: colors.deep, borderWidth: 3 },
@@ -113,4 +115,4 @@ const st = StyleSheet.create({
   title: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   close: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   credit: { color: colors.muted, fontSize: 11 },
-});
+}));

@@ -1,34 +1,59 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from './AppText';
-import { colors, styles as s } from './theme';
+import { colors, styles as s, themed } from './theme';
+import { t } from './i18n';
 
 export type Option = { label: string; value: string };
+// Adds a "Custom" row that lets the person type their own number. preview turns the typed amount into a friendly label.
+export type CustomEntry = { placeholder: string; preview?: (amount: number) => string };
 
 // A labelled drop-down: tap the field, choose one option from the list. Works the same on web, Android and iOS.
-export default function Dropdown({ title, options, value, onChange, inline }: { title: string; options: Option[]; value: string; onChange: (next: string) => void; inline?: boolean }) {
-  const [open, setOpen] = useState(false);
+// searchable puts a search box at the top of the list; the first option (e.g. "All") always stays visible below it.
+export default function Dropdown({ title, options, value, onChange, inline, custom, searchable }: { title: string; options: Option[]; value: string; onChange: (next: string) => void; inline?: boolean; custom?: CustomEntry; searchable?: boolean }) {
+  const [open, setOpen] = useState(false), [editing, setEditing] = useState(false), [text, setText] = useState(''), [query, setQuery] = useState('');
   const current = options.find(option => option.value === value);
-  const choose = (next: string) => { setOpen(false); if (next !== value) onChange(next); };
+  const needle = query.trim().toLowerCase();
+  const shown = needle ? options.filter((option, index) => index === 0 || option.label.toLowerCase().includes(needle)) : options;
+  const close = () => { setOpen(false); setEditing(false); setText(''); setQuery(''); };
+  const choose = (next: string) => { close(); if (next !== value) onChange(next); };
+  const amount = Number(text) || 0;
+  const applyCustom = () => { if (amount > 0) choose(String(amount)); };
   return <View style={[st.wrap, inline && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '24%', minWidth: 0, overflow: 'hidden' }]}>
     <Text numberOfLines={1} style={[s.filterLabel, { fontSize: inline ? 11 : 12, marginBottom: 3 }]}>{title}</Text>
     <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${current?.label ?? value}. Change`} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={st.field}>
       <Text numberOfLines={1} style={st.value}>{current?.label ?? value}</Text>
       <Ionicons name="chevron-down" size={18} color={colors.muted} />
     </Pressable>
-    <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-      <Pressable accessibilityLabel="Close list" style={st.backdrop} onPress={() => setOpen(false)}>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+      <Pressable accessibilityLabel={t('Close list')} style={st.backdrop} onPress={close}>
         <Pressable accessible={false} style={st.sheet}>
           <Text style={st.sheetTitle}>{title}</Text>
-          <ScrollView>
-            {options.map(option => {
+          {searchable && <View style={st.searchBox}>
+            <Ionicons name="search-outline" size={18} color={colors.muted} />
+            <TextInput accessibilityLabel={`Search ${title}`} placeholder={t('Search')} placeholderTextColor={colors.muted} value={query} onChangeText={setQuery} autoCorrect={false} returnKeyType="search" style={st.searchInput} />
+            {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={8}><Ionicons name="close" size={18} color={colors.muted} /></Pressable> : null}
+          </View>}
+          <ScrollView keyboardShouldPersistTaps="handled">
+            {shown.map(option => {
               const selected = option.value === value;
               return <Pressable key={option.value} accessibilityRole="menuitem" accessibilityState={{ selected }} onPress={() => choose(option.value)} style={[st.option, selected && st.optionOn]}>
                 <Text style={[st.optionText, selected && st.optionTextOn]}>{option.label}</Text>
                 {selected && <Ionicons name="checkmark" size={20} color={colors.green} />}
               </Pressable>;
             })}
+            {needle && shown.length <= 1 ? <Text style={st.customPreview}>{t('No matches for “{query}”', { query: query.trim() })}</Text> : null}
+            {custom && (editing
+              ? <View style={st.customBox}>
+                  <TextInput autoFocus accessibilityLabel={`Custom ${title}`} keyboardType="number-pad" placeholder={custom.placeholder} placeholderTextColor={colors.muted} value={text} onChangeText={next => setText(next.replace(/\D/g, ''))} onSubmitEditing={applyCustom} returnKeyType="done" style={st.customInput} />
+                  <Pressable accessibilityRole="button" accessibilityState={{ disabled: !amount }} disabled={!amount} onPress={applyCustom} style={[st.customApply, !amount && { opacity: 0.5 }]}><Text style={st.customApplyText}>{t('Apply')}</Text></Pressable>
+                </View>
+              : <Pressable accessibilityRole="menuitem" onPress={() => setEditing(true)} style={st.option}>
+                  <Text style={st.optionText}>{t('Custom')}</Text>
+                  <Ionicons name="create-outline" size={20} color={colors.muted} />
+                </Pressable>)}
+            {custom?.preview && editing && amount > 0 ? <Text style={st.customPreview}>{t('Up to {amount}', { amount: custom.preview(amount) })}</Text> : null}
           </ScrollView>
         </Pressable>
       </Pressable>
@@ -36,15 +61,22 @@ export default function Dropdown({ title, options, value, onChange, inline }: { 
   </View>;
 }
 
-const st = StyleSheet.create({
+const st = themed(() => StyleSheet.create({
   wrap: { flexGrow: 1, flexBasis: 140, minWidth: 0 },
-  field: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 38, paddingHorizontal: 10, backgroundColor: 'white', borderRadius: 12, borderWidth: 1, borderColor: colors.line },
+  field: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 38, paddingHorizontal: 10, backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.line },
   value: { flex: 1, fontSize: 14, color: colors.ink },
   backdrop: { flex: 1, backgroundColor: 'rgba(7,23,71,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  sheet: { width: '100%', maxWidth: 420, maxHeight: '70%', backgroundColor: 'white', borderRadius: 16, paddingVertical: 8, overflow: 'hidden' },
+  sheet: { width: '100%', maxWidth: 420, maxHeight: '70%', backgroundColor: colors.surface, borderRadius: 16, paddingVertical: 8, overflow: 'hidden' },
   sheetTitle: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 0.5, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 6 },
   option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingHorizontal: 18 },
   optionOn: { backgroundColor: colors.soft },
   optionText: { flex: 1, fontSize: 16, color: colors.ink },
   optionTextOn: { color: colors.green, fontWeight: '700' },
-});
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 18, marginBottom: 8, paddingHorizontal: 12, minHeight: 42, borderRadius: 10, borderWidth: 1, borderColor: colors.line },
+  searchInput: { flex: 1, fontSize: 15, color: colors.ink, paddingVertical: 6 },
+  customBox: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 8 },
+  customInput: { flex: 1, minHeight: 44, paddingHorizontal: 12, fontSize: 16, color: colors.ink, borderRadius: 10, borderWidth: 1, borderColor: colors.line },
+  customApply: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  customApplyText: { color: 'white', fontSize: 15, fontWeight: '700' },
+  customPreview: { color: colors.muted, fontSize: 13, paddingHorizontal: 18, paddingBottom: 8 },
+}));

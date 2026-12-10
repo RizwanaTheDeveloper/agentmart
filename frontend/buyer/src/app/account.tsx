@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from '../AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors } from '../theme';
+import { colors, themed } from '../theme';
 import { useBuyer } from '../state';
+import { useAuth } from '../auth/AuthProvider';
 import AuthScreen from '../auth/AuthScreen';
 
 export default function Account() {
@@ -18,7 +19,7 @@ function LegacyAccount() {
   const create = params.mode === 'create';
   const [error, setError] = useState('');
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [password, setPassword] = useState(''), [busy, setBusy] = useState(false);
-  const store = useBuyer();
+  const store = useBuyer(), auth = useAuth();
   const compact = useWindowDimensions().width < 500;
   const title = create ? 'Create existing Buyer workspace account' : seller ? 'Existing Seller workspace login' : 'Existing Buyer workspace login';
 
@@ -46,7 +47,7 @@ function LegacyAccount() {
         <Pressable accessibilityRole="button" disabled={busy || !email.trim() || password.length < 10 || (create && !name.trim())} onPress={() => void authenticate()} style={[s.primary, (busy || !email.trim() || password.length < 10 || (create && !name.trim())) && { opacity: 0.5 }]}><Text style={s.primaryText}>{busy ? 'Please wait…' : create ? 'Create Buyer account' : 'Sign in'}</Text></Pressable>
         <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: '/account', params: { workspace: 'buyer', legacy: '1', mode: create ? 'login' : 'create' } })} style={s.back}><Text style={s.secondaryText}>{create ? 'Already have an account? Sign in' : 'Create a Buyer account'}</Text></Pressable>
       </View>}
-      {!seller && store.session && <Pressable accessibilityRole="button" disabled={busy} onPress={async () => { setBusy(true); setError(''); try { await store.signOut(); router.replace('/'); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }} style={s.secondary}><Text style={s.secondaryText}>{busy ? 'Signing out…' : 'Sign out'}</Text></Pressable>}
+      {!seller && store.session && <Pressable accessibilityRole="button" disabled={busy} onPress={async () => { setBusy(true); setError(''); try { await auth.signOut(); await store.signOut(); router.replace('/'); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } }} style={s.secondary}><Text style={s.secondaryText}>{busy ? 'Signing out…' : 'Sign out'}</Text></Pressable>}
       {!seller && <Pressable accessibilityRole="button" onPress={() => { store.browse(true); router.replace('/discover'); }} style={s.secondary}><Text style={s.secondaryText}>Browse published properties</Text></Pressable>}
       {seller && <Pressable accessibilityRole="button" onPress={() => { void signIn(); }} style={s.primary}><Text style={s.primaryText}>Sign in as Seller</Text></Pressable>}
       {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
@@ -56,13 +57,13 @@ function LegacyAccount() {
   </ScrollView></SafeAreaView>;
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   field: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, minHeight: 48, color: colors.ink, backgroundColor: '#fbfcfd' },
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: 24, paddingTop: 48, alignItems: 'center' },
   compactContent: { padding: 16, paddingTop: 24 },
   compactCard: { padding: 20 },
-  card: { width: '100%', maxWidth: 520, borderRadius: 17, borderWidth: 1, borderColor: colors.line, backgroundColor: 'white', padding: 28, gap: 22 },
+  card: { width: '100%', maxWidth: 520, borderRadius: 17, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 28, gap: 22 },
   title: { color: colors.ink, fontSize: 28, fontWeight: '600' },
   text: { color: colors.muted, fontSize: 16, lineHeight: 25 },
   primary: { backgroundColor: colors.green, borderRadius: 10, minHeight: 48, padding: 12, justifyContent: 'center', alignItems: 'center' },
@@ -70,5 +71,5 @@ const s = StyleSheet.create({
   secondary: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, minHeight: 48, padding: 12, justifyContent: 'center', alignItems: 'center' },
   secondaryText: { color: colors.green, fontSize: 15, fontWeight: '500', textAlign: 'center', flexShrink: 1 },
   back: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  error: { color: '#a43333', fontSize: 14 },
-});
+  error: { color: colors.danger, fontSize: 14 },
+}));

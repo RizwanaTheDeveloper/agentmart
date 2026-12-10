@@ -1,8 +1,7 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '../theme';
 
 export const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: '#F5F8F9' },
   toolbar: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', paddingHorizontal: 14, paddingVertical: 8, gap: 10, borderBottomWidth: 1, borderColor: '#dde1e6', backgroundColor: '#fff' },
   brand: { flex: 1, minWidth: 120, color: '#203237', fontSize: 18, fontWeight: '700' },
   button: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' },

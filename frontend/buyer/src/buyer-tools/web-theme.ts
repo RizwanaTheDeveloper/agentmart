@@ -8,7 +8,9 @@ const faces = [
 ] as const;
 
 // Presentation only: the APK reference assets and feature behavior stay intact.
-export const webTheme = faces.map(([family, weight, file]) => `@font-face{font-family:${family};font-weight:${weight};font-style:normal;src:url(data:font/ttf;base64,${fontData[file]}) format('truetype');font-display:swap}`).join('') + `
+const fonts = faces.map(([family, weight, file]) => `@font-face{font-family:${family};font-weight:${weight};font-style:normal;src:url(data:font/ttf;base64,${fontData[file]}) format('truetype');font-display:swap}`).join('');
+// Built when a tools page opens, so it uses the current light or dark palette.
+export const webTheme = () => fonts + `
   :root{--navy:${colors.deep};--teal:${colors.green};--ink:${colors.ink};--muted:${colors.muted};--line:${colors.line};--bg:${colors.background};--gold:${colors.peach}}
   body{font-family:AgentMartBody,system-ui,sans-serif!important;color:${colors.ink};background:${colors.background}!important}
   h1,h2,h3,h4,.price{font-family:AgentMartHeading,system-ui,sans-serif}

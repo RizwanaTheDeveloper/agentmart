@@ -7,7 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNotifications } from './notifications';
 import { useBuyer } from './state';
 import { useAuth } from './auth/AuthProvider';
-import { colors } from './theme';
+import { colors, themed } from './theme';
+import { t } from './i18n';
 
 const destinations = [
   { path: '/discover', label: 'Discover', icon: 'search-outline' },
@@ -19,7 +20,7 @@ const destinations = [
   { path: '/notifications', label: 'Notifications', icon: 'notifications-outline' },
   { path: '/chats', label: 'Chats', icon: 'chatbubbles-outline' },
   { path: '/drafts', label: 'Drafts', icon: 'document-text-outline' },
-  { path: '/tools?view=home', label: 'Buyer tools', icon: 'grid-outline' },
+  { path: '/tools?view=home', label: 'Settings', icon: 'settings-outline' },
   { path: '/profile', label: 'Profile', icon: 'person-circle-outline' },
 ] as const;
 
@@ -49,9 +50,9 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
           <View style={s.avatar}><Image source={require('../assets/icon.png')} accessibilityLabel="AgentMart logo" style={{ width: '100%', height: '100%' }} resizeMode="cover" /></View>
           {drawer && <Pressable accessibilityRole="button" accessibilityLabel="Close buyer navigation" onPress={() => setOpen(false)} style={s.iconButton}><Ionicons name="close-outline" color="white" size={26} /></Pressable>}
         </View>
-        <Text numberOfLines={1} style={s.profileName}>{user?.name || 'Welcome to AgentMart'}</Text>
+        <Text numberOfLines={1} style={s.profileName}>{user?.name || t('Welcome to AgentMart')}</Text>
         {!!user?.email && <Text numberOfLines={1} style={s.profileEmail}>{user.email}</Text>}
-        <Pressable accessibilityRole="button" accessibilityLabel={user ? 'Profile settings' : 'Sign in'} onPress={() => { setOpen(false); if (user) router.navigate('/profile'); else router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }); }}><Text style={s.profileLink}>{user ? 'Profile settings' : 'Sign in'}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={user ? t('Profile settings') : t('Sign in')} onPress={() => { setOpen(false); if (user) router.navigate('/profile'); else router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }); }}><Text style={s.profileLink}>{user ? t('Profile settings') : t('Sign in')}</Text></Pressable>
       </View>
       <ScrollView showsVerticalScrollIndicator={false} style={s.sidebarScroll} contentContainerStyle={s.sidebarContent}>
         {destinations.map(item => {
@@ -59,7 +60,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
           const count = item.path === '/saved' ? store.saved.length : item.path === '/compare' ? store.compared.length : item.path === '/drafts' ? store.drafts.length : item.path === '/notifications' ? unread : 0;
           return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Buyer ${item.label}`} accessibilityState={{ selected }} aria-pressed={selected} onPress={() => { setOpen(false); router.navigate(item.path); }} style={({ pressed }) => [s.item, selected && s.selected, pressed && s.pressed]}>
             <Ionicons name={item.icon} size={22} color={selected ? colors.peach : '#c6cdd5'} />
-            <Text style={[s.itemText, selected && s.selectedText]}>{item.label}</Text>
+            <Text style={[s.itemText, selected && s.selectedText]}>{t(item.label)}</Text>
             {count > 0 && <View style={s.badge}><Text style={s.badgeText}>{count}</Text></View>}
           </Pressable>;
         })}
@@ -70,11 +71,11 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
   return <View style={s.layout}>
     {desktop && navigation(false)}
     <View style={s.main}>
-      {!desktop && <SafeAreaView edges={['left', 'right']} style={s.mobileBar}><Pressable accessibilityRole="button" accessibilityLabel="Open buyer navigation" aria-expanded={open} onPress={() => setOpen(true)} style={s.menuButton}><Ionicons name="menu-outline" size={26} color={colors.green} /><Text style={s.menuText}>Menu</Text></Pressable><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'} onPress={() => router.navigate('/notifications')} style={s.iconButton}><Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.green} />{unread > 0 && <View style={s.bellBadge}><Text style={s.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text></View>}</Pressable><Pressable accessibilityRole="button" accessibilityLabel="Buyer profile" onPress={() => router.navigate('/profile')} style={s.iconButton}><Ionicons name="person-circle-outline" size={29} color={colors.green} /></Pressable></SafeAreaView>}
+      {!desktop && <SafeAreaView edges={['left', 'right']} style={s.mobileBar}><Pressable accessibilityRole="button" accessibilityLabel="Open buyer navigation" aria-expanded={open} onPress={() => setOpen(true)} style={s.menuButton}><Ionicons name="menu-outline" size={26} color={colors.green} /><Text style={s.menuText}>{t('Menu')}</Text></Pressable><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'} onPress={() => router.navigate('/notifications')} style={s.iconButton}><Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.green} />{unread > 0 && <View style={s.bellBadge}><Text style={s.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text></View>}</Pressable><Pressable accessibilityRole="button" accessibilityLabel="Buyer profile" onPress={() => router.navigate('/profile')} style={s.iconButton}><Ionicons name="person-circle-outline" size={29} color={colors.green} /></Pressable></SafeAreaView>}
       {children}
       {!desktop && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{[destinations[0], destinations[4], destinations[7], destinations[9]].map(item => {
         const selected = item.path === activePath;
-        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomIcon, selected && { backgroundColor: colors.sage }]}><Ionicons name={item.icon} size={21} color={selected ? colors.green : colors.muted} /></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{item.label === 'Buyer tools' ? 'Tools' : item.label}</Text></Pressable>;
+        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomIcon, selected && { backgroundColor: colors.sage }]}><Ionicons name={item.icon} size={21} color={selected ? colors.green : colors.muted} /></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
       })}</View></SafeAreaView>}
     </View>
     <Modal visible={!desktop && open} transparent animationType="fade" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
@@ -86,7 +87,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
   </View>;
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   bottomBar: { backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
   bottomItems: { flexDirection: 'row', paddingVertical: 5 },
   bottomItem: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 3 },
@@ -117,11 +118,11 @@ const s = StyleSheet.create({
   bellBadgeText: { color: colors.deep, fontWeight: '700', fontSize: 12 },
   sidebarFooter: { padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' },
   footerText: { color: '#bac2cc', fontSize: 11, lineHeight: 16, flex: 1 },
-  mobileBar: { minHeight: 56, paddingHorizontal: 14, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: 'white' },
+  mobileBar: { minHeight: 56, paddingHorizontal: 14, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   menuButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   bellBadge: { position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.peach, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   menuText: { color: colors.green, fontSize: 14, fontWeight: '600' },
   current: { color: colors.muted, fontSize: 14, flexShrink: 1 },
   iconButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   overlay: { flex: 1, backgroundColor: '#0F172Ab3', flexDirection: 'row' },
-});
+}));

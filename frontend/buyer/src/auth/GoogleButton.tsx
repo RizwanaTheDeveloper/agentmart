@@ -4,9 +4,10 @@ import { createElement, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AppText as Text } from '../AppText';
-import { colors } from '../theme';
+import { colors, themed } from '../theme';
 import { useAuth } from './AuthProvider';
 import type { AccountUser } from './client';
+import { t } from '../i18n';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -42,18 +43,18 @@ function LiveGoogleButton({ role, disabled, onError, onDone }: { role: AccountUs
     if (!response) return;
     if (response.type === 'success') {
       const idToken = response.params?.id_token || response.authentication?.idToken;
-      if (!idToken) { onError('Google did not return a sign-in token. Try again.'); setBusy(false); return; }
+      if (!idToken) { onError(t('Google did not return a sign-in token. Try again.')); setBusy(false); return; }
       auth.google(idToken, role).then(session => onDone(session.user)).catch(e => onError((e as Error).message)).finally(() => setBusy(false));
     } else {
-      if (response.type === 'error') onError('Google sign-in failed. Try again.');
+      if (response.type === 'error') onError(t('Google sign-in failed. Try again.'));
       setBusy(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [response]);
 
-  return <Pressable accessibilityRole="button" accessibilityLabel="Continue with Google" accessibilityState={{ disabled: disabled || busy || !request }} disabled={disabled || busy || !request} onPress={() => { onError(''); setBusy(true); void prompt().catch(() => { setBusy(false); onError('Google sign-in could not start.'); }); }} style={[s.button, (disabled || busy || !request) && s.disabled]}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={t('Continue with Google')} accessibilityState={{ disabled: disabled || busy || !request }} disabled={disabled || busy || !request} onPress={() => { onError(''); setBusy(true); void prompt().catch(() => { setBusy(false); onError(t('Google sign-in could not start.')); }); }} style={[s.button, (disabled || busy || !request) && s.disabled]}>
     <GoogleLogo />
-    <Text style={s.text}>{busy ? 'Please wait…' : 'Continue with Google'}</Text>
+    <Text style={s.text}>{busy ? t('Please wait…') : t('Continue with Google')}</Text>
   </Pressable>;
 }
 
@@ -62,14 +63,14 @@ type Props = { role: AccountUser['role']; disabled: boolean; onError: (message: 
 // Always shown. Where no Google client ID is set for this platform, it explains instead of failing.
 export function GoogleButton(props: Props) {
   if (googleConfigured) return <LiveGoogleButton {...props} />;
-  return <Pressable accessibilityRole="button" accessibilityLabel="Continue with Google" onPress={() => props.onError('Google sign-in is not set up yet. Use your email or mobile number.')} style={s.button}>
+  return <Pressable accessibilityRole="button" accessibilityLabel={t('Continue with Google')} onPress={() => props.onError(t('Google sign-in is not set up yet. Use your email or mobile number.'))} style={s.button}>
     <GoogleLogo />
-    <Text style={s.text}>Continue with Google</Text>
+    <Text style={s.text}>{t('Continue with Google')}</Text>
   </Pressable>;
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   button: { minHeight: 54, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
   text: { color: colors.green, fontSize: 16, fontWeight: '700' },
   disabled: { opacity: 0.5 },
-});
+}));

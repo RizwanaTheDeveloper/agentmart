@@ -1,0 +1,45 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useCallback, useEffect, useState } from 'react';
+
+// Which in-app notifications the buyer wants, saved per account on this device.
+// Each key matches a kind of notice built in notifications.ts.
+export type NotificationPrefs = { replies: boolean; status: boolean; followUps: boolean };
+export const defaultNotificationPrefs: NotificationPrefs = { replies: true, status: true, followUps: true };
+
+const key = (userId: string) => `agentmart-buyer-notification-prefs-v1:${userId}`;
+// Shared by every screen, so turning a switch off in Settings updates the bell badge straight away.
+const cache: Record<string, NotificationPrefs> = {};
+const loaded = new Set<string>();
+const listeners = new Set<() => void>();
+const publish = () => listeners.forEach(listener => listener());
+
+function parse(raw: string | null): NotificationPrefs {
+  if (!raw) return defaultNotificationPrefs;
+  try {
+    const value = JSON.parse(raw);
+    const read = (name: keyof NotificationPrefs) => (typeof value?.[name] === 'boolean' ? value[name] : defaultNotificationPrefs[name]);
+    return { replies: read('replies'), status: read('status'), followUps: read('followUps') };
+  } catch { return defaultNotificationPrefs; }
+}
+
+export function useNotificationPrefs(userId: string) {
+  const [, bump] = useState(0);
+  const [error, setError] = useState('');
+  useEffect(() => { const listener = () => bump(value => value + 1); listeners.add(listener); return () => { listeners.delete(listener); }; }, []);
+  useEffect(() => {
+    if (!userId || loaded.has(userId)) return;
+    void AsyncStorage.getItem(key(userId)).catch(() => null).then(raw => { loaded.add(userId); cache[userId] = parse(raw); publish(); });
+  }, [userId]);
+  const prefs = (userId && cache[userId]) || defaultNotificationPrefs;
+  const ready = !userId || loaded.has(userId);
+  const set = useCallback((name: keyof NotificationPrefs, on: boolean) => {
+    if (!userId) return;
+    const previous = cache[userId] || defaultNotificationPrefs;
+    cache[userId] = { ...previous, [name]: on }; publish(); setError('');
+    AsyncStorage.setItem(key(userId), JSON.stringify(cache[userId])).catch(() => {
+      cache[userId] = previous; publish();
+      setError('Could not save this setting on your device. Please try again.');
+    });
+  }, [userId]);
+  return { prefs, ready, set, error };
+}
