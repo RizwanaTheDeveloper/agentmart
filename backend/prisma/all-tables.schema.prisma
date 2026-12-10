@@ -1,0 +1,563 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../outputs/prisma-all-tables-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("BACKUP_DATABASE_URL")
+  schemas  = ["agentmart", "public"]
+}
+
+model AuditLog {
+  id        String          @id @db.Uuid
+  firmId    String          @db.Uuid
+  actorId   String?         @db.Uuid
+  action    String
+  targetId  String?
+  createdAt DateTime        @default(now())
+  User      agentmart_User? @relation(fields: [actorId], references: [id])
+  Firm      Firm            @relation(fields: [firmId], references: [id])
+
+  @@index([firmId, createdAt])
+  @@schema("agentmart")
+}
+
+model Branch {
+  id         String               @id @db.Uuid
+  firmId     String               @db.Uuid
+  name       String               @db.VarChar(100)
+  city       String?
+  createdAt  DateTime             @default(now())
+  Firm       Firm                 @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  FirmMember FirmMember[]
+  Property   agentmart_Property[]
+
+  @@unique([id, firmId])
+  @@index([firmId])
+  @@schema("agentmart")
+}
+
+model BuyerComparedListing {
+  userId    String         @db.Uuid
+  listingId String         @db.VarChar(64)
+  createdAt DateTime       @default(now())
+  User      agentmart_User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, listingId])
+  @@index([userId, createdAt])
+  @@schema("agentmart")
+}
+
+model BuyerSavedListing {
+  userId    String         @db.Uuid
+  listingId String         @db.VarChar(64)
+  createdAt DateTime       @default(now())
+  User      agentmart_User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, listingId])
+  @@index([userId, createdAt])
+  @@schema("agentmart")
+}
+
+model ComparedProperty {
+  userId     String             @db.Uuid
+  propertyId String             @db.Uuid
+  createdAt  DateTime           @default(now())
+  Property   agentmart_Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  User       agentmart_User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, propertyId])
+  @@schema("agentmart")
+}
+
+model Document {
+  id           String             @id @db.Uuid
+  firmId       String             @db.Uuid
+  propertyId   String             @db.Uuid
+  filename     String             @db.VarChar(150)
+  label        String             @db.VarChar(100)
+  mimeType     String
+  size         Int
+  storageKey   String             @unique
+  encryptionIv String?
+  createdAt    DateTime           @default(now())
+  Firm         Firm               @relation(fields: [firmId], references: [id])
+  Property     agentmart_Property @relation(fields: [propertyId, firmId], references: [id, firmId])
+
+  @@index([firmId, propertyId])
+  @@schema("agentmart")
+}
+
+model agentmart_Enquiry {
+  id                              String             @id @db.Uuid
+  firmId                          String             @db.Uuid
+  propertyId                      String             @db.Uuid
+  buyerId                         String?            @db.Uuid
+  assignedToId                    String?            @db.Uuid
+  requestId                       String?            @db.VarChar(100)
+  name                            String             @db.VarChar(150)
+  email                           String?            @db.VarChar(254)
+  phone                           String?            @db.VarChar(20)
+  message                         String             @db.VarChar(2000)
+  note                            String             @default("")
+  status                          EnquiryStatus      @default(PENDING)
+  stage                           EnquiryStage       @default(NEW_INTEREST)
+  nextAt                          DateTime?
+  history                         Json               @default("[]")
+  messages                        Json               @default("[]")
+  version                         Int                @default(1)
+  createdAt                       DateTime           @default(now())
+  updatedAt                       DateTime
+  User_Enquiry_assignedToIdToUser agentmart_User?    @relation("Enquiry_assignedToIdToUser", fields: [assignedToId], references: [id])
+  User_Enquiry_buyerIdToUser      agentmart_User?    @relation("Enquiry_buyerIdToUser", fields: [buyerId], references: [id])
+  Firm                            Firm               @relation(fields: [firmId], references: [id])
+  Property                        agentmart_Property @relation(fields: [propertyId, firmId], references: [id, firmId])
+  SiteVisit                       SiteVisit[]
+
+  @@unique([buyerId, requestId])
+  @@unique([id, firmId])
+  @@index([assignedToId])
+  @@index([firmId, status, nextAt])
+  @@map("Enquiry")
+  @@schema("agentmart")
+}
+
+model EnquiryDraft {
+  id         String             @id @db.Uuid
+  userId     String             @db.Uuid
+  propertyId String             @db.Uuid
+  message    String             @db.VarChar(2000)
+  createdAt  DateTime           @default(now())
+  Property   agentmart_Property @relation(fields: [propertyId], references: [id])
+  User       agentmart_User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@schema("agentmart")
+}
+
+model Firm {
+  id         String               @id @db.Uuid
+  name       String               @db.VarChar(100)
+  ownerId    String               @db.Uuid
+  createdAt  DateTime             @default(now())
+  updatedAt  DateTime
+  AuditLog   AuditLog[]
+  Branch     Branch[]
+  Document   Document[]
+  Enquiry    agentmart_Enquiry[]
+  User       agentmart_User       @relation(fields: [ownerId], references: [id])
+  FirmMember FirmMember[]
+  Property   agentmart_Property[]
+
+  @@schema("agentmart")
+}
+
+model FirmMember {
+  firmId   String         @db.Uuid
+  userId   String         @db.Uuid
+  branchId String?        @db.Uuid
+  role     WorkspaceRole  @default(VIEWER)
+  active   Boolean        @default(true)
+  joinedAt DateTime       @default(now())
+  Branch   Branch?        @relation(fields: [branchId, firmId], references: [id, firmId])
+  Firm     Firm           @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  User     agentmart_User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([firmId, userId])
+  @@index([userId, active])
+  @@schema("agentmart")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model agentmart_Property {
+  id                               String                    @id @db.Uuid
+  firmId                           String                    @db.Uuid
+  branchId                         String?                   @db.Uuid
+  ownerId                          String                    @db.Uuid
+  assignedToId                     String?                   @db.Uuid
+  typeCode                         String                    @db.VarChar(32)
+  title                            String                    @db.VarChar(180)
+  description                      String                    @default("")
+  purpose                          PropertyPurpose
+  status                           PropertyStatus            @default(DRAFT)
+  published                        Boolean                   @default(false)
+  price                            Decimal                   @db.Decimal(18, 2)
+  area                             Decimal                   @db.Decimal(18, 4)
+  unit                             String                    @db.VarChar(20)
+  city                             String
+  locality                         String
+  facing                           String?
+  bedrooms                         Int?
+  latitude                         Float?
+  longitude                        Float?
+  attributes                       Json                      @default("{}")
+  version                          Int                       @default(1)
+  createdAt                        DateTime                  @default(now())
+  updatedAt                        DateTime
+  ComparedProperty                 ComparedProperty[]
+  Document                         Document[]
+  Enquiry                          agentmart_Enquiry[]
+  EnquiryDraft                     EnquiryDraft[]
+  User_Property_assignedToIdToUser agentmart_User?           @relation("Property_assignedToIdToUser", fields: [assignedToId], references: [id])
+  Branch                           Branch?                   @relation(fields: [branchId, firmId], references: [id, firmId])
+  Firm                             Firm                      @relation(fields: [firmId], references: [id])
+  User_Property_ownerIdToUser      agentmart_User            @relation("Property_ownerIdToUser", fields: [ownerId], references: [id])
+  PropertyType                     PropertyType              @relation(fields: [typeCode], references: [code])
+  PropertyImage                    PropertyImage[]
+  SavedProperty                    agentmart_SavedProperty[]
+
+  @@unique([id, firmId])
+  @@index([assignedToId])
+  @@index([firmId, status])
+  @@index([published, status, city])
+  @@map("Property")
+  @@schema("agentmart")
+}
+
+model PropertyImage {
+  id         String             @id @db.Uuid
+  propertyId String             @db.Uuid
+  storageKey String             @unique
+  mimeType   String
+  position   Int                @default(0)
+  Property   agentmart_Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, position])
+  @@schema("agentmart")
+}
+
+model PropertyType {
+  code     String               @id @db.VarChar(32)
+  name     String               @db.VarChar(100)
+  Property agentmart_Property[]
+
+  @@schema("agentmart")
+}
+
+model RefreshSession {
+  id        String         @id @db.Uuid
+  userId    String         @db.Uuid
+  tokenHash String         @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime       @default(now())
+  User      agentmart_User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@schema("agentmart")
+}
+
+model agentmart_SavedProperty {
+  userId     String             @db.Uuid
+  propertyId String             @db.Uuid
+  createdAt  DateTime           @default(now())
+  Property   agentmart_Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  User       agentmart_User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, propertyId])
+  @@map("SavedProperty")
+  @@schema("agentmart")
+}
+
+model SiteVisit {
+  id             String            @id @db.Uuid
+  firmId         String            @db.Uuid
+  enquiryId      String            @db.Uuid
+  scheduledAt    DateTime
+  status         VisitStatus       @default(PROPOSED)
+  buyerConfirmed Boolean           @default(false)
+  note           String            @default("")
+  version        Int               @default(1)
+  Enquiry        agentmart_Enquiry @relation(fields: [enquiryId, firmId], references: [id, firmId])
+
+  @@index([firmId, scheduledAt])
+  @@schema("agentmart")
+}
+
+model agentmart_User {
+  id                                   String                    @id @db.Uuid
+  email                                String                    @unique @db.VarChar(254)
+  name                                 String                    @db.VarChar(100)
+  passwordHash                         String
+  role                                 AccountRole               @default(BUYER)
+  createdAt                            DateTime                  @default(now())
+  updatedAt                            DateTime
+  phone                                String?                   @unique @db.VarChar(15)
+  AuditLog                             AuditLog[]
+  BuyerComparedListing                 BuyerComparedListing[]
+  BuyerSavedListing                    BuyerSavedListing[]
+  ComparedProperty                     ComparedProperty[]
+  Enquiry_Enquiry_assignedToIdToUser   agentmart_Enquiry[]       @relation("Enquiry_assignedToIdToUser")
+  Enquiry_Enquiry_buyerIdToUser        agentmart_Enquiry[]       @relation("Enquiry_buyerIdToUser")
+  EnquiryDraft                         EnquiryDraft[]
+  Firm                                 Firm[]
+  FirmMember                           FirmMember[]
+  Property_Property_assignedToIdToUser agentmart_Property[]      @relation("Property_assignedToIdToUser")
+  Property_Property_ownerIdToUser      agentmart_Property[]      @relation("Property_ownerIdToUser")
+  RefreshSession                       RefreshSession[]
+  SavedProperty                        agentmart_SavedProperty[]
+
+  @@map("User")
+  @@schema("agentmart")
+}
+
+model public_Enquiry {
+  id                  String          @id
+  propertyId          String
+  buyerId             String
+  status              String          @default("Pending")
+  version             Int             @default(1)
+  interestStage       String          @default("New interest")
+  phone               String?
+  contactConsent      Boolean         @default(false)
+  nextFollowUpAt      DateTime?
+  followUpNote        String?
+  visitScheduled      DateTime?
+  visitStatus         String?
+  visitVersion        Int             @default(1)
+  buyerConfirmedVisit Boolean         @default(false)
+  createdAt           DateTime        @default(now())
+  User                public_User     @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  Property            public_Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  Message             Message[]
+
+  @@unique([propertyId, buyerId])
+  @@map("Enquiry")
+  @@schema("public")
+}
+
+model Message {
+  id        String         @id
+  enquiryId String
+  senderId  String
+  body      String
+  createdAt DateTime       @default(now())
+  Enquiry   public_Enquiry @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  User      public_User    @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@schema("public")
+}
+
+model public_Property {
+  id            String                 @id
+  title         String
+  type          String
+  purpose       String
+  city          String
+  village       String
+  price         Int
+  area          Float
+  unit          String
+  facing        String
+  road          Int
+  bhk           Int?
+  published     Boolean                @default(true)
+  views         Int                    @default(0)
+  description   String
+  createdAt     DateTime               @default(now())
+  ownerId       String?
+  Enquiry       public_Enquiry[]
+  SavedProperty public_SavedProperty[]
+
+  @@index([ownerId])
+  @@index([published, type, purpose])
+  @@map("Property")
+  @@schema("public")
+}
+
+model public_SavedProperty {
+  userId     String
+  propertyId String
+  createdAt  DateTime        @default(now())
+  Property   public_Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  User       public_User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, propertyId])
+  @@map("SavedProperty")
+  @@schema("public")
+}
+
+model public_User {
+  id            String                 @id
+  email         String                 @unique
+  createdAt     DateTime               @default(now())
+  name          String                 @default("")
+  passwordHash  String?
+  role          String                 @default("buyer")
+  Enquiry       public_Enquiry[]
+  Message       Message[]
+  SavedProperty public_SavedProperty[]
+
+  @@map("User")
+  @@schema("public")
+}
+
+model buyer_enquiries {
+  id          String      @id
+  buyer_id    String
+  request_id  String
+  property_id String
+  created     String
+  buyer_users buyer_users @relation(fields: [buyer_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([buyer_id, request_id])
+  @@index([buyer_id, created], map: "buyer_enquiries_user")
+  @@schema("public")
+}
+
+model buyer_rate_limits {
+  key      String @id
+  attempts Int
+  expires  BigInt
+
+  @@schema("public")
+}
+
+model buyer_sessions {
+  token_hash  String      @id
+  user_id     String
+  expires     BigInt
+  buyer_users buyer_users @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([user_id], map: "buyer_sessions_user")
+  @@schema("public")
+}
+
+model buyer_state {
+  user_id     String      @id
+  payload     String
+  version     Int         @default(0)
+  buyer_users buyer_users @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@schema("public")
+}
+
+model buyer_users {
+  id              String            @id
+  email           String            @unique
+  name            String
+  password_hash   String
+  salt            String
+  created         String
+  buyer_enquiries buyer_enquiries[]
+  buyer_sessions  buyer_sessions[]
+  buyer_state     buyer_state?
+
+  @@schema("public")
+}
+
+model seller_file_objects {
+  key  String @id
+  data Bytes
+
+  @@schema("public")
+}
+
+model seller_invitations {
+  hash         String @id
+  workspace_id String
+  email        String
+  role         String
+  expires      String
+  used         Int    @default(0)
+
+  @@schema("public")
+}
+
+model seller_members {
+  workspace_id String
+  user_id      String
+  email        String
+  name         String
+  role         String
+  active       Int    @default(1)
+  joined       String
+
+  @@id([workspace_id, user_id])
+  @@schema("public")
+}
+
+model seller_records {
+  id           String @id
+  workspace_id String
+  kind         String
+  payload      String
+  version      Int    @default(1)
+  created      String
+  updated      String
+
+  @@index([workspace_id, updated], map: "seller_records_workspace")
+  @@schema("public")
+}
+
+model seller_workspaces {
+  id      String @id
+  name    String
+  created String
+
+  @@schema("public")
+}
+
+enum AccountRole {
+  BUYER
+  SELLER
+
+  @@schema("agentmart")
+}
+
+enum EnquiryStage {
+  NEW_INTEREST
+  CONTACTED
+  DOCUMENTS_REQUESTED
+  VISIT_PLANNING
+  NEGOTIATION
+  COMPLETED
+  NOT_PROCEEDING
+
+  @@schema("agentmart")
+}
+
+enum EnquiryStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CLOSED
+
+  @@schema("agentmart")
+}
+
+enum PropertyPurpose {
+  SALE
+  RENT
+
+  @@schema("agentmart")
+}
+
+enum PropertyStatus {
+  DRAFT
+  AVAILABLE
+  ON_HOLD
+  SOLD
+  RENTED
+
+  @@schema("agentmart")
+}
+
+enum VisitStatus {
+  PROPOSED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+
+  @@schema("agentmart")
+}
+
+enum WorkspaceRole {
+  OWNER
+  MANAGER
+  AGENT
+  VIEWER
+
+  @@schema("agentmart")
+}
