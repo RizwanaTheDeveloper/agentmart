@@ -110,7 +110,7 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         const hashed = await digest(key);
         let attempts = 0;
         try {
-          const row = await database.prepare('INSERT INTO buyer_rate_limits(key,attempts,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN expires<=? THEN 1 ELSE attempts+1 END, expires=CASE WHEN expires<=? THEN excluded.expires ELSE expires END RETURNING attempts').bind(hashed, now + 900000, now, now).first<{ attempts: number }>()
+          const row = await database.prepare('INSERT INTO buyer_rate_limits(key,attempts,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN buyer_rate_limits.expires<=? THEN 1 ELSE buyer_rate_limits.attempts+1 END, expires=CASE WHEN buyer_rate_limits.expires<=? THEN excluded.expires ELSE buyer_rate_limits.expires END RETURNING attempts').bind(hashed, now + 900000, now, now).first<{ attempts: number }>()
           attempts = Number(row?.attempts || 0);
         } catch (error) {
           // The shared limiter table is unavailable. Keep the service working by counting in this server's memory instead.

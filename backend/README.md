@@ -63,6 +63,10 @@ State writes require the version from the last read. A conflicting update return
 
 ## Verify
 
+Run `npm.cmd --prefix backend run db:verify` from the repository root to check the configured local PostgreSQL database, table counts and record integrity without writing application data. Add `-- --write-test` to exercise the real Buyer/Seller handlers and PostgreSQL adapter in a temporary schema. This verifies assignments, publication, buyer saves/comparisons/drafts, enquiry delivery and replies, visits, references, invitations, encrypted document upload/download, transaction rollback, reconnect persistence and database-backed rate limits. The temporary schema is removed even when a check fails. This command uses the ignored `backend/.env` and `frontend/seller/.env.local` configuration and asserts that both point to the same database.
+
+Current account authentication uses `agentmart."User"` and `agentmart."RefreshSession"`. Workspace data uses `public.seller_workspaces`, `public.seller_members` and `public.seller_records` (record types include property, enquiry, visit, branch, reference, document and audit). Encrypted document bytes use `public.seller_file_objects`. Buyer data uses `public.buyer_users`, `public.buyer_state`, `public.buyer_sessions` and `public.buyer_enquiries`. The Prisma `agentmart."Property"` table and restored legacy `public."Property"` table are separate from current workspace storage; their counts do not measure workspace saves. Signed-out guest data stays on the device until account synchronization; demo data stays local.
+
 From the repository root:
 
 ```powershell
