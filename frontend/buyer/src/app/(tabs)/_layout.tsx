@@ -1,4 +1,6 @@
-import { Stack } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Stack, router } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
 import BuyerNavigation from '../../BuyerNavigation';
 import { colors, fonts } from '../../theme';
 import { t } from '../../i18n';
@@ -14,6 +16,10 @@ export default function BuyerLayout() {
     <Stack.Screen name="tools" />
     <Stack.Screen name="profile" />
     <Stack.Screen name="master-plan" />
-    <Stack.Screen name="property/[id]" options={{ headerShown: true, title: t('Property details'), headerTintColor: colors.green, headerStyle: { backgroundColor: colors.background } }} />
+    {/* Compact header: the built-in one added extra status-bar space under the app's own top bars. */}
+    <Stack.Screen name="property/[id]" options={{ headerShown: true, header: () => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.background }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))}><Ionicons name="arrow-back" size={24} color={colors.green} /></Pressable>
+      <Text accessibilityRole="header" style={{ fontFamily: fonts.heading, fontSize: 20, color: colors.green }}>{t('Property details')}</Text>
+    </View> }} />
   </Stack></BuyerNavigation>;
 }

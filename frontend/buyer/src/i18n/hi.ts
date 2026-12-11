@@ -490,4 +490,5 @@ export const hi: Record<string, string> = {
   "Last updated {date}": "अंतिम अपडेट {date}",
   "This document is available in English.": "यह दस्तावेज़ अंग्रेज़ी में उपलब्ध है।",
   "Back": "वापस",
+  "Guest": "अतिथि",
 };

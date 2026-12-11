@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Linking, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import GoogleFrame from './GoogleFrame';
@@ -27,20 +27,23 @@ export default function NearbyMap({ latitude, longitude, radius, places, selecte
   const showGoogle = !googleMapsKey;
   const view = useMemo(() => (width > 0 ? mapView({ latitude, longitude, radius, width, height: HEIGHT, zoomBy, panX: pan.x, panY: pan.y, template: google }) : null), [latitude, longitude, radius, width, zoomBy, pan, google]);
   // Zooming keeps the middle of the map fixed, so the drag offset grows or shrinks with the zoom.
-  const zoomTo = (delta: number) => {
+  const zoomTo = useCallback((delta: number) => {
     if (!view) return;
     const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.zoom + delta)), scale = 2 ** (zoom - view.zoom);
     if (zoom === view.zoom) return;
     setZoomBy(value => value + (zoom - view.zoom)); setPan(value => ({ x: value.x * scale, y: value.y * scale }));
-  };
-  const zoomRef = useRef(zoomTo); zoomRef.current = zoomTo;
-  const start = useRef({ x: 0, y: 0 }), current = useRef(pan), locked = useRef(showGoogle); current.current = pan; locked.current = showGoogle;
-  const drag = useRef(PanResponder.create({
+  }, [view]);
+  const zoomRef = useRef(zoomTo);
+  const start = useRef({ x: 0, y: 0 }), current = useRef(pan), locked = useRef(showGoogle);
+  useEffect(() => { zoomRef.current = zoomTo; current.current = pan; locked.current = showGoogle; }, [zoomTo, pan, showGoogle]);
+  // PanResponder.create registers callbacks; it does not read these refs until a gesture occurs.
+  // eslint-disable-next-line react-hooks/refs
+  const [drag] = useState(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_event, g) => !locked.current && Math.abs(g.dx) + Math.abs(g.dy) > 6,
     onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: () => { start.current = current.current; },
     onPanResponderMove: (_event, g) => setPan({ x: start.current.x - g.dx, y: start.current.y - g.dy }),
-  })).current;
+  }));
   // Web: the wheel and trackpad pinch zoom only this map. A non-passive listener is needed to stop the browser zooming or scrolling the whole page.
   const box = useRef<unknown>(null), lastWheel = useRef(0);
   useEffect(() => {
@@ -86,7 +89,7 @@ export default function NearbyMap({ latitude, longitude, radius, places, selecte
         <Pressable accessibilityRole="link" accessibilityLabel={`${selected.name} · Google Maps`} onPress={() => open(streetViewUrl(selected))} style={s.chip}><Text style={s.chipText}>Google Maps</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Close details')} onPress={() => onSelect(null)} style={st.close}><Ionicons name="close" size={18} color={colors.muted} /></Pressable>
       </View>
-      : <Text style={s.location}>{t(showGoogle ? 'Tap a pin for details. Use + and − to look closer.' : 'Tap a pin for details. Use + and − or drag the map to look closer.')} {t('The ring marks {distance} from the property.', { distance: showRadius(radius) })}{places.length > MAX_PINS ? ` ${t('The nearest {count} places are pinned.', { count: MAX_PINS })}` : ''}</Text>}
+      : null}
     <Pressable accessibilityRole="link" onPress={() => open('https://www.openstreetmap.org/copyright')}><Text style={st.credit}>{showGoogle || google ? 'Map data © Google' : 'Map © Esri and contributors'} · Places © OpenStreetMap contributors</Text></Pressable>
   </View>;
 }
