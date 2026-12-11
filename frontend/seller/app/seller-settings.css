@@ -111,3 +111,16 @@ html[data-theme="dark"] .ss-confirm-icon { background: #3A2326; color: #F2867D; 
 html[data-theme="dark"] .ss-confirm-danger { background: #D9534A; }
 html[data-theme="dark"] .ss-confirm-cancel { background: #22313A; color: var(--rd-ink); }
 html[data-theme="dark"] .ss-confirm-card { border: 1px solid #2A383D; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); }
+
+/* Change password */
+.ss-password .ss-field input[aria-invalid="true"] { border-color: var(--ss-danger, #B3261E); }
+.ss-password .ss-field .ss-error { margin-top: 2px; }
+.ss-show { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; min-height: 36px; padding: 0; border: 0; background: none; color: var(--green, #16756F); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.ss-form .btn.ss-password-save { align-self: stretch; min-height: 50px; border-radius: 14px; font-size: 1rem; }
+.ss-password-done { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding-top: 24px; }
+.ss-password-done-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--mint, #E7F3F1); color: var(--green, #16756F); }
+.ss-password-done h2 { margin: 0; font-size: 1.25rem; }
+.ss-password-done p { margin: 0; color: var(--rd-muted, #687980); line-height: 1.5; }
+.ss-password-done .btn { align-self: stretch; min-height: 50px; border-radius: 14px; margin-top: 8px; }
+html[data-theme="dark"] .ss-password-done-icon { background: #1B3133; color: #7CC7BE; }
+html[data-theme="dark"] .ss-show { color: #7CC7BE; }

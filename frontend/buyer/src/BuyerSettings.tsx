@@ -12,6 +12,7 @@ import { legalUpdated, privacy, terms } from './legal';
 import { languages, setAppPref, useAppPrefs, type AppPrefs } from './app-preferences';
 import { t } from './i18n';
 import MobileNumberForm from './MobileNumberForm';
+import ChangePasswordForm from './ChangePasswordForm';
 import { useBuyer } from './state';
 import { colors, themed } from './theme';
 
@@ -27,7 +28,7 @@ export default function BuyerSettings() {
   // Notifications are built from the buyer workspace session (see notifications.ts), so their switches use the same id.
   const noticeUserId = buyer.session?.user.id || '';
   const notify = useNotificationPrefs(noticeUserId);
-  const [sheet, setSheet] = useState<'' | 'profile' | 'about' | 'help' | 'legal'>('');
+  const [sheet, setSheet] = useState<'' | 'profile' | 'about' | 'help' | 'legal' | 'password'>('');
   const [openFaq, setOpenFaq] = useState(-1);
   const [legalTab, setLegalTab] = useState<'terms' | 'privacy'>('terms');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -119,7 +120,7 @@ export default function BuyerSettings() {
     </Section>
 
     <Section tight title="Privacy & security">
-      <Row icon="key-outline" label="Change password" soon />
+      {auth.session ? <Row icon="key-outline" label="Change password" onPress={() => setSheet('password')} /> : <Row icon="key-outline" label="Change password" caption="Sign in to change your password" onPress={() => router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } })} />}
       <Row icon="trash-outline" label="Delete account" soon danger />
     </Section>
 
@@ -162,6 +163,9 @@ export default function BuyerSettings() {
         <Text style={st.meta}>{t('Your name and email come from the account you signed in with.')}</Text>
         {auth.session ? <MobileNumberForm /> : <Note text="Sign in with your AgentMart account to add a mobile number." />}
       </View>}
+    </Sheet>
+    <Sheet visible={sheet === 'password'} title="Change password" onClose={() => setSheet('')}>
+      {sheet === 'password' && <ChangePasswordForm onDone={() => setSheet('')} />}
     </Sheet>
     <Sheet visible={sheet === 'help'} title="Help centre & FAQs" onClose={() => setSheet('')}>
       <View style={st.card}>{faqs.map((item, index) => {
