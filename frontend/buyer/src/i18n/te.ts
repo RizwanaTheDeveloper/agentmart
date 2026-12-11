@@ -187,6 +187,7 @@ export const te: Record<string, string> = {
   "Location": "ప్రాంతం",
   "Log out": "లాగౌట్",
   "Log out of AgentMart?": "AgentMart నుండి లాగౌట్ చేయాలా?",
+  "Sign out of AgentMart?": "AgentMart నుండి సైన్ అవుట్ చేయాలా?",
   "Logging out…": "లాగౌట్ అవుతోంది…",
   "Looking up the plot boundary…": "ప్లాట్ హద్దును వెతుకుతోంది…",
   "Make a note for your next move.": "మీ తదుపరి అడుగు కోసం నోట్ రాసుకోండి.",
@@ -491,4 +492,5 @@ export const te: Record<string, string> = {
   "This document is available in English.": "ఈ పత్రం ఆంగ్లంలో అందుబాటులో ఉంది.",
   "Back": "వెనుకకు",
   "Guest": "అతిథి",
+  "Google sign-in works in the installed AgentMart app. Here, use your email or mobile number.": "Google సైన్-ఇన్ ఇన్‌స్టాల్ చేసిన AgentMart యాప్‌లో పనిచేస్తుంది. ఇక్కడ మీ ఈమెయిల్ లేదా మొబైల్ నంబర్ ఉపయోగించండి.",
 };

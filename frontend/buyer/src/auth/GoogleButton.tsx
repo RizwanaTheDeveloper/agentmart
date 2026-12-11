@@ -1,4 +1,4 @@
-import * as Google from 'expo-auth-session/providers/google';
+import { requireOptionalNativeModule } from 'expo';
 import * as WebBrowser from 'expo-web-browser';
 import { createElement, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet } from 'react-native';
@@ -10,6 +10,12 @@ import type { AccountUser } from './client';
 import { t } from '../i18n';
 
 WebBrowser.maybeCompleteAuthSession();
+
+// Google sign-in needs the ExpoApplication native module. Installed APKs include it; the Expo Go app does not, and importing
+// the Google provider there crashes the whole sign-in screen. Load it only where it can work.
+const nativeGoogleReady = Platform.OS === 'web' || !!requireOptionalNativeModule('ExpoApplication');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const Google: typeof import('expo-auth-session/providers/google') | null = nativeGoogleReady ? require('expo-auth-session/providers/google') : null;
 
 // Google's multicolour "G" mark. Paths are Google's brand artwork.
 const paths = [
@@ -37,7 +43,7 @@ function LiveGoogleButton({ role, disabled, onError, onDone }: { role: AccountUs
   const [busy, setBusy] = useState(false);
   // Google always accepts the reverse-client-ID scheme for an Android client, so use it as the return address.
   const androidRedirect = Platform.OS === 'android' && androidClientId ? `com.googleusercontent.apps.${androidClientId.replace('.apps.googleusercontent.com', '')}:/oauthredirect` : undefined;
-  const [request, response, prompt] = Google.useIdTokenAuthRequest({ webClientId, androidClientId, iosClientId, ...(Platform.OS === 'web' && typeof window !== 'undefined' ? { redirectUri: window.location.origin } : androidRedirect ? { redirectUri: androidRedirect } : {}) });
+  const [request, response, prompt] = Google!.useIdTokenAuthRequest({ webClientId, androidClientId, iosClientId, ...(Platform.OS === 'web' && typeof window !== 'undefined' ? { redirectUri: window.location.origin } : androidRedirect ? { redirectUri: androidRedirect } : {}) });
 
   useEffect(() => {
     if (!response) return;
@@ -65,10 +71,11 @@ function LiveGoogleButton({ role, disabled, onError, onDone }: { role: AccountUs
 
 type Props = { role: AccountUser['role']; disabled: boolean; onError: (message: string) => void; onDone: (user: AccountUser) => void };
 
-// Always shown. Where no Google client ID is set for this platform, it explains instead of failing.
+// Always shown. Where Google sign-in cannot run (no client ID, or the Expo Go app), it explains instead of failing.
 export function GoogleButton(props: Props) {
-  if (googleConfigured) return <LiveGoogleButton {...props} />;
-  return <Pressable accessibilityRole="button" accessibilityLabel={t('Continue with Google')} onPress={() => props.onError(t('Google sign-in is not set up yet. Use your email or mobile number.'))} style={s.button}>
+  if (googleConfigured && Google) return <LiveGoogleButton {...props} />;
+  const reason = googleConfigured ? t('Google sign-in works in the installed AgentMart app. Here, use your email or mobile number.') : t('Google sign-in is not set up yet. Use your email or mobile number.');
+  return <Pressable accessibilityRole="button" accessibilityLabel={t('Continue with Google')} onPress={() => props.onError(reason)} style={s.button}>
     <GoogleLogo />
     <Text style={s.text}>{t('Continue with Google')}</Text>
   </Pressable>;

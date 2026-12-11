@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
 import { useAuth } from './auth/AuthProvider';
@@ -62,11 +62,9 @@ export default function BuyerSettings() {
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   }
-  function confirmSignOut() {
-    const title = t('Log out of AgentMart?'), message = t('You will need to sign in again to see your saved properties and enquiries.');
-    if (Platform.OS === 'web') { if (globalThis.confirm?.(`${title}\n\n${message}`)) void signOut(); return; }
-    Alert.alert(title, message, [{ text: t('Cancel'), style: 'cancel' }, { text: t('Log out'), style: 'destructive', onPress: () => void signOut() }]);
-  }
+  // Sign out asks first in a dialog centred on the screen, the same as Seller Studio's.
+  const [confirmOut, setConfirmOut] = useState(false);
+  const confirmSignOut = () => setConfirmOut(true);
 
   const toggle = (name: keyof NotificationPrefs, label: string, caption: string, icon: IconName) => <Row icon={icon} label={label} caption={caption}
     right={<Switch style={!noticeUserId || !notify.ready ? { opacity: 0.45 } : undefined} accessibilityLabel={label} value={notify.prefs[name]} disabled={!noticeUserId || !notify.ready} onValueChange={on => notify.set(name, on)} trackColor={{ true: colors.green, false: colors.line }} thumbColor="white" ios_backgroundColor={colors.line} />} />;
@@ -86,11 +84,6 @@ export default function BuyerSettings() {
           </View>
         </View>
         <Pressable accessibilityRole="button" onPress={() => setSheet('profile')} style={({ pressed }) => [st.outline, pressed && st.pressed]}><Ionicons name="create-outline" size={18} color={colors.green} /><Text style={st.outlineText}>{t('Edit profile')}</Text></Pressable>
-        {/* Log out asks first, then opens the login / sign-up screen. */}
-        <Pressable accessibilityRole="button" accessibilityLabel="Buyer logout" disabled={busy} onPress={confirmSignOut} style={({ pressed }) => [st.logout, (pressed || busy) && st.pressed]}>
-          {busy ? <ActivityIndicator color={colors.danger} /> : <Ionicons name="log-out-outline" size={20} color={colors.danger} />}
-          <Text style={st.logoutText}>{busy ? t('Logging out…') : t('Log out')}</Text>
-        </Pressable>
       </> : <>
         <View style={st.identity}>
           <View style={[st.avatar, { backgroundColor: colors.sage }]}><Ionicons name="person-outline" size={26} color={colors.green} /></View>
@@ -137,7 +130,30 @@ export default function BuyerSettings() {
       {!!version && <Row icon="phone-portrait-outline" label="App version" value={version} />}
     </Section>
 
+    {!!user && <>
+      {/* Sign out, last on the page as in Seller Studio: asks first, then opens the login / sign-up screen. */}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={confirmSignOut} style={({ pressed }) => [st.logout, (pressed || busy) && st.pressed]}>
+        {busy ? <ActivityIndicator color={colors.danger} /> : <Ionicons name="log-out-outline" size={20} color={colors.danger} />}
+        <Text style={st.logoutText}>{busy ? t('Signing out…') : t('Sign out')}</Text>
+      </Pressable>
+    </>}
+
     {!!error && <Text accessibilityRole="alert" style={st.errorText}>{error}</Text>}
+
+    <Modal visible={confirmOut} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setConfirmOut(false)}>
+      <View style={st.dialogScrim}>
+        <Pressable accessibilityLabel={t('Cancel')} style={StyleSheet.absoluteFill} onPress={() => setConfirmOut(false)} />
+        <View accessibilityViewIsModal style={st.dialog}>
+          <View style={st.dialogRing}><View style={st.dialogIcon}><Ionicons name="log-out-outline" size={26} color={colors.danger} /></View></View>
+          <Text accessibilityRole="header" style={st.dialogTitle}>{t('Sign out of AgentMart?')}</Text>
+          <Text style={st.dialogText}>{t('You will need to sign in again to see your saved properties and enquiries.')}</Text>
+          <View style={st.dialogActions}>
+            <Pressable accessibilityRole="button" onPress={() => { setConfirmOut(false); void signOut(); }} style={({ pressed }) => [st.dialogDanger, pressed && st.dialogPressed]}><Text style={st.dialogDangerText}>{t('Sign out')}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setConfirmOut(false)} style={({ pressed }) => [st.dialogCancel, pressed && st.dialogPressed]}><Text style={st.dialogCancelText}>{t('Cancel')}</Text></Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
 
     <Sheet visible={sheet === 'profile'} title="Edit profile" onClose={() => setSheet('')}>
       {user && <View style={{ gap: 14 }}>
@@ -281,6 +297,18 @@ const st = themed(() => StyleSheet.create({
   noteText: { flex: 1, fontSize: 13, lineHeight: 19, color: colors.muted },
   logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.dangerSoft },
   logoutText: { fontSize: 15, fontWeight: '600', color: colors.danger },
+  dialogScrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: 'rgba(16,27,32,0.5)' },
+  dialog: { width: '100%', maxWidth: 360, alignItems: 'center', paddingTop: 28, paddingHorizontal: 22, paddingBottom: 20, borderRadius: 24, backgroundColor: colors.surface, shadowColor: '#0C1C21', shadowOpacity: 0.28, shadowRadius: 30, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
+  dialogRing: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(179,38,30,0.07)', marginBottom: 12 },
+  dialogIcon: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerSoft },
+  dialogTitle: { fontSize: 20, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  dialogText: { marginTop: 8, fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center' },
+  dialogActions: { alignSelf: 'stretch', gap: 10, marginTop: 24 },
+  dialogDanger: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.danger },
+  dialogDangerText: { fontSize: 16, fontWeight: '600', color: 'white' },
+  dialogCancel: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  dialogCancelText: { fontSize: 16, fontWeight: '600', color: colors.ink },
+  dialogPressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   errorText: { fontSize: 13, color: colors.danger, textAlign: 'center' },
   page: { flex: 1, backgroundColor: colors.background },
   pageHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingHorizontal: 8, backgroundColor: colors.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },

@@ -187,6 +187,7 @@ export const hi: Record<string, string> = {
   "Location": "स्थान",
   "Log out": "लॉग आउट",
   "Log out of AgentMart?": "AgentMart से लॉग आउट करें?",
+  "Sign out of AgentMart?": "AgentMart से साइन आउट करें?",
   "Logging out…": "लॉग आउट हो रहा है…",
   "Looking up the plot boundary…": "प्लॉट की सीमा खोजी जा रही है…",
   "Make a note for your next move.": "अपने अगले कदम के लिए नोट बनाएँ।",
@@ -491,4 +492,5 @@ export const hi: Record<string, string> = {
   "This document is available in English.": "यह दस्तावेज़ अंग्रेज़ी में उपलब्ध है।",
   "Back": "वापस",
   "Guest": "अतिथि",
+  "Google sign-in works in the installed AgentMart app. Here, use your email or mobile number.": "Google साइन-इन इंस्टॉल किए गए AgentMart ऐप में काम करता है। यहाँ अपना ईमेल या मोबाइल नंबर इस्तेमाल करें।",
 };
