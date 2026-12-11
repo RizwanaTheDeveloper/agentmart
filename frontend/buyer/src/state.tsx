@@ -17,7 +17,7 @@ type Store = Data & {
   enquiries: BuyerEnquiry[]; refresh: () => Promise<void>; refreshEnquiries: () => Promise<void>; browse: (live: boolean) => void;
   authenticate: (create: boolean, name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>; sendEnquiry: (propertyId: string, message: string, requestId: string) => Promise<string>;
-  ensureSession: () => Promise<BuyerSession | null>;
+  ensureSession: () => Promise<BuyerSession | null>; deleteData: () => Promise<void>;
 };
 const initial = (): Data => ({ saved: [], compared: [], drafts: [] });
 const demoKey = 'agentmart-buyer-expo-v1';
@@ -175,6 +175,13 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     try { await sessionStorage.remove(); } catch { /* Cleared on the next start. */ }
     generation.current++; setReady(false); setSession(null); apply(initial()); setEnquiries([]);
   }
+  // Account deletion: removes this buyer's saved properties, drafts and enquiry links on the server, then forgets them here.
+  async function deleteData() {
+    const active = await ensureSession();
+    if (active) await buyerApi('auth/delete', { method: 'POST', token: active.token });
+    try { await sessionStorage.remove(); } catch { /* Cleared on the next start. */ }
+    generation.current++; setReady(false); setSession(null); apply(initial()); setEnquiries([]);
+  }
   // Signed in to the app but not yet linked (the server was asleep or busy): link now, so there is no second sign-in.
   // Returns null only when the user is not signed in to the app at all.
   async function ensureSession(): Promise<BuyerSession | null> {
@@ -217,7 +224,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
   }, [hydrated, live]);
   function browse(_next: boolean) { /* The sample catalogue was removed: the Buyer app only shows seller-published listings. */ }
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 7000); return () => clearTimeout(timer); }, [notice]);
-  return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, enquiries, refresh, refreshEnquiries, browse, authenticate, signOut, sendEnquiry, ensureSession,
+  return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, enquiries, refresh, refreshEnquiries, browse, authenticate, signOut, sendEnquiry, ensureSession, deleteData,
     save: id => change(old => ({ ...old, saved: old.saved.includes(id) ? old.saved.filter(x => x !== id) : [...old.saved, id] })),
     compare: id => change(old => { if (!old.compared.includes(id) && old.compared.length >= 3) throw Error('Compare up to three properties. Remove one first.'); return { ...old, compared: old.compared.includes(id) ? old.compared.filter(x => x !== id) : [...old.compared, id] }; }),
     addDraft: (propertyId, message) => { if (!message.trim()) return Promise.resolve(); return change(old => ({ ...old, drafts: [{ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, propertyId, message: message.trim().slice(0, 2000), created: new Date().toISOString() }, ...old.drafts] })); },

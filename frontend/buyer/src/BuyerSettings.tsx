@@ -68,6 +68,23 @@ export default function BuyerSettings() {
     Alert.alert(title, message, [{ text: t('Cancel'), style: 'cancel' }, { text: t('Log out'), style: 'destructive', onPress: () => void signOut() }]);
   }
 
+  // Delete account: the buyer data on the listings server first (it needs the account to link), then the account itself.
+  async function deleteAccount() {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      await buyer.deleteData();
+      await auth.deleteAccount();
+      router.replace({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } });
+    } catch (cause) { setError((cause as Error).message); }
+    finally { setBusy(false); }
+  }
+  function confirmDelete() {
+    const title = t('Delete your AgentMart account?'), message = t('This permanently deletes your account, saved properties, comparisons and drafts. Sellers keep enquiries you already sent, without your name, email or mobile number. This cannot be undone.');
+    if (Platform.OS === 'web') { if (globalThis.confirm?.(`${title}\n\n${message}`)) void deleteAccount(); return; }
+    Alert.alert(title, message, [{ text: t('Cancel'), style: 'cancel' }, { text: t('Delete account'), style: 'destructive', onPress: () => void deleteAccount() }]);
+  }
+
   const toggle = (name: keyof NotificationPrefs, label: string, caption: string, icon: IconName) => <Row icon={icon} label={label} caption={caption}
     right={<Switch style={!noticeUserId || !notify.ready ? { opacity: 0.45 } : undefined} accessibilityLabel={label} value={notify.prefs[name]} disabled={!noticeUserId || !notify.ready} onValueChange={on => notify.set(name, on)} trackColor={{ true: colors.green, false: colors.line }} thumbColor="white" ios_backgroundColor={colors.line} />} />;
 
@@ -127,7 +144,7 @@ export default function BuyerSettings() {
 
     <Section title="Privacy & security">
       <Row icon="key-outline" label="Change password" soon />
-      <Row icon="trash-outline" label="Delete account" soon danger />
+      {auth.session && <Row icon="trash-outline" label="Delete account" caption={busy ? 'Deleting your account…' : undefined} danger onPress={busy ? undefined : confirmDelete} />}
     </Section>
 
     <Section title="Help & support">

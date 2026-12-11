@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Headers, HttpCode, Patch, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Headers, HttpCode, Patch, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -80,6 +80,19 @@ export class AuthController {
   @ApiOkResponse({ type: CurrentUserResponseDto })
   @UseGuards(JwtAuthGuard)
   async updateMe(@Req() request: AuthenticatedRequest, @Body() input: UpdatePhoneDto) { return { user: await this.auth.updatePhone(request.user, input.phone) }; }
+
+  @Delete('me')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Delete your own account' })
+  @ApiOkResponse({ type: LogoutResponseDto })
+  @UseGuards(JwtAuthGuard)
+  async deleteMe(@Req() request: AuthenticatedRequest, @Res({ passthrough: true }) response: Response) {
+    await this.auth.deleteAccount(request.user);
+    response.clearCookie(cookieName, this.cookieOptions());
+    return { ok: true };
+  }
 
   @Post('logout')
   @HttpCode(200)

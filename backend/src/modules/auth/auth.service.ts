@@ -156,6 +156,19 @@ export class AuthService {
     }
   }
 
+  // Deletes the signed-in user's own account. Sessions, saved and compared properties and drafts are removed with it.
+  // Enquiries already sent stay with the seller (they are the seller's records) but lose the buyer's name, email and mobile number.
+  // A seller who still owns a firm or listings must remove or hand those over first, so their buyers' enquiries are not orphaned.
+  async deleteAccount(principal: AuthPrincipal): Promise<void> {
+    const id = principal.user.id;
+    await this.database().$transaction(async tx => {
+      const [firms, listings] = await Promise.all([tx.firm.count({ where: { ownerId: id } }), tx.property.count({ where: { ownerId: id } })]);
+      if (firms || listings) throw new ConflictException('This account still owns a firm or listings. Remove or hand them over in Seller Studio, then delete the account.');
+      await tx.enquiry.updateMany({ where: { buyerId: id }, data: { buyerId: null, name: 'Deleted user', email: null, phone: null } });
+      await tx.user.delete({ where: { id } });
+    });
+  }
+
   async logout(principal: AuthPrincipal): Promise<void> {
     await this.database().refreshSession.updateMany({ where: { id: principal.sessionId, userId: principal.user.id, revokedAt: null }, data: { revokedAt: new Date() } });
   }

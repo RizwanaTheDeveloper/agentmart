@@ -248,6 +248,22 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         if (!/^[6-9]\d{9}$/.test(digits)) fail('The seller has not added a mobile number.', 404);
         return json({ seller: typeof p.seller === 'string' ? p.seller.slice(0, 120) : '', phone: digits });
       }
+      if (path === 'auth/delete' && req.method === 'POST') {
+        // Deletes this buyer and everything kept for them here. Enquiries they sent stay with the seller, without their name, email or number.
+        const sent = await database.prepare("SELECT r.id,r.payload FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=?").bind(user.id).all<{ id: string; payload: string }>();
+        const updated = new Date(now).toISOString();
+        await database.batch([
+          ...sent.results.map(row => {
+            const p = JSON.parse(row.payload);
+            return database.prepare("UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND kind='enquiry'").bind(JSON.stringify({ ...p, name: 'Deleted user', email: '', phone: '' }), updated, row.id);
+          }),
+          database.prepare('DELETE FROM buyer_enquiries WHERE buyer_id=?').bind(user.id),
+          database.prepare('DELETE FROM buyer_state WHERE user_id=?').bind(user.id),
+          database.prepare('DELETE FROM buyer_sessions WHERE user_id=?').bind(user.id),
+          database.prepare('DELETE FROM buyer_users WHERE id=?').bind(user.id),
+        ]);
+        return json({ ok: true });
+      }
       if (path === 'auth/logout' && req.method === 'POST') {
         await database.prepare('DELETE FROM buyer_sessions WHERE token_hash=?').bind(hash).run();
         return json({ ok: true });

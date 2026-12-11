@@ -141,6 +141,12 @@ export const authClient = {
     const response = await authenticated<{ user: AccountUser }>('me');
     return current ? { ...current, user: response.user } : null;
   },
+  // Deletes the signed-in account on the server, then forgets it on this device.
+  async deleteAccount() {
+    await authenticated<{ ok: boolean }>('me', 'DELETE');
+    epoch++; current = null;
+    try { await authStorage.remove(); } catch { /* Cleared on the next start. */ }
+  },
   async signOut() {
     // Sign out on this device immediately; the server revoke runs in the background so a sleeping or slow server never delays or blocks it.
     const token = current?.accessToken;
