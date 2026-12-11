@@ -20,7 +20,8 @@ export default function SellerWebView({ demo = false }: { demo?: boolean }) {
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow || event.origin !== origin) return;
       if (event.data === 'agentmart:ready') send();
-      if (event.data === 'agentmart:signout') void auth.signOut().catch(() => undefined).finally(() => router.replace('/'));
+      // Signing out returns to the seller sign-in screen, not the buyer app.
+      if (event.data === 'agentmart:signout') void auth.signOut().catch(() => undefined).finally(() => router.replace({ pathname: '/login', params: { workspace: 'seller', mode: 'login' } }));
     };
     send();
     window.addEventListener('message', receive);

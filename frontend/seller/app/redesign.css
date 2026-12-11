@@ -648,3 +648,76 @@ button:focus-visible, a:focus-visible { outline: 3px solid #388D86; outline-offs
 
 /* Enquiries: green dot while the seller has not yet opened a buyer's newest message */
 .unseen-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#25D366;margin-left:8px;vertical-align:middle}
+/* ---- From Rizwana's seller UI (f12aba1) ---- */
+/* Properties: the grid/list switch stays on the same row as the type and sort dropdowns. */
+@media (max-width: 760px) {
+  .filterbar { flex-wrap: wrap; align-items: stretch; }
+  .filterbar > .search-field { flex: 0 0 100%; }
+  .filterbar > select { flex: 1 1 0; min-width: 0; width: auto; max-width: none; text-overflow: ellipsis; }
+  .filterbar > .view-toggle { flex: none; display: flex; align-self: stretch; }
+  .filterbar > .view-toggle > button { min-width: 40px; display: grid; place-items: center; }
+}
+
+/* Property cards: less space above and below the "Type / Sale" line. */
+.property-card .property-content > .row:first-child { min-height: 0 !important; height: auto !important; gap: 2px; margin: -4px 0 -2px; align-items: center; }
+.property-card .property-content > .row:first-child .eyebrow { line-height: 1.2; }
+.property-card .property-content > .row:first-child .icon-btn { width: 28px !important; min-width: 28px !important; height: 28px; min-height: 28px !important; margin: -6px 0; }
+.property-card .property-content .card-title { padding-top: 0; padding-bottom: 0; }
+
+/* Property cards: a small gap between the property name and its location. */
+.property-card .property-content .card-title,
+.property-grid .property-card .card-title { min-height: 0 !important; margin-bottom: 4px; line-height: 1.35; }
+.property-card .property-content .location { margin-top: 0; }
+
+/* Enquiries: the four summary cards are a little wider (smaller gaps and side padding). */
+.main-shell div.metrics { gap: 8px; }
+@media (max-width: 760px) {
+  .main-shell div.metrics { padding-inline: 8px; }
+  .main-shell div.metrics > .metric { padding-inline: 6px; }
+}
+
+/* Reports: keep the 3 summary cards in one row */
+.mini-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mini-stats > div { min-width: 0; min-height: 96px; display: flex; flex-direction: column; justify-content: center; }
+@media (max-width: 760px) {
+  .mini-stats { gap: 6px; }
+  .mini-stats > div { min-height: 88px; padding: 16px 6px; }
+  .mini-stats strong { font-size: 1rem; overflow-wrap: anywhere; }
+  .mini-stats span { font-size: .625rem; }
+}
+
+/* Sidebar header and menu sized like the Buyer app's drawer: the AgentMart app logo on top, then the name; 15px menu text. */
+.sidebar .brand,
+.sidebar.show .brand { flex-direction: column; align-items: flex-start; gap: 12px; font-size: 18px; letter-spacing: -.3px; }
+.sidebar .brand-mark.brand-logo { width: 64px; height: 64px; border: 0; border-radius: 18px; background: #E1F0FA; overflow: hidden; display: block; flex-shrink: 0; }
+.sidebar .brand-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sidebar nav button,
+.sidebar.show nav button { font-size: 15px; }
+
+/* Phone header like the Buyer app: a green AgentMart band, then a white bar with ☰ Menu, the bell and the profile icon.
+   It stays at the top while the page scrolls. Desktop keeps its own top bar; inside the web preview frame the Buyer
+   app already shows the band. */
+.app-band, .menu-label, .profile-btn { display: none; }
+@media (max-width: 760px) {
+  /* Edge to edge: cancel the page's side padding (.main-shell) for the header. */
+  .app-header { position: sticky; top: 0; z-index: 25; margin-left: calc(-1 * max(16px, env(safe-area-inset-left))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right))); }
+  .app-header .topbar { margin-left: 0; margin-right: 0; }
+  .app-band { display: flex; align-items: center; min-height: 64px; padding: 8px 14px; background: #16756F; }
+  .app-band span { color: #fff; font-size: 25px; font-weight: 800; letter-spacing: -.3px; line-height: 1.2; }
+  html[data-framed] .app-band { display: none; }
+  .app-header .topbar { min-height: 56px; height: auto; padding: 6px 14px; background: #fff; }
+  .app-header .breadcrumb { display: none; }
+  .app-header .menu-btn { display: inline-flex; align-items: center; gap: 8px; width: auto; min-height: 44px; padding: 0 4px; border: 0; background: none; color: #16756F; }
+  .app-header .menu-btn svg { width: 26px; height: 26px; }
+  .menu-label { display: inline; color: #16756F; font-size: 14px; font-weight: 600; }
+  .app-header .notification, .app-header .profile-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 0; background: none; color: #16756F; }
+  .app-header .notification svg { width: 25px; height: 25px; }
+  .profile-menu.top { top: 128px; right: 12px; }
+  html[data-framed] .profile-menu.top { top: 64px; }
+}
+
+/* Short confirmations (such as Sign out) stay a centred dialog on phones instead of a bottom sheet. */
+@media (max-width: 760px) {
+  dialog.modal.center { width: calc(100vw - 40px); max-width: 420px; margin: auto; border-radius: 18px; }
+  dialog.modal.center .modal-body { padding-bottom: 20px; }
+}

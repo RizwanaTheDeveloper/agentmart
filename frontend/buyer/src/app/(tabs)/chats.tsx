@@ -107,33 +107,33 @@ export default function Chats() {
   const Root: any = Platform.OS === 'ios' ? KeyboardAvoidingView : View;
   return <Root ref={rootRef} style={[c.screen, Platform.OS === 'android' && { paddingBottom: keyboardLift }]} {...(Platform.OS === 'ios' ? { behavior: 'padding' } : {})}><View style={c.workspace}>
     {(desktop || (!id && !propertyId)) && <View style={[c.inbox, desktop ? c.desktopInbox : c.mobileInbox]}>
-      <View style={c.toolbar}><Text accessibilityRole="header" style={c.title}>{t('Enquiries')}</Text><View style={c.actions}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Refresh enquiries')} disabled={loading || !token} onPress={() => void refresh()} style={c.iconButton}><Ionicons name="refresh-outline" size={22} color={colors.green} /></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('New enquiry')} onPress={() => router.navigate('/discover')} style={c.iconButton}><Ionicons name="create-outline" size={24} color={colors.green} /></Pressable>
+      <View style={c.toolbar}><Text accessibilityRole="header" style={c.title}>{t('Chats')}</Text><View style={c.actions}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Refresh chats')} disabled={loading || !token} onPress={() => void refresh()} style={c.iconButton}><Ionicons name="refresh-outline" size={22} color={colors.green} /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('New chat')} onPress={() => router.navigate('/discover')} style={c.iconButton}><Ionicons name="create-outline" size={24} color={colors.green} /></Pressable>
       </View></View>
-      <View style={c.search}><Ionicons name="search-outline" size={19} color={colors.muted} /><TextInput accessibilityLabel={t('Search enquiries')} placeholder={t('Search enquiries')} placeholderTextColor={colors.muted} value={search} onChangeText={setSearch} style={c.searchInput} /></View>
-      <View style={c.filters}>{(['All', 'Unread', 'Read'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityLabel={t(`${item} enquiries`)} accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} style={[c.filter, item === filter && c.filterActive]}><Text style={[c.filterText, item === filter && c.filterTextActive]}>{t(item)}<Text style={{ marginLeft: 10 }}>{"   "}{counts[item]}</Text></Text></Pressable>)}</View>
+      <View style={c.search}><Ionicons name="search-outline" size={19} color={colors.muted} /><TextInput accessibilityLabel={t('Search chats')} placeholder={t('Search chats')} placeholderTextColor={colors.muted} value={search} onChangeText={setSearch} style={c.searchInput} /></View>
+      <View style={c.filters}>{(['All', 'Unread', 'Read'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityLabel={t(`${item} chats`)} accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} style={[c.filter, item === filter && c.filterActive]}><Text style={[c.filterText, item === filter && c.filterTextActive]}>{t(item)}<Text style={{ marginLeft: 10 }}>{"   "}{counts[item]}</Text></Text></Pressable>)}</View>
       {!!error && <View style={c.error}><Text accessibilityRole="alert" style={c.errorText}>{error}</Text><Pressable accessibilityRole="button" onPress={() => void refresh()}><Text style={c.link}>{t('Retry')}</Text></Pressable></View>}
       <ScrollView keyboardShouldPersistTaps="handled" style={c.list} contentContainerStyle={!filtered.length ? c.emptyList : undefined}>
         {filtered.length ? filtered.map(e => {
           const last = e.messages?.at(-1);
-          return <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Open enquiry about ${title(e)}`} accessibilityState={{ selected: e.id === id }} onPress={() => router.push({ pathname: '/chats', params: { id: e.id } })} style={({ pressed }) => [c.chatRow, (e.id === id || pressed) && c.selectedRow]}>
+          return <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Open chat about ${title(e)}`} accessibilityState={{ selected: e.id === id }} onPress={() => router.push({ pathname: '/chats', params: { id: e.id } })} style={({ pressed }) => [c.chatRow, (e.id === id || pressed) && c.selectedRow]}>
             <Avatar name={seller(e)} />
             <View style={c.chatSummary}><View style={c.row}><Text numberOfLines={1} style={c.chatName}>{seller(e)}</Text><Text style={c.time}>{chatDate(e.updated || e.created)}</Text></View>
               <Text numberOfLines={1} style={c.property}>{title(e)}</Text><Text numberOfLines={1} style={[c.preview, isUnread(e) && { color: colors.ink, fontWeight: '700' }]}>{last?.from === 'buyer' ? `${t('You')}: ` : ''}{last?.body || e.message}</Text>
             </View>
           </Pressable>;
         }) : <View style={c.empty}>
-          {connecting || loading ? <><ActivityIndicator color={colors.green} /><Text style={c.emptyTitle}>{t('Loading your enquiries…')}</Text></> : <><Ionicons name={search ? 'search-outline' : 'chatbubbles-outline'} size={48} color={colors.green} /><Text style={c.emptyTitle}>{search || filter !== 'All' ? t('No matching enquiries') : t('No enquiries yet')}</Text><Text style={c.emptyText}>{search || filter !== 'All' ? t('Try another search or filter.') : t('Start a conversation from a property. Your messages will appear here.')}</Text>{!search && filter === 'All' && <Pressable accessibilityRole="button" onPress={() => router.navigate('/discover')} style={c.browse}><Text style={c.browseText}>{t('Explore properties')}</Text></Pressable>}</>}
+          {connecting || loading ? <><ActivityIndicator color={colors.green} /><Text style={c.emptyTitle}>{t('Loading your chats…')}</Text></> : <><Ionicons name={search ? 'search-outline' : 'chatbubbles-outline'} size={48} color={colors.green} /><Text style={c.emptyTitle}>{search || filter !== 'All' ? t('No matching chats') : t('No chats yet')}</Text><Text style={c.emptyText}>{search || filter !== 'All' ? t('Try another search or filter.') : t('Start a conversation from a property. Your messages will appear here.')}</Text>{!search && filter === 'All' && <Pressable accessibilityRole="button" onPress={() => router.navigate('/discover')} style={c.browse}><Text style={c.browseText}>{t('Explore properties')}</Text></Pressable>}</>}
         </View>}
       </ScrollView>
       <View style={c.inboxFooter}><Ionicons name="chatbubble-outline" size={14} color={colors.muted} /><Text style={c.footerText}>{t('Conversations stay inside AgentMart')}</Text></View>
     </View>}
     {(desktop || !!id || !!propertyId) && <View style={c.threadPane}>{active ? <ChatThread key={`${token}:${active.id}`} enquiry={active} title={title(active)} seller={seller(active)} token={token} refresh={refresh} /> : newChatProperty && !connecting && !loading ? <NewChat key={newChatProperty.id} property={newChatProperty} refresh={refresh} onSent={setSentChat} /> : <View style={c.empty}>
       {(id || propertyId) && (connecting || loading) ? <ActivityIndicator color={colors.green} /> : <Ionicons name="chatbubbles-outline" size={68} color={colors.green} />}
-      <Text style={c.emptyTitle}>{id || propertyId ? connecting || loading ? t('Loading conversation…') : t('Conversation unavailable') : t('AgentMart enquiries')}</Text>
-      <Text style={c.emptyText}>{id || propertyId ? t('Your conversations will appear when they finish syncing.') : t('Choose an enquiry to read and reply. No mobile numbers are shared.')}</Text>
-      {(!!id || !!propertyId) && <Pressable accessibilityRole="button" onPress={() => router.replace('/chats')} style={c.browse}><Text style={c.browseText}>{t('All enquiries')}</Text></Pressable>}
+      <Text style={c.emptyTitle}>{id || propertyId ? connecting || loading ? t('Loading conversation…') : t('Conversation unavailable') : t('AgentMart chats')}</Text>
+      <Text style={c.emptyText}>{id || propertyId ? t('Your conversations will appear when they finish syncing.') : t('Choose a chat to read and reply. No mobile numbers are shared.')}</Text>
+      {(!!id || !!propertyId) && <Pressable accessibilityRole="button" onPress={() => router.replace('/chats')} style={c.browse}><Text style={c.browseText}>{t('All chats')}</Text></Pressable>}
     </View>}</View>}
   </View></Root>;
 }
@@ -165,7 +165,7 @@ function ChatThread({ enquiry, title, seller, token, refresh }: { enquiry: Buyer
     finally { pending.current = false; setSending(false); }
   }
   return <View style={c.thread}>
-    <View style={c.threadHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('Back to enquiries')} onPress={() => router.replace('/chats')} style={c.iconButton}><Ionicons name="arrow-back" size={23} color="white" /></Pressable><Avatar name={seller} /><View style={c.headerText}><Text numberOfLines={1} style={[c.chatName, c.headerName]}>{seller}</Text><Text numberOfLines={1} style={[c.preview, c.headerSub]}>{title}</Text></View></View>
+    <View style={c.threadHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('Back to chats')} onPress={() => router.replace('/chats')} style={c.iconButton}><Ionicons name="arrow-back" size={23} color="white" /></Pressable><Avatar name={seller} /><View style={c.headerText}><Text numberOfLines={1} style={[c.chatName, c.headerName]}>{seller}</Text><Text numberOfLines={1} style={[c.preview, c.headerSub]}>{title}</Text></View></View>
     <ScrollView ref={scroll} style={c.messageScroll} contentContainerStyle={c.messageContent} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
     <Text style={c.conversationNote}>{t('Chat inside AgentMart · No mobile numbers shared')}</Text>
     {messages.length >= 50 && <Text style={c.conversationNote}>{t('Showing the latest 50 messages.')}</Text>}

@@ -6,7 +6,7 @@ import type { CookieOptions, Request, Response } from 'express';
 import type { AuthenticatedRequest, AuthTokens } from '../../common/interfaces/auth.interface.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { AuthService } from './auth.service.js';
-import { CurrentUserResponseDto, GoogleLoginDto, LoginDto, LogoutResponseDto, RefreshDto, RegisterDto, SessionResponseDto, UpdatePhoneDto } from './dto/auth.dto.js';
+import { ChangePasswordDto, CurrentUserResponseDto, GoogleLoginDto, LoginDto, LogoutResponseDto, RefreshDto, RegisterDto, SessionResponseDto, UpdatePhoneDto } from './dto/auth.dto.js';
 
 const cookieName = 'agentmart_refresh';
 
@@ -91,6 +91,18 @@ export class AuthController {
   async deleteMe(@Req() request: AuthenticatedRequest, @Res({ passthrough: true }) response: Response) {
     await this.auth.deleteAccount(request.user);
     response.clearCookie(cookieName, this.cookieOptions());
+    return { ok: true };
+  }
+
+  @Post('password')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Change your own password. Other signed-in devices are signed out.' })
+  @ApiOkResponse({ type: LogoutResponseDto })
+  @UseGuards(JwtAuthGuard)
+  async changePassword(@Req() request: AuthenticatedRequest, @Body() input: ChangePasswordDto) {
+    await this.auth.changePassword(request.user, input);
     return { ok: true };
   }
 

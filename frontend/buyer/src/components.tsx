@@ -20,11 +20,11 @@ export function money(value: number) {
   return `${sign}₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(n)}`;
 }
 export function Screen({ children }: PropsWithChildren) { const r = useResponsive(); return <SafeAreaView style={s.screen} edges={['left', 'right']}><ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={[s.content, { padding: r.pad, paddingBottom: r.pad + 16, gap: r.gap }]}>{children}</ScrollView></SafeAreaView>; }
-export function Intro({ title, subtitle }: { title: string; subtitle: string }) {
+export function Intro({ title, subtitle, noEyebrow }: { title: string; subtitle: string; noEyebrow?: boolean }) {
   const store = useBuyer();
-  return <><View style={s.brandRow}><View style={{ width: 30, height: 3, borderRadius: 2, backgroundColor: colors.gold }} /><Text style={s.eyebrow}>{t('YOUR PROPERTY WORKSPACE')}</Text></View>
+  return <>{!noEyebrow && <View style={s.brandRow}><View style={{ width: 30, height: 3, borderRadius: 2, backgroundColor: colors.gold }} /><Text style={s.eyebrow}>{t('YOUR PROPERTY WORKSPACE')}</Text></View>}
     {!!store.connectionError && <Text accessibilityRole="alert" style={s.subtitle}>{store.connectionError}</Text>}
-    <View style={{ gap: 9 }}><Text accessibilityRole="header" style={s.title}>{title}</Text><Text style={s.subtitle}>{subtitle}</Text></View></>;
+    <View style={{ gap: 9 }}><Text accessibilityRole="header" style={s.title}>{title}</Text>{!!subtitle && <Text style={s.subtitle}>{subtitle}</Text>}</View></>;
 }
 export function Chip({ label, active, onPress, small }: { label: string; active?: boolean; onPress: () => void; small?: boolean }) { return <Pressable accessibilityRole="button" accessibilityState={{ selected: !!active }} onPress={onPress} style={({ pressed }) => [s.chip, { minHeight: 36, paddingVertical: 6, paddingHorizontal: 12 }, small && { minHeight: 30, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999 }, active && s.chipActive, pressed && { opacity: 0.8 }]}><Text style={[s.chipText, small && { fontSize: 12 }, active && s.chipTextActive]}>{label}</Text></Pressable>; }
 export function Primary({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) { return <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [s.primary, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }, disabled && s.disabled]}><Text style={s.primaryText}>{label}</Text></Pressable>; }

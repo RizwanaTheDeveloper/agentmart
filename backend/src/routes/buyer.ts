@@ -6,7 +6,7 @@ import { fetchLandmarksWithGoogle as fetchLandmarks } from '../lib/landmarks-ser
 type Database = import('../types').Database;
 type User = { id: string; email: string; name: string };
 type UserRow = User & { password_hash: string; salt: string };
-type PropertyRow = { id: string; workspace_id: string; payload: string };
+type PropertyRow = { id: string; workspace_id: string; payload: string; updated?: string };
 type State = { saved: string[]; compared: string[]; drafts: { id: string; propertyId: string; message: string; created: string }[] };
 const emptyState = (): State => ({ saved: [], compared: [], drafts: [] });
 const encoder = new TextEncoder();
@@ -166,8 +166,24 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
       if (path === 'listings' && req.method === 'GET') {
         const limitValue = Number(url.searchParams.get('limit') || 50), offset = Number(url.searchParams.get('offset') || 0);
         if (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 100 || !Number.isInteger(offset) || offset < 0 || offset > 100000) fail('Invalid pagination.');
-        const rows = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE ${publicWhere} ORDER BY updated DESC,id LIMIT ? OFFSET ?`).bind(limitValue + 1, offset).all<PropertyRow>();
-        return json({ listings: rows.results.slice(0, limitValue).map(row => listing(row, url.origin)), nextOffset: rows.results.length > limitValue ? offset + limitValue : null });
+        const rows = await database.prepare(`SELECT id,workspace_id,payload,updated FROM seller_records WHERE ${publicWhere} ORDER BY updated DESC,id LIMIT ?`).bind(limitValue + offset + 1).all<PropertyRow>();
+        // The supplied database also has the original published properties in public."Property".
+        // Read them for Buyer discovery without copying or changing the legacy records.
+        const pg = (database as any).pool as { query: (sql: string) => Promise<{ rows: any[] }> } | undefined;
+        let legacy: PropertyRow[] = [];
+        if (pg?.query) {
+          const tables = await pg.query("SELECT to_regclass('public.\"Property\"') IS NOT NULL AS has_property, to_regclass('public.\"User\"') IS NOT NULL AS has_user");
+          if (tables.rows[0]?.has_property) {
+            const people = tables.rows[0].has_user ? 'LEFT JOIN public."User" u ON u.id=p."ownerId"' : 'LEFT JOIN (SELECT NULL::text AS id, NULL::text AS name) u ON false';
+            const old = await pg.query(`SELECT p.id,p.title,p.type,p.purpose,p.city,p.village,p.price,p.area,p.unit,p.facing,p.road,p.bhk,p.description,p.published,p."createdAt",u.name AS seller_name FROM public."Property" p ${people} WHERE p.published=true ORDER BY p."createdAt" DESC,p.id`);
+            legacy = old.rows.map(p => ({ id: p.id, workspace_id: '', updated: new Date(p.createdAt).toISOString(), payload: JSON.stringify({ title: p.title, type: p.type, purpose: p.purpose, city: p.city, village: p.village, price: p.price, area: p.area, unit: p.unit, facing: p.facing, road: p.road, bhk: p.bhk, published: p.published, status: 'Available', description: p.description, seller: p.seller_name || '', createdAt: p.createdAt }) }));
+          }
+        }
+        const byId = new Map<string, PropertyRow>();
+        for (const row of [...legacy, ...rows.results]) byId.set(row.id, row); // Current workspace listings win ID collisions.
+        const combined = [...byId.values()].sort((a, b) => (Date.parse(b.updated || '') || 0) - (Date.parse(a.updated || '') || 0) || a.id.localeCompare(b.id));
+        const page = combined.slice(offset, offset + limitValue);
+        return json({ listings: page.map(row => listing(row, url.origin)), nextOffset: combined.length > offset + limitValue ? offset + limitValue : null });
       }
       if (path === 'photo' && req.method === 'GET') {
         // Public, like listings: only the picture of a published, available listing.

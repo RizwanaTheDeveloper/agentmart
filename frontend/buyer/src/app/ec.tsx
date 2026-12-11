@@ -82,8 +82,6 @@ export default function EncumbranceCertificate() {
     <View style={s.card}>
       <Pressable accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))} style={s.back}><Text style={s.link}>{t('‹ Back')}</Text></Pressable>
       <Text accessibilityRole="header" style={s.title}>{t('e-Encumbrance Service')}</Text>
-      <Text style={s.text}>{t('See every transaction registered against a property in Andhra Pradesh. Use the details printed on the sale deed. Ask the seller for the deed\'s registration details if you don\'t have them.')}</Text>
-      {!auth.session && !auth.restoring && <Text style={s.text}>{t('You can fill in the form now. You\'ll be asked to sign in when you submit.')}</Text>}
       <>
         <Text style={s.label}>{t('Select Encumbrance Type')} <Text style={s.req}>*</Text></Text>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Encumbrance type: Document No')} accessibilityState={{ expanded: typeOpen }} onPress={() => setTypeOpen(open => !open)} style={[s.field, s.select]}><Text style={s.selectText}>{t('Document No')}</Text><Ionicons name={typeOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} /></Pressable>

@@ -4,6 +4,16 @@ The NestJS/Prisma API provides PostgreSQL registration, login, refresh and logou
 
 This folder owns the Buyer and Seller backend code, database schema, migrations, scripts and tests. It has its own `package.json`, dependencies and commands. The API runs through the existing Seller server on port **5173**, using the same persistent PostgreSQL database. Frontend API route files only connect requests and the hosting identity to these handlers. Buyer endpoints are under `/api/buyer/`; [openapi.json](openapi.json) is their contract.
 
+## PostgreSQL backup
+
+`backups/AgentMart_DB.backup` is the PostgreSQL custom-format backup supplied for this project. Restore it only into a newly created, empty PostgreSQL database; it contains a database snapshot and should not be restored over a database with data you need to keep. With PostgreSQL client tools installed and a connection URL configured, restore with:
+
+```powershell
+pg_restore --verbose --no-owner --no-privileges --dbname "$env:DATABASE_URL" backups/AgentMart_DB.backup
+```
+
+The archive has not been restored or validated against a live database. `pg_restore` is required to inspect or restore it.
+
 ```text
 backend/
   src/

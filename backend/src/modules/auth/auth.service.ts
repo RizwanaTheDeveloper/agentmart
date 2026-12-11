@@ -6,7 +6,7 @@ import { hash, verify, Algorithm } from '@node-rs/argon2';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthPrincipal, AuthTokens, PublicUser } from '../../common/interfaces/auth.interface.js';
-import type { RegisterDto, LoginDto, GoogleLoginDto } from './dto/auth.dto.js';
+import type { RegisterDto, LoginDto, GoogleLoginDto, ChangePasswordDto } from './dto/auth.dto.js';
 import { refreshPattern, uuidPattern } from '../../common/constants/auth.constants.js';
 import { nationalNumber, verifyPhoneProof } from './firebase-phone.js';
 
@@ -170,6 +170,21 @@ export class AuthService {
       await tx.enquiry.updateMany({ where: { buyerId: id }, data: { buyerId: null, name: 'Deleted user', email: null, phone: null } });
       await tx.user.delete({ where: { id } });
     }, transactionLimits);
+  }
+
+  // Change your own password: the current one must be right. Every other signed-in device is signed out; this one stays signed in.
+  async changePassword(principal: AuthPrincipal, input: ChangePasswordDto): Promise<void> {
+    const db = this.database();
+    const user = await db.user.findUnique({ where: { id: principal.user.id }, select: { id: true, passwordHash: true } });
+    let valid = false;
+    try { valid = !!user && await verify(user.passwordHash, input.currentPassword); } catch { /* Malformed stored hashes cannot authenticate. */ }
+    if (!user || !valid) throw new BadRequestException('Your current password is incorrect.');
+    if (input.newPassword === input.currentPassword) throw new BadRequestException('Choose a new password that is different from your current one.');
+    const passwordHash = await hash(input.newPassword, passwordOptions);
+    await db.$transaction([
+      db.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      db.refreshSession.updateMany({ where: { userId: user.id, revokedAt: null, id: { not: principal.sessionId } }, data: { revokedAt: new Date() } }),
+    ]);
   }
 
   async logout(principal: AuthPrincipal): Promise<void> {

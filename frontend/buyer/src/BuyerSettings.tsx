@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
 import { useAuth } from './auth/AuthProvider';
@@ -12,6 +12,7 @@ import { legalUpdated, privacy, terms } from './legal';
 import { languages, setAppPref, useAppPrefs, type AppPrefs } from './app-preferences';
 import { t } from './i18n';
 import MobileNumberForm from './MobileNumberForm';
+import ChangePasswordForm from './ChangePasswordForm';
 import { useBuyer } from './state';
 import { colors, themed } from './theme';
 
@@ -27,7 +28,7 @@ export default function BuyerSettings() {
   // Notifications are built from the buyer workspace session (see notifications.ts), so their switches use the same id.
   const noticeUserId = buyer.session?.user.id || '';
   const notify = useNotificationPrefs(noticeUserId);
-  const [sheet, setSheet] = useState<'' | 'profile' | 'about' | 'help' | 'legal'>('');
+  const [sheet, setSheet] = useState<'' | 'profile' | 'about' | 'help' | 'legal' | 'password'>('');
   const [openFaq, setOpenFaq] = useState(-1);
   const [legalTab, setLegalTab] = useState<'terms' | 'privacy'>('terms');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -62,11 +63,9 @@ export default function BuyerSettings() {
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   }
-  function confirmSignOut() {
-    const title = t('Log out of AgentMart?'), message = t('You will need to sign in again to see your saved properties and enquiries.');
-    if (Platform.OS === 'web') { if (globalThis.confirm?.(`${title}\n\n${message}`)) void signOut(); return; }
-    Alert.alert(title, message, [{ text: t('Cancel'), style: 'cancel' }, { text: t('Log out'), style: 'destructive', onPress: () => void signOut() }]);
-  }
+  // Sign out asks first in a dialog centred on the screen, the same as Seller Studio's.
+  const [confirmOut, setConfirmOut] = useState(false);
+  const confirmSignOut = () => setConfirmOut(true);
 
   // Delete account: the buyer data on the listings server first (it needs the account to link), then the account itself.
   async function deleteAccount() {
@@ -79,11 +78,8 @@ export default function BuyerSettings() {
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   }
-  function confirmDelete() {
-    const title = t('Delete your AgentMart account?'), message = t('This permanently deletes your account, saved properties, comparisons and drafts. Sellers keep enquiries you already sent, without your name, email or mobile number. This cannot be undone.');
-    if (Platform.OS === 'web') { if (globalThis.confirm?.(`${title}\n\n${message}`)) void deleteAccount(); return; }
-    Alert.alert(title, message, [{ text: t('Cancel'), style: 'cancel' }, { text: t('Delete account'), style: 'destructive', onPress: () => void deleteAccount() }]);
-  }
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const confirmDelete = () => setConfirmDeleteOpen(true);
 
   const toggle = (name: keyof NotificationPrefs, label: string, caption: string, icon: IconName) => <Row icon={icon} label={label} caption={caption}
     right={<Switch style={!noticeUserId || !notify.ready ? { opacity: 0.45 } : undefined} accessibilityLabel={label} value={notify.prefs[name]} disabled={!noticeUserId || !notify.ready} onValueChange={on => notify.set(name, on)} trackColor={{ true: colors.green, false: colors.line }} thumbColor="white" ios_backgroundColor={colors.line} />} />;
@@ -99,15 +95,10 @@ export default function BuyerSettings() {
           <View style={st.details}>
             <View style={st.nameRow}><Text numberOfLines={1} style={st.name}>{user.name}</Text><View style={st.badge}><Text style={st.badgeText}>{t('Buyer')}</Text></View></View>
             <Text numberOfLines={1} style={st.meta}>{user.email}</Text>
-            <Text numberOfLines={1} style={[st.meta, !phone && { color: colors.green }]}>{phone ? `+91 ${phone}` : t('Add your mobile number')}</Text>
+            {!!phone && <Text numberOfLines={1} style={st.meta}>{`+91 ${phone}`}</Text>}
           </View>
         </View>
         <Pressable accessibilityRole="button" onPress={() => setSheet('profile')} style={({ pressed }) => [st.outline, pressed && st.pressed]}><Ionicons name="create-outline" size={18} color={colors.green} /><Text style={st.outlineText}>{t('Edit profile')}</Text></Pressable>
-        {/* Log out asks first, then opens the login / sign-up screen. */}
-        <Pressable accessibilityRole="button" accessibilityLabel="Buyer logout" disabled={busy} onPress={confirmSignOut} style={({ pressed }) => [st.logout, (pressed || busy) && st.pressed]}>
-          {busy ? <ActivityIndicator color={colors.danger} /> : <Ionicons name="log-out-outline" size={20} color={colors.danger} />}
-          <Text style={st.logoutText}>{busy ? t('Logging out…') : t('Log out')}</Text>
-        </Pressable>
       </> : <>
         <View style={st.identity}>
           <View style={[st.avatar, { backgroundColor: colors.sage }]}><Ionicons name="person-outline" size={26} color={colors.green} /></View>
@@ -118,7 +109,7 @@ export default function BuyerSettings() {
       </>}
     </View>
 
-    <Section title="Notifications">
+    <Section tight title="Notifications">
       <Row icon="notifications-outline" label="Open notifications" onPress={() => router.navigate('/notifications')} />
       {toggle('replies', 'Seller responses', 'When a seller replies to your enquiry', 'chatbubble-ellipses-outline')}
       {toggle('status', 'Enquiry updates', 'When an enquiry is accepted or declined', 'checkmark-done-outline')}
@@ -129,12 +120,12 @@ export default function BuyerSettings() {
       {!noticeUserId ? <Note text="Sign in to choose which notifications you get." /> : notify.error ? <Note text={notify.error} error /> : null}
     </Section>
 
-    <Section title="AI agent & enquiries">
+    <Section tight title="AI agent & enquiries">
       <Row icon="chatbubbles-outline" label="Conversation history" caption="Your enquiries and replies" onPress={() => router.navigate('/chats')} />
       <Row icon="document-text-outline" label="Enquiry drafts" count={buyer.drafts.length} onPress={() => router.navigate('/drafts')} />
     </Section>
 
-    <Section title="App preferences">
+    <Section tight title="App preferences">
       <Row icon="globe-outline" label="Language" value={chosen('language')} onPress={() => setPicker('language')} />
       <Row icon="contrast-outline" label="Theme" value={t(chosen('theme'))} onPress={() => setPicker('theme')} />
       <Row icon="cash-outline" label="Currency" value="INR (₹)" />
@@ -142,19 +133,56 @@ export default function BuyerSettings() {
       {!!prefError && <Note text={prefError} error />}
     </Section>
 
-    <Section title="Privacy & security">
-      <Row icon="key-outline" label="Change password" soon />
+    <Section tight title="Privacy & security">
+      {auth.session ? <Row icon="key-outline" label="Change password" onPress={() => setSheet('password')} /> : <Row icon="key-outline" label="Change password" caption="Sign in to change your password" onPress={() => router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } })} />}
       {auth.session && <Row icon="trash-outline" label="Delete account" caption={busy ? 'Deleting your account…' : undefined} danger onPress={busy ? undefined : confirmDelete} />}
     </Section>
 
-    <Section title="Help & support">
+    <Section tight title="Help & support">
       <Row icon="help-circle-outline" label="Help centre & FAQs" caption="Frequently asked questions" onPress={() => { setOpenFaq(-1); setSheet('help'); }} />
       <Row icon="document-lock-outline" label="Terms & privacy policy" onPress={() => { setLegalTab('terms'); setSheet('legal'); }} />
       <Row icon="information-circle-outline" label="About AgentMart" onPress={() => setSheet('about')} />
       {!!version && <Row icon="phone-portrait-outline" label="App version" value={version} />}
     </Section>
 
+    {!!user && <>
+      {/* Sign out, last on the page as in Seller Studio: asks first, then opens the login / sign-up screen. */}
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={confirmSignOut} style={({ pressed }) => [st.logout, (pressed || busy) && st.pressed]}>
+        {busy ? <ActivityIndicator color={colors.danger} /> : <Ionicons name="log-out-outline" size={20} color={colors.danger} />}
+        <Text style={st.logoutText}>{busy ? t('Signing out…') : t('Sign out')}</Text>
+      </Pressable>
+    </>}
+
     {!!error && <Text accessibilityRole="alert" style={st.errorText}>{error}</Text>}
+
+    <Modal visible={confirmOut} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setConfirmOut(false)}>
+      <View style={st.dialogScrim}>
+        <Pressable accessibilityLabel={t('Cancel')} style={StyleSheet.absoluteFill} onPress={() => setConfirmOut(false)} />
+        <View accessibilityViewIsModal style={st.dialog}>
+          <View style={st.dialogRing}><View style={st.dialogIcon}><Ionicons name="log-out-outline" size={26} color={colors.danger} /></View></View>
+          <Text accessibilityRole="header" style={st.dialogTitle}>{t('Sign out of AgentMart?')}</Text>
+          <Text style={st.dialogText}>{t('You will need to sign in again to see your saved properties and enquiries.')}</Text>
+          <View style={st.dialogActions}>
+            <Pressable accessibilityRole="button" onPress={() => { setConfirmOut(false); void signOut(); }} style={({ pressed }) => [st.dialogDanger, pressed && st.dialogPressed]}><Text style={st.dialogDangerText}>{t('Sign out')}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setConfirmOut(false)} style={({ pressed }) => [st.dialogCancel, pressed && st.dialogPressed]}><Text style={st.dialogCancelText}>{t('Cancel')}</Text></Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+    <Modal visible={confirmDeleteOpen} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setConfirmDeleteOpen(false)}>
+      <View style={st.dialogScrim}>
+        <Pressable accessibilityLabel={t('Cancel')} style={StyleSheet.absoluteFill} onPress={() => setConfirmDeleteOpen(false)} />
+        <View accessibilityViewIsModal style={st.dialog}>
+          <View style={st.dialogRing}><View style={st.dialogIcon}><Ionicons name="trash-outline" size={26} color={colors.danger} /></View></View>
+          <Text accessibilityRole="header" style={st.dialogTitle}>{t('Delete your AgentMart account?')}</Text>
+          <Text style={st.dialogText}>{t('This permanently deletes your account, saved properties, comparisons and drafts. Sellers keep enquiries you already sent, without your name, email or mobile number. This cannot be undone.')}</Text>
+          <View style={st.dialogActions}>
+            <Pressable accessibilityRole="button" onPress={() => { setConfirmDeleteOpen(false); void deleteAccount(); }} style={({ pressed }) => [st.dialogDanger, pressed && st.dialogPressed]}><Text style={st.dialogDangerText}>{t('Delete account')}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => setConfirmDeleteOpen(false)} style={({ pressed }) => [st.dialogCancel, pressed && st.dialogPressed]}><Text style={st.dialogCancelText}>{t('Cancel')}</Text></Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
 
     <Sheet visible={sheet === 'profile'} title="Edit profile" onClose={() => setSheet('')}>
       {user && <View style={{ gap: 14 }}>
@@ -163,6 +191,9 @@ export default function BuyerSettings() {
         <Text style={st.meta}>{t('Your name and email come from the account you signed in with.')}</Text>
         {auth.session ? <MobileNumberForm /> : <Note text="Sign in with your AgentMart account to add a mobile number." />}
       </View>}
+    </Sheet>
+    <Sheet visible={sheet === 'password'} title="Change password" onClose={() => setSheet('')}>
+      {sheet === 'password' && <ChangePasswordForm onDone={() => setSheet('')} />}
     </Sheet>
     <Sheet visible={sheet === 'help'} title="Help centre & FAQs" onClose={() => setSheet('')}>
       <View style={st.card}>{faqs.map((item, index) => {
@@ -205,8 +236,8 @@ export default function BuyerSettings() {
 }
 
 
-function Section({ title, action, children }: { title: string; action?: { label: string; onPress: () => void }; children: ReactNode }) {
-  return <View style={{ gap: 8 }}>
+function Section({ title, action, children, tight }: { tight?: boolean; title: string; action?: { label: string; onPress: () => void }; children: ReactNode }) {
+  return <View style={{ gap: 8, marginTop: tight ? -10 : 0 }}>
     <View style={st.sectionHead}><Text accessibilityRole="header" style={st.sectionTitle}>{t(title)}</Text>{action && <Pressable accessibilityRole="button" accessibilityLabel={`${action.label} ${title.toLowerCase()}`} onPress={action.onPress} hitSlop={8}><Text style={st.sectionAction}>{action.label}</Text></Pressable>}</View>
     <View style={st.card}>{children}</View>
   </View>;
@@ -253,8 +284,8 @@ function Sheet({ visible, title, onClose, children }: { visible: boolean; title:
 const lift = { boxShadow: '0 2px 10px rgba(32,50,55,0.06)' } as const;
 const st = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 16, paddingBottom: 32, gap: 20, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  title: { fontSize: 26, fontWeight: '700', color: colors.ink, letterSpacing: -0.5 },
+  content: { padding: 16, paddingTop: 4, paddingBottom: 32, gap: 20, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  title: { fontSize: 26, fontWeight: '700', color: colors.ink, letterSpacing: -0.5, marginBottom: -10 },
   card: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', ...lift },
   profile: { padding: 16, gap: 16 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -298,6 +329,18 @@ const st = themed(() => StyleSheet.create({
   noteText: { flex: 1, fontSize: 13, lineHeight: 19, color: colors.muted },
   logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.dangerSoft },
   logoutText: { fontSize: 15, fontWeight: '600', color: colors.danger },
+  dialogScrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: 'rgba(16,27,32,0.5)' },
+  dialog: { width: '100%', maxWidth: 360, alignItems: 'center', paddingTop: 28, paddingHorizontal: 22, paddingBottom: 20, borderRadius: 24, backgroundColor: colors.surface, shadowColor: '#0C1C21', shadowOpacity: 0.28, shadowRadius: 30, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
+  dialogRing: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(179,38,30,0.07)', marginBottom: 12 },
+  dialogIcon: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerSoft },
+  dialogTitle: { fontSize: 20, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  dialogText: { marginTop: 8, fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center' },
+  dialogActions: { alignSelf: 'stretch', gap: 10, marginTop: 24 },
+  dialogDanger: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.danger },
+  dialogDangerText: { fontSize: 16, fontWeight: '600', color: 'white' },
+  dialogCancel: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  dialogCancelText: { fontSize: 16, fontWeight: '600', color: colors.ink },
+  dialogPressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   errorText: { fontSize: 13, color: colors.danger, textAlign: 'center' },
   page: { flex: 1, backgroundColor: colors.background },
   pageHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingHorizontal: 8, backgroundColor: colors.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },

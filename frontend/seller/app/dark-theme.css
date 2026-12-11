@@ -1,0 +1,72 @@
+/* Seller Studio dark theme: hand-tuned rules, applied after dark-theme.generated.css. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  background: #0E1518;
+  --rd-ink: #E2EBED;
+  --rd-muted: #98A9AF;
+  --rd-line: #2A383D;
+  --rd-surface: #162024;
+  --rd-page: #0E1518;
+  --rd-navy: #2A978E;
+  --rd-hover: #24847C;
+  --rd-blue: #4FB0A7;
+  --rd-accent: #2C5A55;
+  --rd-sage: #1B3331;
+  --rd-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+  --green: #2A978E;
+  --hover: #24847C;
+  --peach: #7CC7BE;
+  --emerald: #4FB0A7;
+}
+html[data-theme="light"] { color-scheme: light; }
+html[data-theme="dark"] body,
+html[data-theme="dark"] .main-shell,
+html[data-theme="dark"] .main-shell main { background: #0E1518; color: var(--rd-ink); }
+
+/* Brand buttons keep white text on the slightly brighter teal. */
+html[data-theme="dark"] .btn:not(.secondary):not(.light):not(.peach) { background: var(--green); color: #fff; }
+html[data-theme="dark"] .btn.secondary { background: #162024; color: #7CC7BE; border-color: #2A383D; }
+html[data-theme="dark"] .btn.peach { background: #7CC7BE; color: #0E1518; }
+html[data-theme="dark"] .btn.danger { background: #B4473A; color: #fff; }
+
+/* Form controls and placeholders. */
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea { background-color: #121B1F; color: #E2EBED; border-color: #2F3F44; }
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder { color: #6F8287; }
+html[data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398A9AF' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+html[data-theme="dark"] input[type=checkbox] { accent-color: #2A978E; }
+
+/* Sidebar was already dark: keep its own palette. */
+html[data-theme="dark"] .sidebar { background: #0B1214; border-right: 1px solid #1D292D; }
+
+/* Dialogs and overlays. */
+html[data-theme="dark"] .modal,
+html[data-theme="dark"] .modal > header { background: #162024; color: var(--rd-ink); border-color: #2A383D; }
+html[data-theme="dark"] .modal::backdrop { background: rgba(0, 0, 0, .6); }
+html[data-theme="dark"] .toast { background: #1F8078; color: #fff; }
+
+/* Settings page: switch track and sign-out colours. */
+html[data-theme="dark"] .ss-settings,
+html[data-theme="dark"] .ss-page { --ss-danger: #E58A7E; --ss-danger-soft: #3A1F1B; }
+html[data-theme="dark"] .ss-switch { background: #3A4B50; }
+html[data-theme="dark"] .ss-switch.on { background: var(--rd-navy); }
+html[data-theme="dark"] .ss-outline { background: transparent; color: #7CC7BE; border-color: #2A978E; }
+html[data-theme="dark"] .ss-logout { background: #162024; }
+html[data-theme="dark"] .ss-radio.on { box-shadow: inset 0 0 0 4px #162024; }
+html[data-theme="dark"] .ss-press:hover,
+html[data-theme="dark"] .ss-press:focus-visible { background: #1B282C; }
+
+/* Maps and photos keep their own colours; soften very bright map tiles a little. */
+html[data-theme="dark"] .leaflet-tile-pane { filter: brightness(.85); }
+
+/* Phone header (redesign.css): the green band stays (it matches the phone status bar above it); dark bar, light-green icons. */
+@media (max-width: 760px) {
+  html[data-theme="dark"] .app-header .topbar { background: var(--rd-surface); }
+  html[data-theme="dark"] .app-header .menu-btn,
+  html[data-theme="dark"] .menu-label,
+  html[data-theme="dark"] .app-header .notification,
+  html[data-theme="dark"] .app-header .profile-btn { color: #7CC7BE; }
+}
+html[data-theme="dark"] .profile-menu-head strong { color: var(--rd-ink); }
