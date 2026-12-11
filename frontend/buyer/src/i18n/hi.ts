@@ -161,6 +161,7 @@ export const hi: Record<string, string> = {
   "Google sign-in could not start.": "Google साइन-इन शुरू नहीं हो सका।",
   "Google sign-in failed. Try again.": "Google साइन-इन विफल रहा। फिर से कोशिश करें।",
   "Google sign-in is not set up yet. Use your email or mobile number.": "Google साइन-इन अभी सेट नहीं है। अपना ईमेल या मोबाइल नंबर इस्तेमाल करें।",
+  "Google sign-in works in the installed app, not in Expo Go. Use your email or mobile number.": "Google साइन-इन इंस्टॉल किए गए ऐप में काम करता है, Expo Go में नहीं। अपना ईमेल या मोबाइल नंबर इस्तेमाल करें।",
   "Help & support": "सहायता और समर्थन",
   "Help centre & FAQs": "सहायता केंद्र और सामान्य प्रश्न",
   "Hide": "छिपाएँ",
