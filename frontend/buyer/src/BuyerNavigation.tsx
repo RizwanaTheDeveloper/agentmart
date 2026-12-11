@@ -33,7 +33,6 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
   const [open, setOpen] = useState(false);
   const store = useBuyer(), auth = useAuth(), { unread } = useNotifications({ poll: true });
   const user = auth.session?.user;
-  const current = destinations.find(item => item.path === activePath)?.label || 'Property details';
   useEffect(() => {
     if (Platform.OS !== 'web' || !open || desktop) return;
     const closeOnEscape = (event: KeyboardEvent) => {

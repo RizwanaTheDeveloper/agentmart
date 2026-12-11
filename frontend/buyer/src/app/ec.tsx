@@ -22,21 +22,23 @@ const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 // Lets a signed-in buyer request the Encumbrance Certificate of a registered deed (Andhra Pradesh): office, document number and year.
 export default function EncumbranceCertificate() {
   const auth = useAuth();
-  const [query, setQuery] = useState(''), [options, setOptions] = useState<Sro[]>([]), [sro, setSro] = useState<Sro | null>(null);
+  const [query, setQuery] = useState(''), [searchResult, setSearchResult] = useState<{ query: string; session: typeof auth.session; options: Sro[] } | null>(null), [sro, setSro] = useState<Sro | null>(null);
   const [docNo, setDocNo] = useState(''), [year, setYear] = useState(''), [applicant, setApplicant] = useState('');
   const [typeOpen, setTypeOpen] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [result, setResult] = useState<Result | null>(null);
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const options = !sro && auth.session && query.trim().length >= 2 && searchResult?.query === query && searchResult.session === auth.session ? searchResult.options : [];
 
   useEffect(() => {
-    if (sro || query.trim().length < 2 || !auth.session) { setOptions([]); return; }
+    if (sro || query.trim().length < 2 || !auth.session) return;
+    let active = true;
     const timer = setTimeout(() => {
       authClient.api<{ options: Sro[] }>(`ec/sro?q=${encodeURIComponent(query.trim())}`)
-        .then(data => { if (alive.current) { setOptions(data.options || []); setError(''); } })
-        .catch(e => { if (alive.current) { setOptions([]); setError(friendly(e)); } });
+        .then(data => { if (active) { setSearchResult({ query, session: auth.session, options: data.options || [] }); setError(''); } })
+        .catch(e => { if (active) { setSearchResult(null); setError(friendly(e)); } });
     }, 350);
-    return () => clearTimeout(timer);
+    return () => { active = false; clearTimeout(timer); };
   }, [query, sro, auth.session]);
 
   async function poll(id: string) {
@@ -96,10 +98,10 @@ export default function EncumbranceCertificate() {
         <Text style={s.label}>{t('Registered at SRO')} <Text style={s.req}>*</Text></Text>
         <View style={[s.field, s.select]}>
           <TextInput accessibilityLabel={t('Registered at SRO')} placeholder={t('Type the SRO name, e.g. Bapatla')} placeholderTextColor="#94A3B8" value={sro ? label(sro) : query} onChangeText={text => { setSro(null); setQuery(text); }} editable={!busy} autoCorrect={false} style={s.selectInput} />
-          {(!!sro || !!query) && <Pressable accessibilityRole="button" accessibilityLabel={t('Clear SRO')} onPress={() => { setSro(null); setQuery(''); setOptions([]); }} hitSlop={10}><Ionicons name="close" size={18} color={colors.muted} /></Pressable>}
+          {(!!sro || !!query) && <Pressable accessibilityRole="button" accessibilityLabel={t('Clear SRO')} onPress={() => { setSro(null); setQuery(''); setSearchResult(null); }} hitSlop={10}><Ionicons name="close" size={18} color={colors.muted} /></Pressable>}
         </View>
         {!auth.session && !auth.restoring && <Text style={s.hint}>{t('Sign in to search for the office by name.')}</Text>}
-        {!sro && options.map(option => <Pressable key={option.sro_code} accessibilityRole="button" onPress={() => { setSro(option); setOptions([]); }} style={s.option}><Text style={s.optionText}>{label(option)}</Text></Pressable>)}
+        {!sro && options.map(option => <Pressable key={option.sro_code} accessibilityRole="button" onPress={() => { setSro(option); setSearchResult(null); }} style={s.option}><Text style={s.optionText}>{label(option)}</Text></Pressable>)}
         <Text style={s.label}>{t('Applicant name (optional)')}</Text>
         <TextInput accessibilityLabel={t('Applicant name')} placeholder={t('Printed on the certificate')} placeholderTextColor="#94A3B8" value={applicant} onChangeText={setApplicant} editable={!busy} maxLength={100} style={s.field} />
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}

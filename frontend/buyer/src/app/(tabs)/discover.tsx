@@ -10,12 +10,10 @@ import Dropdown from '../../Dropdown';
 import { useBuyer } from '../../state';
 import { colors, styles as s } from '../../theme';
 import BuyerAdCarousel from '../../BuyerAdCarousel';
-import { useResponsive } from '../../responsive';
 import { t } from '../../i18n';
 
 export default function Discover() {
   const { listings, session } = useBuyer();
-  const { tablet } = useResponsive();
   const auth = useAuth();
   const accountId = auth.session?.user.id || session?.user.id;
   const [search, setSearch] = useState(''), [purpose, setPurpose] = useState('Sale'), [type, setType] = useState('All types'), [city, setCity] = useState('All cities'), [budget, setBudget] = useState(0), [sort, setSort] = useState('Recommended');

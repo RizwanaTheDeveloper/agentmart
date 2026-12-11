@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, usePathname } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from '../../AppText';
 import { buyerApi, type BuyerEnquiry } from '../../api';
@@ -49,24 +49,26 @@ export default function Chats() {
     return () => { clearTimeout(initial); clearInterval(timer); subscription.remove(); };
   }, [pathname, token, refresh]);
 
-  const enquiries = token ? inbox.token === token ? inbox.enquiries : store.enquiries : [];
+  const enquiries = useMemo(() => token ? inbox.token === token ? inbox.enquiries : store.enquiries : [], [token, inbox, store.enquiries]);
   const active = enquiries.find(e => e.id === id);
   const title = (e: BuyerEnquiry) => store.listings.find(p => p.id === e.propertyId)?.title || t('Property conversation');
   const seller = (e: BuyerEnquiry) => store.listings.find(p => p.id === e.propertyId)?.seller || title(e);
   const connecting = account.restoring || (!!account.session && account.session.user.role === 'BUYER' && !token);
   // Unread = the latest message is from the seller and arrived after the buyer last opened that chat.
   const [read, setRead] = useState<ReadMap>({});
-  const readLoaded = useRef(false);
-  useEffect(() => { void chatRead.load().then(map => { readLoaded.current = true; setRead(prev => ({ ...map, ...prev })); }); }, []);
+  const [readLoaded, setReadLoaded] = useState(false);
+  useEffect(() => { void chatRead.load().then(map => { setReadLoaded(true); setRead(prev => ({ ...map, ...prev })); }); }, []);
   const lastAt = (e: BuyerEnquiry) => { const last = e.messages?.at(-1); return last ? Date.parse(last.at) || 0 : 0; };
   const isUnread = (e: BuyerEnquiry) => e.messages?.at(-1)?.from === 'seller' && lastAt(e) > (read[e.id] || 0);
   useEffect(() => {
-    if (!id || !readLoaded.current) return;
+    if (!id || !readLoaded) return;
     const open = enquiries.find(e => e.id === id);
     if (!open) return;
     const at = lastAt(open);
-    if (at > (read[id] || 0)) { const next = { ...read, [id]: at }; setRead(next); void chatRead.save(next); }
-  });
+    if (at <= (read[id] || 0)) return;
+    const timer = setTimeout(() => { const next = { ...read, [id]: at }; setRead(next); void chatRead.save(next); }, 0);
+    return () => clearTimeout(timer);
+  }, [id, enquiries, read, readLoaded]);
   const counts = { All: enquiries.length, Unread: enquiries.filter(isUnread).length, Read: enquiries.filter(e => !isUnread(e)).length };
   const filtered = [...enquiries].sort((a, b) => Date.parse(b.updated || b.created) - Date.parse(a.updated || a.created)).filter(e => {
     return (filter === 'All' || (filter === 'Unread' ? isUnread(e) : filter === 'Read' ? !isUnread(e) : true)) && `${title(e)} ${seller(e)} ${e.messages?.at(-1)?.body || e.message}`.toLowerCase().includes(search.trim().toLowerCase());

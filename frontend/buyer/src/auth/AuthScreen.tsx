@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../AppText';
@@ -26,10 +26,10 @@ export default function AuthScreen() {
   const hints = create ? [!name.trim() && t('Enter your name'), !email.includes('@') && t('Enter a valid email address'), !phoneOk && t('Enter a mobile number (10 digits)'), password.length < 10 && t('Password needs at least 10 characters ({count}/10)', { count: password.length }), password.length >= 10 && confirm !== password && t('Passwords do not match')].filter(Boolean) as string[] : [];
   const disabled = busy || auth.restoring || !email.trim() || !password || (create && (!name.trim() || !email.includes('@') || !phoneOk || password.length < 10 || confirm !== password));
 
-  function openWorkspace(next: 'BUYER' | 'SELLER') {
+  const openWorkspace = useCallback((next: 'BUYER' | 'SELLER') => {
     if (next === 'SELLER') router.replace('/seller');
     else { buyer.browse(true); router.replace('/discover'); }
-  }
+  }, [buyer]);
   function switchRole(next: 'BUYER' | 'SELLER') { setRole(next); setCreate(false); setError(''); }
   function switchMode() { setCreate(value => !value); setPassword(''); setConfirm(''); setError(''); }
 
@@ -53,7 +53,7 @@ export default function AuthScreen() {
   }
   const user = auth.session?.user;
   // Already signed in: go straight to the workspace instead of showing the Welcome back page every time. Sign out lives on the Profile tab.
-  useEffect(() => { if (user && !auth.restoring && !busy) openWorkspace(user.role); }, [user?.id, auth.restoring]);
+  useEffect(() => { if (user && !auth.restoring && !busy) openWorkspace(user.role); }, [user, auth.restoring, busy, openWorkspace]);
   const [viewH, setViewH] = useState(0);
   const [contentH, setContentH] = useState(0);
   // While the saved sign-in is restored, or while a signed-in user is being sent on, show a blank screen so the sign-in and Welcome back cards never flash.
