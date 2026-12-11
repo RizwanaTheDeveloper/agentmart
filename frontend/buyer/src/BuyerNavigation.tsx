@@ -18,7 +18,7 @@ const destinations = [
   { path: '/saved', label: 'Saved', icon: 'heart-outline' },
   { path: '/compare', label: 'Compare', icon: 'git-compare-outline' },
   { path: '/notifications', label: 'Notifications', icon: 'notifications-outline' },
-  { path: '/chats', label: 'Enquiries', icon: 'chatbubbles-outline' },
+  { path: '/chats', label: 'Chats', icon: 'chatbubbles-outline' },
   { path: '/drafts', label: 'Drafts', icon: 'document-text-outline' },
   { path: '/tools?view=home', label: 'Settings', icon: 'settings-outline' },
   { path: '/profile', label: 'Profile', icon: 'person-circle-outline' },

@@ -1,0 +1,293 @@
+'use client';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import {
+  ArrowLeft, Bell, Briefcase, Building2, ChevronRight, CircleHelp, Clock, Contrast, Eye, EyeOff, FileLock2, Gauge, Globe, IndianRupee, Info, KeyRound, Lock, LogOut, MessagesSquare, PackageCheck, Pencil, Smartphone, Trash2, UserCog,
+} from 'lucide-react';
+import type { Item, WorkspaceData } from '../lib/model';
+import { useBackLayer } from '../lib/back-stack';
+import { sellerLegalUpdated, sellerTerms } from '../lib/seller-legal';
+import { sellerLanguages, sellerThemes, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
+
+type Icon = ComponentType<{ size?: number }>;
+type Sheet = '' | 'profile' | 'business' | 'account' | 'notifications' | 'language' | 'theme' | 'help' | 'terms' | 'about';
+type Props = {
+  data: WorkspaceData;
+  t: (text: string) => string;
+  lang: string;
+  onLanguage: (value: string) => boolean;
+  admin: boolean;
+  busy: boolean;
+  prefs: { prefs: SellerPrefs; set: (name: keyof SellerPrefs, on: boolean) => void; error: string; ready: boolean };
+  properties: Item[];
+  enquiries: Item[];
+  due: Item[];
+  propertyTitle: (id: string) => string | undefined;
+  onNav: (page: string, filter?: string) => void;
+  onOpenEnquiry: (enquiry: Item) => void;
+  onRename: (name: string) => Promise<unknown>;
+  onSignOut: () => void;
+};
+
+const version = process.env.NEXT_PUBLIC_SELLER_VERSION || '';
+const roleLabel = (role: string) => role ? role.slice(0, 1).toUpperCase() + role.slice(1) : 'Seller';
+const shortDate = (iso?: string) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''; };
+
+// Seller FAQs: each answer describes what Seller Studio does today.
+const faqs = [
+  { question: 'How do I add a property?', answer: 'Choose Add property on Overview or Properties and fill in each step of the form. You can add up to 6 photos. New properties start as private drafts.' },
+  { question: 'When do buyers see my property?', answer: 'Only after you publish it. Open the property and choose Publish; you will be asked to confirm that you are authorized to advertise it. Until then it stays in Private drafts, visible only to your team.' },
+  { question: 'How do I take a listing down?', answer: 'Open the published property and choose Withdraw listing. It stops appearing in the AgentMart app and stays in your workspace as a private draft.' },
+  { question: 'Where do I see buyer enquiries?', answer: 'Every enquiry is under Enquiries. New enquiries are marked Pending until you respond. Follow-ups that are due also appear on Overview and as a dot on the bell, unless you turn that reminder off in Settings.' },
+  { question: 'Who can see my documents?', answer: 'Documents are private property files. Access is controlled by your firm, and they are never shown to buyers.' },
+  { question: 'Can I use Seller Studio in Telugu or Hindi?', answer: 'Yes. Go to Settings → Language and choose Telugu or Hindi. Details you type, such as property names and addresses, stay as you entered them.' },
+  { question: 'Can I use a dark theme?', answer: 'Yes. Go to Settings → Theme and choose Dark, or System default to follow your phone or computer setting.' },
+];
+
+export default function SellerSettings(p: Props) {
+  const { data, t } = p;
+  const [sheet, setSheet] = useState<Sheet>('');
+  const [openFaq, setOpenFaq] = useState(-1);
+  const [confirmOut, setConfirmOut] = useState(false);
+  const [langError, setLangError] = useState('');
+  const [nameError, setNameError] = useState('');
+  const user = data.user;
+  const pending = p.enquiries.filter(e => e.status === 'Pending');
+  const published = p.properties.filter(x => x.published);
+  const available = p.properties.filter(x => x.status === 'Available');
+  const notices = [
+    ...pending.map(e => ({ id: 'new:' + e.id, e, title: `New enquiry from ${e.name || 'a buyer'}`, at: e.created as string })),
+    ...p.due.map(e => ({ id: 'due:' + e.id, e, title: `Follow-up due with ${e.name || 'a buyer'}`, at: e.nextAt as string })),
+  ].sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
+  const go = (page: string, filter?: string) => { setSheet(''); p.onNav(page, filter); };
+  const language = sellerLanguages.find(item => item.value === p.lang) || sellerLanguages[0];
+  const [theme, setTheme] = useSellerTheme();
+  const [themeError, setThemeError] = useState('');
+  const themeLabel = sellerThemes.find(item => item.value === theme)?.label || 'Light';
+
+  // The phone's back gesture closes the open dialog or sub-page first.
+  useBackLayer(!!sheet, () => setSheet(''));
+  useBackLayer(confirmOut, () => setConfirmOut(false));
+
+  useEffect(() => {
+    if (!sheet) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setSheet(''); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [sheet]);
+
+  const toggle = (name: keyof SellerPrefs, label: string, caption: string, icon: Icon) => <Row t={t} icon={icon} label={label} caption={caption}
+    right={<button type="button" role="switch" aria-checked={p.prefs.prefs[name]} aria-label={t(label)} disabled={!p.prefs.ready} className={'ss-switch' + (p.prefs.prefs[name] ? ' on' : '')} onClick={() => p.prefs.set(name, !p.prefs.prefs[name])}><span /></button>} />;
+
+  return <div className="ss-settings">
+    {/* Account & profile */}
+    <section className="ss-card ss-profile">
+      <div className="ss-identity">
+        <span className="ss-avatar">{(user.name || user.email || 'S').slice(0, 1).toUpperCase()}</span>
+        <div className="ss-details">
+          <div className="ss-name-row"><strong>{user.name}</strong><span className="ss-badge">{t(roleLabel(user.role))}</span></div>
+          <p>{user.email}</p>
+          <p>{data.workspace.name}</p>
+        </div>
+      </div>
+      <button type="button" className="ss-outline" onClick={() => setSheet('profile')}><Pencil size={17} />{t('Edit profile')}</button>
+    </section>
+
+    <Section t={t} title="Account & profile">
+      <Row t={t} icon={Briefcase} label="Business information" value={data.workspace.name} onClick={() => { setNameError(''); setSheet('business'); }} />
+      <Row t={t} icon={UserCog} label="Manage account" caption="Sign-in, role and workspace" onClick={() => setSheet('account')} />
+    </Section>
+
+    <Section t={t} title="Notifications">
+      <Row t={t} icon={Bell} label="Open notifications" count={notices.length} onClick={() => setSheet('notifications')} />
+      {toggle('newEnquiries', 'New buyer enquiries', 'Show the count of new enquiries next to Enquiries in the menu', MessagesSquare)}
+      {toggle('followUps', 'Follow-up reminders', 'Show a dot on the bell when a follow-up with a buyer is due', Clock)}
+      <Note t={t} error={!!p.prefs.error} text={p.prefs.error || 'Your choices are saved on this device. Phone alerts are not available yet.'} />
+    </Section>
+
+    <Section t={t} title="AI agent & enquiries">
+      <Row t={t} icon={MessagesSquare} label="Conversation history" caption="Buyer enquiries and your replies" onClick={() => go('Enquiries')} />
+      <Row t={t} icon={Building2} label="Buyer enquiries" caption="Enquiries from potential buyers" count={pending.length} onClick={() => go('Enquiries')} />
+    </Section>
+
+    <Section t={t} title="Property management">
+      <Row t={t} icon={Building2} label="My property listings" value={String(p.properties.length)} onClick={() => go('Properties', 'All properties')} />
+      <Row t={t} icon={Eye} label="Published listings" caption="Visible to buyers in the AgentMart app" value={String(published.length)} onClick={() => go('Properties', 'Published')} />
+      <Row t={t} icon={EyeOff} label="Private drafts" caption="Only your team can see these" value={String(p.properties.length - published.length)} onClick={() => go('Properties', 'Private drafts')} />
+      <Row t={t} icon={PackageCheck} label="Available properties" caption="Marked as available for sale or rent" value={String(available.length)} onClick={() => go('Properties', 'Available')} />
+    </Section>
+
+    <Section t={t} title="App preferences">
+      <Row t={t} icon={Globe} label="Language" value={language.native} onClick={() => { setLangError(''); setSheet('language'); }} />
+      <Row t={t} icon={Contrast} label="Theme" value={t(themeLabel)} onClick={() => { setThemeError(''); setSheet('theme'); }} />
+      <Row t={t} icon={IndianRupee} label="Currency" value="INR (₹)" />
+      <Row t={t} icon={Gauge} label="Distance unit" value={t('Kilometres')} />
+    </Section>
+
+    <Section t={t} title="Privacy & security">
+      <Row t={t} icon={KeyRound} label="Change password" soon />
+      <Row t={t} icon={Trash2} label="Delete account" soon danger />
+      <Note t={t} text="Password changes and account deletion are not offered by the AgentMart account service yet." />
+    </Section>
+
+    <Section t={t} title="Help & support">
+      <Row t={t} icon={CircleHelp} label="Help centre & FAQs" caption="Frequently asked questions" onClick={() => { setOpenFaq(-1); setSheet('help'); }} />
+      <Row t={t} icon={FileLock2} label="Terms & Conditions" onClick={() => setSheet('terms')} />
+      <Row t={t} icon={Info} label="About AgentMart" onClick={() => setSheet('about')} />
+      {!!version && <Row t={t} icon={Smartphone} label="App version" value={version} />}
+    </Section>
+
+    <button type="button" className="ss-logout" onClick={() => setConfirmOut(true)}><LogOut size={19} />{t('Sign out')}</button>
+
+    {sheet === 'profile' && <Page t={t} title="Edit profile" onClose={() => setSheet('')}>
+      <Locked t={t} label="Name" value={user.name} />
+      <Locked t={t} label="Email" value={user.email} />
+      <Locked t={t} label="Account type" value={t(roleLabel(user.role))} />
+      <p className="ss-meta">{t('Your name and email come from the AgentMart account you signed in with. Your role is set by your workspace owner.')}</p>
+      <button type="button" className="ss-link" onClick={() => { setNameError(''); setSheet('business'); }}>{t('Edit business information')}<ChevronRight size={16} /></button>
+    </Page>}
+
+    {sheet === 'business' && <Page t={t} title="Business information" onClose={() => setSheet('')}>
+      {p.admin ? <form className="ss-form" onSubmit={async event => {
+        event.preventDefault();
+        const name = String(new FormData(event.currentTarget).get('name') || '').trim();
+        if (!name) { setNameError(t('Enter a business name.')); return; }
+        setNameError('');
+        try { await p.onRename(name); setSheet(''); } catch (error) { setNameError((error as Error).message || t('Could not save the business name.')); }
+      }}>
+        <label className="ss-field"><span>{t('Business / workspace name')}</span><input name="name" defaultValue={data.workspace.name} required maxLength={100} /></label>
+        {!!nameError && <p className="ss-error" role="alert">{nameError}</p>}
+        <button className="btn" disabled={p.busy}>{p.busy ? t('Saving…') : t('Save changes')}</button>
+      </form> : <>
+        <Locked t={t} label="Business / workspace name" value={data.workspace.name} />
+        <p className="ss-meta">{t('Only the workspace owner or a manager can change the business name.')}</p>
+      </>}
+    </Page>}
+
+    {sheet === 'account' && <Page t={t} title="Manage account" onClose={() => setSheet('')}>
+      <Locked t={t} label="Signed in as" value={user.email} />
+      <Locked t={t} label="Sign-in method" value={t('AgentMart seller account')} />
+      <Locked t={t} label="Role" value={t(roleLabel(user.role))} />
+      <Locked t={t} label="Workspace" value={data.workspace.name} />
+      <button type="button" className="ss-logout" onClick={() => { setSheet(''); setConfirmOut(true); }}><LogOut size={19} />{t('Sign out')}</button>
+    </Page>}
+
+    {sheet === 'notifications' && <Page t={t} title="Notifications" onClose={() => setSheet('')}>
+      {notices.length ? <div className="ss-card">{notices.slice(0, 50).map(n => <button type="button" key={n.id} className="ss-row ss-press" onClick={() => { setSheet(''); p.onOpenEnquiry(n.e); }}>
+        <span className="ss-row-icon">{n.id.startsWith('due:') ? <Clock size={19} /> : <MessagesSquare size={19} />}</span>
+        <span className="ss-row-body"><b>{n.title}</b><small>{[p.propertyTitle(String(n.e.propertyId || '')) || t('Property enquiry'), shortDate(n.at)].filter(Boolean).join(' · ')}</small></span>
+        <ChevronRight size={18} className="ss-chevron" />
+      </button>)}</div> : <div className="ss-card ss-empty"><Bell size={26} /><strong>{t('You are all caught up')}</strong><p>{t('New buyer enquiries and follow-ups that are due will appear here.')}</p></div>}
+    </Page>}
+
+    {sheet === 'language' && <Page t={t} title="Language" onClose={() => setSheet('')}>
+      <div className="ss-card" role="radiogroup" aria-label={t('Language')}>{sellerLanguages.map(item => {
+        const selected = item.value === p.lang;
+        return <button type="button" key={item.value} role="radio" aria-checked={selected} className={'ss-row ss-press' + (selected ? ' selected' : '')} onClick={() => {
+          if (!p.onLanguage(item.value)) { setLangError(t('Could not save this setting on your device. It applies until Seller Studio is reloaded.')); return; }
+          setSheet('');
+        }}>
+          <span className="ss-row-body"><b>{item.native}</b>{item.value !== 'en' && <small>{item.label}</small>}</span>
+          <span className={'ss-radio' + (selected ? ' on' : '')} aria-hidden />
+        </button>;
+      })}</div>
+      {!!langError && <p className="ss-error" role="alert">{langError}</p>}
+      <p className="ss-meta">{t('Seller Studio is shown in your chosen language. Names, addresses and other details you type stay as you entered them.')}</p>
+    </Page>}
+
+    {sheet === 'theme' && <Page t={t} title="Theme" onClose={() => setSheet('')}>
+      <div className="ss-card" role="radiogroup" aria-label={t('Theme')}>{sellerThemes.map(item => {
+        const selected = item.value === theme;
+        return <button type="button" key={item.value} role="radio" aria-checked={selected} className={'ss-row ss-press' + (selected ? ' selected' : '')} onClick={() => {
+          if (!setTheme(item.value)) { setThemeError(t('Could not save this setting on your device. It applies until Seller Studio is reloaded.')); return; }
+          setSheet('');
+        }}>
+          <span className="ss-row-body"><b>{t(item.label)}</b>{!!item.caption && <small>{t(item.caption)}</small>}</span>
+          <span className={'ss-radio' + (selected ? ' on' : '')} aria-hidden />
+        </button>;
+      })}</div>
+      {!!themeError && <p className="ss-error" role="alert">{themeError}</p>}
+    </Page>}
+
+    {sheet === 'help' && <Page t={t} title="Help centre & FAQs" onClose={() => setSheet('')}>
+      <div className="ss-card">{faqs.map((item, index) => {
+        const open = openFaq === index;
+        return <div key={item.question} className="ss-faq">
+          <button type="button" aria-expanded={open} className={'ss-faq-q' + (open ? ' open' : '')} onClick={() => setOpenFaq(open ? -1 : index)}><span>{t(item.question)}</span><ChevronRight size={18} /></button>
+          {open && <p>{t(item.answer)}</p>}
+        </div>;
+      })}</div>
+    </Page>}
+
+    {sheet === 'terms' && <Page t={t} title="Terms & Conditions" onClose={() => setSheet('')}>
+      <p className="ss-meta">{t('Last updated')} <span translate="no">{sellerLegalUpdated}</span>{p.lang !== 'en' && <><br />{t('This document is available in English.')}</>}</p>
+      <div className="ss-legal" translate="no" lang="en">{sellerTerms().map(section => <section key={section.heading}>
+        <h3>{section.heading}</h3>
+        {section.body.map((line, index) => <p key={index}>{line}</p>)}
+      </section>)}</div>
+    </Page>}
+
+    {sheet === 'about' && <Page t={t} title="About AgentMart" onClose={() => setSheet('')}>
+      <p className="ss-body">{t('AgentMart Seller Studio helps you manage your property inventory, publish listings to buyers in the AgentMart app, and follow up on buyer enquiries with your team.')}</p>
+      {!!version && <p className="ss-meta">{t('Version')} {version}</p>}
+    </Page>}
+
+    {confirmOut && <SignOutDialog t={t} onCancel={() => setConfirmOut(false)} onConfirm={() => { setConfirmOut(false); p.onSignOut(); }} />}
+  </div>;
+}
+
+function Section({ t, title, children }: { t: Props['t']; title: string; children: ReactNode }) {
+  return <section className="ss-section"><h2>{t(title)}</h2><div className="ss-card">{children}</div></section>;
+}
+
+function Row({ t, icon: IconView, label, caption, value, count, onClick, right, soon, danger }: { t: Props['t']; icon: Icon; label: string; caption?: string; value?: string; count?: number; onClick?: () => void; right?: ReactNode; soon?: boolean; danger?: boolean }) {
+  const body = <>
+    <span className={'ss-row-icon' + (danger ? ' danger' : '')}><IconView size={19} /></span>
+    <span className="ss-row-body"><b className={danger ? 'danger' : ''}>{t(label)}</b>{!!caption && <small>{t(caption)}</small>}</span>
+    {soon ? <span className="ss-soon">{t('Soon')}</span> : right ?? <>
+      {!!value && <span className="ss-value">{value}</span>}
+      {!!count && <span className="ss-count">{count}</span>}
+      {onClick && <ChevronRight size={18} className="ss-chevron" />}
+    </>}
+  </>;
+  if (onClick && !soon) return <button type="button" className="ss-row ss-press" onClick={onClick}>{body}</button>;
+  return <div className={'ss-row' + (soon ? ' soon' : '')} aria-disabled={soon || undefined}>{body}</div>;
+}
+
+function Note({ t, text, error }: { t: Props['t']; text: string; error?: boolean }) {
+  return <p className={'ss-note' + (error ? ' error' : '')} role={error ? 'alert' : undefined}>{t(text)}</p>;
+}
+
+function Locked({ t, label, value }: { t: Props['t']; label: string; value: string }) {
+  return <div className="ss-field"><span>{t(label)}</span><div className="ss-locked"><span>{value}</span><Lock size={15} /></div></div>;
+}
+
+// Each settings item opens as its own page with a back arrow, like the Buyer app's Settings.
+function Page({ t, title, onClose, children }: { t: Props['t']; title: string; onClose: () => void; children: ReactNode }) {
+  return <div className="ss-page" role="dialog" aria-modal="true" aria-label={t(title)}>
+    <header className="ss-page-head"><button type="button" className="ss-back" aria-label={t('Back')} onClick={onClose}><ArrowLeft size={22} /></button><h2>{t(title)}</h2></header>
+    <div className="ss-page-body">{children}</div>
+  </div>;
+}
+
+// Sign-out confirmation: a centred card with an icon, a short question and full-width buttons (the Buyer app uses the same design).
+function SignOutDialog({ t, onCancel, onConfirm }: { t: Props['t']; onCancel: () => void; onConfirm: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = overflow; };
+  }, []);
+  return <dialog ref={ref} className="ss-confirm-dialog" aria-labelledby="ss-signout-title" aria-describedby="ss-signout-text" onCancel={event => { event.preventDefault(); onCancel(); }} onClick={event => { if (event.target === ref.current) onCancel(); }}>
+    <div className="ss-confirm-card">
+      <span className="ss-confirm-icon" aria-hidden><LogOut size={26} /></span>
+      <h2 id="ss-signout-title">{t('Sign out of Seller Studio?')}</h2>
+      <p id="ss-signout-text">{t('You will need to sign in again to manage your properties and enquiries.')}</p>
+      <div className="ss-confirm-actions">
+        <button type="button" className="ss-confirm-danger" onClick={onConfirm}>{t('Sign out')}</button>
+        <button type="button" className="ss-confirm-cancel" autoFocus onClick={onCancel}>{t('Cancel')}</button>
+      </div>
+    </div>
+  </dialog>;
+}
