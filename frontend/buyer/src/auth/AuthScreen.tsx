@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../AppText';
@@ -9,6 +9,7 @@ import { useResponsive } from '../responsive';
 import { useBuyer } from '../state';
 import { useAuth } from './AuthProvider';
 import { GoogleButton } from './GoogleButton';
+import { confirmPhoneCode, phoneOtpAvailable, resetPhoneCode, sendPhoneCode } from './phoneOtp';
 import { t } from '../i18n';
 
 
@@ -22,23 +23,47 @@ export default function AuthScreen() {
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [phone, setPhone] = useState(''), [password, setPassword] = useState(''), [confirm, setConfirm] = useState('');
   const [show, setShow] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const phoneOk = /^[0-9]{10}$/.test(phone.replace(/[\s\-().+]/g, ''));
+  // Mobile-number OTP (installed app with Firebase only): send a code, type it, and the number is proven before sign-up.
+  const [otpSent, setOtpSent] = useState(false), [code, setCode] = useState(''), [proof, setProof] = useState(''), [otpBusy, setOtpBusy] = useState(false), [resendIn, setResendIn] = useState(0);
+  const stopAutoVerify = useRef<(() => void) | null>(null);
+  const needOtp = create && phoneOtpAvailable, phoneVerified = !needOtp || !!proof;
+  useEffect(() => { if (resendIn <= 0) return; const timer = setTimeout(() => setResendIn(value => value - 1), 1000); return () => clearTimeout(timer); }, [resendIn]);
+  useEffect(() => () => stopAutoVerify.current?.(), []);
+  function changePhone(value: string) { setPhone(value.replace(/\D/g, '').slice(0, 10)); if (otpSent || proof) { stopAutoVerify.current?.(); stopAutoVerify.current = null; resetPhoneCode(); setOtpSent(false); setCode(''); setProof(''); } }
+  async function sendOtp() {
+    if (otpBusy || !phoneOk || resendIn > 0) return;
+    setOtpBusy(true); setError('');
+    try {
+      stopAutoVerify.current?.();
+      stopAutoVerify.current = await sendPhoneCode(phone, verified => { setProof(verified); setCode(''); });
+      setOtpSent(true); setResendIn(30);
+    } catch (e) { setError((e as Error).message); }
+    finally { setOtpBusy(false); }
+  }
+  async function verifyOtp() {
+    if (otpBusy || code.length !== 6) return;
+    setOtpBusy(true); setError('');
+    try { setProof(await confirmPhoneCode(code)); stopAutoVerify.current?.(); stopAutoVerify.current = null; }
+    catch (e) { setError((e as Error).message); }
+    finally { setOtpBusy(false); }
+  }
   // Say what is missing instead of leaving the Create account button silently greyed out.
-  const hints = create ? [!name.trim() && t('Enter your name'), !email.includes('@') && t('Enter a valid email address'), !phoneOk && t('Enter a mobile number (10 digits)'), password.length < 10 && t('Password needs at least 10 characters ({count}/10)', { count: password.length }), password.length >= 10 && confirm !== password && t('Passwords do not match')].filter(Boolean) as string[] : [];
-  const disabled = busy || auth.restoring || !email.trim() || !password || (create && (!name.trim() || !email.includes('@') || !phoneOk || password.length < 10 || confirm !== password));
+  const hints = create ? [!name.trim() && t('Enter your name'), !email.includes('@') && t('Enter a valid email address'), !phoneOk && t('Enter a mobile number (10 digits)'), phoneOk && !phoneVerified && t('Verify your mobile number with the OTP'), password.length < 10 && t('Password needs at least 10 characters ({count}/10)', { count: password.length }), password.length >= 10 && confirm !== password && t('Passwords do not match')].filter(Boolean) as string[] : [];
+  const disabled = busy || auth.restoring || !email.trim() || !password || (create && (!name.trim() || !email.includes('@') || !phoneOk || !phoneVerified || password.length < 10 || confirm !== password));
 
   const openWorkspace = useCallback((next: 'BUYER' | 'SELLER') => {
     if (next === 'SELLER') router.replace('/seller');
     else { buyer.browse(true); router.replace('/discover'); }
   }, [buyer]);
   function switchRole(next: 'BUYER' | 'SELLER') { setRole(next); setCreate(false); setError(''); }
-  function switchMode() { setCreate(value => !value); setPassword(''); setConfirm(''); setError(''); }
+  function switchMode() { setCreate(value => !value); setPassword(''); setConfirm(''); setError(''); changePhone(''); }
 
   async function submit() {
     if (disabled) return;
     setBusy(true); setError('');
     try {
       // The selected tab must match the account type, so a buyer cannot sign in on the Seller tab.
-      const session = await auth.signIn(create, { name, email, phone, password, role });
+      const session = await auth.signIn(create, { name, email, phone, ...(needOtp ? { phoneProof: proof } : {}), password, role });
       setPassword(''); setConfirm(''); openWorkspace(session.user.role);
     }
     catch (e) { setError((e as Error).message); }
@@ -79,7 +104,17 @@ export default function AuthScreen() {
         <View style={s.segment}>{(['BUYER', 'SELLER'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: role === item }} aria-pressed={role === item} onPress={() => switchRole(item)} style={[s.segmentItem, role === item && s.segmentActive]}><Text style={[s.segmentText, role === item && s.segmentTextActive]}>{item === 'BUYER' ? t('Buyer') : t('Seller')}</Text></Pressable>)}</View>
         {create && <TextInput accessibilityLabel={t('Your name')} placeholder={t('Your name')} placeholderTextColor="#687980" value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
         <TextInput accessibilityLabel={create ? t('Email') : t('Email or mobile number')} placeholder={create ? t('Email') : t('Email or mobile number')} placeholderTextColor="#687980" value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />
-        {create && <TextInput accessibilityLabel={t('Mobile number')} placeholder={t('Mobile number')} placeholderTextColor="#687980" value={phone} onChangeText={value => setPhone(value.replace(/\D/g, '').slice(0, 10))} autoComplete="tel" keyboardType="number-pad" maxLength={10} editable={!busy} style={s.field} />}
+        {create && <TextInput accessibilityLabel={t('Mobile number')} placeholder={t('Mobile number')} placeholderTextColor="#687980" value={phone} onChangeText={changePhone} autoComplete="tel" keyboardType="number-pad" maxLength={10} editable={!busy && !otpBusy} style={s.field} />}
+        {needOtp && phoneOk && (proof
+          ? <View style={s.verified}><Ionicons name="checkmark-circle" size={20} color={colors.green} /><Text style={s.verifiedText}>{t('Mobile number verified')}</Text></View>
+          : <View style={s.otpBox}>
+            {otpSent && <TextInput accessibilityLabel={t('6-digit code')} placeholder={t('6-digit code')} placeholderTextColor="#687980" value={code} onChangeText={value => setCode(value.replace(/\D/g, '').slice(0, 6))} autoComplete="sms-otp" textContentType="oneTimeCode" keyboardType="number-pad" maxLength={6} editable={!otpBusy} onSubmitEditing={() => void verifyOtp()} style={s.field} />}
+            {otpSent && <Text style={s.otpNote}>{t('We sent a code by SMS to +91 {phone}.', { phone })}</Text>}
+            <View style={s.otpRow}>
+              {otpSent && <Pressable accessibilityRole="button" disabled={otpBusy || code.length !== 6} onPress={() => void verifyOtp()} style={[s.otpPrimary, (otpBusy || code.length !== 6) && s.disabled]}><Text style={s.primaryText}>{otpBusy ? t('Please wait…') : t('Verify')}</Text></Pressable>}
+              <Pressable accessibilityRole="button" disabled={otpBusy || resendIn > 0} onPress={() => void sendOtp()} style={[otpSent ? s.otpOutline : s.otpPrimary, (otpBusy || resendIn > 0) && s.disabled]}><Text style={otpSent ? s.outlineText : s.primaryText}>{!otpSent ? (otpBusy ? t('Sending…') : t('Send OTP')) : resendIn > 0 ? t('Resend in {seconds}s', { seconds: resendIn }) : t('Resend code')}</Text></Pressable>
+            </View>
+          </View>)}
         <View style={s.passwordRow}>
           <TextInput accessibilityLabel={t('Password')} placeholder={t('Password')} placeholderTextColor="#687980" value={password} onChangeText={setPassword} autoComplete={create ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} onSubmitEditing={() => { if (!create) void submit(); }} style={s.passwordInput} />
           <Pressable accessibilityRole="button" accessibilityLabel={show ? t('Hide password') : t('Show password')} onPress={() => setShow(value => !value)} style={s.showButton}><Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.muted} /></Pressable>
@@ -138,6 +173,13 @@ const s = themed(() => StyleSheet.create({
   line: { flex: 1, height: 1, backgroundColor: colors.line },
   dividerText: { color: colors.muted, fontSize: 14 },
   disabled: { opacity: 0.5 },
+  otpBox: { gap: 10 },
+  otpRow: { flexDirection: 'row', gap: 10 },
+  otpPrimary: { flex: 1, minHeight: 46, borderRadius: 10, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  otpOutline: { flex: 1, minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  otpNote: { color: colors.muted, fontSize: 13, lineHeight: 19 },
+  verified: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  verifiedText: { color: colors.green, fontSize: 15, fontWeight: '700' },
   hints: { gap: 2, backgroundColor: '#FFF7ED', borderRadius: 8, padding: 10 },
   hint: { color: '#9A3412', fontSize: 13, lineHeight: 19 },
   error: { color: colors.danger, fontSize: 14, lineHeight: 21, textAlign: 'center' },

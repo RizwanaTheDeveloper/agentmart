@@ -1,4 +1,11 @@
+const { existsSync } = require('fs');
+const { join } = require('path');
 const { expo } = require('./buyer/app.json');
+
+// Mobile-number OTP uses native Firebase Auth. It is built in only when the Firebase Android config is present
+// (frontend/google-services.json from the AGENT MART Firebase project), so builds without it keep working.
+const googleServicesFile = join(__dirname, 'google-services.json');
+const firebase = existsSync(googleServicesFile);
 
 // The combined AgentMart app can be launched directly from frontend/.
 // Its existing source and assets stay in buyer/ to preserve existing scripts.
@@ -14,9 +21,11 @@ module.exports = {
     },
   },
   icon: './buyer/assets/icon.png',
-  plugins: [['expo-router', { root: './buyer/src/app' }], 'expo-font', 'expo-secure-store', 'expo-web-browser', ['expo-build-properties', { android: { minSdkVersion: 24, targetSdkVersion: 35 } }]],
+  plugins: [['expo-router', { root: './buyer/src/app' }], 'expo-font', 'expo-secure-store', 'expo-web-browser', ['expo-build-properties', { android: { minSdkVersion: 24, targetSdkVersion: 35 } }],
+    ...(firebase ? ['@react-native-firebase/app', '@react-native-firebase/auth'] : [])],
   android: {
     ...expo.android,
+    ...(firebase ? { googleServicesFile: './google-services.json' } : {}),
     package: expo.android?.package || 'com.agentmart.app',
     adaptiveIcon: {
       ...expo.android.adaptiveIcon,

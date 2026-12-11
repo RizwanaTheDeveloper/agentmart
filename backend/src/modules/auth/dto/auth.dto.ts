@@ -54,6 +54,12 @@ export class RegisterDto {
   @Matches(/^[0-9]{10}$/, { message: 'Enter a 10-digit mobile number' })
   phone!: string;
 
+  @ApiPropertyOptional({ description: 'Firebase ID token from a completed mobile-number OTP. Required when FIREBASE_PROJECT_ID is set on the server.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4096)
+  phoneProof?: string;
+
   @ApiProperty({ minLength: 10, maxLength: 128, format: 'password' })
   @IsString()
   @MinLength(10)

@@ -3,7 +3,7 @@ import { authClient, AuthError, type AccountSession, type AccountUser } from './
 
 type AuthStore = {
   session: AccountSession | null; restoring: boolean; connectionError: string;
-  signIn: (create: boolean, values: { name: string; email: string; phone?: string; password: string; role: AccountUser['role'] }) => Promise<AccountSession>;
+  signIn: (create: boolean, values: { name: string; email: string; phone?: string; phoneProof?: string; password: string; role: AccountUser['role'] }) => Promise<AccountSession>;
   google: (idToken: string, role: AccountUser['role']) => Promise<AccountSession>;
   signOut: () => Promise<void>; refresh: () => Promise<void>;
 };

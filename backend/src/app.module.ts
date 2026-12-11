@@ -11,6 +11,7 @@ import appConfig from './config/app.config.js';
 import authConfig from './config/auth.config.js';
 import databaseConfig from './config/database.config.js';
 import storageConfig from './config/storage.config.js';
+import firebaseConfig from './config/firebase.config.js';
 
 import { validateEnvironment } from './config/env.validation.js';
 
@@ -33,6 +34,7 @@ import { PricePredictionModule } from './price-prediction/price-prediction.modul
         databaseConfig,
         authConfig,
         storageConfig,
+        firebaseConfig,
       ],
       validate: validateEnvironment,
     }),

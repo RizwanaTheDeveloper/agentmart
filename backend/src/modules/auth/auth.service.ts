@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { AccountRole, Prisma } from '@prisma/client';
@@ -8,6 +8,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthPrincipal, AuthTokens, PublicUser } from '../../common/interfaces/auth.interface.js';
 import type { RegisterDto, LoginDto, GoogleLoginDto } from './dto/auth.dto.js';
 import { refreshPattern, uuidPattern } from '../../common/constants/auth.constants.js';
+import { nationalNumber, verifyPhoneProof } from './firebase-phone.js';
 
 const publicUser = { id: true, email: true, name: true, role: true, phone: true } as const;
 const passwordOptions = { algorithm: Algorithm.Argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1, outputLen: 32 };
@@ -55,10 +56,19 @@ export class AuthService {
 
   async register(input: RegisterDto): Promise<AuthTokens> {
     const db = this.database();
+    // When FIREBASE_PROJECT_ID is set, the mobile number must be proven with an SMS OTP before the account is created.
+    let phone = input.phone || null;
+    const projectId = this.config.get<string>('firebase.projectId');
+    if (projectId) {
+      if (!input.phoneProof) throw new BadRequestException('Verify your mobile number with the OTP to create an account.');
+      const verified = await verifyPhoneProof(input.phoneProof, projectId);
+      if (input.phone && nationalNumber(input.phone) !== verified.phone) throw new BadRequestException('The verified mobile number does not match the one entered.');
+      phone = verified.phone;
+    }
     const passwordHash = await hash(input.password, passwordOptions);
     try {
       const result = await db.$transaction(async tx => {
-        const user = await tx.user.create({ data: { email: input.email.trim().toLowerCase(), phone: input.phone || null, name: input.name.trim(), passwordHash, role: input.role || AccountRole.BUYER }, select: publicUser });
+        const user = await tx.user.create({ data: { email: input.email.trim().toLowerCase(), phone, name: input.name.trim(), passwordHash, role: input.role || AccountRole.BUYER }, select: publicUser });
         const session = this.newSession(user.id);
         await tx.refreshSession.create({ data: session.record });
         return { user, session };

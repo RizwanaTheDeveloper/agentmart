@@ -118,11 +118,11 @@ export const authClient = {
     if (!current || current.expiresAt <= Date.now() + 30000) await refresh();
     return current?.accessToken || null;
   },
-  async signIn(create: boolean, values: { name: string; email: string; phone?: string; password: string; role: AccountUser['role'] }) {
+  async signIn(create: boolean, values: { name: string; email: string; phone?: string; phoneProof?: string; password: string; role: AccountUser['role'] }) {
     const operation = ++epoch;
     const identifier = values.email.trim(), phone = values.phone?.trim();
     // The login field takes an email or a mobile number.
-    const body = create ? { name: values.name, email: identifier, ...(phone ? { phone } : {}), password: values.password, role: values.role } : { ...(identifier.includes('@') ? { email: identifier } : { phone: identifier }), password: values.password, role: values.role };
+    const body = create ? { name: values.name, email: identifier, ...(phone ? { phone } : {}), ...(values.phoneProof ? { phoneProof: values.phoneProof } : {}), password: values.password, role: values.role } : { ...(identifier.includes('@') ? { email: identifier } : { phone: identifier }), password: values.password, role: values.role };
     const session = await request<AccountSession>(create ? 'register' : 'login', { body });
     const saved = await remember(session, operation);
     if (!saved) throw new Error('Account request was replaced. Please try again.');
