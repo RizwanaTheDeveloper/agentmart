@@ -114,3 +114,17 @@ export class GoogleLoginDto {
   @IsOptional() @IsEnum(AccountRole)
   role?: AccountRole;
 }
+
+export class ChangePasswordDto {
+  @ApiProperty({ minLength: 1, maxLength: 128, format: 'password', description: 'The password you sign in with now.' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  currentPassword!: string;
+
+  @ApiProperty({ minLength: 10, maxLength: 128, format: 'password', description: 'At least 10 characters, as for a new account.' })
+  @IsString()
+  @MinLength(10, { message: 'Use a new password of at least 10 characters.' })
+  @MaxLength(128, { message: 'Use a new password of at most 128 characters.' })
+  newPassword!: string;
+}

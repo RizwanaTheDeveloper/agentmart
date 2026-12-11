@@ -1,15 +1,16 @@
 'use client';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import {
-  ArrowLeft, Bell, Briefcase, Building2, ChevronRight, CircleHelp, Clock, Contrast, Eye, EyeOff, FileLock2, Gauge, Globe, IndianRupee, Info, KeyRound, Lock, LogOut, MessagesSquare, PackageCheck, Pencil, Smartphone, Trash2, UserCog,
+  ArrowLeft, Bell, Briefcase, Building2, ChevronRight, CircleHelp, Clock, Contrast, Eye, EyeOff, FileLock2, Gauge, Globe, IndianRupee, Info, KeyRound, Lock, LogOut, MessagesSquare, PackageCheck, Pencil, Smartphone, Trash2, UserCog, CircleCheck,
 } from 'lucide-react';
 import type { Item, WorkspaceData } from '../lib/model';
 import { useBackLayer } from '../lib/back-stack';
 import { sellerLegalUpdated, sellerTerms } from '../lib/seller-legal';
+import { freshAppToken } from '../lib/app-token';
 import { sellerLanguages, sellerThemes, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
 
 type Icon = ComponentType<{ size?: number }>;
-type Sheet = '' | 'profile' | 'business' | 'account' | 'notifications' | 'language' | 'theme' | 'help' | 'terms' | 'about';
+type Sheet = '' | 'profile' | 'business' | 'account' | 'notifications' | 'language' | 'theme' | 'help' | 'terms' | 'about' | 'password';
 type Props = {
   data: WorkspaceData;
   t: (text: string) => string;
@@ -124,7 +125,7 @@ export default function SellerSettings(p: Props) {
     </Section>
 
     <Section t={t} title="Privacy & security">
-      <Row t={t} icon={KeyRound} label="Change password" soon />
+      {data.demo ? <Row t={t} icon={KeyRound} label="Change password" caption="Not available in the sample workspace" /> : <Row t={t} icon={KeyRound} label="Change password" onClick={() => setSheet('password')} />}
       <Row t={t} icon={Trash2} label="Delete account" soon danger />
     </Section>
 
@@ -217,6 +218,10 @@ export default function SellerSettings(p: Props) {
       })}</div>
     </Page>}
 
+    {sheet === 'password' && <Page t={t} title="Change password" onClose={() => setSheet('')}>
+      <ChangePassword t={t} onDone={() => setSheet('')} />
+    </Page>}
+
     {sheet === 'terms' && <Page t={t} title="Terms & Conditions" onClose={() => setSheet('')}>
       <p className="ss-meta">{t('Last updated')} <span translate="no">{sellerLegalUpdated}</span>{p.lang !== 'en' && <><br />{t('This document is available in English.')}</>}</p>
       <div className="ss-legal" translate="no" lang="en">{sellerTerms().map(section => <section key={section.heading}>
@@ -289,4 +294,44 @@ function SignOutDialog({ t, onCancel, onConfirm }: { t: Props['t']; onCancel: ()
       </div>
     </div>
   </dialog>;
+}
+
+// Settings → Change password. The server route checks the current password with the AgentMart account service,
+// saves the new one and signs out the account's other devices (inside the app, the app itself stays signed in).
+function ChangePassword({ t, onDone }: { t: Props['t']; onDone: () => void }) {
+  const [current, setCurrent] = useState(''), [next, setNext] = useState(''), [confirm, setConfirm] = useState('');
+  const [show, setShow] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState(false);
+  const short = next.length > 0 && next.length < 10, mismatch = confirm.length > 0 && confirm !== next, same = next.length > 0 && next === current;
+  const ready = !!current && next.length >= 10 && confirm === next && !same;
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy || !ready) return;
+    setBusy(true); setError('');
+    try {
+      const token = await freshAppToken();
+      const response = await fetch('/api/app-auth/password', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ currentPassword: current, newPassword: next, ...(token ? { token } : {}) }) });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(result.error || t('Could not change your password.'));
+      setCurrent(''); setNext(''); setConfirm(''); setDone(true);
+    } catch (cause) { setError((cause as Error).message || t('Could not change your password.')); }
+    finally { setBusy(false); }
+  }
+  if (done) return <div className="ss-password-done" role="status">
+    <span className="ss-password-done-icon"><CircleCheck size={30} /></span>
+    <h2>{t('Password changed')}</h2>
+    <p>{t('Use your new password the next time you sign in. Other devices signed in to your account have been signed out.')}</p>
+    <button type="button" className="btn" onClick={onDone}>{t('Done')}</button>
+  </div>;
+  const type = show ? 'text' : 'password';
+  return <form className="ss-form ss-password" onSubmit={save} noValidate>
+    <p className="ss-meta">{t('Enter your current password, then choose a new one of at least 10 characters. Other devices signed in to your account will be signed out.')}</p>
+    <label className="ss-field"><span>{t('Current password')}</span><input type={type} autoComplete="current-password" value={current} maxLength={128} disabled={busy} onChange={e => { setCurrent(e.target.value); setError(''); }} /></label>
+    <label className="ss-field"><span>{t('New password')}</span><input type={type} autoComplete="new-password" value={next} maxLength={128} disabled={busy} aria-invalid={short || same} onChange={e => { setNext(e.target.value); setError(''); }} />
+      {short && <small className="ss-error">{t('Use at least 10 characters.')}</small>}{same && <small className="ss-error">{t('Choose a password different from your current one.')}</small>}</label>
+    <label className="ss-field"><span>{t('Confirm new password')}</span><input type={type} autoComplete="new-password" value={confirm} maxLength={128} disabled={busy} aria-invalid={mismatch} onChange={e => { setConfirm(e.target.value); setError(''); }} />
+      {mismatch && <small className="ss-error">{t('The passwords do not match.')}</small>}</label>
+    <button type="button" className="ss-show" aria-pressed={show} onClick={() => setShow(!show)}>{show ? <EyeOff size={18} /> : <Eye size={18} />}{show ? t('Hide passwords') : t('Show passwords')}</button>
+    {!!error && <p className="ss-error" role="alert">{t(error)}</p>}
+    <button className="btn ss-password-save" disabled={busy || !ready}>{busy ? t('Saving…') : t('Change password')}</button>
+  </form>;
 }

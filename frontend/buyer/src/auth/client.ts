@@ -137,6 +137,8 @@ export const authClient = {
   },
   // A signed-in call to another account-service route, e.g. 'ec/sro?q=guntur'.
   api<T>(path: string, method = 'GET', body?: unknown) { return authenticated<T>(path, method, body); },
+  // Change the signed-in account's password. The account service signs out every other device; this one stays signed in.
+  async changePassword(currentPassword: string, newPassword: string) { await authenticated<{ ok: true }>('password', 'POST', { currentPassword, newPassword }); },
   async me() {
     const response = await authenticated<{ user: AccountUser }>('me');
     return current ? { ...current, user: response.user } : null;
