@@ -85,7 +85,6 @@ function NearbyResults({ propertyId, latitude, longitude, radius, retry }: { pro
           <Text style={st.distance}>{showDistance(place.distanceM)}</Text>
         </Pressable>)}</ScrollView>}
         {shown.length > 150 && <Text style={s.location}>{t('Showing the nearest 150. Choose a category to narrow the list.')}</Text>}
-        {places.length > 0 && <Text style={s.location}>{t('Landmarks come from OpenStreetMap community data. Completeness and opening status are not verified.')}</Text>}
       </>}
   </>;
 }

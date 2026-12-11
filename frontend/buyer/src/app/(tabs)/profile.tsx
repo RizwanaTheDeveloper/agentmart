@@ -33,8 +33,7 @@ export default function BuyerProfile() {
       <View style={s.identity}><View style={s.avatar}><Text style={s.initial}>{user.name.slice(0, 1).toUpperCase()}</Text></View><View style={s.details}><Text style={s.name}>{user.name}</Text><Text style={s.email}>{user.email}</Text><Text style={s.caption}>{auth.session?.user.role === 'SELLER' ? t('Seller account') : t('Buyer account')}</Text></View></View>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Buyer logout')} disabled={busy} onPress={() => void leave()} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Buyer logout')}</Text></Pressable>
     </> : <>
-      <Text style={s.caption}>{t('Sign in to view your account details.')}</Text>
-      <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } })} style={s.action}><Ionicons name="log-in-outline" size={22} color={colors.green} /><Text style={s.actionText}>{t('Buyer login')}</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Buyer logout')} disabled={busy} onPress={() => void leave()} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Buyer logout')}</Text></Pressable>
     </>}
     {!!error && <Text accessibilityRole="alert" style={s.signOut}>{error}</Text>}
   </View></Screen>;
@@ -50,8 +49,8 @@ const s = themed(() => StyleSheet.create({
   name: { fontSize: 19, fontWeight: '600', color: colors.ink },
   email: { fontSize: 14, color: colors.muted },
   caption: { fontSize: 14, lineHeight: 21, color: colors.muted },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 15 },
-  actionText: { fontSize: 16, fontWeight: '600', color: colors.green },
+  action: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, minHeight: 42, borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 14 },
+  actionText: { fontSize: 14, fontWeight: '600', color: colors.green },
   signOut: { color: colors.danger },
   disabled: { opacity: 0.5 },
 }));
