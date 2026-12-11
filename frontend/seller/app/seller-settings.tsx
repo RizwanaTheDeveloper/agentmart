@@ -101,7 +101,7 @@ export default function SellerSettings(p: Props) {
       <Row t={t} icon={Bell} label="Open notifications" count={notices.length} onClick={() => setSheet('notifications')} />
       {toggle('newEnquiries', 'New buyer enquiries', 'Show the count of new enquiries next to Enquiries in the menu', MessagesSquare)}
       {toggle('followUps', 'Follow-up reminders', 'Show a dot on the bell when a follow-up with a buyer is due', Clock)}
-      <Note t={t} error={!!p.prefs.error} text={p.prefs.error || 'Your choices are saved on this device. Phone alerts are not available yet.'} />
+      {!!p.prefs.error && <Note t={t} error text={p.prefs.error} />}
     </Section>
 
     <Section t={t} title="AI agent & enquiries">
@@ -126,7 +126,6 @@ export default function SellerSettings(p: Props) {
     <Section t={t} title="Privacy & security">
       <Row t={t} icon={KeyRound} label="Change password" soon />
       <Row t={t} icon={Trash2} label="Delete account" soon danger />
-      <Note t={t} text="Password changes and account deletion are not offered by the AgentMart account service yet." />
     </Section>
 
     <Section t={t} title="Help & support">
