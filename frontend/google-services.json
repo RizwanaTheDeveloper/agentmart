@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1099240117667",
+    "project_id": "agent-mart-2b519",
+    "storage_bucket": "agent-mart-2b519.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1099240117667:android:e46b6d27d0aad81fe1f616",
+        "android_client_info": {
+          "package_name": "com.agentmart.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBMs-kE00pErQQDLTDWMiDnorhczslZ22k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
