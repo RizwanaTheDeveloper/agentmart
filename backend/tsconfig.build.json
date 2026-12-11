@@ -34,7 +34,6 @@
     "tests",
     "prisma",
     "src/routes",
-    "src/db",
     "src/lib",
     "src/types.ts"
   ]

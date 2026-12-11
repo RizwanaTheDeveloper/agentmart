@@ -13,8 +13,6 @@ AgentMart/
 │   │   ├── components/           Reusable interface components
 │   │   ├── hooks/                Responsive UI helpers
 │   │   ├── lib/                  Models, validation and access rules
-│   │   ├── db/                   Database connection and schema
-│   │   ├── drizzle/              Database migrations
 │   │   ├── lib/                  Node.js runtime and PostgreSQL storage
 │   │   ├── mobile/               Capacitor Android and iOS projects
 │   │   ├── expo/                 Seller Expo shell for Android, iOS and web

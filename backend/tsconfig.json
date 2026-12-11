@@ -20,7 +20,10 @@
   },
   "include": [
     "src/**/*.ts",
-    "drizzle.config.ts",
     "prisma/**/*.ts"
+  ],
+  // Nest CLI's generated *.spec.ts files need Jest, which this project does not use (tests run on node:test).
+  "exclude": [
+    "src/**/*.spec.ts"
   ]
 }
