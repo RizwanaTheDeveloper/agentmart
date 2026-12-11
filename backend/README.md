@@ -8,16 +8,14 @@ This folder owns the Buyer and Seller backend code, database schema, migrations,
 backend/
   src/
     routes/         Buyer, Seller workspace and research handlers
-    db/             Database connection and schema
     lib/            Shared access rules and constants
     types.ts        Database bindings and Seller identity contract
-  migrations/       SQL migrations and Drizzle metadata
+  prisma/           Prisma schema, migrations and seed (the only ORM)
   scripts/          Local database setup
   tests/            API integration tests
   package.json
   package-lock.json
   tsconfig.json
-  drizzle.config.ts
   scripts/migrate-local.mjs
   openapi.json
 ```

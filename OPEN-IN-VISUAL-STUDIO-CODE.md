@@ -9,7 +9,7 @@ Open `AgentMart-Seller.code-workspace`. Expand **frontend**, then **seller** or 
 | `frontend/seller/app/` | Seller pages, screens, styles and API routes |
 | `frontend/seller/components/` | Reusable UI components |
 | `frontend/seller/lib/` | Models, validation and access rules |
-| `frontend/seller/db/`, `drizzle/`, `worker/` | Database schema and server runtime |
+| `frontend/seller/lib/render-schema.sql` | Seller/buyer workspace tables (PostgreSQL) |
 | `frontend/seller/mobile/` | Capacitor Android and iOS projects |
 | `frontend/buyer/src/app/(tabs)/` | Discover, Saved, Compare and Drafts screens |
 | `frontend/buyer/src/app/property/[id].tsx` | Property details and enquiry draft form |

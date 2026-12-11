@@ -161,6 +161,7 @@ export const te: Record<string, string> = {
   "Google sign-in could not start.": "Google సైన్-ఇన్ ప్రారంభం కాలేదు.",
   "Google sign-in failed. Try again.": "Google సైన్-ఇన్ విఫలమైంది. మళ్లీ ప్రయత్నించండి.",
   "Google sign-in is not set up yet. Use your email or mobile number.": "Google సైన్-ఇన్ ఇంకా సెటప్ చేయలేదు. మీ ఇమెయిల్ లేదా మొబైల్ నంబర్ ఉపయోగించండి.",
+  "Google sign-in works in the installed app, not in Expo Go. Use your email or mobile number.": "Google సైన్-ఇన్ ఇన్‌స్టాల్ చేసిన యాప్‌లో పనిచేస్తుంది, Expo Goలో కాదు. మీ ఇమెయిల్ లేదా మొబైల్ నంబర్ ఉపయోగించండి.",
   "Help & support": "సహాయం & సపోర్ట్",
   "Help centre & FAQs": "సహాయ కేంద్రం & తరచు ప్రశ్నలు",
   "Hide": "దాచండి",
@@ -490,4 +491,5 @@ export const te: Record<string, string> = {
   "Last updated {date}": "చివరిగా నవీకరించినది {date}",
   "This document is available in English.": "ఈ పత్రం ఆంగ్లంలో అందుబాటులో ఉంది.",
   "Back": "వెనుకకు",
+  "Guest": "అతిథి",
 };

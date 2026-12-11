@@ -1,4 +1,4 @@
-import * as Google from 'expo-auth-session/providers/google';
+import { requireOptionalNativeModule } from 'expo';
 import * as WebBrowser from 'expo-web-browser';
 import { createElement, useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet } from 'react-native';
@@ -31,8 +31,14 @@ const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID?.trim() || unde
 // The button only appears once at least one Google client ID is configured for the app build.
 // Each platform needs its own client ID, so the button shows only where one exists.
 export const googleConfigured = Platform.OS === 'android' ? !!androidClientId : Platform.OS === 'ios' ? !!iosClientId : !!webClientId;
+// Expo Go lacks the ExpoApplication native module that Google's provider loads, so importing it there crashes the app.
+// Google sign-in only works in the installed APK anyway, so the provider loads only where that module exists (and on web).
+const inExpoGo = Platform.OS !== 'web' && !requireOptionalNativeModule('ExpoApplication');
+type GoogleProvider = typeof import('expo-auth-session/providers/google');
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded conditionally so Expo Go never evaluates it
+const Google: GoogleProvider | null = inExpoGo ? null : require('expo-auth-session/providers/google');
 
-function LiveGoogleButton({ role, disabled, onError, onDone }: { role: AccountUser['role']; disabled: boolean; onError: (message: string) => void; onDone: (user: AccountUser) => void }) {
+function LiveGoogleButton({ Google, role, disabled, onError, onDone }: { Google: GoogleProvider; role: AccountUser['role']; disabled: boolean; onError: (message: string) => void; onDone: (user: AccountUser) => void }) {
   const auth = useAuth();
   const [busy, setBusy] = useState(false);
   // Google always accepts the reverse-client-ID scheme for an Android client, so use it as the return address.
@@ -67,8 +73,9 @@ type Props = { role: AccountUser['role']; disabled: boolean; onError: (message: 
 
 // Always shown. Where no Google client ID is set for this platform, it explains instead of failing.
 export function GoogleButton(props: Props) {
-  if (googleConfigured) return <LiveGoogleButton {...props} />;
-  return <Pressable accessibilityRole="button" accessibilityLabel={t('Continue with Google')} onPress={() => props.onError(t('Google sign-in is not set up yet. Use your email or mobile number.'))} style={s.button}>
+  if (googleConfigured && Google) return <LiveGoogleButton Google={Google} {...props} />;
+  const message = inExpoGo ? 'Google sign-in works in the installed app, not in Expo Go. Use your email or mobile number.' : 'Google sign-in is not set up yet. Use your email or mobile number.';
+  return <Pressable accessibilityRole="button" accessibilityLabel={t('Continue with Google')} onPress={() => props.onError(t(message))} style={s.button}>
     <GoogleLogo />
     <Text style={s.text}>{t('Continue with Google')}</Text>
   </Pressable>;
