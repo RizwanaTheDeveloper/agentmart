@@ -67,7 +67,6 @@ export default function BuyerSettings() {
     if (Platform.OS === 'web') { if (globalThis.confirm?.(`${title}\n\n${message}`)) void signOut(); return; }
     Alert.alert(title, message, [{ text: t('Cancel'), style: 'cancel' }, { text: t('Log out'), style: 'destructive', onPress: () => void signOut() }]);
   }
-  const signIn = () => router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } });
 
   const toggle = (name: keyof NotificationPrefs, label: string, caption: string, icon: IconName) => <Row icon={icon} label={label} caption={caption}
     right={<Switch style={!noticeUserId || !notify.ready ? { opacity: 0.45 } : undefined} accessibilityLabel={label} value={notify.prefs[name]} disabled={!noticeUserId || !notify.ready} onValueChange={on => notify.set(name, on)} trackColor={{ true: colors.green, false: colors.line }} thumbColor="white" ios_backgroundColor={colors.line} />} />;
@@ -87,12 +86,18 @@ export default function BuyerSettings() {
           </View>
         </View>
         <Pressable accessibilityRole="button" onPress={() => setSheet('profile')} style={({ pressed }) => [st.outline, pressed && st.pressed]}><Ionicons name="create-outline" size={18} color={colors.green} /><Text style={st.outlineText}>{t('Edit profile')}</Text></Pressable>
+        {/* Log out asks first, then opens the login / sign-up screen. */}
+        <Pressable accessibilityRole="button" accessibilityLabel="Buyer logout" disabled={busy} onPress={confirmSignOut} style={({ pressed }) => [st.logout, (pressed || busy) && st.pressed]}>
+          {busy ? <ActivityIndicator color={colors.danger} /> : <Ionicons name="log-out-outline" size={20} color={colors.danger} />}
+          <Text style={st.logoutText}>{busy ? t('Logging out…') : t('Log out')}</Text>
+        </Pressable>
       </> : <>
         <View style={st.identity}>
           <View style={[st.avatar, { backgroundColor: colors.sage }]}><Ionicons name="person-outline" size={26} color={colors.green} /></View>
-          <View style={st.details}><Text style={st.name}>{t('You are browsing as a guest')}</Text><Text style={st.meta}>{t('Sign in to save properties, send enquiries and keep your settings.')}</Text></View>
+          <View style={st.details}><Text numberOfLines={1} style={st.name}>{t('Guest')}</Text></View>
         </View>
-        <Pressable accessibilityRole="button" onPress={signIn} style={({ pressed }) => [st.solid, pressed && st.pressed]}><Text style={st.solidText}>{t('Sign in')}</Text></Pressable>
+        {/* Sign out ends the guest session and opens the login / sign-up screen. */}
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => void signOut()} style={({ pressed }) => [st.solid, (pressed || busy) && st.pressed]}><Text style={st.solidText}>{busy ? t('Logging out…') : t('Sign out')}</Text></Pressable>
       </>}
     </View>
 
@@ -132,10 +137,6 @@ export default function BuyerSettings() {
       {!!version && <Row icon="phone-portrait-outline" label="App version" value={version} />}
     </Section>
 
-    {user && <Pressable accessibilityRole="button" accessibilityLabel="Buyer logout" disabled={busy} onPress={confirmSignOut} style={({ pressed }) => [st.logout, (pressed || busy) && st.pressed]}>
-      {busy ? <ActivityIndicator color={colors.danger} /> : <Ionicons name="log-out-outline" size={20} color={colors.danger} />}
-      <Text style={st.logoutText}>{busy ? t('Logging out…') : t('Log out')}</Text>
-    </Pressable>}
     {!!error && <Text accessibilityRole="alert" style={st.errorText}>{error}</Text>}
 
     <Sheet visible={sheet === 'profile'} title="Edit profile" onClose={() => setSheet('')}>

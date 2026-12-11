@@ -490,4 +490,5 @@ export const te: Record<string, string> = {
   "Last updated {date}": "చివరిగా నవీకరించినది {date}",
   "This document is available in English.": "ఈ పత్రం ఆంగ్లంలో అందుబాటులో ఉంది.",
   "Back": "వెనుకకు",
+  "Guest": "అతిథి",
 };
