@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, usePathname } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, AppState, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from '../../AppText';
 import { buyerApi, type BuyerEnquiry } from '../../api';
 import type { BuyerListing } from '../../data/listings';
@@ -14,11 +14,37 @@ import { t } from '../../i18n';
 export default function Chats() {
   const store = useBuyer();
   const account = useAuth();
-  const { width, fontScale } = useWindowDimensions();
+  const { width, height: windowHeight, fontScale } = useWindowDimensions();
+  // Android draws edge to edge, so KeyboardAvoidingView cannot be trusted there: measure the keyboard and lift the page by the part that covers it.
+  const rootRef = useRef<any>(null);
+  const [keyboardLift, setKeyboardLift] = useState(0);
+  const liftRef = useRef(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const show = Keyboard.addListener('keyboardDidShow', event => {
+      const keyboardHeight = event.endCoordinates.height;
+      // Wait a moment: the bottom navigation hides when the keyboard opens, which changes this page's size.
+      setTimeout(() => rootRef.current?.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+        // Padding does not move this view's own bounds, so its bottom edge is stable: lift by however far it reaches below the keyboard's top.
+        const keyboardTop = windowHeight - keyboardHeight; // same frame as measureInWindow (screenY is offset by the status bar)
+        const lift = Math.max(0, Math.round(y + h - keyboardTop));
+        liftRef.current = lift; setKeyboardLift(lift);
+        // Check the result: if the typing box is still under the keyboard, lift by the difference.
+        setTimeout(() => (TextInput as any).State?.currentlyFocusedInput?.()?.measureInWindow?.((_ix: number, iy: number, _iw: number, ih: number) => {
+          const hidden = Math.round(iy + ih + 8 - keyboardTop);
+          if (hidden > 2) { liftRef.current += hidden; setKeyboardLift(liftRef.current); }
+        }), 250);
+      }), 120);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => { liftRef.current = 0; setKeyboardLift(0); });
+    return () => { show.remove(); hide.remove(); };
+  }, [windowHeight]);
   const desktop = width / Math.max(fontScale, 1) >= 1100;
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'All' | 'Unread' | 'Read'>('All');
   const { id, propertyId } = useLocalSearchParams<{ id?: string; propertyId?: string }>();
+  // The conversation just started from a property: shown at once, before the (slow) enquiry list includes it.
+  const [sentChat, setSentChat] = useState<BuyerEnquiry | null>(null);
   const pathname = usePathname();
   const token = store.session?.token || '';
   const [inbox, setInbox] = useState<{ token: string; enquiries: BuyerEnquiry[] }>({ token: '', enquiries: [] });
@@ -51,7 +77,7 @@ export default function Chats() {
   }, [pathname, token, refresh]);
 
   const enquiries = useMemo(() => token ? inbox.token === token ? inbox.enquiries : store.enquiries : [], [token, inbox, store.enquiries]);
-  const active = enquiries.find(e => e.id === id);
+  const active = enquiries.find(e => e.id === id) || (sentChat && sentChat.id === id ? sentChat : undefined);
   // Opened from a property's Chat button: show that property's conversation, or a new one to start.
   const forProperty = propertyId && !id ? enquiries.find(e => e.propertyId === propertyId) : undefined;
   const newChatProperty = propertyId && !id && !forProperty ? store.listings.find(p => p.id === propertyId) : undefined;
@@ -78,7 +104,8 @@ export default function Chats() {
   const filtered = [...enquiries].sort((a, b) => Date.parse(b.updated || b.created) - Date.parse(a.updated || a.created)).filter(e => {
     return (filter === 'All' || (filter === 'Unread' ? isUnread(e) : filter === 'Read' ? !isUnread(e) : true)) && `${title(e)} ${seller(e)} ${e.messages?.at(-1)?.body || e.message}`.toLowerCase().includes(search.trim().toLowerCase());
   });
-  return <KeyboardAvoidingView style={c.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><View style={c.workspace}>
+  const Root: any = Platform.OS === 'ios' ? KeyboardAvoidingView : View;
+  return <Root ref={rootRef} style={[c.screen, Platform.OS === 'android' && { paddingBottom: keyboardLift }]} {...(Platform.OS === 'ios' ? { behavior: 'padding' } : {})}><View style={c.workspace}>
     {(desktop || (!id && !propertyId)) && <View style={[c.inbox, desktop ? c.desktopInbox : c.mobileInbox]}>
       <View style={c.toolbar}><Text accessibilityRole="header" style={c.title}>{t('Enquiries')}</Text><View style={c.actions}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Refresh enquiries')} disabled={loading || !token} onPress={() => void refresh()} style={c.iconButton}><Ionicons name="refresh-outline" size={22} color={colors.green} /></Pressable>
@@ -102,13 +129,13 @@ export default function Chats() {
       </ScrollView>
       <View style={c.inboxFooter}><Ionicons name="chatbubble-outline" size={14} color={colors.muted} /><Text style={c.footerText}>{t('Conversations stay inside AgentMart')}</Text></View>
     </View>}
-    {(desktop || !!id || !!propertyId) && <View style={c.threadPane}>{active ? <ChatThread key={`${token}:${active.id}`} enquiry={active} title={title(active)} seller={seller(active)} token={token} refresh={refresh} /> : newChatProperty && !connecting && !loading ? <NewChat key={newChatProperty.id} property={newChatProperty} refresh={refresh} /> : <View style={c.empty}>
+    {(desktop || !!id || !!propertyId) && <View style={c.threadPane}>{active ? <ChatThread key={`${token}:${active.id}`} enquiry={active} title={title(active)} seller={seller(active)} token={token} refresh={refresh} /> : newChatProperty && !connecting && !loading ? <NewChat key={newChatProperty.id} property={newChatProperty} refresh={refresh} onSent={setSentChat} /> : <View style={c.empty}>
       {(id || propertyId) && (connecting || loading) ? <ActivityIndicator color={colors.green} /> : <Ionicons name="chatbubbles-outline" size={68} color={colors.green} />}
       <Text style={c.emptyTitle}>{id || propertyId ? connecting || loading ? t('Loading conversation…') : t('Conversation unavailable') : t('AgentMart enquiries')}</Text>
       <Text style={c.emptyText}>{id || propertyId ? t('Your conversations will appear when they finish syncing.') : t('Choose an enquiry to read and reply. No mobile numbers are shared.')}</Text>
       {(!!id || !!propertyId) && <Pressable accessibilityRole="button" onPress={() => router.replace('/chats')} style={c.browse}><Text style={c.browseText}>{t('All enquiries')}</Text></Pressable>}
     </View>}</View>}
-  </View></KeyboardAvoidingView>;
+  </View></Root>;
 }
 
 function Avatar({ name }: { name: string }) {
@@ -138,12 +165,12 @@ function ChatThread({ enquiry, title, seller, token, refresh }: { enquiry: Buyer
     finally { pending.current = false; setSending(false); }
   }
   return <View style={c.thread}>
-    <View style={c.threadHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('Back to enquiries')} onPress={() => router.replace('/chats')} style={c.iconButton}><Ionicons name="arrow-back" size={23} color={colors.green} /></Pressable><Avatar name={seller} /><View style={c.headerText}><Text numberOfLines={1} style={c.chatName}>{seller}</Text><Text numberOfLines={1} style={c.preview}>{title}</Text></View></View>
+    <View style={c.threadHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('Back to enquiries')} onPress={() => router.replace('/chats')} style={c.iconButton}><Ionicons name="arrow-back" size={23} color="white" /></Pressable><Avatar name={seller} /><View style={c.headerText}><Text numberOfLines={1} style={[c.chatName, c.headerName]}>{seller}</Text><Text numberOfLines={1} style={[c.preview, c.headerSub]}>{title}</Text></View></View>
     <ScrollView ref={scroll} style={c.messageScroll} contentContainerStyle={c.messageContent} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
     <Text style={c.conversationNote}>{t('Chat inside AgentMart · No mobile numbers shared')}</Text>
     {messages.length >= 50 && <Text style={c.conversationNote}>{t('Showing the latest 50 messages.')}</Text>}
     <View accessibilityLiveRegion="polite" style={c.messages}>{messages.map((m, index) => <View key={`${m.at}:${index}`} style={[c.bubble, m.from === 'buyer' ? c.buyer : c.seller]}>
-      <Text selectable style={c.messageText}>{m.body}</Text><Text style={c.messageTime}>{new Date(m.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</Text>
+      <Text selectable style={c.messageText}>{m.body}</Text><View style={c.timeRow}>{m.from === 'buyer' && (!enquiry.sellerSeenAt || Date.parse(m.at) > Date.parse(enquiry.sellerSeenAt)) && <View accessibilityLabel={t('Not seen by the seller yet')} style={c.unseenDot} />}<Text style={c.messageTime}>{new Date(m.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</Text></View>
     </View>)}</View>
     </ScrollView>
     {!!error && <Text accessibilityRole="alert" style={c.errorText}>{error}</Text>}
@@ -155,7 +182,7 @@ function ChatThread({ enquiry, title, seller, token, refresh }: { enquiry: Buyer
 }
 
 // A property's Chat button with no earlier conversation: write the first message here, which sends the enquiry and opens the chat.
-function NewChat({ property, refresh }: { property: BuyerListing; refresh: () => Promise<void> }) {
+function NewChat({ property, refresh, onSent }: { property: BuyerListing; refresh: () => Promise<void>; onSent: (enquiry: BuyerEnquiry) => void }) {
   const store = useBuyer();
   const [message, setMessage] = useState(''), [error, setError] = useState(''), [sending, setSending] = useState(false);
   const requestId = useRef(''), pending = useRef(false);
@@ -164,16 +191,20 @@ function NewChat({ property, refresh }: { property: BuyerListing; refresh: () =>
     pending.current = true; setSending(true); setError('');
     requestId.current ||= `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     try {
-      const chatId = await store.sendEnquiry(property.id, message.trim(), requestId.current);
+      const text = message.trim();
+      const chatId = await store.sendEnquiry(property.id, text, requestId.current);
+      const at = new Date().toISOString();
+      // Show the sent message straight away; the list catches up in the background.
+      onSent({ id: chatId, propertyId: property.id, message: text, created: at, updated: at, status: 'Pending', stage: 'New interest', messages: [{ from: 'buyer', body: text, at }] });
       setMessage(''); requestId.current = '';
-      await refresh();
       router.replace({ pathname: '/chats', params: { id: chatId } });
+      void refresh();
     } catch (e) { setError((e as Error).message); }
     finally { pending.current = false; setSending(false); }
   }
   const seller = property.seller || property.title;
   return <View style={c.thread}>
-    <View style={c.threadHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('Back to chats')} onPress={() => router.replace('/chats')} style={c.iconButton}><Ionicons name="arrow-back" size={23} color={colors.green} /></Pressable><Avatar name={seller} /><View style={c.headerText}><Text numberOfLines={1} style={c.chatName}>{seller}</Text><Text numberOfLines={1} style={c.preview}>{property.title}</Text></View></View>
+    <View style={c.threadHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('Back to chats')} onPress={() => router.replace('/chats')} style={c.iconButton}><Ionicons name="arrow-back" size={23} color="white" /></Pressable><Avatar name={seller} /><View style={c.headerText}><Text numberOfLines={1} style={[c.chatName, c.headerName]}>{seller}</Text><Text numberOfLines={1} style={[c.preview, c.headerSub]}>{property.title}</Text></View></View>
     <ScrollView style={c.messageScroll} contentContainerStyle={c.messageContent} keyboardShouldPersistTaps="handled">
       <Text style={c.conversationNote}>{t('Chat inside AgentMart · No mobile numbers shared')}</Text>
       <Text style={c.conversationNote}>{t('Write your first message to the seller below.')}</Text>
@@ -222,22 +253,26 @@ const c = themed(() => StyleSheet.create({
   browseText: { color: 'white', fontWeight: '700', fontSize: 14 },
   inboxFooter: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, padding: 14, borderTopWidth: 1, borderTopColor: colors.line },
   footerText: { color: colors.muted, fontSize: 11 },
-  threadPane: { flex: 1, minWidth: 0, backgroundColor: '#EEF4F3' },
+  threadPane: { flex: 1, minWidth: 0, backgroundColor: colors.background },
   thread: { flex: 1, minHeight: 0 },
-  threadHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#F5F8F7', paddingHorizontal: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.line },
+  threadHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.green, paddingHorizontal: 8, paddingVertical: 8 },
   headerText: { flex: 1, minWidth: 0, gap: 4 },
+  headerName: { color: '#FFFFFF', fontSize: 17 },
+  headerSub: { color: 'rgba(255,255,255,0.78)', fontSize: 13 },
   messageScroll: { flex: 1 },
-  messageContent: { padding: 18, paddingBottom: 24 },
-  conversationNote: { alignSelf: 'center', textAlign: 'center', fontSize: 11, color: colors.muted, backgroundColor: '#E7F3F1', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, marginBottom: 14 },
-  messages: { gap: 10 },
-  bubble: { maxWidth: '85%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, gap: 5 },
-  buyer: { alignSelf: 'flex-end', backgroundColor: '#CDE8E3', borderTopRightRadius: 3 },
-  seller: { alignSelf: 'flex-start', backgroundColor: colors.surface, borderTopLeftRadius: 3 },
-  messageText: { fontSize: 15, lineHeight: 23, color: colors.ink },
-  messageTime: { alignSelf: 'flex-end', color: colors.muted, fontSize: 10 },
-  composer: { backgroundColor: '#F5F8F7', padding: 12, flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-  messageInput: { flex: 1, minHeight: 46, maxHeight: 130, backgroundColor: colors.surface, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 12, fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
-  send: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green },
+  messageContent: { padding: 12, paddingBottom: 16 },
+  conversationNote: { alignSelf: 'center', textAlign: 'center', fontSize: 11.5, color: '#54656F', backgroundColor: '#FFEECD', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, marginBottom: 10 },
+  messages: { gap: 4 },
+  bubble: { maxWidth: '82%', paddingHorizontal: 9, paddingTop: 6, paddingBottom: 4, borderRadius: 9, gap: 2, boxShadow: '0 1px 0.5px rgba(11,20,26,0.13)' },
+  buyer: { alignSelf: 'flex-end', backgroundColor: colors.sage, borderTopRightRadius: 0 },
+  seller: { alignSelf: 'flex-start', backgroundColor: colors.surface, borderTopLeftRadius: 0 },
+  messageText: { fontSize: 15, lineHeight: 21, color: '#111B21' },
+  timeRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 6 },
+  unseenDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#25D366' },
+  messageTime: { alignSelf: 'flex-end', color: '#667781', fontSize: 11 },
+  composer: { backgroundColor: 'transparent', paddingHorizontal: 8, paddingVertical: 8, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  messageInput: { flex: 1, minHeight: 46, maxHeight: 130, backgroundColor: '#FFFFFF', borderRadius: 24, paddingHorizontal: 18, paddingVertical: 12, fontFamily: fonts.regular, fontSize: 16, color: '#111B21' },
+  send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green },
   error: { padding: 14, gap: 6 },
   errorText: { color: colors.danger, fontSize: 13, padding: 8 },
   link: { color: colors.green, fontWeight: '700' },

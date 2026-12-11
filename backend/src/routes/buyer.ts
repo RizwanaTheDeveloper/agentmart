@@ -267,7 +267,26 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         const rows = await database.prepare("SELECT b.id,b.property_id,b.created,r.updated,r.payload FROM buyer_enquiries b LEFT JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=? ORDER BY b.created DESC LIMIT 100").bind(user.id).all<{ id: string; property_id: string; created: string; updated: string | null; payload: string | null }>();
         return json({ enquiries: rows.results.map(row => { const p = JSON.parse(row.payload || '{}'); // What the seller team wrote to this buyer is shared; their private notes and history are not.
         const messages = (Array.isArray(p.messages) ? p.messages : []).filter((m: { body?: unknown; at?: unknown }) => typeof m?.body === 'string' && typeof m?.at === 'string').slice(-50).map((m: { body: string; at: string; sender?: string }) => ({ from: m.sender === p.buyerId ? 'buyer' : 'seller', body: m.body.slice(0, 2000), at: m.at }));
-        return { id: row.id, propertyId: row.property_id, created: row.created, updated: row.updated || row.created, messages, followUp: typeof p.nextAt === 'string' ? p.nextAt : '', message: p.buyerMessage || '', status: p.status || 'Closed', stage: p.stage || '' }; }) });
+        return { id: row.id, propertyId: row.property_id, created: row.created, updated: row.updated || row.created, messages, followUp: typeof p.nextAt === 'string' ? p.nextAt : '', message: p.buyerMessage || '', sellerSeenAt: typeof p.sellerSeenAt === 'string' ? p.sellerSeenAt : '', status: p.status || 'Closed', stage: p.stage || '' }; }) });
+      }
+      const conversation = path.match(/^enquiries\/([^/]+)\/messages$/);
+      if (conversation && req.method === 'POST') {
+        const b = await body(req), message = text(b.message, 'Message', 2000), requestId = text(b.requestId, 'Request ID', 100);
+        const row = await database.prepare("SELECT r.id,r.payload,r.version FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.id=? AND b.buyer_id=?").bind(conversation[1], user.id).first<{ id: string; payload: string; version: number }>();
+        if (!row) fail('Conversation not found.', 404);
+        const p = JSON.parse(row!.payload), messages = Array.isArray(p.messages) ? p.messages : [];
+        const previous = messages.find((m: { sender?: string; requestId?: string }) => m.sender === user.id && m.requestId === requestId);
+        if (previous) {
+          if (previous.body !== message) fail('Request ID already used for another message.', 409);
+          return json({ ok: true });
+        }
+        if (!['Pending', 'Accepted'].includes(p.status)) fail('This conversation is closed.', 409);
+        await limit(`chat:${user.id}`, 100);
+        p.messages = [...messages, { body: message, sender: user.id, at: new Date(now).toISOString(), requestId }];
+        if (JSON.stringify(p).length > 650000) fail('This conversation has reached its message limit.', 409);
+        const result = await database.prepare('UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND version=?').bind(JSON.stringify(p), new Date(now).toISOString(), row!.id, row!.version).run();
+        if (!result.meta.changes) fail('A new message arrived. Refresh and try again.', 409);
+        return json({ ok: true }, 201);
       }
       if (path === 'enquiries' && req.method === 'POST') {
         const b = await body(req), requestId = text(b.requestId, 'Request ID', 100), propertyId = text(b.propertyId, 'Property ID', 100), message = text(b.message, 'Message', 2000);

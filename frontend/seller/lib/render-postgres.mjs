@@ -21,7 +21,15 @@ export function postgresSql(source) {
 class Statement {
   constructor(database, sql, values = []) { this.database = database; this.sql = sql; this.values = values; }
   bind(...values) { return new Statement(this.database, this.sql, values); }
-  async execute(client = this.database.pool) { return client.query(postgresSql(this.sql), this.values); }
+  async execute(client = this.database.pool) {
+    const sql = postgresSql(this.sql);
+    try { return await client.query(sql, this.values); }
+    catch (error) {
+      // A pooled connection to the remote database can go stale and be dropped. A read is safe to repeat once on a fresh connection; writes are never repeated.
+      if (client === this.database.pool && /^\s*SELECT\b/i.test(sql) && /Connection terminated|ECONNRESET|connection timeout|EPIPE/i.test(String(error?.message || error))) return client.query(sql, this.values);
+      throw error;
+    }
+  }
   async first(column) { const result = await this.execute(); const row = result.rows[0] ?? null; return column && row ? row[column] : row; }
   async all() { const result = await this.execute(); return { results: result.rows, success: true, meta: { changes: result.rowCount ?? 0 } }; }
   async run() { return this.all(); }
@@ -60,5 +68,8 @@ export class PostgresDocuments {
 }
 
 export function createPool(connectionString) {
-  return new pg.Pool({ connectionString, max: 5, connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000 });
+  // The database is a long way off, so give a new connection longer, drop idle ones before the network does, and keep live ones alive.
+  const pool = new pg.Pool({ connectionString, max: 5, connectionTimeoutMillis: 20000, idleTimeoutMillis: 10000, keepAlive: true, keepAliveInitialDelayMillis: 5000 });
+  pool.on('error', error => console.warn('Database connection dropped:', error.message));
+  return pool;
 }
