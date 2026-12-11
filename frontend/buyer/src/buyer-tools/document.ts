@@ -62,7 +62,7 @@ export function toolsDocument(storage: Record<string, string>, channel: string) 
         const all=r.listings||[];publishedMap.clear();all.forEach(function(p){publishedMap.set(p.id,p)});
         const located=all.filter(function(p){return coords(p.lat,p.lon)});
         if(located.length)makeMap('mainmap',located,[],located[0].lat,located[0].lon,located.length>1?12:15);
-        $('mapNote').textContent=all.length?located.length+' of '+all.length+' published properties have a confirmed location. Tap a pin to open the property.':'No properties have been published yet.';
+        $('mapNote').textContent=all.length?'':'No properties have been published yet.';$('mapNote').style.display=all.length?'none':'';
         $('mapList').innerHTML=all.map(function(p){return '<div class="listrow" data-id="'+esc(p.id)+'" onclick="openPublished(this.dataset.id)"><strong>'+esc(p.title)+'</strong><small>'+esc(p.village||p.city||'')+(coords(p.lat,p.lon)?'':' • No map location')+'</small></div>'}).join('');
       }).catch(function(e){$('mapNote').textContent='Could not load published properties. '+e.message});
     };
@@ -109,13 +109,7 @@ export function toolsDocument(storage: Record<string, string>, channel: string) 
     const demoBar=document.createElement('div');demoBar.id='toolsStatus';
     demoBar.innerHTML='<strong>Buyer tools</strong><span id="toolsMode"></span>';
     document.body.insertBefore(demoBar,document.body.firstChild);
-    const menu=document.createElement('details');menu.id='toolsMenu';
-    const routes=[['home','Properties & insights'],['map','Map'],['legal','Legal checklist & notes'],['crda','CRDA records & import'],['plotAI','Plot research'],['development','Development research notes'],['investment','Investment scenarios'],['marketSaved','Saved tools properties'],['marketCompare','Detailed comparison'],['marketRequests','Interests, messages & visits'],['marketAccount','Buyer profile & preferences'],['marketSecurity','Account security'],['firmSettings','Server connection'],['marketAuth','Buyer login / registration'],['language','Language'],['about','About & sources']];
-    menu.innerHTML='<summary>Choose a Buyer tool</summary><div class="toolsLinks">'+routes.map(([r,label])=>'<button type="button" data-route="'+r+'">'+label+'</button>').join('')+'<button type="button" id="toolsDemo">Restart Buyer demo</button></div>';
-    demoBar.after(menu);
-    menu.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;menu.open=false;
-      if(b.id==='toolsDemo')startMarketDemo('buyer');else toolsGo(b.dataset.route);});
-    const refreshMode=()=>{document.getElementById('toolsMode').textContent=Market.demo?'Published properties · your notes stay on this device':Market.user?'Connected Buyer account':'Sign in or choose Buyer demo'};
+    const refreshMode=()=>{document.getElementById('toolsMode').textContent=Market.demo?'':Market.user?'Connected Buyer account':'Sign in or choose Buyer demo'};
     // The sample workspace labels everything "fictional"; these listings are the sellers' published properties.
     const wording=[['FICTIONAL SAMPLE','PUBLISHED'],['DEMO BUYER • FICTIONAL LISTINGS','PUBLISHED PROPERTIES'],['local / sample','published'],['Sample listings are fictional and their pins are approximate.','Pins are approximate.'],['Sample listings are fictional.','Listings are added by sellers, so verify the details before deciding.']];
     const relabel=()=>{const walker=document.createTreeWalker(document.getElementById('app'),NodeFilter.SHOW_TEXT);let node;
@@ -126,7 +120,7 @@ export function toolsDocument(storage: Record<string, string>, channel: string) 
   return darkStyles(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob: https:; connect-src https:; base-uri 'none'; form-action 'none'"><style>${assets.css}
     :root{--green:#0F172A;--ink:#0F172A}html,body{max-width:100%;overflow-x:hidden}body{padding:0!important;background:#EEF3FB!important}
     #header,#nav{display:none!important}#app{padding:16px!important;max-width:1100px;margin:auto;padding-bottom:36px!important;min-width:0}
-    #toolsStatus{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;padding:16px;background:#dbe2ea;color:#0F172A;font-size:13px}
+    #toolsStatus{display:none!important;flex-wrap:wrap;gap:8px;justify-content:space-between;padding:16px;background:#dbe2ea;color:#0F172A;font-size:13px}
     #toolsMenu{margin:12px 16px;background:white;border:1px solid #dde1e6;border-radius:10px;padding:12px}#toolsMenu summary{cursor:pointer;min-height:28px;font-weight:600;color:#0F172A}
     .toolsLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:12px}.toolsLinks button{white-space:normal;text-align:left;min-height:44px;background:#EEF3FB;color:#0F172A;border:1px solid #dde1e6;border-radius:8px;padding:10px;cursor:pointer}
     input,select,textarea{max-width:100%;box-sizing:border-box;font-size:16px!important}button,a{touch-action:manipulation}h1{overflow-wrap:anywhere}.panel{min-width:0}.row{flex-wrap:wrap}#toast{bottom:16px!important}.grid{min-width:0}

@@ -17,8 +17,8 @@ export default function BuyerTools() {
   const showCards = view !== 'map' && view !== 'legal' && view !== 'crda' && view !== 'more';
   const heading = { map: 'Map', legal: 'Legal', crda: 'CRDA plots', home: view === 'more' ? 'Research and investment' : 'Buyer tools' }[destination];
   const description = {
-    map: 'Explore property locations and CRDA parcel boundaries. Sample listings and reference parcels are labelled separately.',
-    legal: 'Search official record portals and keep private document checklists and review notes.',
+    map: '',
+    legal: '',
     crda: 'Search CRDA plot references, preview imports and view parcel details. References do not establish ownership or sale availability.',
     home: 'Maps, property insights, legal notes, research and account tools from AgentMart Customer. Sample data is separate from your current workspace.',
   }[destination];
@@ -37,7 +37,7 @@ export default function BuyerTools() {
   }, [channel]);
   return <SafeAreaView edges={['left', 'right', 'bottom']} style={s.screen}>
     {showCards ? <BuyerSettings /> : <>
-    <View style={s.intro}><Text style={s.title}>{t(heading)}</Text><Text style={s.note}>{t(description)}</Text>{destination === 'map' && <Pressable accessibilityRole="button" onPress={() => router.navigate('/master-plan')} style={s.dismiss}><Text style={{ color: colors.green, fontWeight: '600' }}>{t('Tap plots to see CRDA numbers')}</Text></Pressable>}</View>
+    {destination !== 'map' && destination !== 'legal' && <View style={s.intro}><Text style={s.title}>{t(heading)}</Text>{!!description && <Text style={s.note}>{t(description)}</Text>}</View>}
     {!!error && <View style={s.error}><Text style={s.errorText}>{error}</Text><Pressable accessibilityRole="button" onPress={() => setError('')} style={s.dismiss}><Text>{t('Dismiss')}</Text></Pressable></View>}
     {html ? <ToolsView html={html} channel={channel} destination={destination} onError={showError} /> : !error && <ActivityIndicator color={colors.green} style={{ marginTop: 30 }} accessibilityLabel="Loading Buyer tools" />}
     </>}
