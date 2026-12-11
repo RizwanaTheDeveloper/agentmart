@@ -4,13 +4,13 @@ const { expo } = require('./buyer/app.json');
 // Its existing source and assets stay in buyer/ to preserve existing scripts.
 module.exports = {
   ...expo,
-  slug: 'kavyasriallam',
-  owner: 'kavyasriallam',
+  slug: 'agentmart',
+  owner: 'rizwana_21',
   extra: {
     ...expo.extra,
     eas: {
       ...expo.extra?.eas,
-      projectId: '27a87fa6-092e-49f6-a682-51357672d6b3',
+      projectId: '66b2a3f3-4981-4afc-ad08-a26e20b97822',
     },
   },
   icon: './buyer/assets/icon.png',
