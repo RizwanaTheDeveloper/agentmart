@@ -86,7 +86,7 @@ export default function NearbyMap({ latitude, longitude, radius, places, selecte
         <Pressable accessibilityRole="link" accessibilityLabel={`${selected.name} · Google Maps`} onPress={() => open(streetViewUrl(selected))} style={s.chip}><Text style={s.chipText}>Google Maps</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Close details')} onPress={() => onSelect(null)} style={st.close}><Ionicons name="close" size={18} color={colors.muted} /></Pressable>
       </View>
-      : <Text style={s.location}>{t(showGoogle ? 'Tap a pin for details. Use + and − to look closer.' : 'Tap a pin for details. Use + and − or drag the map to look closer.')} {t('The ring marks {distance} from the property.', { distance: showRadius(radius) })}{places.length > MAX_PINS ? ` ${t('The nearest {count} places are pinned.', { count: MAX_PINS })}` : ''}</Text>}
+      : null}
     <Pressable accessibilityRole="link" onPress={() => open('https://www.openstreetmap.org/copyright')}><Text style={st.credit}>{showGoogle || google ? 'Map data © Google' : 'Map © Esri and contributors'} · Places © OpenStreetMap contributors</Text></Pressable>
   </View>;
 }

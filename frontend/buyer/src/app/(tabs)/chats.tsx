@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from '../../AppText';
 import { buyerApi, type BuyerEnquiry } from '../../api';
+import type { BuyerListing } from '../../data/listings';
 import { useAuth } from '../../auth/AuthProvider';
 import { chatRead, type ReadMap } from '../../chat-read';
 import { useBuyer } from '../../state';
@@ -17,7 +18,7 @@ export default function Chats() {
   const desktop = width / Math.max(fontScale, 1) >= 1100;
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'All' | 'Unread' | 'Read'>('All');
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, propertyId } = useLocalSearchParams<{ id?: string; propertyId?: string }>();
   const pathname = usePathname();
   const token = store.session?.token || '';
   const [inbox, setInbox] = useState<{ token: string; enquiries: BuyerEnquiry[] }>({ token: '', enquiries: [] });
@@ -51,9 +52,13 @@ export default function Chats() {
 
   const enquiries = token ? inbox.token === token ? inbox.enquiries : store.enquiries : [];
   const active = enquiries.find(e => e.id === id);
+  // Opened from a property's Chat button: show that property's conversation, or a new one to start.
+  const forProperty = propertyId && !id ? enquiries.find(e => e.propertyId === propertyId) : undefined;
+  const newChatProperty = propertyId && !id && !forProperty ? store.listings.find(p => p.id === propertyId) : undefined;
   const title = (e: BuyerEnquiry) => store.listings.find(p => p.id === e.propertyId)?.title || t('Property conversation');
   const seller = (e: BuyerEnquiry) => store.listings.find(p => p.id === e.propertyId)?.seller || title(e);
   const connecting = account.restoring || (!!account.session && account.session.user.role === 'BUYER' && !token);
+  useEffect(() => { if (forProperty) router.replace({ pathname: '/chats', params: { id: forProperty.id } }); }, [forProperty?.id]);
   // Unread = the latest message is from the seller and arrived after the buyer last opened that chat.
   const [read, setRead] = useState<ReadMap>({});
   const readLoaded = useRef(false);
@@ -72,7 +77,7 @@ export default function Chats() {
     return (filter === 'All' || (filter === 'Unread' ? isUnread(e) : filter === 'Read' ? !isUnread(e) : true)) && `${title(e)} ${seller(e)} ${e.messages?.at(-1)?.body || e.message}`.toLowerCase().includes(search.trim().toLowerCase());
   });
   return <KeyboardAvoidingView style={c.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><View style={c.workspace}>
-    {(desktop || !id) && <View style={[c.inbox, desktop ? c.desktopInbox : c.mobileInbox]}>
+    {(desktop || (!id && !propertyId)) && <View style={[c.inbox, desktop ? c.desktopInbox : c.mobileInbox]}>
       <View style={c.toolbar}><Text accessibilityRole="header" style={c.title}>{t('Chats')}</Text><View style={c.actions}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Refresh chats')} disabled={loading || !token} onPress={() => void refresh()} style={c.iconButton}><Ionicons name="refresh-outline" size={22} color={colors.green} /></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={t('New chat')} onPress={() => router.navigate('/discover')} style={c.iconButton}><Ionicons name="create-outline" size={24} color={colors.green} /></Pressable>
@@ -95,11 +100,11 @@ export default function Chats() {
       </ScrollView>
       <View style={c.inboxFooter}><Ionicons name="chatbubble-outline" size={14} color={colors.muted} /><Text style={c.footerText}>{t('Conversations stay inside AgentMart')}</Text></View>
     </View>}
-    {(desktop || !!id) && <View style={c.threadPane}>{active ? <ChatThread key={`${token}:${active.id}`} enquiry={active} title={title(active)} seller={seller(active)} token={token} refresh={refresh} /> : <View style={c.empty}>
-      {id && (connecting || loading) ? <ActivityIndicator color={colors.green} /> : <Ionicons name="chatbubbles-outline" size={68} color={colors.green} />}
-      <Text style={c.emptyTitle}>{id ? connecting || loading ? t('Loading conversation…') : t('Conversation unavailable') : t('AgentMart chats')}</Text>
-      <Text style={c.emptyText}>{id ? t('Your conversations will appear when they finish syncing.') : t('Choose a chat to read and reply. No mobile numbers are shared.')}</Text>
-      {!!id && <Pressable accessibilityRole="button" onPress={() => router.replace('/chats')} style={c.browse}><Text style={c.browseText}>{t('All chats')}</Text></Pressable>}
+    {(desktop || !!id || !!propertyId) && <View style={c.threadPane}>{active ? <ChatThread key={`${token}:${active.id}`} enquiry={active} title={title(active)} seller={seller(active)} token={token} refresh={refresh} /> : newChatProperty && !connecting && !loading ? <NewChat key={newChatProperty.id} property={newChatProperty} refresh={refresh} /> : <View style={c.empty}>
+      {(id || propertyId) && (connecting || loading) ? <ActivityIndicator color={colors.green} /> : <Ionicons name="chatbubbles-outline" size={68} color={colors.green} />}
+      <Text style={c.emptyTitle}>{id || propertyId ? connecting || loading ? t('Loading conversation…') : t('Conversation unavailable') : t('AgentMart chats')}</Text>
+      <Text style={c.emptyText}>{id || propertyId ? t('Your conversations will appear when they finish syncing.') : t('Choose a chat to read and reply. No mobile numbers are shared.')}</Text>
+      {(!!id || !!propertyId) && <Pressable accessibilityRole="button" onPress={() => router.replace('/chats')} style={c.browse}><Text style={c.browseText}>{t('All chats')}</Text></Pressable>}
     </View>}</View>}
   </View></KeyboardAvoidingView>;
 }
@@ -144,6 +149,38 @@ function ChatThread({ enquiry, title, seller, token, refresh }: { enquiry: Buyer
       <TextInput accessibilityLabel={t('Message to seller')} placeholder={t('Type a message')} placeholderTextColor={colors.muted} multiline maxLength={2000} value={message} editable={!sending} onChangeText={value => { setMessage(value); requestId.current = ''; }} style={c.messageInput} />
       <Pressable accessibilityRole="button" accessibilityLabel={t('Send message')} disabled={sending || !message.trim()} onPress={() => void send()} style={[c.send, (sending || !message.trim()) && { opacity: 0.5 }]}>{sending ? <ActivityIndicator color="white" /> : <Ionicons name="send" size={21} color="white" />}</Pressable>
     </View> : <View style={c.composer}><Text style={c.emptyText}>{t('This conversation is closed. You can still read the messages.')}</Text></View>}
+  </View>;
+}
+
+// A property's Chat button with no earlier conversation: write the first message here, which sends the enquiry and opens the chat.
+function NewChat({ property, refresh }: { property: BuyerListing; refresh: () => Promise<void> }) {
+  const store = useBuyer();
+  const [message, setMessage] = useState(''), [error, setError] = useState(''), [sending, setSending] = useState(false);
+  const requestId = useRef(''), pending = useRef(false);
+  async function send() {
+    if (pending.current || !message.trim()) return;
+    pending.current = true; setSending(true); setError('');
+    requestId.current ||= `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    try {
+      const chatId = await store.sendEnquiry(property.id, message.trim(), requestId.current);
+      setMessage(''); requestId.current = '';
+      await refresh();
+      router.replace({ pathname: '/chats', params: { id: chatId } });
+    } catch (e) { setError((e as Error).message); }
+    finally { pending.current = false; setSending(false); }
+  }
+  const seller = property.seller || property.title;
+  return <View style={c.thread}>
+    <View style={c.threadHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('Back to chats')} onPress={() => router.replace('/chats')} style={c.iconButton}><Ionicons name="arrow-back" size={23} color={colors.green} /></Pressable><Avatar name={seller} /><View style={c.headerText}><Text numberOfLines={1} style={c.chatName}>{seller}</Text><Text numberOfLines={1} style={c.preview}>{property.title}</Text></View></View>
+    <ScrollView style={c.messageScroll} contentContainerStyle={c.messageContent} keyboardShouldPersistTaps="handled">
+      <Text style={c.conversationNote}>{t('Chat inside AgentMart · No mobile numbers shared')}</Text>
+      <Text style={c.conversationNote}>{t('Write your first message to the seller below.')}</Text>
+    </ScrollView>
+    {!!error && <Text accessibilityRole="alert" style={c.errorText}>{error}</Text>}
+    <View style={c.composer}>
+      <TextInput accessibilityLabel={t('Message to seller')} placeholder={t('Type a message')} placeholderTextColor={colors.muted} multiline maxLength={2000} value={message} editable={!sending} onChangeText={value => { setMessage(value); requestId.current = ''; }} style={c.messageInput} />
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Send message')} disabled={sending || !message.trim()} onPress={() => void send()} style={[c.send, (sending || !message.trim()) && { opacity: 0.5 }]}>{sending ? <ActivityIndicator color="white" /> : <Ionicons name="send" size={21} color="white" />}</Pressable>
+    </View>
   </View>;
 }
 

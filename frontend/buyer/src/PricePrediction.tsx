@@ -1,0 +1,1419 @@
+
+import React, { useState } from 'react';
+
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ActivityIndicator,
+  ScrollView,
+} from 'react-native';
+
+import Ionicons from '@expo/vector-icons/Ionicons';
+
+import Svg, {
+  Line,
+  Polyline,
+  Polygon,
+  Circle,
+  Text as SvgText,
+} from 'react-native-svg';
+
+import Dropdown from './Dropdown';
+
+import {
+  getPricePrediction,
+  type PricePredictionResponse,
+} from './api';
+
+const COLORS = {
+  navy: '#142B49',
+  gold: '#C6A15B',
+  white: '#FFFFFF',
+  background: '#F8FAFC',
+  border: '#E2E8F0',
+  text: '#1E293B',
+  muted: '#64748B',
+  green: '#15803D',
+  red: '#DC2626',
+  blue: '#2563EB',
+  teal: '#007B78',
+};
+
+const DEMO_PRICES = [
+  1000, 1200, 1400, 1600, 1800,
+  2000, 2300, 2600, 3000, 3400,
+  3800, 4200, 4600, 4800, 5000,
+  5500, 6200, 6800, 7500, 8200,
+  10000, 11000, 12000, 13500, 15000,
+  16500, 18000, 20000, 22000, 25000,
+];
+
+// Years offered in the duration drop-downs (the forecast service supports 1 to 10 years).
+const YEAR_OPTIONS = Array.from({ length: 10 }, (_, i) => ({
+  label: `${i + 1} ${i === 0 ? 'Year' : 'Years'}`,
+  value: String(i + 1),
+}));
+
+type Props = {
+  property?: unknown;
+  token?: string;
+};
+
+const money = (
+  value: number | null | undefined,
+) =>
+  value == null || !Number.isFinite(value)
+    ? '—'
+    : `₹${value.toLocaleString('en-IN', {
+        maximumFractionDigits: 2,
+      })}`;
+
+// Short prices for the chart labels (lakh and crore), so they fit beside the lines.
+const shortMoney = (value: number) =>
+  !Number.isFinite(value)
+    ? '—'
+    : value >= 1e7
+      ? `₹${(value / 1e7).toFixed(2)}Cr`
+      : value >= 1e5
+        ? `₹${(value / 1e5).toFixed(1)}L`
+        : `₹${Math.round(value).toLocaleString('en-IN')}`;
+
+const growth = (
+  previous: number,
+  current: number,
+) =>
+  previous > 0
+    ? ((current - previous) / previous) * 100
+    : 0;
+
+const growthColor = (value: number) =>
+  value > 0
+    ? COLORS.green
+    : value < 0
+      ? COLORS.red
+      : COLORS.muted;
+
+const percentage = (value: number) =>
+  `${value > 0 ? '+' : ''}${value.toFixed(2)}%`;
+
+function GrowthText({
+  value,
+}: {
+  value: number;
+}) {
+  return (
+    <Text
+      style={[
+        styles.growthText,
+        { color: growthColor(value) },
+      ]}
+    >
+      {value > 0 ? '↑ ' : value < 0 ? '↓ ' : ''}
+      {percentage(value)}
+    </Text>
+  );
+}
+
+export default function PricePrediction({
+  token,
+}: Props) {
+  const [pastYears, setPastYears] = useState(10);
+  const [futureYears, setFutureYears] = useState(10);
+
+  const [data, setData] =
+    useState<PricePredictionResponse | null>(null);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [showInfo, setShowInfo] = useState(false);
+
+  const baseYear =
+    data?.baseYear ?? new Date().getFullYear();
+
+  const currentPrice =
+    data?.currentPrice ??
+    DEMO_PRICES[DEMO_PRICES.length - 1];
+
+  // Historical data with annual growth
+
+  const allHistorical = DEMO_PRICES.map(
+    (price, index) => ({
+      year:
+        baseYear -
+        (DEMO_PRICES.length - 1 - index),
+
+      price,
+
+      annualChange:
+        index > 0
+          ? growth(DEMO_PRICES[index - 1], price)
+          : null,
+    }),
+  );
+
+  const historical = allHistorical.slice(
+    -(pastYears + 1),
+  );
+
+  const firstHistorical = historical[0];
+
+  const pastGrowth = growth(
+    firstHistorical.price,
+    currentPrice,
+  );
+
+  const pastAnnualGrowth =
+    (Math.pow(
+      currentPrice / firstHistorical.price,
+      1 / pastYears,
+    ) -
+      1) *
+    100;
+
+  // Future predictions
+
+  const predictions =
+    data?.predictions.slice(0, futureYears) ?? [];
+
+  const last = predictions[predictions.length - 1];
+
+  const futureGrowth = last
+    ? growth(currentPrice, last.predictedPrice)
+    : 0;
+
+  const futureAnnualGrowth =
+    last && currentPrice > 0 &&
+    last.predictedPrice > 0
+      ? (Math.pow(
+          last.predictedPrice / currentPrice,
+          1 / predictions.length,
+        ) -
+          1) *
+        100
+      : null;
+
+  // Generate forecast using existing API
+
+  const generate = async () => {
+    if (loading) return;
+
+    setLoading(true);
+    setError('');
+
+    try {
+      const result = await getPricePrediction(
+        DEMO_PRICES,
+        10,
+        token,
+      );
+
+      setData(result);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to generate forecast.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Combined historical and future graph
+
+  const renderChart = () => {
+    const historyValues = historical.map(
+      item => item.price,
+    );
+
+    const futureValues = [
+      currentPrice,
+      ...predictions.map(p => p.predictedPrice),
+    ];
+
+    const lowerValues = [
+      currentPrice,
+      ...predictions.map(p => p.lower95),
+    ];
+
+    const upperValues = [
+      currentPrice,
+      ...predictions.map(p => p.upper95),
+    ];
+
+    const hasBounds =
+      predictions.length > 0 &&
+      lowerValues.every(
+        v => v != null && Number.isFinite(v),
+      ) &&
+      upperValues.every(
+        v => v != null && Number.isFinite(v),
+      );
+
+    const values = [
+      ...historyValues,
+      ...futureValues,
+      ...lowerValues,
+      ...upperValues,
+    ].filter(
+      (v): v is number =>
+        typeof v === 'number' &&
+        Number.isFinite(v),
+    );
+
+    const width = 360;
+    const height = 230;
+
+    const left = 44;
+    const right = 18;
+    const top = 20;
+    const bottom = 35;
+
+    const min = Math.min(0, ...values);
+    const max = Math.max(...values) * 1.1;
+    const range = max - min || 1;
+
+    const totalSteps =
+      pastYears + predictions.length;
+
+    const x = (index: number) =>
+      left +
+      (index / totalSteps) *
+        (width - left - right);
+
+    const y = (value: number) =>
+      top +
+      ((max - value) / range) *
+        (height - top - bottom);
+
+    const historicalPoints = historyValues
+      .map(
+        (value, index) =>
+          `${x(index)},${y(value)}`,
+      )
+      .join(' ');
+
+    const futurePoints = futureValues
+      .map(
+        (value, index) =>
+          `${x(pastYears + index)},${y(value)}`,
+      )
+      .join(' ');
+
+    const lowerPoints = hasBounds
+      ? lowerValues
+          .map(
+            (value, index) =>
+              `${x(pastYears + index)},${y(value!)}`,
+          )
+          .join(' ')
+      : '';
+
+    const upperPoints = hasBounds
+      ? upperValues
+          .map(
+            (value, index) =>
+              `${x(pastYears + index)},${y(value!)}`,
+          )
+          .join(' ')
+      : '';
+
+    const bandPoints = hasBounds
+      ? [
+          ...upperValues.map(
+            (value, index) =>
+              `${x(pastYears + index)},${y(value!)}`,
+          ),
+          ...lowerValues
+            .map(
+              (value, index) =>
+                `${x(pastYears + index)},${y(value!)}`,
+            )
+            .reverse(),
+        ].join(' ')
+      : '';
+
+    return (
+      <View style={styles.chart}>
+        <Svg
+          width="100%"
+          height={230}
+          viewBox={`0 0 ${width} ${height}`}
+        >
+          {[0, 1, 2, 3, 4].map(index => {
+            const value =
+              min + (range * index) / 4;
+
+            return (
+              <React.Fragment key={index}>
+                <Line
+                  x1={left}
+                  y1={y(value)}
+                  x2={width - right}
+                  y2={y(value)}
+                  stroke={COLORS.border}
+                  strokeDasharray="4 4"
+                />
+
+                <SvgText
+                  x={left - 7}
+                  y={y(value) + 4}
+                  fontSize={10}
+                  textAnchor="end"
+                  fill={COLORS.muted}
+                >
+                  {(value / 1000).toFixed(1)}k
+                </SvgText>
+              </React.Fragment>
+            );
+          })}
+
+          {/* Prediction uncertainty band */}
+
+          {hasBounds && (
+            <Polygon
+              points={bandPoints}
+              fill={COLORS.gold}
+              opacity={0.16}
+            />
+          )}
+
+          {/* Historical price line */}
+
+          <Polyline
+            points={historicalPoints}
+            fill="none"
+            stroke={COLORS.blue}
+            strokeWidth={2.8}
+            strokeLinejoin="round"
+          />
+
+          {/* Future expected price line */}
+
+          {predictions.length > 0 && (
+            <Polyline
+              points={futurePoints}
+              fill="none"
+              stroke={COLORS.gold}
+              strokeWidth={3}
+              strokeLinejoin="round"
+            />
+          )}
+
+          {/* Lower estimate */}
+
+          {hasBounds && (
+            <Polyline
+              points={lowerPoints}
+              fill="none"
+              stroke={COLORS.red}
+              strokeWidth={2}
+              strokeDasharray="5 3"
+            />
+          )}
+
+          {/* Upper estimate */}
+
+          {hasBounds && (
+            <Polyline
+              points={upperPoints}
+              fill="none"
+              stroke={COLORS.green}
+              strokeWidth={2}
+              strokeDasharray="5 3"
+            />
+          )}
+
+          {/* Current year separator */}
+
+          <Line
+            x1={x(pastYears)}
+            y1={top}
+            x2={x(pastYears)}
+            y2={height - bottom}
+            stroke={COLORS.muted}
+            strokeDasharray="4 4"
+          />
+
+          <Circle
+            cx={x(pastYears)}
+            cy={y(currentPrice)}
+            r={4}
+            fill={COLORS.teal}
+            stroke={COLORS.white}
+            strokeWidth={1.5}
+          />
+
+          {/* Price today */}
+
+          <SvgText
+            x={x(pastYears)}
+            y={y(currentPrice) - 9}
+            fontSize={10}
+            fontWeight="700"
+            textAnchor={predictions.length ? 'end' : 'middle'}
+            fill={COLORS.teal}
+          >
+            {shortMoney(currentPrice)}
+          </SvgText>
+
+          {/* Future expected price at each forecast year (every year up to 5, else the final year) */}
+
+          {predictions.map((point, index) => {
+            const isLast = index === predictions.length - 1;
+            if (predictions.length > 5 && !isLast) return null;
+            const px = x(pastYears + index + 1);
+            const py = y(point.predictedPrice);
+            return (
+              <React.Fragment key={'future-' + point.year}>
+                <Circle
+                  cx={px}
+                  cy={py}
+                  r={isLast ? 4 : 3}
+                  fill={COLORS.gold}
+                  stroke={COLORS.white}
+                  strokeWidth={1.5}
+                />
+                <SvgText
+                  x={px}
+                  y={py - 9}
+                  fontSize={isLast ? 10 : 9}
+                  fontWeight="700"
+                  textAnchor={isLast ? 'end' : 'middle'}
+                  fill={COLORS.gold}
+                >
+                  {shortMoney(point.predictedPrice)}
+                </SvgText>
+              </React.Fragment>
+            );
+          })}
+
+          <SvgText
+            x={left}
+            y={height - 10}
+            fontSize={10}
+            fill={COLORS.muted}
+          >
+            {firstHistorical.year}
+          </SvgText>
+
+          <SvgText
+            x={x(pastYears)}
+            y={height - 10}
+            fontSize={10}
+            textAnchor={
+              predictions.length ? 'middle' : 'end'
+            }
+            fill={COLORS.muted}
+          >
+            {baseYear}
+          </SvgText>
+
+          {last && (
+            <SvgText
+              x={width - right}
+              y={height - 10}
+              fontSize={10}
+              textAnchor="end"
+              fill={COLORS.muted}
+            >
+              {last.year}
+            </SvgText>
+          )}
+        </Svg>
+
+        {/* Graph legend */}
+
+        <View style={styles.legend}>
+          <LegendItem
+            color={COLORS.blue}
+            label="Historical price"
+          />
+
+          {last && (
+            <LegendItem
+              color={COLORS.gold}
+              label="Expected price"
+            />
+          )}
+
+          {hasBounds && (
+            <>
+              <LegendItem
+                color={COLORS.red}
+                label="Lower estimate"
+              />
+
+              <LegendItem
+                color={COLORS.green}
+                label="Upper estimate"
+              />
+            </>
+          )}
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* Header */}
+
+      <View style={styles.header}>
+        <View style={styles.headerRow}>
+          <Text style={styles.aiLabel}>
+            AI-POWERED INSIGHTS
+          </Text>
+
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="About prediction uncertainty"
+            accessibilityState={{
+              expanded: showInfo,
+            }}
+            onPress={() => setShowInfo(!showInfo)}
+            style={styles.infoButton}
+          >
+            <Ionicons
+              name="information-circle-outline"
+              size={26}
+              color={COLORS.gold}
+            />
+          </TouchableOpacity>
+        </View>
+
+        <Text style={styles.title}>
+          Property Price Analysis
+        </Text>
+
+        <Text style={styles.subtitle}>
+          Historical trends and future price
+          estimates powered by Nixtla TimeGPT.
+        </Text>
+
+        <Text style={styles.demoLabel}>
+          SAMPLE DATA • NOT VERIFIED MARKET PRICES
+        </Text>
+      </View>
+
+      <View style={styles.content}>
+        {/* Prediction information */}
+
+        {showInfo && (
+          <View style={styles.infoBox}>
+            <Text style={styles.sectionTitle}>
+              Understanding Price Predictions
+            </Text>
+
+            <Text style={styles.bodyText}>
+              Historical prices are the sample
+              values supplied to the forecasting
+              model.
+            </Text>
+
+            <Text style={styles.bodyText}>
+              Expected Price: the model's central
+              forecast.
+            </Text>
+
+            <Text style={styles.bodyText}>
+              Lower and Upper Estimates: the
+              boundaries of the 95% prediction
+              interval.
+            </Text>
+
+            <Text style={styles.bodyText}>
+              Actual prices can fall below or rise
+              above these estimates. Sudden market
+              crashes are not guaranteed to be
+              predicted.
+            </Text>
+
+            <TouchableOpacity
+              onPress={() => setShowInfo(false)}
+            >
+              <Text style={styles.retry}>
+                Close information
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Historical duration */}
+
+        <View style={styles.durationRow}>
+          <Dropdown
+            title="Historical Price Duration"
+            options={YEAR_OPTIONS}
+            value={String(pastYears)}
+            onChange={value => setPastYears(Number(value))}
+          />
+
+          {/* Future duration */}
+
+          <Dropdown
+            title="Future Forecast Duration"
+            options={YEAR_OPTIONS}
+            value={String(futureYears)}
+            onChange={value => setFutureYears(Number(value))}
+          />
+        </View>
+
+        {/* Historical summary */}
+
+        <Text style={styles.sectionTitle}>
+          Historical Price Summary
+        </Text>
+
+        <View style={styles.statsRow}>
+          <View style={styles.stat}>
+            <Text style={styles.caption}>
+              Price in {firstHistorical.year}
+            </Text>
+
+            <Text style={styles.statValue}>
+              {money(firstHistorical.price)}
+            </Text>
+          </View>
+
+          <View style={styles.stat}>
+            <Text style={styles.caption}>
+              Sample Current Price
+            </Text>
+
+            <Text style={styles.statValue}>
+              {money(currentPrice)}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.statsRow}>
+          <View style={styles.stat}>
+            <Text style={styles.caption}>
+              Past {pastYears}-Year Growth
+            </Text>
+
+            <GrowthText value={pastGrowth} />
+          </View>
+
+          <View style={styles.stat}>
+            <Text style={styles.caption}>
+              Annualized Growth
+            </Text>
+
+            <GrowthText value={pastAnnualGrowth} />
+          </View>
+        </View>
+
+        {/* Forecast generation */}
+
+        <TouchableOpacity
+          onPress={generate}
+          disabled={loading}
+          style={[
+            styles.button,
+            loading && { opacity: 0.5 },
+          ]}
+        >
+          <Text style={styles.buttonText}>
+            {data
+              ? 'Regenerate AI Forecast'
+              : 'Generate AI Prediction'}
+          </Text>
+        </TouchableOpacity>
+
+        {loading && (
+          <View style={styles.loading}>
+            <ActivityIndicator
+              size="large"
+              color={COLORS.gold}
+            />
+
+            <Text style={styles.caption}>
+              Generating AI price forecast...
+            </Text>
+          </View>
+        )}
+
+        {!!error && (
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>
+              {error}
+            </Text>
+
+            <TouchableOpacity
+              onPress={generate}
+              disabled={loading}
+            >
+              <Text style={styles.retry}>
+                Try Again
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Future forecast summary */}
+
+        {last && (
+          <>
+            <Text style={styles.sectionTitle}>
+              Future Price Summary
+            </Text>
+
+            <View style={styles.statsRow}>
+              <View style={styles.stat}>
+                <Text style={styles.caption}>
+                  Expected Price ({last.year})
+                </Text>
+
+                <Text style={styles.statValue}>
+                  {money(last.predictedPrice)}
+                </Text>
+              </View>
+
+              <View style={styles.stat}>
+                <Text style={styles.caption}>
+                  Total Price Change
+                </Text>
+
+                <GrowthText value={futureGrowth} />
+              </View>
+            </View>
+
+            <View style={styles.stat}>
+              <Text style={styles.caption}>
+                Future Annualized Growth
+              </Text>
+
+              {futureAnnualGrowth !== null ? (
+                <GrowthText
+                  value={futureAnnualGrowth}
+                />
+              ) : (
+                <Text style={styles.caption}>
+                  Not available
+                </Text>
+              )}
+            </View>
+          </>
+        )}
+
+        {/* Combined chart */}
+
+        <Text style={styles.sectionTitle}>
+          Historical & Future Price Trends
+        </Text>
+
+        {renderChart()}
+
+        {/* Lower and upper estimates */}
+
+        {last && (
+          <View style={styles.rangeBox}>
+            <Text style={styles.sectionTitle}>
+              Price Estimates ({last.year})
+            </Text>
+
+            <EstimateRow
+              label="Lower Estimate"
+              price={last.lower95}
+              currentPrice={currentPrice}
+            />
+
+            <EstimateRow
+              label="Expected Price"
+              price={last.predictedPrice}
+              currentPrice={currentPrice}
+            />
+
+            <EstimateRow
+              label="Upper Estimate"
+              price={last.upper95}
+              currentPrice={currentPrice}
+            />
+
+            <Text style={styles.caption}>
+              95% Prediction Interval
+            </Text>
+
+            <Text style={styles.rangeValue}>
+              {money(last.lower95)} –{' '}
+              {money(last.upper95)}
+            </Text>
+
+            <Text style={styles.caption}>
+              80% Prediction Interval
+            </Text>
+
+            <Text style={styles.rangeValue}>
+              {money(last.lower80)} –{' '}
+              {money(last.upper80)}
+            </Text>
+          </View>
+        )}
+
+        {/* Historical data table */}
+
+        <Text style={styles.sectionTitle}>
+          Year-wise Historical Prices
+        </Text>
+
+        <View style={styles.table}>
+          <View style={styles.tableHeader}>
+            <Text style={styles.yearCell}>
+              Year
+            </Text>
+
+            <Text style={styles.priceCell}>
+              Price
+            </Text>
+
+            <Text style={styles.changeCell}>
+              Annual Change
+            </Text>
+          </View>
+
+          {historical.map((item, index) => (
+            <View
+              key={item.year}
+              style={[
+                styles.tableRow,
+                index % 2 === 0 &&
+                  styles.alternateRow,
+              ]}
+            >
+              <Text style={styles.yearCell}>
+                {item.year}
+              </Text>
+
+              <Text style={styles.priceCell}>
+                {money(item.price)}
+              </Text>
+
+              <View style={styles.changeCell}>
+                {item.annualChange !== null ? (
+                  <GrowthText
+                    value={item.annualChange}
+                  />
+                ) : (
+                  <Text style={styles.caption}>
+                    —
+                  </Text>
+                )}
+              </View>
+            </View>
+          ))}
+        </View>
+
+        {/* Year-wise future forecast table */}
+
+        {last && (
+          <>
+            <Text style={styles.sectionTitle}>
+              Year-wise Future Forecast
+            </Text>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={[styles.table, styles.forecastTable]}>
+                <View style={styles.tableHeader}>
+                  <Text style={styles.fYear}>Year</Text>
+                  <Text style={styles.fPrice}>Expected Price</Text>
+                  <Text style={styles.fPrice}>Lower Estimate</Text>
+                  <Text style={styles.fPrice}>Upper Estimate</Text>
+                  <Text style={styles.fChange}>Year-on-Year Change</Text>
+                </View>
+
+                {predictions.map((point, index) => {
+                  const previousPrice =
+                    index === 0
+                      ? currentPrice
+                      : predictions[index - 1].predictedPrice;
+
+                  return (
+                    <View
+                      key={point.year}
+                      style={[
+                        styles.tableRow,
+                        index % 2 === 0 && styles.alternateRow,
+                      ]}
+                    >
+                      <Text style={styles.fYear}>{point.year}</Text>
+                      <Text style={styles.fPrice}>
+                        {money(point.predictedPrice)}
+                      </Text>
+                      <Text style={styles.fPrice}>
+                        {money(point.lower95)}
+                      </Text>
+                      <Text style={styles.fPrice}>
+                        {money(point.upper95)}
+                      </Text>
+                      <View style={styles.fChange}>
+                        <GrowthText
+                          value={growth(
+                            previousPrice,
+                            point.predictedPrice,
+                          )}
+                        />
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </>
+        )}
+
+        {/* Disclaimer */}
+
+        <View style={styles.disclaimerBox}>
+          <Ionicons
+            name="information-circle-outline"
+            size={20}
+            color={COLORS.muted}
+          />
+
+          <Text style={styles.disclaimer}>
+            Note : This forecast is an approximate
+            estimate from an AI model using sample
+            data. It is not an exact price,
+            valuation, advice or guarantee. Actual
+            prices may be higher or lower.
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function LegendItem({
+  color,
+  label,
+}: {
+  color: string;
+  label: string;
+}) {
+  return (
+    <View style={styles.legendItem}>
+      <View
+        style={[
+          styles.legendDot,
+          { backgroundColor: color },
+        ]}
+      />
+
+      <Text style={styles.caption}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function EstimateRow({
+  label,
+  price,
+  currentPrice,
+}: {
+  label: string;
+  price: number | null | undefined;
+  currentPrice: number;
+}) {
+  return (
+    <View style={styles.estimateRow}>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.bodyText}>
+          {label}
+        </Text>
+
+        <Text style={styles.estimateValue}>
+          {money(price)}
+        </Text>
+      </View>
+
+      {price != null && (
+        <GrowthText
+          value={growth(currentPrice, price)}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+    marginVertical: 16,
+  },
+
+  header: {
+    backgroundColor: COLORS.navy,
+    padding: 18,
+  },
+
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+
+  aiLabel: {
+    color: COLORS.gold,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+  },
+
+  infoButton: {
+    padding: 8,
+  },
+
+  title: {
+    color: COLORS.white,
+    fontSize: 22,
+    fontWeight: '700',
+  },
+
+  subtitle: {
+    color: '#CBD5E1',
+    fontSize: 13,
+    lineHeight: 20,
+    marginTop: 8,
+  },
+
+  demoLabel: {
+    color: COLORS.gold,
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 12,
+  },
+
+  content: {
+    padding: 14,
+  },
+
+  sectionTitle: {
+    color: COLORS.navy,
+    fontSize: 16,
+    fontWeight: '700',
+    marginTop: 16,
+    marginBottom: 12,
+  },
+
+  options: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+
+  option: {
+    flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+
+  selectedOption: {
+    backgroundColor: COLORS.navy,
+    borderColor: COLORS.navy,
+  },
+
+  optionText: {
+    color: COLORS.navy,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+
+  selectedOptionText: {
+    color: COLORS.white,
+  },
+
+  button: {
+    backgroundColor: COLORS.navy,
+    borderRadius: 10,
+    padding: 15,
+    alignItems: 'center',
+    marginVertical: 14,
+  },
+
+  buttonText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  loading: {
+    alignItems: 'center',
+    padding: 24,
+    gap: 10,
+  },
+
+  caption: {
+    color: COLORS.muted,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+
+  bodyText: {
+    color: COLORS.text,
+    fontSize: 13,
+    lineHeight: 20,
+    marginBottom: 6,
+  },
+
+  statsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 10,
+  },
+
+  stat: {
+    flex: 1,
+    minWidth: 0,
+    padding: 12,
+    backgroundColor: COLORS.background,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+
+  statValue: {
+    color: COLORS.navy,
+    fontSize: 17,
+    fontWeight: '700',
+    marginTop: 6,
+  },
+
+  growthText: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+
+  chart: {
+    paddingVertical: 8,
+  },
+
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 8,
+  },
+
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    width: '46%',
+  },
+
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+
+  rangeBox: {
+    backgroundColor: COLORS.background,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginVertical: 12,
+  },
+
+  rangeValue: {
+    color: COLORS.navy,
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 4,
+    marginBottom: 12,
+  },
+
+  estimateRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    marginBottom: 8,
+  },
+
+  estimate: {
+    flex: 1,
+    minWidth: 0,
+  },
+
+  estimateValue: {
+    color: COLORS.navy,
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+
+  table: {
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+
+  tableHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E2E8F0',
+    padding: 10,
+  },
+
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+
+  alternateRow: {
+    backgroundColor: COLORS.background,
+  },
+
+  yearCell: {
+    flex: 0.7,
+    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  priceCell: {
+    flex: 1.2,
+    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  changeCell: {
+    flex: 1.2,
+    color: COLORS.text,
+    fontSize: 11,
+    textAlign: 'right',
+    alignItems: 'flex-end',
+  },
+
+  durationRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+
+  forecastTable: {
+    minWidth: 560,
+  },
+
+  fYear: {
+    width: 56,
+    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  fPrice: {
+    width: 116,
+    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+
+  fChange: {
+    width: 116,
+    color: COLORS.text,
+    fontSize: 12,
+    fontWeight: '600',
+    alignItems: 'flex-start',
+  },
+
+  forecastCard: {
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.background,
+    marginBottom: 12,
+  },
+
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+
+  yearTitle: {
+    color: COLORS.navy,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+
+  expectedPrice: {
+    color: COLORS.navy,
+    fontSize: 22,
+    fontWeight: '700',
+    marginTop: 4,
+  },
+
+  cardDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginVertical: 12,
+  },
+
+  infoBox: {
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+
+  errorBox: {
+    padding: 12,
+    backgroundColor: '#FEF2F2',
+    borderRadius: 8,
+  },
+
+  errorText: {
+    color: COLORS.red,
+    fontSize: 13,
+  },
+
+  retry: {
+    color: COLORS.navy,
+    fontWeight: '700',
+    marginTop: 10,
+  },
+
+  disclaimerBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    padding: 12,
+    marginTop: 16,
+    backgroundColor: COLORS.background,
+    borderRadius: 8,
+  },
+
+  disclaimer: {
+    flex: 1,
+    color: COLORS.muted,
+    fontSize: 11,
+    lineHeight: 17,
+  },
+});

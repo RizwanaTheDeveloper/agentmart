@@ -65,3 +65,100 @@ async function loadPublishedListings() {
   } while (offset !== null);
   return listings;
 }
+
+export type PricePredictionPoint = {
+  year: number;
+  predictedPrice: number;
+  appreciation: number;
+  lower95: number | null;
+  upper95: number | null;
+  lower80: number | null;
+  upper80: number | null;
+};
+
+export type PricePredictionResponse = {
+  success: boolean;
+  provider: string;
+  model: string;
+  baseYear: number;
+  currentPrice: number;
+  forecastYears: number;
+  finalPredictedPrice: number;
+  totalAppreciation: number;
+  annualizedGrowth: number;
+  predictions: PricePredictionPoint[];
+};
+
+// The prediction service is part of the AgentMart backend (port 4000). Use the configured address, else the account
+// service address, else (during development) the computer running Expo, which a phone can reach. 'localhost' on a phone is the phone itself.
+function predictionBaseUrl() {
+  const configured = process.env.EXPO_PUBLIC_PREDICTION_API_URL?.trim();
+  if (configured) return configured;
+  const account = process.env.EXPO_PUBLIC_AUTH_API_URL?.trim();
+  if (account) return account.replace(/\/api\/v1\/?$/, '');
+  try { const dev = new URL(sellerAddress().url); return `${dev.protocol}//${dev.hostname}:4000`; } catch { return 'http://localhost:4000'; }
+}
+
+const predictionCache = new Map<string, PricePredictionResponse>();
+
+export async function getPricePrediction(
+  prices: number[],
+  years: number = 10,
+  token?: string,
+): Promise<PricePredictionResponse> {
+  const baseUrl = predictionBaseUrl();
+  // The same series and years give the same forecast, so a repeat tap answers instantly.
+  const cacheKey = `${baseUrl}|${years}|${prices.join(',')}`;
+  const cached = predictionCache.get(cacheKey);
+  if (cached) return cached;
+
+  const controller = new AbortController();
+  // Fail in 25 seconds, not a minute, so a wrong or unreachable address is reported quickly.
+  const timeout = setTimeout(() => controller.abort(), 25000);
+
+  try {
+
+    const response = await fetch(
+      `${baseUrl.replace(/\/$/, '')}/api/v1/price-prediction/forecast`,
+      {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token
+            ? { Authorization: `Bearer ${token}` }
+            : {}),
+        },
+        body: JSON.stringify({ prices, years }),
+      },
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.message || 'Price prediction failed.',
+      );
+    }
+
+    if (
+      !result.success ||
+      !Array.isArray(result.predictions) ||
+      result.predictions.length !== years
+    ) {
+      throw new Error('Invalid forecast response.');
+    }
+
+    predictionCache.set(cacheKey, result as PricePredictionResponse);
+    return result as PricePredictionResponse;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(`Prediction request timed out. The app tried ${baseUrl}. Check that the backend is running and your phone is on the same Wi-Fi as your computer.`);
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
