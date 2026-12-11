@@ -25,7 +25,7 @@ export default function SellerWebView({ demo = false }: { demo?: boolean }) {
     send();
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [token, address.url]);
+  }, [token, address.url, auth]);
   if (!address.url) return <SellerUnavailable />;
   return <View style={s.screen}><View style={s.content}><iframe ref={frame} key={address.url} title="AgentMart Seller Studio" src={address.url} allow="geolocation; clipboard-write" style={{ width: '100%', height: '100%', border: 0, display: 'block' }} /></View></View>;
 }

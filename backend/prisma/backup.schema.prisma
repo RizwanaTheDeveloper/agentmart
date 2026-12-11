@@ -1,0 +1,92 @@
+// Prisma Studio view of the original backup tables in public.
+// Use npm run prisma:studio:backup; do not use this schema for app migrations.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../outputs/prisma-backup-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("BACKUP_DATABASE_URL")
+}
+
+model User {
+  id              String          @id @default(uuid())
+  email           String          @unique
+  createdAt       DateTime        @default(now())
+  name            String          @default("")
+  passwordHash    String?
+  role            String          @default("buyer")
+  enquiries       Enquiry[]       @relation("BuyerEnquiries")
+  Message         Message[]
+  savedProperties SavedProperty[]
+}
+
+model Property {
+  id          String          @id @default(uuid())
+  title       String
+  type        String
+  purpose     String
+  city        String
+  village     String
+  price       Int
+  area        Float
+  unit        String
+  facing      String
+  road        Int
+  bhk         Int?
+  published   Boolean         @default(true)
+  views       Int             @default(0)
+  description String
+  createdAt   DateTime        @default(now())
+  ownerId     String?
+  Enquiry     Enquiry[]
+  savedBy     SavedProperty[]
+
+  @@index([ownerId])
+  @@index([published, type, purpose])
+}
+
+model SavedProperty {
+  userId     String
+  propertyId String
+  createdAt  DateTime @default(now())
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, propertyId])
+}
+
+model Enquiry {
+  id                  String    @id @default(uuid())
+  propertyId          String
+  buyerId             String
+  status              String    @default("Pending")
+  version             Int       @default(1)
+  interestStage       String    @default("New interest")
+  phone               String?
+  contactConsent      Boolean   @default(false)
+  nextFollowUpAt      DateTime?
+  followUpNote        String?
+  visitScheduled      DateTime?
+  visitStatus         String?
+  visitVersion        Int       @default(1)
+  buyerConfirmedVisit Boolean   @default(false)
+  createdAt           DateTime  @default(now())
+  buyer               User      @relation("BuyerEnquiries", fields: [buyerId], references: [id], onDelete: Cascade)
+  Property            Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  Message             Message[]
+
+  @@unique([propertyId, buyerId])
+}
+
+model Message {
+  id        String   @id
+  enquiryId String
+  senderId  String
+  body      String
+  createdAt DateTime @default(now())
+  Enquiry   Enquiry  @relation(fields: [enquiryId], references: [id], onDelete: Cascade)
+  User      User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+}

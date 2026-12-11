@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { useAuth } from './auth/AuthProvider';
@@ -10,7 +10,8 @@ import { t } from './i18n';
 export default function MobileNumberForm() {
   const auth = useAuth(), saved = auth.session?.user.phone || '';
   const [phone, setPhone] = useState(saved), [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [error, setError] = useState('');
-  useEffect(() => { setPhone(saved); }, [saved]);
+  const [previousSaved, setPreviousSaved] = useState(saved);
+  if (saved !== previousSaved) { setPreviousSaved(saved); setPhone(saved); }
   const valid = /^[6-9][0-9]{9}$/.test(phone), changed = phone !== saved;
 
   async function save() {

@@ -18,7 +18,7 @@ const destinations = [
   { path: '/saved', label: 'Saved', icon: 'heart-outline' },
   { path: '/compare', label: 'Compare', icon: 'git-compare-outline' },
   { path: '/notifications', label: 'Notifications', icon: 'notifications-outline' },
-  { path: '/chats', label: 'Chats', icon: 'chatbubbles-outline' },
+  { path: '/chats', label: 'Enquiries', icon: 'chatbubbles-outline' },
   { path: '/drafts', label: 'Drafts', icon: 'document-text-outline' },
   { path: '/tools?view=home', label: 'Settings', icon: 'settings-outline' },
   { path: '/profile', label: 'Profile', icon: 'person-circle-outline' },
@@ -33,7 +33,6 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
   const [open, setOpen] = useState(false);
   const store = useBuyer(), auth = useAuth(), { unread } = useNotifications({ poll: true });
   const user = auth.session?.user;
-  const current = destinations.find(item => item.path === activePath)?.label || 'Property details';
   useEffect(() => {
     if (Platform.OS !== 'web' || !open || desktop) return;
     const closeOnEscape = (event: KeyboardEvent) => {

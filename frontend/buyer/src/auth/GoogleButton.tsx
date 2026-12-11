@@ -41,14 +41,19 @@ function LiveGoogleButton({ role, disabled, onError, onDone }: { role: AccountUs
 
   useEffect(() => {
     if (!response) return;
-    if (response.type === 'success') {
-      const idToken = response.params?.id_token || response.authentication?.idToken;
-      if (!idToken) { onError(t('Google did not return a sign-in token. Try again.')); setBusy(false); return; }
-      auth.google(idToken, role).then(session => onDone(session.user)).catch(e => onError((e as Error).message)).finally(() => setBusy(false));
-    } else {
-      if (response.type === 'error') onError(t('Google sign-in failed. Try again.'));
-      setBusy(false);
+    // The Google hook exchanges native authorization codes before publishing this response.
+    async function complete() {
+      if (response?.type === 'success') {
+        const idToken = response.params?.id_token || response.authentication?.idToken;
+        if (!idToken) throw Error(t('Google did not return a sign-in token. Try again.'));
+        const session = await auth.google(idToken, role);
+        onDone(session.user);
+      } else if (response?.type === 'error') {
+        throw Error(t('Google sign-in failed. Try again.'));
+      }
     }
+    void complete().catch(e => onError((e as Error).message)).finally(() => setBusy(false));
+    // Each published response is handled once using this attempt's account and callbacks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [response]);
 

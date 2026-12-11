@@ -228,6 +228,7 @@ test('moved Seller handlers retain auth, publication and Buyer delivery', async 
   const workspace = await request();
   assert.equal(workspace.status, 200);
   assert.equal(workspace.data.user.role, 'owner');
+  assert.equal(workspace.data.members[0].userId, 'test-seller');
   const property = { title: 'Moved backend property', type: 'Plot', purpose: 'Sale', price: 1000000, area: 200, unit: 'sq yd', city: 'Guntur', village: 'Test village', phone: '9876543210', status: 'Available', assignedTo: 'test-seller' };
   const made = await request({ action: 'save', kind: 'property', data: property });
   assert.equal(made.status, 200);
