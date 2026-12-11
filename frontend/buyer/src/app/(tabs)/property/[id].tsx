@@ -358,26 +358,6 @@ export default function PropertyDetails() {
             </View>
           </View>
 
-          {/* Existing chat */}
-
-          {store.enquiries.some(
-            e => e.propertyId === p.id,
-          ) && (
-            <Primary
-              label={t('Open existing chat')}
-              onPress={() =>
-                router.push({
-                  pathname: '/chats',
-                  params: {
-                    id: store.enquiries.find(
-                      e => e.propertyId === p.id,
-                    )!.id,
-                  },
-                })
-              }
-            />
-          )}
-
           {/* Chat button: opens the Chats screen (the existing conversation for this property, if there is one) */}
 
           <Pressable

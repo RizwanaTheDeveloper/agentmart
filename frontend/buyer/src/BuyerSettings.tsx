@@ -80,7 +80,7 @@ export default function BuyerSettings() {
           <View style={st.details}>
             <View style={st.nameRow}><Text numberOfLines={1} style={st.name}>{user.name}</Text><View style={st.badge}><Text style={st.badgeText}>{t('Buyer')}</Text></View></View>
             <Text numberOfLines={1} style={st.meta}>{user.email}</Text>
-            <Text numberOfLines={1} style={[st.meta, !phone && { color: colors.green }]}>{phone ? `+91 ${phone}` : t('Add your mobile number')}</Text>
+            {!!phone && <Text numberOfLines={1} style={st.meta}>{`+91 ${phone}`}</Text>}
           </View>
         </View>
         <Pressable accessibilityRole="button" onPress={() => setSheet('profile')} style={({ pressed }) => [st.outline, pressed && st.pressed]}><Ionicons name="create-outline" size={18} color={colors.green} /><Text style={st.outlineText}>{t('Edit profile')}</Text></Pressable>
@@ -94,7 +94,7 @@ export default function BuyerSettings() {
       </>}
     </View>
 
-    <Section title="Notifications">
+    <Section tight title="Notifications">
       <Row icon="notifications-outline" label="Open notifications" onPress={() => router.navigate('/notifications')} />
       {toggle('replies', 'Seller responses', 'When a seller replies to your enquiry', 'chatbubble-ellipses-outline')}
       {toggle('status', 'Enquiry updates', 'When an enquiry is accepted or declined', 'checkmark-done-outline')}
@@ -105,12 +105,12 @@ export default function BuyerSettings() {
       {!noticeUserId ? <Note text="Sign in to choose which notifications you get." /> : notify.error ? <Note text={notify.error} error /> : null}
     </Section>
 
-    <Section title="AI agent & enquiries">
+    <Section tight title="AI agent & enquiries">
       <Row icon="chatbubbles-outline" label="Conversation history" caption="Your enquiries and replies" onPress={() => router.navigate('/chats')} />
       <Row icon="document-text-outline" label="Enquiry drafts" count={buyer.drafts.length} onPress={() => router.navigate('/drafts')} />
     </Section>
 
-    <Section title="App preferences">
+    <Section tight title="App preferences">
       <Row icon="globe-outline" label="Language" value={chosen('language')} onPress={() => setPicker('language')} />
       <Row icon="contrast-outline" label="Theme" value={t(chosen('theme'))} onPress={() => setPicker('theme')} />
       <Row icon="cash-outline" label="Currency" value="INR (₹)" />
@@ -118,12 +118,12 @@ export default function BuyerSettings() {
       {!!prefError && <Note text={prefError} error />}
     </Section>
 
-    <Section title="Privacy & security">
+    <Section tight title="Privacy & security">
       <Row icon="key-outline" label="Change password" soon />
       <Row icon="trash-outline" label="Delete account" soon danger />
     </Section>
 
-    <Section title="Help & support">
+    <Section tight title="Help & support">
       <Row icon="help-circle-outline" label="Help centre & FAQs" caption="Frequently asked questions" onPress={() => { setOpenFaq(-1); setSheet('help'); }} />
       <Row icon="document-lock-outline" label="Terms & privacy policy" onPress={() => { setLegalTab('terms'); setSheet('legal'); }} />
       <Row icon="information-circle-outline" label="About AgentMart" onPress={() => setSheet('about')} />
@@ -204,8 +204,8 @@ export default function BuyerSettings() {
 }
 
 
-function Section({ title, action, children }: { title: string; action?: { label: string; onPress: () => void }; children: ReactNode }) {
-  return <View style={{ gap: 8 }}>
+function Section({ title, action, children, tight }: { tight?: boolean; title: string; action?: { label: string; onPress: () => void }; children: ReactNode }) {
+  return <View style={{ gap: 8, marginTop: tight ? -10 : 0 }}>
     <View style={st.sectionHead}><Text accessibilityRole="header" style={st.sectionTitle}>{t(title)}</Text>{action && <Pressable accessibilityRole="button" accessibilityLabel={`${action.label} ${title.toLowerCase()}`} onPress={action.onPress} hitSlop={8}><Text style={st.sectionAction}>{action.label}</Text></Pressable>}</View>
     <View style={st.card}>{children}</View>
   </View>;
@@ -252,8 +252,8 @@ function Sheet({ visible, title, onClose, children }: { visible: boolean; title:
 const lift = { boxShadow: '0 2px 10px rgba(32,50,55,0.06)' } as const;
 const st = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 16, paddingBottom: 32, gap: 20, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  title: { fontSize: 26, fontWeight: '700', color: colors.ink, letterSpacing: -0.5 },
+  content: { padding: 16, paddingTop: 4, paddingBottom: 32, gap: 20, width: '100%', maxWidth: 720, alignSelf: 'center' },
+  title: { fontSize: 26, fontWeight: '700', color: colors.ink, letterSpacing: -0.5, marginBottom: -10 },
   card: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', ...lift },
   profile: { padding: 16, gap: 16 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },

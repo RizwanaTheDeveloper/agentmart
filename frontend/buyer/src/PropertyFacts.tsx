@@ -21,7 +21,7 @@ export default function PropertyFacts({ property: p }: { property: BuyerListing 
       {row('Bedrooms', p.bedrooms)}{row('District', p.district)}{row('Mandal', p.mandal)}{row('Village / locality', p.locality)}{row('CRDA plot code', p.plotCode)}{row('Survey / subdivision', p.survey)}{row('Approval reference', p.approval)}{row('Road width (m)', p.road)}{row('Seller / business name', p.seller)}
       {row('Latitude', p.latitude?.toFixed(6))}{row('Longitude', p.longitude?.toFixed(6))}
       {p.latitude !== undefined && p.longitude !== undefined && <Pressable accessibilityRole="button" accessibilityLabel={t('Open property location')} onPress={() => { void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${p.latitude},${p.longitude}`).catch(() => setError(t('Could not open the map.'))); }} style={s.toggle}><Text style={s.action}>{t('Open property location')}</Text></Pressable>}
-      <Pressable accessibilityRole="button" accessibilityLabel="Get the Encumbrance Certificate" onPress={() => router.push('/ec')} style={s.toggle}><Text style={s.action}>{t('Get Encumbrance Certificate (EC)')}</Text></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Get the Encumbrance Certificate" onPress={() => router.push('/ec')} style={({ pressed }) => [s.ecButton, pressed && { opacity: 0.85 }]}><Text style={s.ecButtonText}>{t('Get Encumbrance Certificate (EC)')}</Text></Pressable>
     </View>
     {propertyDetailGroups.map(group => {
       const open = expanded.includes(group.title);
@@ -36,5 +36,5 @@ const s = themed(() => StyleSheet.create({
   section: { gap: 12 }, card: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, borderRadius: 12, padding: 16, gap: 12 },
   row: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' }, label: { flex: 1, fontSize: 13, color: colors.muted, lineHeight: 20 }, value: { flex: 1, fontSize: 13, color: colors.ink, lineHeight: 20 },
   heading: { fontSize: 16, color: colors.ink, fontWeight: '600', flexShrink: 1 }, note: { color: colors.muted, fontSize: 13, lineHeight: 21 },
-  toggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, action: { color: colors.green, fontWeight: '600' }, error: { color: colors.danger },
+  toggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, action: { color: colors.green, fontWeight: '600' }, ecButton: { minHeight: 46, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }, ecButtonText: { color: 'white', fontWeight: '700', fontSize: 15 }, error: { color: colors.danger },
 }));

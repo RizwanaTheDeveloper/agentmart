@@ -51,5 +51,8 @@ const s = themed(() => StyleSheet.create({
   note: { fontSize: 12, lineHeight: 18, color: colors.muted },
   error: { flexDirection: 'row', padding: 12, gap: 10, backgroundColor: '#fff0dc', alignItems: 'center' },
   errorText: { flex: 1, color: colors.ink, fontSize: 13 },
+  ecWrap: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 },
+  ecButton: { minHeight: 46, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  ecButtonText: { color: 'white', fontWeight: '700', fontSize: 15 },
   dismiss: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' },
 }));
