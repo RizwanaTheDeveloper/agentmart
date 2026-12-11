@@ -645,3 +645,41 @@ button:focus-visible, a:focus-visible { outline: 3px solid #388D86; outline-offs
 .photo-tile img{width:100%;height:100%;object-fit:cover;display:block}
 .photo-tile button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center}
 .photo-main{position:absolute;left:4px;bottom:4px;background:rgba(22,117,111,.92);color:#fff;font-size:.62rem;padding:2px 6px;border-radius:4px;font-weight:600}
+
+/* ---- From Rizwana's seller UI (f12aba1) ---- */
+/* Properties: the grid/list switch stays on the same row as the type and sort dropdowns. */
+@media (max-width: 760px) {
+  .filterbar { flex-wrap: wrap; align-items: stretch; }
+  .filterbar > .search-field { flex: 0 0 100%; }
+  .filterbar > select { flex: 1 1 0; min-width: 0; width: auto; max-width: none; text-overflow: ellipsis; }
+  .filterbar > .view-toggle { flex: none; display: flex; align-self: stretch; }
+  .filterbar > .view-toggle > button { min-width: 40px; display: grid; place-items: center; }
+}
+
+/* Property cards: less space above and below the "Type / Sale" line. */
+.property-card .property-content > .row:first-child { min-height: 0 !important; height: auto !important; gap: 2px; margin: -4px 0 -2px; align-items: center; }
+.property-card .property-content > .row:first-child .eyebrow { line-height: 1.2; }
+.property-card .property-content > .row:first-child .icon-btn { width: 28px !important; min-width: 28px !important; height: 28px; min-height: 28px !important; margin: -6px 0; }
+.property-card .property-content .card-title { padding-top: 0; padding-bottom: 0; }
+
+/* Property cards: a small gap between the property name and its location. */
+.property-card .property-content .card-title,
+.property-grid .property-card .card-title { min-height: 0 !important; margin-bottom: 4px; line-height: 1.35; }
+.property-card .property-content .location { margin-top: 0; }
+
+/* Enquiries: the four summary cards are a little wider (smaller gaps and side padding). */
+.main-shell div.metrics { gap: 8px; }
+@media (max-width: 760px) {
+  .main-shell div.metrics { padding-inline: 8px; }
+  .main-shell div.metrics > .metric { padding-inline: 6px; }
+}
+
+/* Reports: keep the 3 summary cards in one row */
+.mini-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mini-stats > div { min-width: 0; min-height: 96px; display: flex; flex-direction: column; justify-content: center; }
+@media (max-width: 760px) {
+  .mini-stats { gap: 6px; }
+  .mini-stats > div { min-height: 88px; padding: 16px 6px; }
+  .mini-stats strong { font-size: 1rem; overflow-wrap: anywhere; }
+  .mini-stats span { font-size: .625rem; }
+}
