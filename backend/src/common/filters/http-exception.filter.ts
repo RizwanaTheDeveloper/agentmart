@@ -1,5 +1,16 @@
 import { Catch, HttpException, HttpStatus, Logger, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
+
+const prismaHints: Record<string, string> = {
+  P2002: 'Unique constraint failed.',
+  P2003: 'Foreign key constraint failed.',
+  P2021: 'Table missing. Check migrations and the DATABASE_URL schema.',
+  P2022: 'Column missing. Check migrations and the generated Prisma client.',
+  P2024: 'Database connection pool timed out.',
+  P2025: 'Required record was not found.',
+  P2028: 'Transaction timed out. The database may be waking up or slow.',
+};
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -22,7 +33,22 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
     if (status === HttpStatus.NOT_FOUND) message = 'Route not found.';
     const deliberate = error instanceof HttpException && status === HttpStatus.SERVICE_UNAVAILABLE && typeof message === 'string';
-    if (status >= 500 && !deliberate) { message = 'Internal server error'; this.logger.error(`Request failed (${error instanceof Error ? error.name : 'UnknownError'}).`); }
+    if (status >= 500 && !deliberate) {
+      message = 'Internal server error';
+      // Route templates identify the handler without logging URL parameters,
+      // query strings, request bodies, or Prisma messages containing query values.
+      const route = typeof request.route?.path === 'string' ? request.route.path : '[unmatched route]';
+      const details: Record<string, string> = { method: request.method, route };
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        details.prismaCode = error.code;
+        for (const key of ['modelName', 'table', 'column']) {
+          const value = error.meta?.[key];
+          if (typeof value === 'string' && value.length <= 128 && /^[\w."()]+$/.test(value)) details[key] = value;
+        }
+        if (prismaHints[error.code]) details.hint = prismaHints[error.code];
+      }
+      this.logger.error(`Request failed (${error instanceof Error ? error.name : 'UnknownError'}). ${JSON.stringify(details)}`);
+    }
     response.status(status).json({ statusCode: status, message, path: request.path, timestamp: new Date().toISOString() });
   }
 }
