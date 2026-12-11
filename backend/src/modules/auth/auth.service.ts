@@ -12,6 +12,9 @@ import { nationalNumber, verifyPhoneProof } from './firebase-phone.js';
 
 const publicUser = { id: true, email: true, name: true, role: true, phone: true } as const;
 const passwordOptions = { algorithm: Algorithm.Argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1, outputLen: 32 };
+// Neon can take several seconds to wake from sleep, and a slow network adds more. Prisma's defaults (2 s to start, 5 s to finish)
+// made sign-up fail with P2028 "Transaction not found / timed out", so allow more time.
+const transactionLimits = { maxWait: 15000, timeout: 20000 };
 export const issuer = 'agentmart-api';
 export const audience = 'agentmart-clients';
 
@@ -72,7 +75,7 @@ export class AuthService {
         const session = this.newSession(user.id);
         await tx.refreshSession.create({ data: session.record });
         return { user, session };
-      });
+      }, transactionLimits);
       return this.issue(result.user, result.session.record.id, result.session.token, result.session.record.expiresAt);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException(String(error.meta?.target).includes('phone') ? 'An account with this mobile number already exists.' : 'An account with this email already exists.');
@@ -166,7 +169,7 @@ export class AuthService {
       if (firms || listings) throw new ConflictException('This account still owns a firm or listings. Remove or hand them over in Seller Studio, then delete the account.');
       await tx.enquiry.updateMany({ where: { buyerId: id }, data: { buyerId: null, name: 'Deleted user', email: null, phone: null } });
       await tx.user.delete({ where: { id } });
-    });
+    }, transactionLimits);
   }
 
   async logout(principal: AuthPrincipal): Promise<void> {
