@@ -400,7 +400,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #388D86; outline-offs
 .overview-page .workspace-footer { margin-top: 8px; }
 .properties-view-all { display: flex; justify-content: flex-end; margin-top: 4px; }
 .properties-view-all .text-btn { color: var(--rd-blue); background: transparent; border: 0; box-shadow: none; align-items: flex-start; padding-top: 4px; }
-.properties-view-all .text-btn:hover:not(:disabled) { text-decoration: underline; }
+.properties-view-all .text-btn, .properties-view-all .text-btn:hover:not(:disabled) { text-decoration: none; }
 
 /* The overview cards define the density and surfaces throughout the workspace. */
 .main-shell main { font-size: .875rem; }
@@ -721,3 +721,27 @@ button:focus-visible, a:focus-visible { outline: 3px solid #388D86; outline-offs
   dialog.modal.center { width: calc(100vw - 40px); max-width: 420px; margin: auto; border-radius: 18px; }
   dialog.modal.center .modal-body { padding-bottom: 20px; }
 }
+
+/* Larger property cards (taller cover, roomier body, bigger text). Placed last so it wins over the compact rules above. */
+.main-shell .property-grid { gap: 16px; }
+.main-shell .property-grid .property-card .cover { height: auto; aspect-ratio: 1 / 1; }
+.main-shell .property-grid .property-content { padding: 14px; }
+.main-shell .property-grid .property-card .property-content > .row:first-child { height: auto !important; min-height: 28px !important; margin: 0 0 2px !important; }
+.main-shell .property-grid .property-content .eyebrow { font-size: .75rem; letter-spacing: .5px; }
+.main-shell .property-grid .card-title { font-size: 1.0625rem; line-height: 1.35; }
+.main-shell .property-grid .location { font-size: .8125rem; }
+.main-shell .property-grid .property-facts { font-size: .8125rem; padding-block: 10px; gap: 10px; }
+.main-shell .property-grid .card-bottom { padding-block: 10px 2px; }
+.main-shell .property-grid .card-bottom > strong { font-size: 1.25rem; }
+.main-shell .property-grid .cover-badge { left: 10px; top: 10px; padding: 6px 10px; font-size: .6875rem; }
+.main-shell .property-grid .card-bottom .badge { font-size: .6875rem; padding: 4px 8px; }
+@media (max-width: 760px) {
+  .main-shell .property-grid .property-card .cover { height: auto; aspect-ratio: 1 / 1; }
+  .main-shell .property-grid .property-content { padding: 10px; }
+  .main-shell .property-grid .card-title { font-size: .9375rem; }
+  .main-shell .property-grid .location, .main-shell .property-grid .property-facts { font-size: .75rem; }
+  .main-shell .property-grid .card-bottom > strong { font-size: 1.125rem; }
+}
+
+/* Every title reserves two lines, so the location row lines up across cards whether the name is one or two lines. */
+.main-shell .property-grid .property-card .card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; min-height: 2.7em !important; text-align: left; }
