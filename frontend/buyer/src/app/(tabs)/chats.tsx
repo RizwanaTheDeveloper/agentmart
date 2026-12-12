@@ -1,3 +1,4 @@
+import { gradients } from '../../palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, usePathname } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -248,13 +249,13 @@ const c = themed(() => StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 28 },
   emptyTitle: { fontSize: 22, fontWeight: '700', color: colors.ink, textAlign: 'center' },
   emptyText: { fontSize: 14, lineHeight: 22, color: colors.muted, textAlign: 'center', maxWidth: 340 },
-  browse: { backgroundColor: colors.green, paddingHorizontal: 20, paddingVertical: 13, borderRadius: 24, marginTop: 6 },
+  browse: { backgroundColor: colors.green, backgroundImage: gradients.primary, paddingHorizontal: 20, paddingVertical: 13, borderRadius: 24, marginTop: 6 },
   browseText: { color: 'white', fontWeight: '700', fontSize: 14 },
   inboxFooter: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, padding: 14, borderTopWidth: 1, borderTopColor: colors.line },
   footerText: { color: colors.muted, fontSize: 11 },
   threadPane: { flex: 1, minWidth: 0, backgroundColor: colors.background },
   thread: { flex: 1, minHeight: 0 },
-  threadHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.green, paddingHorizontal: 8, paddingVertical: 8 },
+  threadHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.green, backgroundImage: gradients.primary, paddingHorizontal: 8, paddingVertical: 8 },
   headerText: { flex: 1, minWidth: 0, gap: 4 },
   headerName: { color: '#FFFFFF', fontSize: 17 },
   headerSub: { color: 'rgba(255,255,255,0.78)', fontSize: 13 },
@@ -265,12 +266,12 @@ const c = themed(() => StyleSheet.create({
   bubble: { maxWidth: '82%', paddingHorizontal: 9, paddingTop: 6, paddingBottom: 4, borderRadius: 9, gap: 2, boxShadow: '0 1px 0.5px rgba(11,20,26,0.13)' },
   buyer: { alignSelf: 'flex-end', backgroundColor: colors.sage, borderTopRightRadius: 0 },
   seller: { alignSelf: 'flex-start', backgroundColor: colors.surface, borderTopLeftRadius: 0 },
-  messageText: { fontSize: 15, lineHeight: 21, color: '#292637' },
+  messageText: { fontSize: 15, lineHeight: 21, color: '#2E2945' },
   timeRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 6 },
   unseenDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#25D366' },
   messageTime: { alignSelf: 'flex-end', color: '#667781', fontSize: 11 },
   composer: { backgroundColor: 'transparent', paddingHorizontal: 8, paddingVertical: 8, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-  messageInput: { flex: 1, minHeight: 46, maxHeight: 130, backgroundColor: '#FFFFFF', borderRadius: 24, paddingHorizontal: 18, paddingVertical: 12, fontFamily: fonts.regular, fontSize: 16, color: '#292637' },
+  messageInput: { flex: 1, minHeight: 46, maxHeight: 130, backgroundColor: '#FFFFFF', borderRadius: 24, paddingHorizontal: 18, paddingVertical: 12, fontFamily: fonts.regular, fontSize: 16, color: '#2E2945' },
   send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green },
   error: { padding: 14, gap: 6 },
   errorText: { color: colors.danger, fontSize: 13, padding: 8 },

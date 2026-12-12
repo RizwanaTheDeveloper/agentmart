@@ -1,3 +1,4 @@
+import { gradients } from '../palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -90,18 +91,18 @@ export default function EncumbranceCertificate() {
           <View style={[s.menuItem, s.disabled]}><Text style={s.optionText}>{t('Property details (survey / door no.) — coming soon')}</Text></View>
         </View>}
         <Text style={s.label}>{t('Enter the Doc No')} <Text style={s.req}>*</Text></Text>
-        <TextInput accessibilityLabel={t('Document number')} placeholder={t('Enter the Doc No')} placeholderTextColor="#A39DB3" value={docNo} onChangeText={setDocNo} editable={!busy} autoCapitalize="characters" maxLength={20} style={s.field} />
+        <TextInput accessibilityLabel={t('Document number')} placeholder={t('Enter the Doc No')} placeholderTextColor="#BCACC8" value={docNo} onChangeText={setDocNo} editable={!busy} autoCapitalize="characters" maxLength={20} style={s.field} />
         <Text style={s.label}>{t('Year of Registration')} <Text style={s.req}>*</Text></Text>
-        <TextInput accessibilityLabel={t('Year of registration')} placeholder={t('Year of Registration')} placeholderTextColor="#A39DB3" value={year} onChangeText={text => setYear(text.replace(/\D/g, '').slice(0, 4))} editable={!busy} keyboardType="number-pad" style={s.field} />
+        <TextInput accessibilityLabel={t('Year of registration')} placeholder={t('Year of Registration')} placeholderTextColor="#BCACC8" value={year} onChangeText={text => setYear(text.replace(/\D/g, '').slice(0, 4))} editable={!busy} keyboardType="number-pad" style={s.field} />
         <Text style={s.label}>{t('Registered at SRO')} <Text style={s.req}>*</Text></Text>
         <View style={[s.field, s.select]}>
-          <TextInput accessibilityLabel={t('Registered at SRO')} placeholder={t('Type the SRO name, e.g. Bapatla')} placeholderTextColor="#A39DB3" value={sro ? label(sro) : query} onChangeText={text => { setSro(null); setQuery(text); }} editable={!busy} autoCorrect={false} style={s.selectInput} />
+          <TextInput accessibilityLabel={t('Registered at SRO')} placeholder={t('Type the SRO name, e.g. Bapatla')} placeholderTextColor="#BCACC8" value={sro ? label(sro) : query} onChangeText={text => { setSro(null); setQuery(text); }} editable={!busy} autoCorrect={false} style={s.selectInput} />
           {(!!sro || !!query) && <Pressable accessibilityRole="button" accessibilityLabel={t('Clear SRO')} onPress={() => { setSro(null); setQuery(''); setSearchResult(null); }} hitSlop={10}><Ionicons name="close" size={18} color={colors.muted} /></Pressable>}
         </View>
         {!auth.session && !auth.restoring && <Text style={s.hint}>{t('Sign in to search for the office by name.')}</Text>}
         {!sro && options.map(option => <Pressable key={option.sro_code} accessibilityRole="button" onPress={() => { setSro(option); setSearchResult(null); }} style={s.option}><Text style={s.optionText}>{label(option)}</Text></Pressable>)}
         <Text style={s.label}>{t('Applicant name (optional)')}</Text>
-        <TextInput accessibilityLabel={t('Applicant name')} placeholder={t('Printed on the certificate')} placeholderTextColor="#A39DB3" value={applicant} onChangeText={setApplicant} editable={!busy} maxLength={100} style={s.field} />
+        <TextInput accessibilityLabel={t('Applicant name')} placeholder={t('Printed on the certificate')} placeholderTextColor="#BCACC8" value={applicant} onChangeText={setApplicant} editable={!busy} maxLength={100} style={s.field} />
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {!!result && !done && <View style={s.progress}><ActivityIndicator color={colors.green} /><Text style={s.text}>Checking with the registration office… {result.status === 'awaiting_otp' ? 'waiting for the verification code' : result.status}{result.progress ? ` (${result.progress}%)` : ''}. This usually takes a few minutes, so you can keep this screen open.</Text></View>}
         {done && result!.status !== 'succeeded' && <Text accessibilityRole="alert" style={s.error}>{result!.error || t('The check did not complete. You were not charged. Try again.')}</Text>}
@@ -118,9 +119,9 @@ export default function EncumbranceCertificate() {
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
 
-const blue = '#0284C7', teal = '#7854B7';
+const blue = '#0284C7', teal = '#6534DC';
 const s = themed(() => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background }, content: { padding: 18, alignItems: 'center' },
+  screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page }, content: { padding: 18, alignItems: 'center' },
   card: { width: '100%', maxWidth: 560, padding: 22, gap: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 20, backgroundColor: colors.surface },
   back: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center' }, link: { color: blue, fontSize: 16, fontWeight: '700' },
   title: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.6 }, text: { color: colors.muted, fontSize: 15, lineHeight: 22, flexShrink: 1 },
@@ -128,10 +129,10 @@ const s = themed(() => StyleSheet.create({
   hint: { color: colors.muted, fontSize: 13 },
   menu: { borderWidth: 1, borderColor: colors.line, borderRadius: 6, backgroundColor: colors.surface, overflow: 'hidden' }, menuItem: { minHeight: 46, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   select: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, selectText: { color: colors.ink, fontSize: 15 }, selectInput: { flex: 1, minHeight: 48, color: colors.ink, fontSize: 15 },
-  field: { minHeight: 50, paddingHorizontal: 14, borderWidth: 1, borderColor: '#E9DFF0', borderRadius: 6, color: colors.ink, fontSize: 16, backgroundColor: colors.surface },
+  field: { minHeight: 50, paddingHorizontal: 14, borderWidth: 1, borderColor: '#EDE3F1', borderRadius: 6, color: colors.ink, fontSize: 16, backgroundColor: colors.surface },
   option: { minHeight: 46, paddingHorizontal: 14, justifyContent: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.surface }, optionText: { color: colors.ink, fontSize: 15 },
   primary: { minHeight: 52, borderRadius: 6, backgroundColor: teal, alignItems: 'center', justifyContent: 'center', marginTop: 8 }, primaryText: { color: 'white', fontSize: 17, fontWeight: '700' },
-  outline: { minHeight: 50, borderRadius: 10, borderWidth: 1, borderColor: '#E9DFF0', alignItems: 'center', justifyContent: 'center' }, outlineText: { color: blue, fontSize: 16, fontWeight: '700' },
+  outline: { minHeight: 50, borderRadius: 10, borderWidth: 1, borderColor: '#EDE3F1', alignItems: 'center', justifyContent: 'center' }, outlineText: { color: blue, fontSize: 16, fontWeight: '700' },
   disabled: { opacity: 0.5 }, error: { color: colors.danger, fontSize: 14, lineHeight: 21 },
   progress: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   resultTitle: { color: colors.ink, fontSize: 18, fontWeight: '800', marginTop: 6 },

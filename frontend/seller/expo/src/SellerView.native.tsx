@@ -1,3 +1,4 @@
+import { colors } from '../../../buyer/src/palette';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Linking, Pressable, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
@@ -23,5 +24,5 @@ export default function SellerView() {
       if (/^https?:\/\//i.test(request.url) || request.url === 'about:blank') return true;
       if (/^(tel:|mailto:)/i.test(request.url)) void Linking.openURL(request.url).catch(() => setError('No application could open this link.'));
       return false;
-    }} />{loading && !error && <View style={s.loading}><ActivityIndicator color="#254b3c" size="large" /><Text style={s.text}>Opening Seller Studio…</Text></View>}{error && <View style={[s.loading, s.error]}><Text style={s.title}>Seller Studio couldn’t load</Text><Text style={s.text}>{error}</Text><Text style={s.text}>Keep your phone and computer on the same Wi-Fi, or use the hosted workspace.</Text><Pressable accessibilityRole="button" onPress={reload} style={s.button}><Text style={s.buttonText}>Try again</Text></Pressable><Pressable accessibilityRole="button" onPress={() => { setError(''); setLoading(true); setAddress({ url: hostedSellerUrl, local: false }); }} style={s.button}><Text style={s.buttonText}>Use hosted workspace</Text></Pressable></View>}</View></View>;
+    }} />{loading && !error && <View style={s.loading}><ActivityIndicator color={colors.green} size="large" /><Text style={s.text}>Opening Seller Studio…</Text></View>}{error && <View style={[s.loading, s.error]}><Text style={s.title}>Seller Studio couldn’t load</Text><Text style={s.text}>{error}</Text><Text style={s.text}>Keep your phone and computer on the same Wi-Fi, or use the hosted workspace.</Text><Pressable accessibilityRole="button" onPress={reload} style={s.button}><Text style={s.buttonText}>Try again</Text></Pressable><Pressable accessibilityRole="button" onPress={() => { setError(''); setLoading(true); setAddress({ url: hostedSellerUrl, local: false }); }} style={s.button}><Text style={s.buttonText}>Use hosted workspace</Text></Pressable></View>}</View></View>;
 }

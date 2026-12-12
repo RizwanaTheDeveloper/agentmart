@@ -1,6 +1,8 @@
 // Hindi screen text, keyed by the English text (see ../i18n.ts).
 // Machine-assisted translation: have a native speaker review it before release.
 export const hi: Record<string, string> = {
+  "SMS verification is available in the latest installed AgentMart app. Open the app to verify your mobile number.": "SMS सत्यापन AgentMart के नवीनतम इंस्टॉल किए गए ऐप में उपलब्ध है। अपना मोबाइल नंबर सत्यापित करने के लिए ऐप खोलें।",
+  "SMS verification is unavailable in this version. Install the latest AgentMart app to verify your mobile number.": "इस संस्करण में SMS सत्यापन उपलब्ध नहीं है। अपना मोबाइल नंबर सत्यापित करने के लिए नवीनतम AgentMart ऐप इंस्टॉल करें।",
   "+ Compare": "+ तुलना करें",
   "/ month": "/ माह",
   "10-digit mobile number": "10 अंकों का मोबाइल नंबर",

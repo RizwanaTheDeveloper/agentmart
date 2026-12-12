@@ -1,3 +1,4 @@
+import { gradients } from './palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -76,7 +77,7 @@ const st = themed(() => StyleSheet.create({
   searchInput: { flex: 1, fontSize: 15, color: colors.ink, paddingVertical: 6 },
   customBox: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18, paddingVertical: 8 },
   customInput: { flex: 1, minHeight: 44, paddingHorizontal: 12, fontSize: 16, color: colors.ink, borderRadius: 10, borderWidth: 1, borderColor: colors.line },
-  customApply: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  customApply: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   customApplyText: { color: 'white', fontSize: 15, fontWeight: '700' },
   customPreview: { color: colors.muted, fontSize: 13, paddingHorizontal: 18, paddingBottom: 8 },
 }));

@@ -1,3 +1,4 @@
+import { gradients } from '../../palette';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -52,7 +53,7 @@ const s = themed(() => StyleSheet.create({
   error: { flexDirection: 'row', padding: 12, gap: 10, backgroundColor: '#fff0dc', alignItems: 'center' },
   errorText: { flex: 1, color: colors.ink, fontSize: 13 },
   ecWrap: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 },
-  ecButton: { minHeight: 46, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  ecButton: { minHeight: 46, borderRadius: 12, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   ecButtonText: { color: 'white', fontWeight: '700', fontSize: 15 },
   dismiss: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' },
 }));

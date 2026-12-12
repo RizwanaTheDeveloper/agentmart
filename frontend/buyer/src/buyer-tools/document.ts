@@ -1,4 +1,5 @@
 import assets from './vendor/assets.json';
+import { colors } from '../palette';
 import { webTheme } from './web-theme';
 import { darkStyles } from './dark-css';
 import { mapAdapter } from './maps';
@@ -119,14 +120,14 @@ export function toolsDocument(storage: Record<string, string>, channel: string) 
     send('ready',{});
   `;
   return darkStyles(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob: https:; connect-src https:; base-uri 'none'; form-action 'none'"><style>${assets.css}
-    :root{--green:#292637;--ink:#292637}html,body{max-width:100%;overflow-x:hidden}body{padding:0!important;background:#F5EEF9!important}
+    :root{--green:${colors.green};--ink:${colors.ink}}html,body{max-width:100%;overflow-x:hidden}body{padding:0!important;background:${colors.background}!important}
     #header,#nav{display:none!important}#app{padding:16px!important;max-width:1100px;margin:auto;padding-bottom:36px!important;min-width:0}
-    #toolsStatus{display:none!important;flex-wrap:wrap;gap:8px;justify-content:space-between;padding:16px;background:#E9DFF0;color:#292637;font-size:13px}
-    #toolsMenu{margin:12px 16px;background:white;border:1px solid #E9DFF0;border-radius:10px;padding:12px}#toolsMenu summary{cursor:pointer;min-height:28px;font-weight:600;color:#292637}
-    .toolsLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:12px}.toolsLinks button{white-space:normal;text-align:left;min-height:44px;background:#F5EEF9;color:#292637;border:1px solid #E9DFF0;border-radius:8px;padding:10px;cursor:pointer}
+    #toolsStatus{display:none!important;flex-wrap:wrap;gap:8px;justify-content:space-between;padding:16px;background:${colors.sage};color:${colors.ink};font-size:13px}
+    #toolsMenu{margin:12px 16px;background:white;border:1px solid ${colors.line};border-radius:10px;padding:12px}#toolsMenu summary{cursor:pointer;min-height:28px;font-weight:600;color:${colors.ink}}
+    .toolsLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:12px}.toolsLinks button{white-space:normal;text-align:left;min-height:44px;background:${colors.background};color:${colors.ink};border:1px solid ${colors.line};border-radius:8px;padding:10px;cursor:pointer}
     input,select,textarea{max-width:100%;box-sizing:border-box;font-size:16px!important}button,a{touch-action:manipulation}h1{overflow-wrap:anywhere}.panel{min-width:0}.row{flex-wrap:wrap}#toast{bottom:16px!important}.grid{min-width:0}
     ${webTheme()}
     @media(max-width:500px){#app{padding:12px!important}.hero{padding:18px!important}.grid{grid-template-columns:1fr!important}.facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}h1{font-size:28px!important}}
-    .mapcredit{flex-wrap:wrap;gap:4px 8px}.mapretry{min-height:32px;padding:4px 10px;border-radius:6px;background:#292637;color:white}.mapretry[hidden]{display:none}
+    .mapcredit{flex-wrap:wrap;gap:4px 8px}.mapretry{min-height:32px;padding:4px 10px;border-radius:6px;background:${colors.green};color:white}.mapretry[hidden]{display:none}
     </style></head><body><header id="header"></header><main id="app"></main><nav id="nav"></nav><div id="toast" role="status"></div><script>${script(bootstrap)}</script><script>${script(assets.locales)}</script><script>${script(assets.script.replace('src="https://tile.openstreetmap.org/', 'data-osm-tile="https://tile.openstreetmap.org/'))}</script><script>${script(adaptation)}</script></body></html>`);
 }

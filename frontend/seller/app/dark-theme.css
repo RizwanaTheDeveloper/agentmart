@@ -1,62 +1,62 @@
 /* Seller Studio dark theme: hand-tuned rules, applied after dark-theme.generated.css. */
 html[data-theme="dark"] {
   color-scheme: dark;
-  background: #16131F;
-  --rd-ink: #E9DFF0;
-  --rd-muted: #A098AF;
-  --rd-line: #352F4A;
-  --rd-surface: #1F1B2D;
-  --rd-page: #16131F;
-  --rd-navy: #A279C1;
-  --rd-hover: #7854B7;
-  --rd-blue: #B895D3;
-  --rd-accent: #3D2C5A;
-  --rd-sage: #241B33;
+  background: #19131F;
+  --rd-ink: #F5EFFA;
+  --rd-muted: #BCACC8;
+  --rd-line: #46364F;
+  --rd-surface: #251D2D;
+  --rd-page: #19131F;
+  --rd-navy: #B894F6;
+  --rd-hover: #A881EA;
+  --rd-blue: #7CCDB2;
+  --rd-accent: #E0B5E9;
+  --rd-sage: #33243D;
   --rd-shadow: 0 2px 8px rgba(0, 0, 0, .35);
-  --green: #A279C1;
-  --hover: #7854B7;
-  --peach: #CFC6F0;
-  --emerald: #B895D3;
+  --green: #B894F6;
+  --hover: #A881EA;
+  --peach: #E0B5E9;
+  --emerald: #7CCDB2;
 }
 html[data-theme="light"] { color-scheme: light; }
 html[data-theme="dark"] body,
 html[data-theme="dark"] .main-shell,
-html[data-theme="dark"] .main-shell main { background: #16131F; color: var(--rd-ink); }
+html[data-theme="dark"] .main-shell main { background: #19131F; color: var(--rd-ink); }
 
 /* Brand buttons keep white text on the slightly brighter teal. */
 html[data-theme="dark"] .btn:not(.secondary):not(.light):not(.peach) { background: var(--green); color: #fff; }
-html[data-theme="dark"] .btn.secondary { background: #1F1B2D; color: #CFC6F0; border-color: #352F4A; }
-html[data-theme="dark"] .btn.peach { background: #CFC6F0; color: #16131F; }
+html[data-theme="dark"] .btn.secondary { background: #251D2D; color: #E0B5E9; border-color: #46364F; }
+html[data-theme="dark"] .btn.peach { background: #E0B5E9; color: #19131F; }
 html[data-theme="dark"] .btn.danger { background: #B4473A; color: #fff; }
 
 /* Form controls and placeholders. */
 html[data-theme="dark"] input,
 html[data-theme="dark"] select,
-html[data-theme="dark"] textarea { background-color: #17121F; color: #E9DFF0; border-color: #372F44; }
+html[data-theme="dark"] textarea { background-color: #201826; color: #F5EFFA; border-color: #46364F; }
 html[data-theme="dark"] input::placeholder,
-html[data-theme="dark"] textarea::placeholder { color: #6F8287; }
+html[data-theme="dark"] textarea::placeholder { color: #BCACC8; }
 html[data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398A9AF' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
-html[data-theme="dark"] input[type=checkbox] { accent-color: #A279C1; }
+html[data-theme="dark"] input[type=checkbox] { accent-color: #B894F6; }
 
 /* Sidebar was already dark: keep its own palette. */
-html[data-theme="dark"] .sidebar { background: #16131F; border-right: 1px solid #231D2D; }
+html[data-theme="dark"] .sidebar { background: #160F20; border-right: 1px solid #46364F; }
 
 /* Dialogs and overlays. */
 html[data-theme="dark"] .modal,
-html[data-theme="dark"] .modal > header { background: #1F1B2D; color: var(--rd-ink); border-color: #352F4A; }
+html[data-theme="dark"] .modal > header { background: #251D2D; color: var(--rd-ink); border-color: #46364F; }
 html[data-theme="dark"] .modal::backdrop { background: rgba(0, 0, 0, .6); }
-html[data-theme="dark"] .toast { background: #452877; color: #fff; }
+html[data-theme="dark"] .toast { background: #1F8078; color: #fff; }
 
 /* Settings page: switch track and sign-out colours. */
 html[data-theme="dark"] .ss-settings,
 html[data-theme="dark"] .ss-page { --ss-danger: #E58A7E; --ss-danger-soft: #3A1F1B; }
-html[data-theme="dark"] .ss-switch { background: #423A50; }
+html[data-theme="dark"] .ss-switch { background: #46364F; }
 html[data-theme="dark"] .ss-switch.on { background: var(--rd-navy); }
-html[data-theme="dark"] .ss-outline { background: transparent; color: #CFC6F0; border-color: #A279C1; }
-html[data-theme="dark"] .ss-logout { background: #1F1B2D; }
-html[data-theme="dark"] .ss-radio.on { box-shadow: inset 0 0 0 4px #1F1B2D; }
+html[data-theme="dark"] .ss-outline { background: transparent; color: #E0B5E9; border-color: #B894F6; }
+html[data-theme="dark"] .ss-logout { background: #251D2D; }
+html[data-theme="dark"] .ss-radio.on { box-shadow: inset 0 0 0 4px #251D2D; }
 html[data-theme="dark"] .ss-press:hover,
-html[data-theme="dark"] .ss-press:focus-visible { background: #211B2C; }
+html[data-theme="dark"] .ss-press:focus-visible { background: #33243D; }
 
 /* Maps and photos keep their own colours; soften very bright map tiles a little. */
 html[data-theme="dark"] .leaflet-tile-pane { filter: brightness(.85); }
@@ -67,14 +67,13 @@ html[data-theme="dark"] .leaflet-tile-pane { filter: brightness(.85); }
   html[data-theme="dark"] .app-header .menu-btn,
   html[data-theme="dark"] .menu-label,
   html[data-theme="dark"] .app-header .notification,
-  html[data-theme="dark"] .app-header .profile-btn { color: #CFC6F0; }
+  html[data-theme="dark"] .app-header .profile-btn { color: #E0B5E9; }
 }
 html[data-theme="dark"] .profile-menu-head strong { color: var(--rd-ink); }
 
-html[data-theme="dark"] .filter-toggle, html[data-theme="dark"] .fp-field input, html[data-theme="dark"] .fp-field select, html[data-theme="dark"] .fp-chips button { background: #1F1B2D; border-color: #352F4A; color: #CFC6F0; }
-html[data-theme="dark"] .fp-chips button.active { background: #A279C1; border-color: #A279C1; color: #fff; }
-html[data-theme="dark"] .fp-group h4 { color: #ECE9F4; }
-html[data-theme="dark"] .fp-field { color: #A39DB3; }
-html[data-theme="dark"] .fp-clear { background: #1F1B2D; border-color: #352F4A; color: #ECE9F4; }
-html[data-theme="dark"] .fp-apply { background: #A279C1; }
-html[data-theme="dark"] .ss-page-head { background: linear-gradient(#A279C1 0, #A279C1 env(safe-area-inset-top), #1F1B2D env(safe-area-inset-top)); }
+html[data-theme="dark"] .filter-toggle, html[data-theme="dark"] .fp-field input, html[data-theme="dark"] .fp-field select, html[data-theme="dark"] .fp-chips button { background: #251D2D; border-color: #46364F; color: #D7C1F2; }
+html[data-theme="dark"] .fp-chips button.active { background: #B894F6; border-color: #B894F6; color: #fff; }
+html[data-theme="dark"] .fp-group h4 { color: #F5EFFA; }
+html[data-theme="dark"] .fp-field { color: #BCACC8; }
+html[data-theme="dark"] .fp-clear { background: #251D2D; border-color: #46364F; color: #F5EFFA; }
+html[data-theme="dark"] .fp-apply { background: #B894F6; }

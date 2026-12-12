@@ -37,8 +37,8 @@ function format({ h, s, l }, a) {
 
 // Light surfaces become dark ones (cards stay a step lighter than the page); dark text becomes light text;
 // light borders become subtle dark borders. Brand colours, already-dark surfaces and white text are kept.
-// Neutral greys and white take Seller Studio's blue-green tint, so dark surfaces match the teal design.
-const tint = c => c.s < .06 ? { ...c, h: 195, s: .14 } : c;
+// Neutral greys and white take Seller Studio's purple tint, so dark surfaces match the RingMitra design.
+const tint = c => c.s < .06 ? { ...c, h: 280, s: .18 } : c;
 const maps = {
   bg: c => { const { h, s, l } = tint(c); return l >= .8 ? { h, s: Math.min(s, .22), l: .085 + (l - .8) * .35 } : l >= .55 ? { h, s: Math.min(s, .45), l: l * .4 } : null; },
   fg: c => { const { h, s, l } = tint(c); return l <= .6 ? { h, s: Math.min(s, .5), l: .95 - l * .75 } : null; },

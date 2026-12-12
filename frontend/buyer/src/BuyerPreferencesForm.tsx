@@ -1,3 +1,4 @@
+import { gradients } from './palette';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from './AppText';
@@ -33,5 +34,5 @@ const s = themed(() => StyleSheet.create({
   form: { gap: 12, borderTopWidth: 1, borderColor: colors.line, paddingTop: 20 }, heading: { fontSize: 18, fontWeight: '600', color: colors.ink }, note: { color: colors.muted, fontSize: 13, lineHeight: 20 },
   label: { color: colors.ink, fontSize: 14 }, input: { minHeight: 48, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 8, color: colors.ink },
   types: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, type: { minHeight: 44, padding: 12, borderRadius: 8, backgroundColor: colors.background }, active: { backgroundColor: colors.green },
-  save: { backgroundColor: colors.green, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8 }, selected: { color: 'white', fontWeight: '600' }, error: { color: colors.danger },
+  save: { backgroundColor: colors.green, backgroundImage: gradients.primary, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8 }, selected: { color: 'white', fontWeight: '600' }, error: { color: colors.danger },
 }));

@@ -5,14 +5,14 @@ import { Platform } from 'react-native';
 const css = `
 [role=button],[role=link],[role=menuitem],[role=tab]{transition:box-shadow .15s ease,filter .15s ease,background-color .15s ease,transform .1s ease;cursor:pointer}
 [role=button]:hover,[role=link]:hover,[role=tab]:hover{filter:brightness(1.03)}
-[role=menuitem]:hover{background-color:#E4E2FC}
+[role=menuitem]:hover{background-color:#EFE7FB}
 [data-testid=property-card]{transition:box-shadow .15s ease,transform .15s ease}
 [data-testid=property-card]:hover{box-shadow:0 8px 24px rgba(15,27,61,.10)!important;transform:translateY(-1px)}
 [aria-disabled=true]:hover,[aria-disabled=true]:active{filter:none;box-shadow:none;transform:none;cursor:not-allowed}
-html,body{background:#F5EEF9;scroll-behavior:smooth;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent}
+html,body{background:#FDECF3;scroll-behavior:smooth;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;-webkit-tap-highlight-color:transparent}
 input,textarea,select{transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease}
-input:focus,textarea:focus{outline:none;border-color:#7854B7!important;box-shadow:0 0 0 3px rgba(120, 84, 183,.16)}
-[role=button]:focus-visible,[role=link]:focus-visible,[role=menuitem]:focus-visible{outline:3px solid #A279C1;outline-offset:3px}
+input:focus,textarea:focus{outline:none;border-color:#6534DC!important;box-shadow:0 0 0 3px rgba(101,52,220,.16)}
+[role=button]:focus-visible,[role=link]:focus-visible,[role=menuitem]:focus-visible{outline:3px solid #AD83EB;outline-offset:3px}
 img{transition:opacity .25s ease}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 `;

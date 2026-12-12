@@ -31,14 +31,14 @@ const COLORS = {
   navy: '#142B49',
   gold: '#C6A15B',
   white: '#FFFFFF',
-  background: '#FCF7FC',
-  border: '#E9DFF0',
+  background: '#FFFFFF',
+  border: '#EDE3F1',
   text: '#1E293B',
-  muted: '#797384',
+  muted: '#716B82',
   green: '#412570',
   red: '#DC2626',
-  blue: '#7854B7',
-  teal: '#7854B7',
+  blue: '#6534DC',
+  teal: '#6534DC',
 };
 
 const DEMO_PRICES = [
@@ -1270,7 +1270,7 @@ const styles = StyleSheet.create({
   tableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E9DFF0',
+    backgroundColor: '#EDE3F1',
     padding: 10,
   },
 
@@ -1378,7 +1378,7 @@ const styles = StyleSheet.create({
   infoBox: {
     padding: 12,
     borderRadius: 10,
-    backgroundColor: '#F5EEF9',
+    backgroundColor: '#FDECF3',
     borderWidth: 1,
     borderColor: '#BFDBFE',
   },

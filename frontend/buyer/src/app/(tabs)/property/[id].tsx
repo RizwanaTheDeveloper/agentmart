@@ -1,3 +1,4 @@
+import { gradients } from '../../../palette';
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -375,7 +376,7 @@ export default function PropertyDetails() {
             }}
             style={({ pressed }) => [
               cc.whatsapp,
-              { backgroundColor: colors.green, boxShadow: '0 6px 16px rgba(120, 84, 183,0.28)' },
+              { backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 6px 16px rgba(101,52,220,0.28)' },
               pressed && cc.pressed,
             ]}
           >
@@ -406,10 +407,10 @@ const cc = themed(() =>
       gap: 10,
       minHeight: 52,
       borderRadius: 14,
-      backgroundColor: '#563295',
+      backgroundColor: '#1FA855',
       paddingHorizontal: 18,
       boxShadow:
-        '0 6px 16px rgba(86,50,149,0.30)',
+        '0 6px 16px rgba(31,168,85,0.30)',
     },
 
     whatsappText: {
@@ -484,7 +485,7 @@ const cc = themed(() =>
 
     input: {
       borderRadius: 14,
-      backgroundColor: '#FCF7FC',
+      backgroundColor: '#fbfcfe',
     },
 
     inputOn: {

@@ -65,7 +65,7 @@ export function mapView({ latitude, longitude, radius, width, height, zoomBy = 0
 
 const groups: [string, string[]][] = [
   ['#dc2626', ['hospital', 'clinic', 'pharmacy']],
-  ['#7854B7', ['school', 'kindergarten', 'college', 'university', 'library']],
+  ['#6534DC', ['school', 'kindergarten', 'college', 'university', 'library']],
   ['#3A2164', ['bus_station', 'bus_stop', 'railway_station', 'fuel']],
   ['#A9771F', ['marketplace', 'supermarket', 'mall', 'bank', 'x:shop', 'x:food']],
 ];
@@ -73,5 +73,5 @@ const groups: [string, string[]][] = [
 // One colour per kind of place, so a glance at the map shows what is where.
 export function pinColor(category: string) {
   for (const [color, keys] of groups) if (keys.includes(category)) return color;
-  return '#797384';
+  return '#716B82';
 }

@@ -1,3 +1,4 @@
+import { gradients } from './palette';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -36,5 +37,5 @@ const s = themed(() => StyleSheet.create({
   section: { gap: 12 }, card: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, borderRadius: 12, padding: 16, gap: 12 },
   row: { flexDirection: 'row', gap: 16, alignItems: 'flex-start' }, label: { flex: 1, fontSize: 13, color: colors.muted, lineHeight: 20 }, value: { flex: 1, fontSize: 13, color: colors.ink, lineHeight: 20 },
   heading: { fontSize: 16, color: colors.ink, fontWeight: '600', flexShrink: 1 }, note: { color: colors.muted, fontSize: 13, lineHeight: 21 },
-  toggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, action: { color: colors.green, fontWeight: '600' }, ecButton: { minHeight: 46, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }, ecButtonText: { color: 'white', fontWeight: '700', fontSize: 15 }, error: { color: colors.danger },
+  toggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, action: { color: colors.green, fontWeight: '600' }, ecButton: { minHeight: 46, borderRadius: 12, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }, ecButtonText: { color: 'white', fontWeight: '700', fontSize: 15 }, error: { color: colors.danger },
 }));

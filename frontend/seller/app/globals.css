@@ -20,37 +20,37 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #292637;
-  --card: #FCF7FC;
-  --card-foreground: #1F1B2D;
-  --popover: #FCF7FC;
-  --popover-foreground: #1F1B2D;
-  --primary: #7854B7;
+  --foreground: #2E2945;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --primary: #6534DC;
   --primary-foreground: #ffffff;
   --secondary: #f5f5f5;
-  --secondary-foreground: #1F1B2D;
+  --secondary-foreground: #171717;
   --muted: #f5f5f5;
-  --muted-foreground: #797384;
-  --accent: #E4E2FC;
-  --accent-foreground: #1F1B2D;
+  --muted-foreground: #716B82;
+  --accent: #F4EBFA;
+  --accent-foreground: #171717;
   --destructive: #e7000b;
-  --border: #E9DFF0;
-  --input: #E9DFF0;
-  --ring: #A279C1;
+  --border: #EDE3F1;
+  --input: #EDE3F1;
+  --ring: #187D68;
   --chart-1: #f54900;
   --chart-2: #08478f;
-  --chart-3: #321D57;
+  --chart-3: #104e64;
   --chart-4: #ffb900;
   --chart-5: #fe9a00;
   --radius: 0.625rem;
   --sidebar: #fafafa;
-  --sidebar-foreground: #1F1B2D;
-  --sidebar-primary: #7854B7;
+  --sidebar-foreground: #171717;
+  --sidebar-primary: #6534DC;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f5f5f5;
-  --sidebar-accent-foreground: #1F1B2D;
+  --sidebar-accent-foreground: #171717;
   --sidebar-border: #e5e5e5;
-  --sidebar-ring: #A279C1;
+  --sidebar-ring: #187D68;
 }
 
 @theme inline {
@@ -98,12 +98,12 @@
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
-    --card: #1F1B2D;
+    --card: #171717;
     --card-foreground: #ededed;
-    --popover: #1F1B2D;
+    --popover: #171717;
     --popover-foreground: #ededed;
     --primary: #ededed;
-    --primary-foreground: #1F1B2D;
+    --primary-foreground: #171717;
     --secondary: #262626;
     --secondary-foreground: #ededed;
     --muted: #262626;
@@ -119,7 +119,7 @@
     --chart-3: #fe9a00;
     --chart-4: #ad46ff;
     --chart-5: #ff2056;
-    --sidebar: #1F1B2D;
+    --sidebar: #171717;
     --sidebar-foreground: #ededed;
     --sidebar-primary: #8e51ff;
     --sidebar-primary-foreground: #ededed;

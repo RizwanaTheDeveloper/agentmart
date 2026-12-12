@@ -1,0 +1,59 @@
+/* Final presentation layer: 5GenVoice-RingMitra-v1.7.apk. */
+:root {
+  --app-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --primary-gradient: linear-gradient(105deg, #6534DC, #C923C3);
+  --page-gradient: radial-gradient(ellipse at 1% 0, #C9E1FB 0, transparent 60%), radial-gradient(ellipse at 100% 20%, #FFE4CC 0, transparent 55%), linear-gradient(180deg, #E8E8FA 0, #FDEBF2 55%, #FFF2F7 100%);
+  --rd-soft: #EFE7FB;
+}
+html[data-theme="dark"] {
+  --primary-gradient: linear-gradient(105deg, #7445BA, #A83CA4);
+  --page-gradient: linear-gradient(180deg, #251D35, #19131F);
+  --rd-soft: #37264B;
+  --deep: #160F20;
+  --muted: #BCACC8;
+  --line: #46364F;
+}
+html, body { font-family: var(--app-font); }
+body, html[data-theme="dark"] body { background: var(--page-gradient); background-attachment: fixed; }
+.main-shell, .main-shell main,
+html[data-theme="dark"] .main-shell, html[data-theme="dark"] .main-shell main { background: transparent; }
+h1, h2, h3, h4, button, input, textarea, select { font-family: var(--app-font); }
+.panel, .metric, .property-card, .action-tile, .enquiry-card, .ss-card {
+  border-radius: 24px;
+  border-color: var(--rd-line);
+  box-shadow: 0 5px 22px #6844840e;
+}
+.btn { border-radius: 13px; }
+.btn:not(.secondary):not(.light):not(.peach):not(.danger),
+html[data-theme="dark"] .btn:not(.secondary):not(.light):not(.peach):not(.danger),
+.brand-mark:not(.brand-logo) { background: var(--primary-gradient); color: #fff; }
+.btn.secondary, html[data-theme="dark"] .btn.secondary { background: var(--rd-soft); color: var(--rd-navy); border-color: var(--rd-line); }
+.sidebar, html[data-theme="dark"] .sidebar { background: var(--rd-surface); color: var(--rd-ink); border-right: 1px solid var(--rd-line); }
+.sidebar .brand, .sidebar .account b, .sidebar .workspace-switch strong, .sidebar-note strong { color: var(--rd-ink); }
+.sidebar .brand small, .sidebar .nav-label, .sidebar .account small,
+.sidebar .workspace-switch small, .sidebar-note p,
+.sidebar nav button, .sidebar-bottom > button { color: var(--rd-muted); }
+.sidebar .workspace-switch, .sidebar-note { background: var(--rd-soft); border-color: var(--rd-line); }
+.sidebar .workspace-icon, .sidebar .nav-count { background: var(--rd-soft); color: var(--rd-navy); }
+.sidebar nav button.active, .sidebar-bottom > button.active { background: var(--rd-soft); color: var(--rd-navy); box-shadow: inset 3px 0 var(--rd-navy); }
+.sidebar nav button.active svg { color: var(--rd-navy); }
+.sidebar nav button:hover, .sidebar-bottom > button:hover { background: var(--rd-soft); color: var(--rd-navy); }
+.sidebar .account { border-color: var(--rd-line); }
+.ss-primary, .ss-switch.on { background: var(--primary-gradient); color: #fff; }
+@media (max-width: 760px) {
+  .app-band { background: var(--primary-gradient); }
+  .mobile-nav, html[data-theme="dark"] .mobile-nav {
+    background: var(--rd-surface);
+    border: 1px solid var(--rd-line);
+    border-radius: 25px 25px 0 0;
+    box-shadow: 0 -5px 25px #64337113;
+  }
+  .mobile-nav button, html[data-theme="dark"] .mobile-nav button { color: var(--rd-muted); }
+  .mobile-nav button.active, html[data-theme="dark"] .mobile-nav button.active { color: var(--rd-navy); }
+  .mobile-nav button.active svg, html[data-theme="dark"] .mobile-nav button.active svg {
+    background: var(--primary-gradient);
+    color: #fff;
+    box-shadow: 0 0 0 5px var(--rd-soft);
+    border-radius: 10px;
+  }
+}

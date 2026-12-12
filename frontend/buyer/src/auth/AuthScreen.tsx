@@ -1,11 +1,11 @@
+import { gradients } from '../palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import { AppText as Text } from '../AppText';
-import { brandGradient, buttonGradient, colors, fonts, themed } from '../theme';
+import { colors, fonts, themed } from '../theme';
 import { useResponsive } from '../responsive';
 import { useBuyer } from '../state';
 import { useAuth } from './AuthProvider';
@@ -33,7 +33,7 @@ export default function AuthScreen() {
   useEffect(() => () => stopAutoVerify.current?.(), []);
   function changePhone(value: string) { setPhone(value.replace(/\D/g, '').slice(0, 10)); if (otpSent || proof) { stopAutoVerify.current?.(); stopAutoVerify.current = null; resetPhoneCode(); setOtpSent(false); setCode(''); setProof(''); } }
   async function sendOtp() {
-    if (otpBusy || !phoneOk || resendIn > 0) return;
+    if (!phoneOtpAvailable || otpBusy || !phoneOk || resendIn > 0) return;
     setOtpBusy(true); setError('');
     try {
       stopAutoVerify.current?.();
@@ -85,7 +85,7 @@ export default function AuthScreen() {
   const [contentH, setContentH] = useState(0);
   // While the saved sign-in is restored, or while a signed-in user is being sent on, show a blank screen so the sign-in and Welcome back cards never flash.
   if (auth.restoring || (user && !busy)) return <View style={[s.screen, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={colors.green} /></View>;
-  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><StatusBar style="light" /><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><ScrollView keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} scrollEnabled={contentH > viewH + 1} onLayout={e => setViewH(e.nativeEvent.layout.height)} onContentSizeChange={(_w, h) => setContentH(h)} contentContainerStyle={[s.content, { padding: pad }]}>
+  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><ScrollView keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} scrollEnabled={contentH > viewH + 1} onLayout={e => setViewH(e.nativeEvent.layout.height)} onContentSizeChange={(_w, h) => setContentH(h)} contentContainerStyle={[s.content, { padding: pad }]}>
     <View style={[s.shell, { flexDirection: wide ? 'row' : 'column' }]}>
     {wide && <View style={s.story}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Ionicons name="layers-outline" size={28} color={colors.gold} /><Text style={s.storyBrand}>AgentMart</Text></View>
@@ -104,18 +104,19 @@ export default function AuthScreen() {
       </> : <>
         <Text style={s.subtitle}>{auth.restoring ? t('Checking your session…') : create ? t('Use a password of at least 10 characters.') : t('Sign in to your AgentMart workspace.')}</Text>
         <View style={s.segment}>{(['BUYER', 'SELLER'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: role === item }} aria-pressed={role === item} onPress={() => switchRole(item)} style={[s.segmentItem, role === item && s.segmentActive]}><Text style={[s.segmentText, role === item && s.segmentTextActive]}>{item === 'BUYER' ? t('Buyer') : t('Seller')}</Text></Pressable>)}</View>
-        {create && <TextInput accessibilityLabel={t('Your name')} placeholder={t('Your name')} placeholderTextColor="#797384" value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
-        <TextInput accessibilityLabel={create ? t('Email') : t('Email or mobile number')} placeholder={create ? t('Email') : t('Email or mobile number')} placeholderTextColor="#797384" value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />
+        {create && <TextInput accessibilityLabel={t('Your name')} placeholder={t('Your name')} placeholderTextColor={colors.muted} value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
+        <TextInput accessibilityLabel={create ? t('Email') : t('Email or mobile number')} placeholder={create ? t('Email') : t('Email or mobile number')} placeholderTextColor={colors.muted} value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />
         {create && <View style={s.phoneRow}>
-          <TextInput accessibilityLabel={t('Mobile number')} placeholder={t('Mobile number')} placeholderTextColor="#797384" value={phone} onChangeText={changePhone} autoComplete="tel" keyboardType="number-pad" maxLength={10} editable={!busy && !otpBusy} style={[s.field, s.phoneInput]} />
-          {needOtp && (proof
+          <TextInput accessibilityLabel={t('Mobile number')} placeholder={t('Mobile number')} placeholderTextColor={colors.muted} value={phone} onChangeText={changePhone} autoComplete="tel" keyboardType="number-pad" maxLength={10} editable={!busy && !otpBusy} style={[s.field, s.phoneInput]} />
+          {(proof
             ? <View accessibilityLabel={t('Mobile number verified')} style={s.phoneVerified}><Ionicons name="checkmark-circle" size={22} color={colors.green} /></View>
-            : !otpSent && <Pressable accessibilityRole="button" accessibilityState={{ disabled: otpBusy || !phoneOk }} disabled={otpBusy || !phoneOk} onPress={() => void sendOtp()} style={[s.phoneVerify, (otpBusy || !phoneOk) && s.disabled]}><Text style={s.primaryText}>{otpBusy ? t('Sending…') : t('Verify')}</Text></Pressable>)}
+            : !otpSent && <Pressable accessibilityRole="button" accessibilityState={{ disabled: !phoneOtpAvailable || otpBusy || !phoneOk }} disabled={!phoneOtpAvailable || otpBusy || !phoneOk} onPress={() => void sendOtp()} style={[s.phoneVerify, (!phoneOtpAvailable || otpBusy || !phoneOk) && s.disabled]}><Text style={s.primaryText}>{otpBusy ? t('Sending…') : t('Verify')}</Text></Pressable>)}
         </View>}
+        {create && !phoneOtpAvailable && <Text accessibilityRole="status" style={s.otpNote}>{t(Platform.OS === 'web' ? 'SMS verification is available in the latest installed AgentMart app. Open the app to verify your mobile number.' : 'SMS verification is unavailable in this version. Install the latest AgentMart app to verify your mobile number.')}</Text>}
         {needOtp && phoneOk && (proof
           ? <View style={s.verified}><Ionicons name="checkmark-circle" size={20} color={colors.green} /><Text style={s.verifiedText}>{t('Mobile number verified')}</Text></View>
           : otpSent && <View style={s.otpBox}>
-            {otpSent && <TextInput accessibilityLabel={t('6-digit code')} placeholder={t('6-digit code')} placeholderTextColor="#797384" value={code} onChangeText={value => setCode(value.replace(/\D/g, '').slice(0, 6))} autoComplete="sms-otp" textContentType="oneTimeCode" keyboardType="number-pad" maxLength={6} editable={!otpBusy} onSubmitEditing={() => void verifyOtp()} style={s.field} />}
+            {otpSent && <TextInput accessibilityLabel={t('6-digit code')} placeholder={t('6-digit code')} placeholderTextColor={colors.muted} value={code} onChangeText={value => setCode(value.replace(/\D/g, '').slice(0, 6))} autoComplete="sms-otp" textContentType="oneTimeCode" keyboardType="number-pad" maxLength={6} editable={!otpBusy} onSubmitEditing={() => void verifyOtp()} style={s.field} />}
             {otpSent && <Text style={s.otpNote}>{t('We sent a code by SMS to +91 {phone}.', { phone })}</Text>}
             <View style={s.otpRow}>
               {otpSent && <Pressable accessibilityRole="button" disabled={otpBusy || code.length !== 6} onPress={() => void verifyOtp()} style={[s.otpPrimary, (otpBusy || code.length !== 6) && s.disabled]}><Text style={s.primaryText}>{otpBusy ? t('Please wait…') : t('Verify')}</Text></Pressable>}
@@ -123,10 +124,10 @@ export default function AuthScreen() {
             </View>
           </View>)}
         <View style={s.passwordRow}>
-          <TextInput accessibilityLabel={t('Password')} placeholder={t('Password')} placeholderTextColor="#797384" value={password} onChangeText={setPassword} autoComplete={create ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} onSubmitEditing={() => { if (!create) void submit(); }} style={s.passwordInput} />
+          <TextInput accessibilityLabel={t('Password')} placeholder={t('Password')} placeholderTextColor={colors.muted} value={password} onChangeText={setPassword} autoComplete={create ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} onSubmitEditing={() => { if (!create) void submit(); }} style={s.passwordInput} />
           <Pressable accessibilityRole="button" accessibilityLabel={show ? t('Hide password') : t('Show password')} onPress={() => setShow(value => !value)} style={s.showButton}><Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.muted} /></Pressable>
         </View>
-        {create && <TextInput accessibilityLabel={t('Confirm password')} placeholder={t('Confirm password')} placeholderTextColor="#797384" value={confirm} onChangeText={setConfirm} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} style={s.field} />}
+        {create && <TextInput accessibilityLabel={t('Confirm password')} placeholder={t('Confirm password')} placeholderTextColor={colors.muted} value={confirm} onChangeText={setConfirm} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} style={s.field} />}
         {create && !busy && hints.length > 0 && (name || email || password || confirm) && <View accessibilityLiveRegion="polite" style={s.hints}>{hints.map(hint => <Text key={hint} style={s.hint}>• {hint}</Text>)}</View>}
         {busy && create && <Text style={s.hint}>{t('Creating your account… the server may take up to a minute to wake up the first time.')}</Text>}
         {!!(error || auth.connectionError) && <Text accessibilityRole="alert" style={s.error}>{error || auth.connectionError}</Text>}
@@ -144,20 +145,20 @@ export default function AuthScreen() {
 const s = themed(() => StyleSheet.create({
   shell: { width: '100%', maxWidth: 1180, overflow: 'hidden', borderRadius: 32 },
   formSide: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24, minWidth: 0 },
-  story: { flex: 1, padding: 44, backgroundColor: colors.deep, backgroundImage: buttonGradient, borderRadius: 32, justifyContent: 'space-between' },
+  story: { flex: 1, padding: 44, backgroundColor: colors.deep, borderRadius: 32, justifyContent: 'space-between' },
   storyBrand: { color: 'white', fontSize: 25, fontFamily: fonts.heading, letterSpacing: -0.8 },
   storyEyebrow: { color: colors.gold, fontSize: 10, letterSpacing: 2, fontWeight: '700' },
   storyTitle: { color: 'white', fontFamily: fonts.headingBold, fontSize: 44, lineHeight: 55, letterSpacing: -1.8 },
-  storyCopy: { color: '#DAD3E7', fontSize: 16, lineHeight: 27 },
+  storyCopy: { color: colors.peach, fontSize: 16, lineHeight: 27 },
   storyFeatures: { gap: 26 },
   feature: { flexDirection: 'row', gap: 16, alignItems: 'center' },
-  featureIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#40315A', alignItems: 'center', justifyContent: 'center' },
+  featureIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: colors.hover, alignItems: 'center', justifyContent: 'center' },
   featureTitle: { color: 'white', fontSize: 15, fontWeight: '600' },
-  featureCopy: { color: '#CFC6F0', fontSize: 13, lineHeight: 20 },
-  storyFoot: { color: '#CFC6F0', fontSize: 12, paddingTop: 48 },
-  screen: { flex: 1, backgroundColor: colors.deep, backgroundImage: brandGradient },
+  featureCopy: { color: colors.peach, fontSize: 13, lineHeight: 20 },
+  storyFoot: { color: colors.peach, fontSize: 12, paddingTop: 48 },
+  screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   content: { flexGrow: 1, padding: 20, justifyContent: 'center', alignItems: 'center' },
-  card: { width: '100%', maxWidth: 440, padding: 24, gap: 14, alignItems: 'stretch', borderWidth: 1, borderColor: colors.line, borderRadius: 24, backgroundColor: colors.surface, boxShadow: '0 12px 48px rgba(40,32,55,0.06)' },
+  card: { width: '100%', maxWidth: 440, padding: 24, gap: 14, alignItems: 'stretch', borderWidth: 1, borderColor: colors.line, borderRadius: 24, backgroundColor: colors.surface, boxShadow: '0 12px 48px rgba(32,50,55,0.06)' },
   logo: { alignSelf: 'center', width: 44, height: 44, borderRadius: 10 },
   brand: { alignSelf: 'center', color: colors.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.8 },
   title: { textAlign: 'center', color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -1, marginTop: -4 },
@@ -172,7 +173,7 @@ const s = themed(() => StyleSheet.create({
   passwordInput: { flex: 1, minHeight: 44, paddingHorizontal: 16, color: colors.ink, fontSize: 16 },
   showButton: { minHeight: 44, minWidth: 60, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   link: { color: colors.green, fontSize: 15, fontWeight: '700' },
-  primary: { minHeight: 48, borderRadius: 10, backgroundColor: colors.green, backgroundImage: buttonGradient, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  primary: { minHeight: 48, borderRadius: 13, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   primaryText: { color: 'white', fontSize: 16, fontWeight: '700' },
   outline: { minHeight: 52, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   outlineText: { color: colors.green, fontSize: 15, fontWeight: '700' },
@@ -182,10 +183,10 @@ const s = themed(() => StyleSheet.create({
   disabled: { opacity: 0.5 },
   otpBox: { gap: 10 },
   phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, phoneInput: { flex: 1 },
-  phoneVerify: { minHeight: 52, paddingHorizontal: 18, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  phoneVerify: { minHeight: 52, paddingHorizontal: 18, borderRadius: 12, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   phoneVerified: { minHeight: 52, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   otpRow: { flexDirection: 'row', gap: 10 },
-  otpPrimary: { flex: 1, minHeight: 46, borderRadius: 10, backgroundColor: colors.green, backgroundImage: buttonGradient, alignItems: 'center', justifyContent: 'center' },
+  otpPrimary: { flex: 1, minHeight: 46, borderRadius: 13, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   otpOutline: { flex: 1, minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   otpNote: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   verified: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
@@ -193,5 +194,5 @@ const s = themed(() => StyleSheet.create({
   hints: { gap: 2, backgroundColor: '#FFF7ED', borderRadius: 8, padding: 10 },
   hint: { color: '#9A3412', fontSize: 13, lineHeight: 19 },
   error: { color: colors.danger, fontSize: 14, lineHeight: 21, textAlign: 'center' },
-  footer: { color: 'rgba(255,255,255,0.78)', fontSize: 14, textAlign: 'center' },
+  footer: { color: colors.muted, fontSize: 14, textAlign: 'center' },
 }));

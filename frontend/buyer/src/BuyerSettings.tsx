@@ -1,3 +1,4 @@
+import { gradients } from './palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
@@ -269,7 +270,7 @@ function Field({ label, value }: { label: string; value: string }) {
 // Each Settings item opens as its own full page: a header with a back arrow, then the content. Android's back button closes it too.
 function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
   return <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-    <SafeAreaProvider><SafeAreaView edges={['top']} style={st.pageTop}><SafeAreaView edges={['bottom', 'left', 'right']} style={st.page}>
+    <SafeAreaProvider><SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={st.page}>
       <View style={st.pageHead}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={onClose} hitSlop={10} style={({ pressed }) => [st.back, pressed && st.pressed]}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
         <Text accessibilityRole="header" numberOfLines={1} style={st.pageTitle}>{t(title)}</Text>
@@ -277,19 +278,19 @@ function Sheet({ visible, title, onClose, children }: { visible: boolean; title:
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={st.pageContent}>{children}</ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView></SafeAreaView></SafeAreaProvider>
+    </SafeAreaView></SafeAreaProvider>
   </Modal>;
 }
 
-const lift = { boxShadow: '0 2px 10px rgba(40,32,55,0.06)' } as const;
+const lift = { boxShadow: '0 2px 10px rgba(32,50,55,0.06)' } as const;
 const st = themed(() => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   content: { padding: 16, paddingTop: 4, paddingBottom: 32, gap: 20, width: '100%', maxWidth: 720, alignSelf: 'center' },
   title: { fontSize: 26, fontWeight: '700', color: colors.ink, letterSpacing: -0.5, marginBottom: -10 },
   card: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', ...lift },
   profile: { padding: 16, gap: 16 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   initial: { fontSize: 24, fontWeight: '700', color: 'white' },
   details: { flex: 1, minWidth: 0, gap: 3 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -299,7 +300,7 @@ const st = themed(() => StyleSheet.create({
   badgeText: { fontSize: 11, fontWeight: '700', color: colors.green },
   outline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.green },
   outlineText: { fontSize: 15, fontWeight: '600', color: colors.green },
-  solid: { minHeight: 46, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  solid: { minHeight: 46, borderRadius: 12, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   solidText: { fontSize: 15, fontWeight: '600', color: 'white' },
   pressed: { opacity: 0.7 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
@@ -311,7 +312,7 @@ const st = themed(() => StyleSheet.create({
   rowLabel: { fontSize: 15, fontWeight: '500', color: colors.ink },
   rowCaption: { fontSize: 12, lineHeight: 17, color: colors.muted },
   rowValue: { maxWidth: '45%', fontSize: 14, color: colors.muted },
-  count: { minWidth: 22, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.green, alignItems: 'center' },
+  count: { minWidth: 22, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center' },
   countText: { fontSize: 12, fontWeight: '700', color: 'white' },
   soon: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.line },
   soonText: { fontSize: 11, fontWeight: '600', color: colors.muted },
@@ -329,8 +330,8 @@ const st = themed(() => StyleSheet.create({
   noteText: { flex: 1, fontSize: 13, lineHeight: 19, color: colors.muted },
   logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.dangerSoft },
   logoutText: { fontSize: 15, fontWeight: '600', color: colors.danger },
-  dialogScrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: 'rgba(22,16,32,0.5)' },
-  dialog: { width: '100%', maxWidth: 360, alignItems: 'center', paddingTop: 28, paddingHorizontal: 22, paddingBottom: 20, borderRadius: 24, backgroundColor: colors.surface, shadowColor: '#140C21', shadowOpacity: 0.28, shadowRadius: 30, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
+  dialogScrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: 'rgba(16,27,32,0.5)' },
+  dialog: { width: '100%', maxWidth: 360, alignItems: 'center', paddingTop: 28, paddingHorizontal: 22, paddingBottom: 20, borderRadius: 24, backgroundColor: colors.surface, shadowColor: '#0C1C21', shadowOpacity: 0.28, shadowRadius: 30, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
   dialogRing: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(179,38,30,0.07)', marginBottom: 12 },
   dialogIcon: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerSoft },
   dialogTitle: { fontSize: 20, fontWeight: '700', color: colors.ink, textAlign: 'center' },
@@ -342,8 +343,7 @@ const st = themed(() => StyleSheet.create({
   dialogCancelText: { fontSize: 16, fontWeight: '600', color: colors.ink },
   dialogPressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   errorText: { fontSize: 13, color: colors.danger, textAlign: 'center' },
-  pageTop: { flex: 1, backgroundColor: colors.green },
-  page: { flex: 1, backgroundColor: colors.background },
+  page: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   pageHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingHorizontal: 8, backgroundColor: colors.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   pageTitle: { flex: 1, fontSize: 19, fontWeight: '700', color: colors.ink },

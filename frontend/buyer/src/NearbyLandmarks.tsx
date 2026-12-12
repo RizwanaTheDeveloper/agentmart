@@ -1,3 +1,4 @@
+import { gradients } from './palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -92,12 +93,12 @@ function NearbyResults({ propertyId, latitude, longitude, radius, retry }: { pro
 const st = themed(() => StyleSheet.create({
   segment: { flexDirection: 'row', backgroundColor: colors.soft, borderRadius: 12, padding: 4 },
   segItem: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 9 },
-  segActive: { backgroundColor: colors.green, boxShadow: '0 2px 6px rgba(11,31,92,0.25)' },
+  segActive: { backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 2px 6px rgba(11,31,92,0.25)' },
   segText: { fontSize: 14, fontWeight: '600', color: colors.green },
   segTextActive: { color: 'white' },
   catRow: { gap: 8, paddingRight: 8 },
   cat: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingLeft: 14, paddingRight: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  catActive: { backgroundColor: colors.green, borderColor: colors.green },
+  catActive: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: colors.green },
   catText: { fontSize: 14, fontWeight: '600', color: colors.ink },
   catTextActive: { color: 'white' },
   count: { minWidth: 24, height: 24, borderRadius: 12, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
@@ -110,7 +111,7 @@ const st = themed(() => StyleSheet.create({
   error: { gap: 10, backgroundColor: '#fdf0f0', borderRadius: 10, padding: 12 },
   errorText: { color: '#9b2c2c', fontSize: 14, lineHeight: 20 },
   list: { maxHeight: 4 * 64, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.surface, overflow: 'hidden' },
-  place: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: '#F5EEF9' },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: '#FDECF3' },
   icon: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   name: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   distance: { color: colors.green, fontSize: 13, fontWeight: '700', backgroundColor: colors.soft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden' },
