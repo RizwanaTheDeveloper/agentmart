@@ -833,24 +833,20 @@ dialog.modal .send-btn:disabled { opacity: .6; }
 .chat-page .conversation { margin: 0; border: 0; gap: 6px; padding: 6px 12px 10px; justify-content: flex-start; }
 .chat-page .conversation .bubble { border: 0; }
 
-/* Phones: the chat fills the screen down to the message bar. No leftover blank band under the bar, with or without the keyboard. */
-@media (max-width: 760px) {
-  html .main-shell main:has(.chat-page), html[data-in-app] .main-shell main:has(.chat-page) { padding-bottom: 0 !important; }
-  .chat-page { margin-bottom: 0; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
-  .chat-page form:has(> textarea[name="body"]) { padding-bottom: 6px; }
-  body:has(.chat-page textarea:focus) .chat-page { padding-bottom: 0; }
-}
+/* No lines around the chat area or the bubbles (as in the Buyer app). */
+.chat-page .conversation { border: 0 !important; margin: 0 !important; }
+.chat-page .conversation .bubble { border: 0 !important; }
 
-/* Phones: the chat page is as tall as the screen below the top bars, so the message bar rests at the very bottom and no band shows under it. */
-@media (max-width: 760px) {
-  .chat-page { box-sizing: border-box; min-height: calc(100vh - 104px); min-height: calc(100dvh - 104px); }
-  html, body { overscroll-behavior-y: none; }
-}
+/* Message bar sits exactly on the measured bottom menu (no gap). */
+@media (max-width: 760px) { .chat-page form:has(> textarea[name="body"]) { bottom: var(--nav-h, 56px); padding-bottom: 0; } }
+@media (max-width: 760px) { body:has(.chat-page textarea:focus) .chat-page form:has(> textarea[name="body"]) { bottom: 0; } }
 
-/* Phones: the chat header (name, property) and the message bar stay put; only the messages scroll, also while the keyboard is open. */
-@media (max-width: 760px) {
-  .chat-page { height: calc(100vh - 104px); height: calc(100dvh - 104px); min-height: 0; overflow: hidden; }
-  .chat-head, .chat-note, .chat-page .detail-actions, .chat-page form:has(> textarea[name="body"]) { flex: none; }
-  .chat-page .conversation { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
-  .chat-page form:has(> textarea[name="body"]) { position: static; }
-}
+/* A little breathing room between the message bar and the bottom menu. */
+@media (max-width: 760px) { .chat-page form:has(> textarea[name="body"]) { padding-bottom: 6px; } }
+
+/* Hide the textarea's drag-to-resize grip (the two tiny lines at its bottom-right corner). */
+.chat-page form > textarea[name="body"] { resize: none !important; }
+.chat-page form > textarea[name="body"]::-webkit-resizer { display: none; }
+
+/* Chat top ribbon stays in view while the messages scroll. */
+.chat-head { position: sticky; top: var(--hdr-h, 0px); z-index: 6; }
