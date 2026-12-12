@@ -77,6 +77,11 @@ export class UpdatePhoneDto {
   @Transform(phoneDigits)
   @Matches(/^[6-9][0-9]{9}$/, { message: 'Enter a valid 10-digit mobile number' })
   phone!: string;
+  @ApiPropertyOptional({ description: 'Firebase ID token from a completed OTP for this number. Required when FIREBASE_PROJECT_ID is set on the server.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4096)
+  phoneProof?: string;
 }
 
 export class RefreshDto {

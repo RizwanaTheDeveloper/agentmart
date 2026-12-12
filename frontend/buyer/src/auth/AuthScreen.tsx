@@ -23,7 +23,8 @@ export default function AuthScreen() {
   const [role, setRole] = useState<'BUYER' | 'SELLER'>(params.workspace === 'seller' ? 'SELLER' : 'BUYER');
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [phone, setPhone] = useState(''), [password, setPassword] = useState(''), [confirm, setConfirm] = useState('');
   const [show, setShow] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const phoneOk = /^[0-9]{10}$/.test(phone.replace(/[\s\-().+]/g, ''));
+  // Indian mobile numbers are 10 digits starting with 6, 7, 8 or 9 (as in Settings), so the Verify button never sends an SMS to a number that cannot receive one.
+  const phoneOk = /^[6-9][0-9]{9}$/.test(phone.replace(/[\s\-().+]/g, ''));
   // Mobile-number OTP (installed app with Firebase only): send a code, type it, and the number is proven before sign-up.
   const [otpSent, setOtpSent] = useState(false), [code, setCode] = useState(''), [proof, setProof] = useState(''), [otpBusy, setOtpBusy] = useState(false), [resendIn, setResendIn] = useState(0);
   const stopAutoVerify = useRef<(() => void) | null>(null);
@@ -49,7 +50,7 @@ export default function AuthScreen() {
     finally { setOtpBusy(false); }
   }
   // Say what is missing instead of leaving the Create account button silently greyed out.
-  const hints = create ? [!name.trim() && t('Enter your name'), !email.includes('@') && t('Enter a valid email address'), !phoneOk && t('Enter a mobile number (10 digits)'), phoneOk && !phoneVerified && t('Verify your mobile number with the OTP'), password.length < 10 && t('Password needs at least 10 characters ({count}/10)', { count: password.length }), password.length >= 10 && confirm !== password && t('Passwords do not match')].filter(Boolean) as string[] : [];
+  const hints = create ? [!name.trim() && t('Enter your name'), !email.includes('@') && t('Enter a valid email address'), !phoneOk && t('Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.'), phoneOk && !phoneVerified && t('Verify your mobile number with the OTP'), password.length < 10 && t('Password needs at least 10 characters ({count}/10)', { count: password.length }), password.length >= 10 && confirm !== password && t('Passwords do not match')].filter(Boolean) as string[] : [];
   const disabled = busy || auth.restoring || !email.trim() || !password || (create && (!name.trim() || !email.includes('@') || !phoneOk || !phoneVerified || password.length < 10 || confirm !== password));
 
   const openWorkspace = useCallback((next: 'BUYER' | 'SELLER') => {
@@ -105,15 +106,20 @@ export default function AuthScreen() {
         <View style={s.segment}>{(['BUYER', 'SELLER'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: role === item }} aria-pressed={role === item} onPress={() => switchRole(item)} style={[s.segmentItem, role === item && s.segmentActive]}><Text style={[s.segmentText, role === item && s.segmentTextActive]}>{item === 'BUYER' ? t('Buyer') : t('Seller')}</Text></Pressable>)}</View>
         {create && <TextInput accessibilityLabel={t('Your name')} placeholder={t('Your name')} placeholderTextColor="#797384" value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
         <TextInput accessibilityLabel={create ? t('Email') : t('Email or mobile number')} placeholder={create ? t('Email') : t('Email or mobile number')} placeholderTextColor="#797384" value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />
-        {create && <TextInput accessibilityLabel={t('Mobile number')} placeholder={t('Mobile number')} placeholderTextColor="#797384" value={phone} onChangeText={changePhone} autoComplete="tel" keyboardType="number-pad" maxLength={10} editable={!busy && !otpBusy} style={s.field} />}
+        {create && <View style={s.phoneRow}>
+          <TextInput accessibilityLabel={t('Mobile number')} placeholder={t('Mobile number')} placeholderTextColor="#797384" value={phone} onChangeText={changePhone} autoComplete="tel" keyboardType="number-pad" maxLength={10} editable={!busy && !otpBusy} style={[s.field, s.phoneInput]} />
+          {needOtp && (proof
+            ? <View accessibilityLabel={t('Mobile number verified')} style={s.phoneVerified}><Ionicons name="checkmark-circle" size={22} color={colors.green} /></View>
+            : !otpSent && <Pressable accessibilityRole="button" accessibilityState={{ disabled: otpBusy || !phoneOk }} disabled={otpBusy || !phoneOk} onPress={() => void sendOtp()} style={[s.phoneVerify, (otpBusy || !phoneOk) && s.disabled]}><Text style={s.primaryText}>{otpBusy ? t('Sending…') : t('Verify')}</Text></Pressable>)}
+        </View>}
         {needOtp && phoneOk && (proof
           ? <View style={s.verified}><Ionicons name="checkmark-circle" size={20} color={colors.green} /><Text style={s.verifiedText}>{t('Mobile number verified')}</Text></View>
-          : <View style={s.otpBox}>
+          : otpSent && <View style={s.otpBox}>
             {otpSent && <TextInput accessibilityLabel={t('6-digit code')} placeholder={t('6-digit code')} placeholderTextColor="#797384" value={code} onChangeText={value => setCode(value.replace(/\D/g, '').slice(0, 6))} autoComplete="sms-otp" textContentType="oneTimeCode" keyboardType="number-pad" maxLength={6} editable={!otpBusy} onSubmitEditing={() => void verifyOtp()} style={s.field} />}
             {otpSent && <Text style={s.otpNote}>{t('We sent a code by SMS to +91 {phone}.', { phone })}</Text>}
             <View style={s.otpRow}>
               {otpSent && <Pressable accessibilityRole="button" disabled={otpBusy || code.length !== 6} onPress={() => void verifyOtp()} style={[s.otpPrimary, (otpBusy || code.length !== 6) && s.disabled]}><Text style={s.primaryText}>{otpBusy ? t('Please wait…') : t('Verify')}</Text></Pressable>}
-              <Pressable accessibilityRole="button" disabled={otpBusy || resendIn > 0} onPress={() => void sendOtp()} style={[otpSent ? s.otpOutline : s.otpPrimary, (otpBusy || resendIn > 0) && s.disabled]}><Text style={otpSent ? s.outlineText : s.primaryText}>{!otpSent ? (otpBusy ? t('Sending…') : t('Send OTP')) : resendIn > 0 ? t('Resend in {seconds}s', { seconds: resendIn }) : t('Resend code')}</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={otpBusy || resendIn > 0} onPress={() => void sendOtp()} style={[s.otpOutline, (otpBusy || resendIn > 0) && s.disabled]}><Text style={s.outlineText}>{resendIn > 0 ? t('Resend in {seconds}s', { seconds: resendIn }) : t('Resend code')}</Text></Pressable>
             </View>
           </View>)}
         <View style={s.passwordRow}>
@@ -175,6 +181,9 @@ const s = themed(() => StyleSheet.create({
   dividerText: { color: colors.muted, fontSize: 14 },
   disabled: { opacity: 0.5 },
   otpBox: { gap: 10 },
+  phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, phoneInput: { flex: 1 },
+  phoneVerify: { minHeight: 52, paddingHorizontal: 18, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  phoneVerified: { minHeight: 52, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   otpRow: { flexDirection: 'row', gap: 10 },
   otpPrimary: { flex: 1, minHeight: 46, borderRadius: 10, backgroundColor: colors.green, backgroundImage: buttonGradient, alignItems: 'center', justifyContent: 'center' },
   otpOutline: { flex: 1, minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },

@@ -172,6 +172,8 @@ export const te: Record<string, string> = {
   "Sending…": "పంపుతోంది…",
   "Send OTP": "OTP పంపండి",
   "Resend in {seconds}s": "{seconds} సెకన్లలో మళ్లీ పంపండి",
+  "Confirm": "నిర్ధారించండి",
+  "Mobile number verified and saved. Sellers will see it when you send an enquiry.": "మొబైల్ నంబర్ ధృవీకరించబడి సేవ్ చేయబడింది. మీరు విచారణ పంపినప్పుడు విక్రేతలు దీన్ని చూస్తారు.",
   "Resend code": "కోడ్ మళ్లీ పంపండి",
   "Google sign-in works in the installed app, not in Expo Go. Use your email or mobile number.": "Google సైన్-ఇన్ ఇన్‌స్టాల్ చేసిన యాప్‌లో పనిచేస్తుంది, Expo Goలో కాదు. మీ ఇమెయిల్ లేదా మొబైల్ నంబర్ ఉపయోగించండి.",
   "Help & support": "సహాయం & సపోర్ట్",

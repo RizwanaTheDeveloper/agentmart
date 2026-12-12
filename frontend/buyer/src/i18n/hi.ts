@@ -172,6 +172,8 @@ export const hi: Record<string, string> = {
   "Sending…": "भेजा जा रहा है…",
   "Send OTP": "OTP भेजें",
   "Resend in {seconds}s": "{seconds} सेकंड में दोबारा भेजें",
+  "Confirm": "पुष्टि करें",
+  "Mobile number verified and saved. Sellers will see it when you send an enquiry.": "मोबाइल नंबर सत्यापित और सहेजा गया। पूछताछ भेजने पर विक्रेता इसे देखेंगे।",
   "Resend code": "कोड दोबारा भेजें",
   "Google sign-in works in the installed app, not in Expo Go. Use your email or mobile number.": "Google साइन-इन इंस्टॉल किए गए ऐप में काम करता है, Expo Go में नहीं। अपना ईमेल या मोबाइल नंबर इस्तेमाल करें।",
   "Help & support": "सहायता और समर्थन",
