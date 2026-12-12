@@ -57,3 +57,16 @@ html[data-theme="dark"] .btn:not(.secondary):not(.light):not(.peach):not(.danger
     border-radius: 10px;
   }
 }
+
+/* Sidebar drawer: filled with the app UI colour (purple gradient), light text. */
+.sidebar, html[data-theme="dark"] .sidebar { background: var(--primary-gradient); color: #fff; border-right: 0; }
+.sidebar .brand, .sidebar .brand small, .sidebar .nav-label, .sidebar .account b, .sidebar .account small,
+.sidebar .workspace-switch strong, .sidebar .workspace-switch small, .sidebar-note strong, .sidebar-note p,
+.sidebar nav button, .sidebar-bottom > button { color: rgba(255,255,255,.88); }
+.sidebar .brand small, .sidebar .nav-label { color: rgba(255,255,255,.7); }
+.sidebar .workspace-switch, .sidebar-note { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.22); }
+.sidebar .workspace-icon, .sidebar .nav-count { background: rgba(255,255,255,.2); color: #fff; }
+.sidebar nav button:hover, .sidebar-bottom > button:hover { background: rgba(255,255,255,.16); color: #fff; }
+.sidebar nav button.active, .sidebar-bottom > button.active { background: rgba(255,255,255,.24); color: #fff; box-shadow: inset 3px 0 #fff; }
+.sidebar nav button.active svg { color: #fff; }
+.sidebar .account { border-color: rgba(255,255,255,.22); }

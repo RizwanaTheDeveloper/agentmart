@@ -5,7 +5,7 @@
     "scheme": "agentmartseller",
     "version": "1.0.0",
     "orientation": "default",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": { "supportsTablet": true },
     "android": { "permissions": ["INTERNET", "ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"] }
   }

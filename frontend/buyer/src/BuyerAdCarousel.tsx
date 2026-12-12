@@ -77,7 +77,7 @@ const styles = themed(() => StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   label: { fontSize: 10, letterSpacing: 1.2, color: colors.muted, flexShrink: 1 },
   counter: { fontSize: 12, color: colors.muted },
-  frame: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#061e56', width: '100%' },
+  frame: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#302642', width: '100%' },
   image: { width: '100%', height: '100%' },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },

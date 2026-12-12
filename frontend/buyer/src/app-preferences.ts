@@ -18,7 +18,15 @@ let current: AppPrefs = defaults, version = 0, loaded = false, returnTo = '';
 const listeners = new Set<() => void>();
 const publish = () => { version++; listeners.forEach(listener => listener()); };
 
-function applyTheme() { applyPalette(current.theme === 'system' ? (Appearance.getColorScheme() === 'dark' ? 'dark' : 'light') : current.theme); }
+// The native app must follow the phone's own setting (not stay pinned to light) so that "System default" can read it, and so can
+// Seller Studio's web view, which reports the phone's scheme to its own "System default". The app's Light / Dark choice is applied by the palette.
+function followPhone() { try { Appearance.setColorScheme('unspecified'); } catch { /* Not supported on this platform. */ } }
+function applyTheme() {
+  followPhone();
+  applyPalette(current.theme === 'system' ? (Appearance.getColorScheme() === 'dark' ? 'dark' : 'light') : current.theme);
+  // The phone can take a moment to report its scheme after being released: look again shortly.
+  if (current.theme === 'system') setTimeout(() => { if (current.theme === 'system') { applyPalette(Appearance.getColorScheme() === 'dark' ? 'dark' : 'light'); publish(); } }, 150);
+}
 
 export const getAppPrefs = () => current;
 

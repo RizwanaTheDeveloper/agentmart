@@ -77,3 +77,4 @@ html[data-theme="dark"] .fp-group h4 { color: #F5EFFA; }
 html[data-theme="dark"] .fp-field { color: #BCACC8; }
 html[data-theme="dark"] .fp-clear { background: #251D2D; border-color: #46364F; color: #F5EFFA; }
 html[data-theme="dark"] .fp-apply { background: #B894F6; }
+html[data-theme="dark"] .ss-page-head h2, html[data-theme="dark"] .ss-back { color: #fff; }

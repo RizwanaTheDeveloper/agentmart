@@ -28,7 +28,7 @@ import {
 } from './api';
 
 const COLORS = {
-  navy: '#142B49',
+  navy: '#302642',
   gold: '#C6A15B',
   white: '#FFFFFF',
   background: '#FFFFFF',
@@ -1380,7 +1380,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: '#FDECF3',
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: '#E1D2F5',
   },
 
   errorBox: {
