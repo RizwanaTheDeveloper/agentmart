@@ -110,7 +110,7 @@ const st = themed(() => StyleSheet.create({
   error: { gap: 10, backgroundColor: '#fdf0f0', borderRadius: 10, padding: 12 },
   errorText: { color: '#9b2c2c', fontSize: 14, lineHeight: 20 },
   list: { maxHeight: 4 * 64, borderWidth: 1, borderColor: colors.line, borderRadius: 14, backgroundColor: colors.surface, overflow: 'hidden' },
-  place: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: '#EEF1F8' },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: '#F5EEF9' },
   icon: { width: 38, height: 38, borderRadius: 12, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   name: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   distance: { color: colors.green, fontSize: 13, fontWeight: '700', backgroundColor: colors.soft, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, overflow: 'hidden' },

@@ -65,13 +65,13 @@ export function mapView({ latitude, longitude, radius, width, height, zoomBy = 0
 
 const groups: [string, string[]][] = [
   ['#dc2626', ['hospital', 'clinic', 'pharmacy']],
-  ['#2563eb', ['school', 'kindergarten', 'college', 'university', 'library']],
-  ['#0F766E', ['bus_station', 'bus_stop', 'railway_station', 'fuel']],
+  ['#7854B7', ['school', 'kindergarten', 'college', 'university', 'library']],
+  ['#3A2164', ['bus_station', 'bus_stop', 'railway_station', 'fuel']],
   ['#A9771F', ['marketplace', 'supermarket', 'mall', 'bank', 'x:shop', 'x:food']],
 ];
 
 // One colour per kind of place, so a glance at the map shows what is where.
 export function pinColor(category: string) {
   for (const [color, keys] of groups) if (keys.includes(category)) return color;
-  return '#64748b';
+  return '#797384';
 }

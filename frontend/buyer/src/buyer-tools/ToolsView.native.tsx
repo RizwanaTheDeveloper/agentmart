@@ -29,7 +29,7 @@ export default function ToolsView({ html, channel, destination, onError }: Tools
     bridge.current = instance;
     return () => { bridge.current = null; instance.dispose(); };
   }, [onError]);
-  return <WebView<object> ref={browser} source={{ html }} applicationNameForUserAgent="AgentMart/1.0" style={{ flex: 1, backgroundColor: '#f5f6f7' }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled={false} allowFileAccess={false} mixedContentMode="never" setSupportMultipleWindows={false}
+  return <WebView<object> ref={browser} source={{ html }} applicationNameForUserAgent="AgentMart/1.0" style={{ flex: 1, backgroundColor: '#F5EEF9' }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled={false} allowFileAccess={false} mixedContentMode="never" setSupportMultipleWindows={false}
     onShouldStartLoadWithRequest={request => request.url === 'about:blank' || request.url.startsWith('about:blank#')}
     onError={() => onError('Buyer tools could not load. Leave this screen and try again.')}
     onMessage={event => { try { const message = JSON.parse(event.nativeEvent.data); if (message.channel !== channel) return; if (message.type === 'ready') setReady(true); else if (message.type === 'history') hasHistory.current = Number(message.data?.depth) > 0; else void bridge.current?.receive(message); } catch { /* Ignore malformed messages. */ } }} />;

@@ -1,6 +1,6 @@
 /* Seller Settings: same layout and spacing as the Buyer app's Settings (BuyerSettings.tsx), in Seller Studio's colours. */
 .ss-settings { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 720px; margin: 0 auto; --ss-danger: #B4473A; --ss-danger-soft: #FBECEA; }
-.ss-card { background: var(--rd-surface, #fff); border: 1px solid var(--rd-line, #E9DFF0); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(32, 50, 55, .06); }
+.ss-card { background: var(--rd-surface, #fff); border: 1px solid var(--rd-line, #E9DFF0); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 10px rgba(41,38,55, .06); }
 
 /* Profile card */
 .ss-profile { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
@@ -36,7 +36,7 @@
 .ss-note.error { color: var(--ss-danger); }
 
 /* Toggle switch */
-.ss-switch { position: relative; flex: none; width: 44px; height: 26px; min-height: 0 !important; padding: 0; border-radius: 999px; background: #CDD8DB; transition: background .15s; }
+.ss-switch { position: relative; flex: none; width: 44px; height: 26px; min-height: 0 !important; padding: 0; border-radius: 999px; background: #D2CDDB; transition: background .15s; }
 .ss-switch > span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: transform .15s; }
 .ss-switch.on { background: var(--rd-navy, #7854B7); }
 .ss-switch.on > span { transform: translateX(18px); }
@@ -48,7 +48,7 @@
 
 /* Full-page settings items (back arrow + content), above the bottom navigation */
 .ss-page { position: fixed; inset: 0; z-index: 60; background: var(--rd-page, #F5EEF9); display: flex; flex-direction: column; --ss-danger: #B4473A; --ss-danger-soft: #FBECEA; }
-.ss-page-head { display: flex; align-items: center; gap: 8px; min-height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0; background: linear-gradient(#7854B7 0, #7854B7 env(safe-area-inset-top), #FCF7FC env(safe-area-inset-top)); border-bottom: 1px solid var(--rd-line, #E9DFF0); }
+.ss-page-head { display: flex; align-items: center; gap: 8px; min-height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0; background: linear-gradient(#12062B 0, #4C1DB5 env(safe-area-inset-top), #FCF7FC env(safe-area-inset-top)); border-bottom: 1px solid var(--rd-line, #E9DFF0); }
 .ss-page-head h2 { margin: 0; font: 700 1.1875rem 'Manrope', system-ui; color: var(--rd-ink, #292637); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-back { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; color: var(--rd-ink, #292637); }
 .ss-back:hover { background: var(--rd-sage, #E4E2FC); }
@@ -92,10 +92,10 @@
 
 /* Sign-out confirmation: centred card, icon, centred text, full-width stacked buttons. */
 .ss-confirm-dialog { border: 0; padding: 0; background: transparent; width: calc(100vw - 40px); max-width: 360px; margin: auto; overflow: visible; }
-.ss-confirm-dialog::backdrop { background: rgba(16, 27, 32, .5); backdrop-filter: blur(4px); }
+.ss-confirm-dialog::backdrop { background: rgba(22, 16, 32, .5); backdrop-filter: blur(4px); }
 .ss-confirm-dialog[open] { animation: ss-pop .22s cubic-bezier(.2, .9, .3, 1.2); }
 @keyframes ss-pop { from { opacity: 0; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: none; } }
-.ss-confirm-card { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 28px 22px 20px; border-radius: 24px; background: var(--rd-surface, #fff); box-shadow: 0 24px 60px rgba(12, 28, 33, .28); }
+.ss-confirm-card { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 28px 22px 20px; border-radius: 24px; background: var(--rd-surface, #fff); box-shadow: 0 24px 60px rgba(20, 12, 33, .28); }
 .ss-confirm-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #FBEAEA; color: #B3261E; box-shadow: 0 0 0 8px rgba(179, 38, 30, .06); margin-bottom: 18px; }
 .ss-confirm-card h2 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: -.3px; color: var(--rd-ink, #292637); }
 .ss-confirm-card p { margin: 8px 4px 0; font-size: .9375rem; line-height: 1.5; color: var(--rd-muted, #797384); }
@@ -104,8 +104,8 @@
 .ss-confirm-actions button:active { transform: scale(.98); }
 .ss-confirm-danger { border: 0; background: #B3261E; color: #fff; }
 .ss-confirm-danger:hover { background: #9A1F18; }
-.ss-confirm-cancel { border: 0; background: #EFF4F5; color: var(--rd-ink, #292637); }
-.ss-confirm-cancel:hover { background: #E3EBED; }
+.ss-confirm-cancel { border: 0; background: #F1EFF5; color: var(--rd-ink, #292637); }
+.ss-confirm-cancel:hover { background: #E7E3ED; }
 .ss-confirm-actions button:focus-visible { outline: 3px solid rgba(120, 84, 183, .45); outline-offset: 2px; }
 html[data-theme="dark"] .ss-confirm-icon { background: #3A2326; color: #F2867D; box-shadow: 0 0 0 8px rgba(242, 134, 125, .08); }
 html[data-theme="dark"] .ss-confirm-danger { background: #D9534A; }
@@ -122,7 +122,7 @@ html[data-theme="dark"] .ss-confirm-card { border: 1px solid #352F4A; box-shadow
 .ss-password-done h2 { margin: 0; font-size: 1.25rem; }
 .ss-password-done p { margin: 0; color: var(--rd-muted, #797384); line-height: 1.5; }
 .ss-password-done .btn { align-self: stretch; min-height: 50px; border-radius: 14px; margin-top: 8px; }
-html[data-theme="dark"] .ss-password-done-icon { background: #1B3133; color: #CFC6F0; }
+html[data-theme="dark"] .ss-password-done-icon { background: #241B33; color: #CFC6F0; }
 html[data-theme="dark"] .ss-show { color: #CFC6F0; }
 
 /* Delete account */

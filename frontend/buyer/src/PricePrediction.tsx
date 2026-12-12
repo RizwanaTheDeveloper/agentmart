@@ -31,13 +31,13 @@ const COLORS = {
   navy: '#142B49',
   gold: '#C6A15B',
   white: '#FFFFFF',
-  background: '#F8FAFC',
-  border: '#E2E8F0',
+  background: '#FCF7FC',
+  border: '#E9DFF0',
   text: '#1E293B',
-  muted: '#64748B',
-  green: '#15803D',
+  muted: '#797384',
+  green: '#412570',
   red: '#DC2626',
-  blue: '#2563EB',
+  blue: '#7854B7',
   teal: '#7854B7',
 };
 
@@ -1270,7 +1270,7 @@ const styles = StyleSheet.create({
   tableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#E9DFF0',
     padding: 10,
   },
 
@@ -1378,7 +1378,7 @@ const styles = StyleSheet.create({
   infoBox: {
     padding: 12,
     borderRadius: 10,
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#F5EEF9',
     borderWidth: 1,
     borderColor: '#BFDBFE',
   },

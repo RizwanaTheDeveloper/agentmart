@@ -4,7 +4,7 @@ import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from './AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { colors, themed } from './theme';
+import { brandGradient, colors, themed } from './theme';
 
 export default function WorkspaceSwitch() {
   const pathname = usePathname();
@@ -27,13 +27,13 @@ export default function WorkspaceSwitch() {
 }
 
 const styles = themed(() => StyleSheet.create({
-  safe: { backgroundColor: colors.green, borderBottomWidth: 1, borderBottomColor: colors.green },
+  safe: { backgroundColor: colors.green, backgroundImage: brandGradient, borderBottomWidth: 1, borderBottomColor: colors.deep },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
   compactBar: { minHeight: 64, flexWrap: 'wrap', paddingHorizontal: 14, gap: 8 },
   brand: { fontSize: 25, fontWeight: '800', color: 'white' },
   home: { minHeight: 44, justifyContent: 'center', flexShrink: 1, minWidth: 0 },
   welcomeBrand: { color: 'white' },
-  welcomeBar: { minHeight: 80, justifyContent: 'flex-start', gap: 12, paddingHorizontal: 18, backgroundColor: colors.green },
+  welcomeBar: { minHeight: 80, justifyContent: 'flex-start', gap: 12, paddingHorizontal: 18 },
   logo: { width: 42, height: 44, flexShrink: 0, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   language: { marginLeft: 'auto', color: 'white', fontSize: 13, fontWeight: '700' },
   hidden: { display: 'none' },

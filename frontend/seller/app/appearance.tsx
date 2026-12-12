@@ -71,7 +71,7 @@ export default function Appearance() {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0B1214' : '#292637');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#16131F' : '#292637');
   }, [dark]);
 
   useEffect(() => {

@@ -3,18 +3,18 @@ html[data-theme="dark"] {
   color-scheme: dark;
   background: #16131F;
   --rd-ink: #E9DFF0;
-  --rd-muted: #98A9AF;
+  --rd-muted: #A098AF;
   --rd-line: #352F4A;
   --rd-surface: #1F1B2D;
   --rd-page: #16131F;
   --rd-navy: #A279C1;
-  --rd-hover: #24847C;
+  --rd-hover: #7854B7;
   --rd-blue: #B895D3;
-  --rd-accent: #2C5A55;
-  --rd-sage: #1B3331;
+  --rd-accent: #3D2C5A;
+  --rd-sage: #241B33;
   --rd-shadow: 0 2px 8px rgba(0, 0, 0, .35);
   --green: #A279C1;
-  --hover: #24847C;
+  --hover: #7854B7;
   --peach: #CFC6F0;
   --emerald: #B895D3;
 }
@@ -32,31 +32,31 @@ html[data-theme="dark"] .btn.danger { background: #B4473A; color: #fff; }
 /* Form controls and placeholders. */
 html[data-theme="dark"] input,
 html[data-theme="dark"] select,
-html[data-theme="dark"] textarea { background-color: #121B1F; color: #E9DFF0; border-color: #2F3F44; }
+html[data-theme="dark"] textarea { background-color: #17121F; color: #E9DFF0; border-color: #372F44; }
 html[data-theme="dark"] input::placeholder,
 html[data-theme="dark"] textarea::placeholder { color: #6F8287; }
 html[data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398A9AF' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 html[data-theme="dark"] input[type=checkbox] { accent-color: #A279C1; }
 
 /* Sidebar was already dark: keep its own palette. */
-html[data-theme="dark"] .sidebar { background: #0B1214; border-right: 1px solid #1D292D; }
+html[data-theme="dark"] .sidebar { background: #16131F; border-right: 1px solid #231D2D; }
 
 /* Dialogs and overlays. */
 html[data-theme="dark"] .modal,
 html[data-theme="dark"] .modal > header { background: #1F1B2D; color: var(--rd-ink); border-color: #352F4A; }
 html[data-theme="dark"] .modal::backdrop { background: rgba(0, 0, 0, .6); }
-html[data-theme="dark"] .toast { background: #1F8078; color: #fff; }
+html[data-theme="dark"] .toast { background: #452877; color: #fff; }
 
 /* Settings page: switch track and sign-out colours. */
 html[data-theme="dark"] .ss-settings,
 html[data-theme="dark"] .ss-page { --ss-danger: #E58A7E; --ss-danger-soft: #3A1F1B; }
-html[data-theme="dark"] .ss-switch { background: #3A4B50; }
+html[data-theme="dark"] .ss-switch { background: #423A50; }
 html[data-theme="dark"] .ss-switch.on { background: var(--rd-navy); }
 html[data-theme="dark"] .ss-outline { background: transparent; color: #CFC6F0; border-color: #A279C1; }
 html[data-theme="dark"] .ss-logout { background: #1F1B2D; }
 html[data-theme="dark"] .ss-radio.on { box-shadow: inset 0 0 0 4px #1F1B2D; }
 html[data-theme="dark"] .ss-press:hover,
-html[data-theme="dark"] .ss-press:focus-visible { background: #1B282C; }
+html[data-theme="dark"] .ss-press:focus-visible { background: #211B2C; }
 
 /* Maps and photos keep their own colours; soften very bright map tiles a little. */
 html[data-theme="dark"] .leaflet-tile-pane { filter: brightness(.85); }

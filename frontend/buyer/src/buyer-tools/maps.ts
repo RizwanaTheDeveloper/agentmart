@@ -32,7 +32,7 @@ export const mapAdapter = `
     const sequence=m.crdaSequence=(m.crdaSequence||0)+1;
     el.querySelector('.crda-map-popup')?.remove();
     const panel=document.createElement('div');panel.className='crda-map-popup';panel.setAttribute('role','status');
-    Object.assign(panel.style,{position:'absolute',left:'12px',top:'12px',width:'260px',maxWidth:'calc(100% - 70px)',maxHeight:'calc(100% - 64px)',overflow:'auto',padding:'16px',background:'white',color:'#293e32',borderRadius:'10px',boxShadow:'0 3px 14px #0003',zIndex:20,fontSize:'13px',lineHeight:'1.5'});
+    Object.assign(panel.style,{position:'absolute',left:'12px',top:'12px',width:'260px',maxWidth:'calc(100% - 70px)',maxHeight:'calc(100% - 64px)',overflow:'auto',padding:'16px',background:'white',color:'#31293E',borderRadius:'10px',boxShadow:'0 3px 14px #0003',zIndex:20,fontSize:'13px',lineHeight:'1.5'});
     const close=document.createElement('button');close.type='button';close.textContent='Close';close.setAttribute('aria-label','Close CRDA plot details');close.style.cssText='float:right;min-height:32px;margin:0 0 8px 8px';
     close.onclick=event=>{event.stopPropagation();m.crdaSequence++;panel.remove()};panel.appendChild(close);
     const content=document.createElement('div');content.textContent='Looking up CRDA number...';panel.appendChild(content);el.appendChild(panel);

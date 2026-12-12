@@ -281,7 +281,7 @@ function Sheet({ visible, title, onClose, children }: { visible: boolean; title:
   </Modal>;
 }
 
-const lift = { boxShadow: '0 2px 10px rgba(32,50,55,0.06)' } as const;
+const lift = { boxShadow: '0 2px 10px rgba(40,32,55,0.06)' } as const;
 const st = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: 16, paddingTop: 4, paddingBottom: 32, gap: 20, width: '100%', maxWidth: 720, alignSelf: 'center' },
@@ -329,8 +329,8 @@ const st = themed(() => StyleSheet.create({
   noteText: { flex: 1, fontSize: 13, lineHeight: 19, color: colors.muted },
   logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.dangerSoft },
   logoutText: { fontSize: 15, fontWeight: '600', color: colors.danger },
-  dialogScrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: 'rgba(16,27,32,0.5)' },
-  dialog: { width: '100%', maxWidth: 360, alignItems: 'center', paddingTop: 28, paddingHorizontal: 22, paddingBottom: 20, borderRadius: 24, backgroundColor: colors.surface, shadowColor: '#0C1C21', shadowOpacity: 0.28, shadowRadius: 30, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
+  dialogScrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: 'rgba(22,16,32,0.5)' },
+  dialog: { width: '100%', maxWidth: 360, alignItems: 'center', paddingTop: 28, paddingHorizontal: 22, paddingBottom: 20, borderRadius: 24, backgroundColor: colors.surface, shadowColor: '#140C21', shadowOpacity: 0.28, shadowRadius: 30, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
   dialogRing: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(179,38,30,0.07)', marginBottom: 12 },
   dialogIcon: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerSoft },
   dialogTitle: { fontSize: 20, fontWeight: '700', color: colors.ink, textAlign: 'center' },

@@ -58,7 +58,7 @@ function LegacyAccount() {
 }
 
 const s = themed(() => StyleSheet.create({
-  field: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, minHeight: 48, color: colors.ink, backgroundColor: '#fbfcfd' },
+  field: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, minHeight: 48, color: colors.ink, backgroundColor: '#FCF7FC' },
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: 24, paddingTop: 48, alignItems: 'center' },
   compactContent: { padding: 16, paddingTop: 24 },

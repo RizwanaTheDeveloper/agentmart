@@ -13,7 +13,7 @@
   --rd-accent: #E4E2FC;
   --rd-sage: #E4E2FC;
   --rd-radius: 14px;
-  --rd-shadow: 0 2px 8px rgba(32, 50, 55, .025);
+  --rd-shadow: 0 2px 8px rgba(41,38,55, .025);
   --rd-space: 16px;
   --rd-control-radius: 10px;
 }
@@ -265,10 +265,10 @@ input[list] { position: relative; cursor: text; }
 
 /* Shared charcoal and teal workspace surfaces. */
 .hero { background: #292637; border-radius: 24px; padding: 36px; }
-.sidebar { background: #292637; }
+.sidebar { background: linear-gradient(160deg, #12062B 0%, #4C1DB5 38%, #1E0B45 58%, #8E2DC4 100%); }
 .hero h2 { font-size: clamp(1.6rem, 3vw, 2.4rem); font-weight: 700; }
 .hero-tag { color: var(--rd-accent); }
-.hero p { color: #D3E6E7; }
+.hero p { color: #DAD3E7; }
 .metric { padding: 24px; }
 .metric-icon { width: 44px; height: 44px; border-radius: 14px; }
 .panel.padded { padding: 24px; }
@@ -282,7 +282,7 @@ input[list] { position: relative; cursor: text; }
 .table-wrap td { padding-block: 18px; }
 button:focus-visible, a:focus-visible { outline: 3px solid #A279C1; outline-offset: 3px; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .property-card:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(32,50,55,.09); }
+  .property-card:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(41,38,55,.09); }
 }
 @media (max-width: 760px) {
   .hero { padding: 24px; border-radius: 20px; }
@@ -299,7 +299,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #A279C1; outline-offs
   min-width: 0;
   padding: 16px;
   border-radius: 14px;
-  box-shadow: 0 2px 8px rgba(32, 50, 55, .025);
+  box-shadow: 0 2px 8px rgba(41,38,55, .025);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -310,7 +310,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #A279C1; outline-offs
 }
 .metric-copy { grid-column: 1 / -1; grid-row: 3; align-self: start; display: grid; gap: 4px; text-align: center; }
 .metric-label {
-  color: #536E74;
+  color: #5F5374;
   font-size: .75rem;
   line-height: 1.45;
   font-weight: 600;
@@ -379,7 +379,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #A279C1; outline-offs
   .action-tile:last-child { border-bottom: 0; }
   .action-tile strong { font-size: .8125rem; }
   .action-tile-icon { width: 32px; height: 32px; border-radius: 9px; }
-  .mobile-nav { padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -2px 12px rgba(32,50,55,.035); }
+  .mobile-nav { padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -2px 12px rgba(41,38,55,.035); }
   .mobile-nav button { flex: 1; min-width: 0; min-height: 48px; justify-content: center; gap: 6px; font-size: .625rem; color: #718078; }
   .mobile-nav button svg { width: 20px; height: 20px; }
   .mobile-nav button.active { color: var(--rd-navy); font-weight: 700; }
@@ -542,8 +542,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid #A279C1; outline-offs
 .enquiry-list { display: grid; gap: 0; background: var(--rd-surface); border: 1px solid var(--rd-line); border-radius: 14px; overflow: hidden; }
 .enquiry-card { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px 20px; text-align: left; border: 0; border-bottom: 1px solid var(--rd-line); border-radius: 0; background: var(--rd-surface); box-shadow: none; cursor: pointer; }
 .enquiry-card:last-child { border-bottom: 0; }
-.enquiry-card:hover { background: var(--rd-soft, #F3F8F7); }
-.enquiry-card > .avatar { width: 52px; height: 52px; flex: none; font-size: 1.35rem; font-weight: 700; background: #CDE8E3; color: var(--rd-navy); }
+.enquiry-card:hover { background: var(--rd-soft, #F3EEFA); }
+.enquiry-card > .avatar { width: 52px; height: 52px; flex: none; font-size: 1.35rem; font-weight: 700; background: #D7CDE8; color: var(--rd-navy); }
 .enquiry-card-copy { display: grid; gap: 4px; min-width: 0; flex: 1; }
 .enquiry-card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .enquiry-card-top > strong { font-size: 1.0625rem; font-weight: 700; color: var(--rd-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -608,11 +608,11 @@ button:focus-visible, a:focus-visible { outline: 3px solid #A279C1; outline-offs
   .prop-table td{display:block;padding:0;border:0;min-width:0;text-align:left}
   .prop-table .c-prop{grid-area:prop}
   .prop-table .c-prop .text-btn{display:block;text-align:left;white-space:normal;font-weight:600;font-size:.95rem;line-height:1.3;padding:0;color:#7854B7}
-  .prop-table .c-prop small{display:block;margin-top:3px;font-size:.74rem;color:#7e8996}
+  .prop-table .c-prop small{display:block;margin-top:3px;font-size:.74rem;color:#A39DB3}
   .prop-table .c-price{grid-area:price;text-align:right;font-weight:700;font-size:.95rem;color:#292637;white-space:nowrap}
-  .prop-table .c-loc{grid-area:loc;font-size:.8rem;color:#616e7d;line-height:1.35}
+  .prop-table .c-loc{grid-area:loc;font-size:.8rem;color:#797384;line-height:1.35}
   .prop-table .c-status{grid-area:status;justify-self:end}
-  .prop-table .c-vis{grid-area:vis;font-size:.72rem;color:#7e8996}
+  .prop-table .c-vis{grid-area:vis;font-size:.72rem;color:#A39DB3}
 }
 
 /* Reports: the three summary cards stay in one row, also on phones */
@@ -634,14 +634,14 @@ button:focus-visible, a:focus-visible { outline: 3px solid #A279C1; outline-offs
 
 /* Property details: listing-facts summary as a one-per-line list */
 .summary-list{display:flex;flex-direction:column;gap:0}
-.summary-list>p{margin:0 0 8px;font-size:.85rem;color:#616e7d}
+.summary-list>p{margin:0 0 8px;font-size:.85rem;color:#797384}
 .summary-list>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-top:1px solid var(--rd-line,#E9DFF0);font-size:.875rem}
-.summary-list>div>span{color:#7e8996}
+.summary-list>div>span{color:#A39DB3}
 .summary-list>div>b{font-weight:600;color:#292637;text-align:right}
 
 /* Add property: several photos at once */
 .photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
-.photo-tile{position:relative;aspect-ratio:4/3;border-radius:8px;overflow:hidden;border:1px solid var(--rd-line,#E9DFF0);background:#eef3f3}
+.photo-tile{position:relative;aspect-ratio:4/3;border-radius:8px;overflow:hidden;border:1px solid var(--rd-line,#E9DFF0);background:#F0EEF3}
 .photo-tile img{width:100%;height:100%;object-fit:cover;display:block}
 .photo-tile button{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.62);color:#fff;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center}
 .photo-main{position:absolute;left:4px;bottom:4px;background:rgba(120, 84, 183,.92);color:#fff;font-size:.62rem;padding:2px 6px;border-radius:4px;font-weight:600}
@@ -745,3 +745,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid #A279C1; outline-offs
 
 /* Every title reserves two lines, so the location row lines up across cards whether the name is one or two lines. */
 .main-shell .property-grid .property-card .card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; min-height: 2.7em !important; text-align: left; }
+
+/* Deep violet shading on primary buttons */
+.btn:not(.ghost):not(.secondary):not(.ss-delete-confirm), .primary-btn { background-image: linear-gradient(135deg, #4C1DB5 0%, #7B2FC9 60%, #9B35CF 100%); }

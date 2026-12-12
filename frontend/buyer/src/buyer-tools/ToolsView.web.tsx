@@ -19,5 +19,5 @@ export default function ToolsView({ html, channel, destination, onError }: Tools
     window.addEventListener('message', receive);
     return () => { window.removeEventListener('message', receive); bridge.dispose(); };
   }, [channel, onError]);
-  return <iframe ref={frame} title="Buyer tools workspace" srcDoc={html} sandbox="allow-scripts allow-forms allow-downloads" style={{ border: 0, width: '100%', height: '100%', flex: 1, minHeight: 0, background: '#f5f6f7' }} />;
+  return <iframe ref={frame} title="Buyer tools workspace" srcDoc={html} sandbox="allow-scripts allow-forms allow-downloads" style={{ border: 0, width: '100%', height: '100%', flex: 1, minHeight: 0, background: '#F5EEF9' }} />;
 }

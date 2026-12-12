@@ -406,10 +406,10 @@ const cc = themed(() =>
       gap: 10,
       minHeight: 52,
       borderRadius: 14,
-      backgroundColor: '#1FA855',
+      backgroundColor: '#563295',
       paddingHorizontal: 18,
       boxShadow:
-        '0 6px 16px rgba(31,168,85,0.30)',
+        '0 6px 16px rgba(86,50,149,0.30)',
     },
 
     whatsappText: {
@@ -484,7 +484,7 @@ const cc = themed(() =>
 
     input: {
       borderRadius: 14,
-      backgroundColor: '#fbfcfe',
+      backgroundColor: '#FCF7FC',
     },
 
     inputOn: {

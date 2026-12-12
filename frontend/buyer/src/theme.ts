@@ -1,10 +1,10 @@
 import { StyleSheet } from 'react-native';
-import { colors, themed } from './palette';
+import { brandGradient, buttonGradient, colors, themed } from './palette';
 
 // Colours and light/dark state live in palette.ts (no react-native) so Seller Studio's web build can share them.
-export { colors, isDarkTheme, applyPalette, themed } from './palette';
+export { colors, isDarkTheme, applyPalette, themed, brandGradient, buttonGradient } from './palette';
 // Soft elevation used on cards and panels so they lift off the page without heavy borders.
-const lift = { boxShadow: '0 2px 8px rgba(32,50,55,0.025)' } as const;
+const lift = { boxShadow: '0 2px 8px rgba(40,32,55,0.025)' } as const;
 export const fonts = { regular: 'AgentMartBody', semibold: 'AgentMartBodySemiBold', bold: 'AgentMartBodyBold', heading: 'AgentMartHeading', headingBold: 'AgentMartHeadingExtraBold' };
 export const styles = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
@@ -16,7 +16,7 @@ export const styles = themed(() => StyleSheet.create({
   subtitle: { color: colors.muted, fontSize: 15, lineHeight: 23 },
   heading: { fontSize: 18, fontWeight: '700', color: colors.ink },
   preview: { backgroundColor: '#e6eaef', borderRadius: 10, padding: 13, flexDirection: 'row', gap: 9, alignItems: 'flex-start' },
-  previewText: { flex: 1, fontSize: 13, color: '#475569', lineHeight: 19 },
+  previewText: { flex: 1, fontSize: 13, color: '#797384', lineHeight: 19 },
   hero: { backgroundColor: colors.deep, padding: 24, borderRadius: 14, gap: 14, overflow: 'hidden' },
   heroTitle: { color: colors.deep, fontSize: 30, lineHeight: 37, fontWeight: '800', letterSpacing: -0.8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
@@ -45,7 +45,7 @@ export const styles = themed(() => StyleSheet.create({
   divider: { height: 1, backgroundColor: colors.line },
   textButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 5 },
   textButtonText: { color: colors.green, fontSize: 14, fontWeight: '600' },
-  primary: { borderRadius: 8, backgroundColor: colors.green, minHeight: 48, padding: 12, alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(32,50,55,0.06)' },
+  primary: { borderRadius: 8, backgroundColor: colors.green, backgroundImage: buttonGradient, minHeight: 48, padding: 12, alignItems: 'center', justifyContent: 'center', boxShadow: '0 2px 8px rgba(40,32,55,0.06)' },
   primaryText: { color: 'white', fontWeight: '600', fontSize: 15, letterSpacing: 0.2 },
   disabled: { opacity: 0.5 },
   empty: { backgroundColor: colors.surface, borderRadius: 14, padding: 24, borderWidth: 1, borderColor: colors.line, alignItems: 'center', gap: 14 },

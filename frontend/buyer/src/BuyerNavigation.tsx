@@ -66,7 +66,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
           const selected = item.path === activePath || (item.path === '/discover' && pathname.startsWith('/property/'));
           const count = item.path === '/saved' ? store.saved.length : item.path === '/compare' ? store.compared.length : item.path === '/drafts' ? store.drafts.length : item.path === '/notifications' ? unread : 0;
           return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Buyer ${item.label}`} accessibilityState={{ selected }} aria-pressed={selected} onPress={() => { setOpen(false); router.navigate(item.path); }} style={({ pressed }) => [s.item, selected && s.selected, pressed && s.pressed]}>
-            <Ionicons name={item.icon} size={22} color={selected ? colors.peach : '#c6cdd5'} />
+            <Ionicons name={item.icon} size={22} color={selected ? colors.peach : '#D9CDE6'} />
             <Text style={[s.itemText, selected && s.selectedText]}>{t(item.label)}</Text>
             {count > 0 && <View style={s.badge}><Text style={s.badgeText}>{count}</Text></View>}
           </Pressable>;
@@ -103,20 +103,20 @@ const s = themed(() => StyleSheet.create({
   layout: { flex: 1, flexDirection: 'row', backgroundColor: colors.background },
   main: { flex: 1, minWidth: 0 },
   sidebar: { width: 260, backgroundColor: colors.deep, flexShrink: 0, height: '100%' },
-  profile: { backgroundColor: '#2A4247', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 18, gap: 4, marginBottom: 8 },
+  profile: { backgroundColor: '#352A47', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 18, gap: 4, marginBottom: 8 },
   profileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 },
   avatar: { width: 64, height: 64, borderRadius: 18, backgroundColor: '#E1F0FA', overflow: 'hidden' },
   profileName: { color: 'white', fontSize: 18, fontWeight: '700' },
-  profileEmail: { color: '#C6D3D5', fontSize: 13 },
+  profileEmail: { color: '#CCC6D5', fontSize: 13 },
   profileLink: { color: colors.peach, fontSize: 13, fontWeight: '600', marginTop: 4 },
   sidebarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, gap: 10 },
   brand: { color: 'white', fontSize: 19, fontWeight: '800', letterSpacing: -1 },
-  eyebrow: { color: '#c6cdd5', fontSize: 8, letterSpacing: 1.5, marginTop: 4 },
+  eyebrow: { color: '#D9CDE6', fontSize: 8, letterSpacing: 1.5, marginTop: 4 },
   sidebarContent: { paddingBottom: 16 },
   sidebarScroll: { ...({ scrollbarWidth: 'none' } as object) },
   section: { color: '#a8b2be', fontSize: 9, fontWeight: '600', letterSpacing: 1, padding: 6, marginTop: 6, marginBottom: 2 },
   item: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 18, paddingVertical: 12, paddingHorizontal: 20 },
-  selected: { backgroundColor: 'rgba(166,217,211,0.16)' },
+  selected: { backgroundColor: 'rgba(185,166,217,0.16)' },
   pressed: { opacity: 0.75 },
   itemText: { color: '#d5dae0', fontSize: 15, flex: 1 },
   selectedText: { color: 'white', fontWeight: '600' },
@@ -131,5 +131,5 @@ const s = themed(() => StyleSheet.create({
   menuText: { color: colors.green, fontSize: 14, fontWeight: '600' },
   current: { color: colors.muted, fontSize: 14, flexShrink: 1 },
   iconButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
-  overlay: { flex: 1, backgroundColor: '#0F172Ab3', flexDirection: 'row' },
+  overlay: { flex: 1, backgroundColor: '#292637b3', flexDirection: 'row' },
 }));

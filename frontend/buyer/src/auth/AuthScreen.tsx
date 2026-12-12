@@ -3,8 +3,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { AppText as Text } from '../AppText';
-import { colors, fonts, themed } from '../theme';
+import { brandGradient, buttonGradient, colors, fonts, themed } from '../theme';
 import { useResponsive } from '../responsive';
 import { useBuyer } from '../state';
 import { useAuth } from './AuthProvider';
@@ -83,7 +84,7 @@ export default function AuthScreen() {
   const [contentH, setContentH] = useState(0);
   // While the saved sign-in is restored, or while a signed-in user is being sent on, show a blank screen so the sign-in and Welcome back cards never flash.
   if (auth.restoring || (user && !busy)) return <View style={[s.screen, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={colors.green} /></View>;
-  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><ScrollView keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} scrollEnabled={contentH > viewH + 1} onLayout={e => setViewH(e.nativeEvent.layout.height)} onContentSizeChange={(_w, h) => setContentH(h)} contentContainerStyle={[s.content, { padding: pad }]}>
+  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><StatusBar style="light" /><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><ScrollView keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} scrollEnabled={contentH > viewH + 1} onLayout={e => setViewH(e.nativeEvent.layout.height)} onContentSizeChange={(_w, h) => setContentH(h)} contentContainerStyle={[s.content, { padding: pad }]}>
     <View style={[s.shell, { flexDirection: wide ? 'row' : 'column' }]}>
     {wide && <View style={s.story}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Ionicons name="layers-outline" size={28} color={colors.gold} /><Text style={s.storyBrand}>AgentMart</Text></View>
@@ -137,20 +138,20 @@ export default function AuthScreen() {
 const s = themed(() => StyleSheet.create({
   shell: { width: '100%', maxWidth: 1180, overflow: 'hidden', borderRadius: 32 },
   formSide: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24, minWidth: 0 },
-  story: { flex: 1, padding: 44, backgroundColor: colors.deep, borderRadius: 32, justifyContent: 'space-between' },
+  story: { flex: 1, padding: 44, backgroundColor: colors.deep, backgroundImage: buttonGradient, borderRadius: 32, justifyContent: 'space-between' },
   storyBrand: { color: 'white', fontSize: 25, fontFamily: fonts.heading, letterSpacing: -0.8 },
   storyEyebrow: { color: colors.gold, fontSize: 10, letterSpacing: 2, fontWeight: '700' },
   storyTitle: { color: 'white', fontFamily: fonts.headingBold, fontSize: 44, lineHeight: 55, letterSpacing: -1.8 },
-  storyCopy: { color: '#D3E6E7', fontSize: 16, lineHeight: 27 },
+  storyCopy: { color: '#DAD3E7', fontSize: 16, lineHeight: 27 },
   storyFeatures: { gap: 26 },
   feature: { flexDirection: 'row', gap: 16, alignItems: 'center' },
-  featureIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#31565A', alignItems: 'center', justifyContent: 'center' },
+  featureIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#40315A', alignItems: 'center', justifyContent: 'center' },
   featureTitle: { color: 'white', fontSize: 15, fontWeight: '600' },
-  featureCopy: { color: '#BED6D8', fontSize: 13, lineHeight: 20 },
-  storyFoot: { color: '#BED6D8', fontSize: 12, paddingTop: 48 },
-  screen: { flex: 1, backgroundColor: colors.background },
+  featureCopy: { color: '#CFC6F0', fontSize: 13, lineHeight: 20 },
+  storyFoot: { color: '#CFC6F0', fontSize: 12, paddingTop: 48 },
+  screen: { flex: 1, backgroundColor: colors.deep, backgroundImage: brandGradient },
   content: { flexGrow: 1, padding: 20, justifyContent: 'center', alignItems: 'center' },
-  card: { width: '100%', maxWidth: 440, padding: 24, gap: 14, alignItems: 'stretch', borderWidth: 1, borderColor: colors.line, borderRadius: 24, backgroundColor: colors.surface, boxShadow: '0 12px 48px rgba(32,50,55,0.06)' },
+  card: { width: '100%', maxWidth: 440, padding: 24, gap: 14, alignItems: 'stretch', borderWidth: 1, borderColor: colors.line, borderRadius: 24, backgroundColor: colors.surface, boxShadow: '0 12px 48px rgba(40,32,55,0.06)' },
   logo: { alignSelf: 'center', width: 44, height: 44, borderRadius: 10 },
   brand: { alignSelf: 'center', color: colors.ink, fontSize: 28, fontWeight: '800', letterSpacing: -0.8 },
   title: { textAlign: 'center', color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -1, marginTop: -4 },
@@ -165,7 +166,7 @@ const s = themed(() => StyleSheet.create({
   passwordInput: { flex: 1, minHeight: 44, paddingHorizontal: 16, color: colors.ink, fontSize: 16 },
   showButton: { minHeight: 44, minWidth: 60, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   link: { color: colors.green, fontSize: 15, fontWeight: '700' },
-  primary: { minHeight: 48, borderRadius: 10, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  primary: { minHeight: 48, borderRadius: 10, backgroundColor: colors.green, backgroundImage: buttonGradient, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   primaryText: { color: 'white', fontSize: 16, fontWeight: '700' },
   outline: { minHeight: 52, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   outlineText: { color: colors.green, fontSize: 15, fontWeight: '700' },
@@ -175,7 +176,7 @@ const s = themed(() => StyleSheet.create({
   disabled: { opacity: 0.5 },
   otpBox: { gap: 10 },
   otpRow: { flexDirection: 'row', gap: 10 },
-  otpPrimary: { flex: 1, minHeight: 46, borderRadius: 10, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  otpPrimary: { flex: 1, minHeight: 46, borderRadius: 10, backgroundColor: colors.green, backgroundImage: buttonGradient, alignItems: 'center', justifyContent: 'center' },
   otpOutline: { flex: 1, minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   otpNote: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   verified: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
@@ -183,5 +184,5 @@ const s = themed(() => StyleSheet.create({
   hints: { gap: 2, backgroundColor: '#FFF7ED', borderRadius: 8, padding: 10 },
   hint: { color: '#9A3412', fontSize: 13, lineHeight: 19 },
   error: { color: colors.danger, fontSize: 14, lineHeight: 21, textAlign: 'center' },
-  footer: { color: colors.muted, fontSize: 14, textAlign: 'center' },
+  footer: { color: 'rgba(255,255,255,0.78)', fontSize: 14, textAlign: 'center' },
 }));
