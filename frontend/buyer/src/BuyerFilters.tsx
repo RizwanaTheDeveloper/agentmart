@@ -1,0 +1,72 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useEffect, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AppText as Text } from './AppText';
+import { Chip } from './components';
+import Dropdown from './Dropdown';
+import { colors, themed } from './theme';
+import { t } from './i18n';
+import {
+  type PropertyFilters, emptyFilters, activeFilterCount, bhkOptions, bookingOptions, builderGradeOptions, categoryOptions, localityCategoryOptions,
+  possessionOptions, priceSegmentOptions, ratingOptions, timelineOptions, typeOptions,
+} from '../../shared/property-filters';
+
+type Lists = { cities: string[]; microMarkets: string[] };
+const pick = (list: string[]) => [{ label: t('Any'), value: '' }, ...list.map(value => ({ label: t(value), value }))];
+
+// "Filters" button plus a full-screen sheet holding every search filter. Changes apply when "Show results" is pressed.
+export default function BuyerFilters({ value, onChange, lists }: { value: PropertyFilters; onChange: (next: PropertyFilters) => void; lists: Lists }) {
+  const [open, setOpen] = useState(false), [draft, setDraft] = useState(value);
+  useEffect(() => { if (!open) setDraft(value); }, [value, open]);
+  const set = <K extends keyof PropertyFilters>(key: K, next: PropertyFilters[K]) => setDraft(old => ({ ...old, [key]: next }));
+  const toggle = (key: 'types' | 'bhk' | 'categories', item: string) => set(key, draft[key].includes(item) ? draft[key].filter(x => x !== item) : [...draft[key], item]);
+  const active = activeFilterCount(value);
+  const input = (key: keyof PropertyFilters, placeholder: string, numeric?: boolean) => <TextInput accessibilityLabel={t(placeholder)} placeholder={t(placeholder)} placeholderTextColor={colors.muted} value={String(draft[key])} onChangeText={next => set(key, (numeric ? next.replace(/[^\d.]/g, '') : next) as never)} keyboardType={numeric ? 'numeric' : 'default'} style={st.input} />;
+  const chips = (key: 'types' | 'bhk' | 'categories', list: string[]) => <View style={st.wrap}>{list.map(item => <Chip small key={item} label={t(item)} active={draft[key].includes(item)} onPress={() => toggle(key, item)} />)}</View>;
+  const single = (key: keyof PropertyFilters, title: string, list: string[]) => <Dropdown title={t(title)} options={pick(list)} value={String(draft[key])} onChange={next => set(key, next as never)} />;
+  const section = (title: string, body: React.ReactNode) => <View style={st.section}><Text style={st.sectionTitle}>{t(title)}</Text>{body}</View>;
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('More filters')} onPress={() => setOpen(true)} style={st.button}>
+      <Ionicons name="options-outline" size={18} color={colors.green} /><Text style={st.buttonText}>{t('More filters')}{active ? ` (${active})` : ''}</Text>
+    </Pressable>
+    <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+      <View style={st.screen}>
+        <View style={st.header}><Text accessibilityRole="header" style={st.headerText}>{t('Filters')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={() => setOpen(false)} style={{ padding: 8 }}><Ionicons name="close" size={26} color={colors.ink} /></Pressable></View>
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }} keyboardShouldPersistTaps="handled">
+          {section('Location', <>{single('city', 'City', lists.cities)}{input('locality', 'Locality')}{input('project', 'Project')}{input('landmark', 'Landmark')}</>)}
+          {section('Property type', chips('types', typeOptions))}
+          {section('BHK configuration', chips('bhk', bhkOptions))}
+          {section('Budget (₹)', <View style={st.pair}>{input('minPrice', 'Minimum price', true)}{input('maxPrice', 'Maximum price', true)}</View>)}
+          {section('Possession', <>{single('possession', 'Possession status', possessionOptions)}{single('timeline', 'Possession timeline', timelineOptions)}</>)}
+          {section('Builder / developer', <>{input('builder', 'Search builder name')}{single('builderGrade', 'Builder grade', builderGradeOptions)}</>)}
+          {section('Property categories', chips('categories', categoryOptions))}
+          {section('Locality', <>{single('localityCategory', 'Locality category', localityCategoryOptions)}{single('microMarket', 'Micro market', lists.microMarkets)}{single('rating', 'Locality rating', ratingOptions)}{single('priceSegment', 'Price segment', priceSegmentOptions)}</>)}
+          {section('Property size (sq ft)', <View style={st.pair}>{input('minArea', 'Minimum area', true)}{input('maxArea', 'Maximum area', true)}</View>)}
+          {section('New booking / resale', single('booking', 'Listing type', bookingOptions))}
+        </ScrollView>
+        <View style={st.footer}>
+          <Pressable accessibilityRole="button" onPress={() => setDraft({ ...emptyFilters, search: value.search })} style={st.clear}><Text style={st.clearText}>{t('Clear all')}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => { onChange(draft); setOpen(false); }} style={st.apply}><Text style={st.applyText}>{t('Show results')}</Text></Pressable>
+        </View>
+      </View>
+    </Modal>
+  </>;
+}
+
+const st = themed(() => StyleSheet.create({
+  button: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  buttonText: { color: colors.green, fontWeight: '700', fontSize: 13 },
+  screen: { flex: 1, backgroundColor: colors.background },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },
+  headerText: { fontSize: 20, fontWeight: '700', color: colors.ink },
+  section: { gap: 10 },
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pair: { flexDirection: 'row', gap: 10 },
+  input: { flex: 1, minHeight: 44, paddingHorizontal: 12, fontSize: 15, color: colors.ink, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  footer: { flexDirection: 'row', gap: 12, padding: 16, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line },
+  clear: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  clearText: { color: colors.ink, fontWeight: '700', fontSize: 15 },
+  apply: { flex: 2, minHeight: 48, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  applyText: { color: 'white', fontWeight: '700', fontSize: 15 },
+}));

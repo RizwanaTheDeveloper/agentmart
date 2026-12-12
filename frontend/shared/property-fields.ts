@@ -6,13 +6,14 @@ export const propertyDetailLabels: Record<string, string> = {
   baths: 'Bathrooms', balconies: 'Balconies', floor: 'Floor number', totalFloors: 'Total floors', age: 'Building age (years)', parking: 'Parking spaces', lifts: 'Lifts', maintenance: 'Monthly maintenance (INR)', uds: 'Undivided land share (sq yd)',
   rera: 'RERA reference', oc: 'Occupancy certificate availability', cc: 'Completion certificate availability',
   lengthM: 'Plot length (m)', widthM: 'Plot width (m)', roadStatus: 'Road condition', water: 'Water supply', power: 'Power / backup', drainage: 'Drainage', landUse: 'Seller-stated land use', boundary: 'Boundary / survey status', expectedRent: 'Seller-quoted monthly rent (INR)',
+  landmark: 'Nearby landmark', builderGrade: 'Builder grade (A or B)', listingKind: 'New booking or resale', microMarket: 'Micro market / zone', localityRating: 'Locality rating (1-4 stars)', localityCategory: 'Locality category (Affordable, Mid segment, Premium)', categories: 'Tags (Luxury, Trending, New Launch, Fast Selling)',
   furnishing: 'Furnishing', ownership: 'Ownership type', soil: 'Soil type', irrigation: 'Irrigation', cultivation: 'Cultivation status', commercialType: 'Commercial use', ceilingHeight: 'Ceiling height', frontage: 'Frontage', mortgage: 'Mortgage / charges', disputes: 'Disputes',
 };
 
-export const numericPropertyDetails = new Set(['carpetArea', 'builtUpArea', 'superArea', 'baths', 'balconies', 'floor', 'totalFloors', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'lengthM', 'widthM', 'expectedRent', 'ceilingHeight', 'frontage']);
+export const numericPropertyDetails = new Set(['localityRating', 'carpetArea', 'builtUpArea', 'superArea', 'baths', 'balconies', 'floor', 'totalFloors', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'lengthM', 'widthM', 'expectedRent', 'ceilingHeight', 'frontage']);
 
 export const propertyDetailGroups = [
-  { title: 'Project and building', keys: ['projectName', 'builder', 'constructionStatus', 'possessionDate', 'areaBasis', 'carpetArea', 'builtUpArea', 'superArea', 'floor', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'furnishing'] },
+  { title: 'Project and building', keys: ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'areaBasis', 'carpetArea', 'builtUpArea', 'superArea', 'floor', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'furnishing'] },
   { title: 'Plot and utilities', keys: ['lengthM', 'widthM', 'landUse', 'roadStatus', 'water', 'power', 'drainage', 'boundary', 'soil', 'irrigation', 'cultivation', 'commercialType', 'ceilingHeight', 'frontage'] },
   { title: 'Seller-stated references', keys: ['rera', 'oc', 'cc', 'ownership', 'mortgage', 'disputes', 'expectedRent'] },
 ];
@@ -20,12 +21,12 @@ export const propertyDetailGroups = [
 // Which detail fields make sense for each property type (the form only shows these).
 const utilities = ['water', 'power', 'drainage'];
 const legal = ['ownership', 'mortgage', 'disputes'];
-const building = ['projectName', 'builder', 'constructionStatus', 'possessionDate', 'areaBasis', 'carpetArea', 'builtUpArea', 'superArea', 'floor', 'totalFloors', 'baths', 'age', 'parking', 'furnishing'];
+const building = ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'areaBasis', 'carpetArea', 'builtUpArea', 'superArea', 'floor', 'totalFloors', 'baths', 'age', 'parking', 'furnishing'];
 export const propertyDetailKeysByType: Record<string, string[]> = {
-  'Plot': ['lengthM', 'widthM', 'landUse', 'roadStatus', 'frontage', 'boundary', ...utilities, 'rera', ...legal],
-  'Farm land': ['landUse', 'roadStatus', 'frontage', 'boundary', 'soil', 'irrigation', 'cultivation', 'water', 'power', ...legal],
+  'Plot': ['landmark', 'microMarket', 'localityRating', 'localityCategory', 'listingKind', 'lengthM', 'widthM', 'landUse', 'roadStatus', 'frontage', 'boundary', ...utilities, 'rera', ...legal],
+  'Farm land': ['landmark', 'landUse', 'roadStatus', 'frontage', 'boundary', 'soil', 'irrigation', 'cultivation', 'water', 'power', ...legal],
   'Apartment': [...building, 'balconies', 'lifts', 'maintenance', 'uds', 'water', 'power', 'rera', 'oc', 'cc', ...legal],
-  'House': ['projectName', 'builder', 'constructionStatus', 'possessionDate', 'carpetArea', 'builtUpArea', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'furnishing', 'lengthM', 'widthM', 'roadStatus', 'frontage', 'boundary', ...utilities, 'oc', 'cc', ...legal],
+  'House': ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'carpetArea', 'builtUpArea', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'furnishing', 'lengthM', 'widthM', 'roadStatus', 'frontage', 'boundary', ...utilities, 'oc', 'cc', ...legal],
   'Commercial': [...building, 'lifts', 'maintenance', 'commercialType', 'ceilingHeight', 'frontage', 'roadStatus', ...utilities, 'rera', 'oc', 'cc', ...legal],
 };
 export const typesWithBedrooms = new Set(['Apartment', 'House']);
