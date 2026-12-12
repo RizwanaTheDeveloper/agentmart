@@ -70,3 +70,10 @@ html[data-theme="dark"] .leaflet-tile-pane { filter: brightness(.85); }
   html[data-theme="dark"] .app-header .profile-btn { color: #7CC7BE; }
 }
 html[data-theme="dark"] .profile-menu-head strong { color: var(--rd-ink); }
+
+html[data-theme="dark"] .filter-toggle, html[data-theme="dark"] .fp-field input, html[data-theme="dark"] .fp-field select, html[data-theme="dark"] .fp-chips button { background: #1F1B2D; border-color: #352F4A; color: #CFC6F0; }
+html[data-theme="dark"] .fp-chips button.active { background: #A279C1; border-color: #A279C1; color: #fff; }
+html[data-theme="dark"] .fp-group h4 { color: #ECE9F4; }
+html[data-theme="dark"] .fp-field { color: #A39DB3; }
+html[data-theme="dark"] .fp-clear { background: #1F1B2D; border-color: #352F4A; color: #ECE9F4; }
+html[data-theme="dark"] .fp-apply { background: #A279C1; }

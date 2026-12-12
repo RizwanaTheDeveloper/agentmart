@@ -170,3 +170,25 @@ label.search-field input,label.search-field input:focus,label.search-field input
 .property-card .property-content>.row:first-child{height:20px;min-height:0;align-items:center}
 .property-card .property-content>.row:first-child .icon-btn{min-width:22px;min-height:22px;width:22px;height:22px;padding:2px}
 .property-card .card-title{padding:0;margin:0;line-height:1.2}
+
+/* Property search filters */
+.filter-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #E9DFF0; background: #FCF7FC; color: #7854B7; font-weight: 600; cursor: pointer; }
+.filter-panel { display: grid; gap: 16px; margin: 12px 0; }
+.fp-group h4 { margin: 0 0 8px; font-size: .875rem; color: #292637; }
+.fp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.fp-field { display: grid; gap: 4px; font-size: .75rem; color: #797384; }
+.fp-field input, .fp-field select { min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid #E9DFF0; background: #FCF7FC; color: #292637; font-size: .875rem; }
+.fp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.fp-chips button { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #E9DFF0; background: #FCF7FC; color: #7854B7; cursor: pointer; }
+.fp-chips button.active { background: #7854B7; border-color: #7854B7; color: #fff; }
+.fp-actions { display: flex; justify-content: flex-end; }
+
+/* Profile page */
+.profile-page { display: grid; gap: 20px; max-width: 560px; }
+.profile-identity { display: flex; align-items: center; gap: 14px; }
+.profile-identity strong { display: block; font-size: 1.125rem; color: #292637; }
+.profile-identity small { color: #797384; }
+.profile-identity .avatar { width: 56px; height: 56px; font-size: 1.25rem; flex-shrink: 0; }
+.fp-actions { position: sticky; bottom: 0; gap: 10px; padding-top: 10px; background: inherit; }
+.fp-clear { flex: 1; min-height: 46px; border-radius: 12px; border: 1px solid #E9DFF0; background: #FCF7FC; color: #292637; font-weight: 700; cursor: pointer; }
+.fp-apply { flex: 2; min-height: 46px; border-radius: 12px; border: 0; background: #7854B7; color: #fff; font-weight: 700; cursor: pointer; }

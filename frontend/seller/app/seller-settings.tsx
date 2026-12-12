@@ -274,7 +274,7 @@ function Page({ t, title, onClose, children }: { t: Props['t']; title: string; o
 }
 
 // Sign-out confirmation: a centred card with an icon, a short question and full-width buttons (the Buyer app uses the same design).
-function SignOutDialog({ t, onCancel, onConfirm }: { t: Props['t']; onCancel: () => void; onConfirm: () => void }) {
+export function SignOutDialog({ t, onCancel, onConfirm }: { t: Props['t']; onCancel: () => void; onConfirm: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
