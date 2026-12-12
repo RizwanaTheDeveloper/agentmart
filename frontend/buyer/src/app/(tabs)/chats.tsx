@@ -1,3 +1,4 @@
+import { gradients } from '../../palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, usePathname } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -248,13 +249,13 @@ const c = themed(() => StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 28 },
   emptyTitle: { fontSize: 22, fontWeight: '700', color: colors.ink, textAlign: 'center' },
   emptyText: { fontSize: 14, lineHeight: 22, color: colors.muted, textAlign: 'center', maxWidth: 340 },
-  browse: { backgroundColor: colors.green, paddingHorizontal: 20, paddingVertical: 13, borderRadius: 24, marginTop: 6 },
+  browse: { backgroundColor: colors.green, backgroundImage: gradients.primary, paddingHorizontal: 20, paddingVertical: 13, borderRadius: 24, marginTop: 6 },
   browseText: { color: 'white', fontWeight: '700', fontSize: 14 },
   inboxFooter: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, padding: 14, borderTopWidth: 1, borderTopColor: colors.line },
   footerText: { color: colors.muted, fontSize: 11 },
   threadPane: { flex: 1, minWidth: 0, backgroundColor: colors.background },
   thread: { flex: 1, minHeight: 0 },
-  threadHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.green, paddingHorizontal: 8, paddingVertical: 8 },
+  threadHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.green, backgroundImage: gradients.primary, paddingHorizontal: 8, paddingVertical: 8 },
   headerText: { flex: 1, minWidth: 0, gap: 4 },
   headerName: { color: '#FFFFFF', fontSize: 17 },
   headerSub: { color: 'rgba(255,255,255,0.78)', fontSize: 13 },

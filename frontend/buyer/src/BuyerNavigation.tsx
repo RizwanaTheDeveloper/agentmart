@@ -1,3 +1,4 @@
+import { gradients } from './palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import { useEffect, useState, type PropsWithChildren } from 'react';
@@ -55,7 +56,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
       <View style={s.profile}>
         <View style={s.profileTop}>
           <View style={s.avatar}><Image source={require('../assets/icon.png')} accessibilityLabel="AgentMart logo" style={{ width: '100%', height: '100%' }} resizeMode="cover" /></View>
-          {drawer && <Pressable accessibilityRole="button" accessibilityLabel="Close buyer navigation" onPress={() => setOpen(false)} style={s.iconButton}><Ionicons name="close-outline" color="white" size={26} /></Pressable>}
+          {drawer && <Pressable accessibilityRole="button" accessibilityLabel="Close buyer navigation" onPress={() => setOpen(false)} style={s.iconButton}><Ionicons name="close-outline" color={colors.ink} size={26} /></Pressable>}
         </View>
         <Text numberOfLines={1} style={s.profileName}>{user?.name || t('Welcome to AgentMart')}</Text>
         {!!user?.email && <Text numberOfLines={1} style={s.profileEmail}>{user.email}</Text>}
@@ -66,7 +67,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
           const selected = item.path === activePath || (item.path === '/discover' && pathname.startsWith('/property/'));
           const count = item.path === '/saved' ? store.saved.length : item.path === '/compare' ? store.compared.length : item.path === '/drafts' ? store.drafts.length : item.path === '/notifications' ? unread : 0;
           return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Buyer ${item.label}`} accessibilityState={{ selected }} aria-pressed={selected} onPress={() => { setOpen(false); router.navigate(item.path); }} style={({ pressed }) => [s.item, selected && s.selected, pressed && s.pressed]}>
-            <Ionicons name={item.icon} size={22} color={selected ? colors.peach : '#c6cdd5'} />
+            <Ionicons name={item.icon} size={22} color={selected ? colors.green : colors.muted} />
             <Text style={[s.itemText, selected && s.selectedText]}>{t(item.label)}</Text>
             {count > 0 && <View style={s.badge}><Text style={s.badgeText}>{count}</Text></View>}
           </Pressable>;
@@ -82,7 +83,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
       {children}
       {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{[destinations[0], destinations[4], destinations[7], destinations[9]].map(item => {
         const selected = item.path === activePath;
-        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomIcon, selected && { backgroundColor: colors.sage }]}><Ionicons name={item.icon} size={21} color={selected ? colors.green : colors.muted} /></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
+        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomIcon, selected && { backgroundColor: colors.green, backgroundImage: gradients.primary }]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
       })}</View></SafeAreaView>}
     </View>
     <Modal visible={!desktop && open} transparent animationType="fade" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
@@ -95,33 +96,33 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
 }
 
 const s = themed(() => StyleSheet.create({
-  bottomBar: { backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
+  bottomBar: { borderTopLeftRadius: 25, borderTopRightRadius: 25, backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
   bottomItems: { flexDirection: 'row', paddingVertical: 5 },
   bottomItem: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  bottomIcon: { paddingVertical: 4, paddingHorizontal: 18, borderRadius: 18 },
+  bottomIcon: { paddingVertical: 4, paddingHorizontal: 18, borderRadius: 14 },
   bottomLabel: { fontSize: 11, color: colors.muted },
-  layout: { flex: 1, flexDirection: 'row', backgroundColor: colors.background },
+  layout: { flex: 1, flexDirection: 'row', backgroundColor: colors.background, backgroundImage: gradients.page },
   main: { flex: 1, minWidth: 0 },
-  sidebar: { width: 260, backgroundColor: colors.deep, flexShrink: 0, height: '100%' },
-  profile: { backgroundColor: '#2A4247', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 18, gap: 4, marginBottom: 8 },
+  sidebar: { width: 260, backgroundColor: colors.surface, flexShrink: 0, height: '100%' },
+  profile: { backgroundColor: colors.sage, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 18, gap: 4, marginBottom: 8 },
   profileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 },
   avatar: { width: 64, height: 64, borderRadius: 18, backgroundColor: '#E1F0FA', overflow: 'hidden' },
-  profileName: { color: 'white', fontSize: 18, fontWeight: '700' },
-  profileEmail: { color: '#C6D3D5', fontSize: 13 },
-  profileLink: { color: colors.peach, fontSize: 13, fontWeight: '600', marginTop: 4 },
+  profileName: { color: colors.ink, fontSize: 18, fontWeight: '700' },
+  profileEmail: { color: colors.muted, fontSize: 13 },
+  profileLink: { color: colors.green, fontSize: 13, fontWeight: '600', marginTop: 4 },
   sidebarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, gap: 10 },
-  brand: { color: 'white', fontSize: 19, fontWeight: '800', letterSpacing: -1 },
+  brand: { color: colors.ink, fontSize: 19, fontWeight: '800', letterSpacing: -1 },
   eyebrow: { color: '#c6cdd5', fontSize: 8, letterSpacing: 1.5, marginTop: 4 },
   sidebarContent: { paddingBottom: 16 },
   sidebarScroll: { ...({ scrollbarWidth: 'none' } as object) },
   section: { color: '#a8b2be', fontSize: 9, fontWeight: '600', letterSpacing: 1, padding: 6, marginTop: 6, marginBottom: 2 },
   item: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 18, paddingVertical: 12, paddingHorizontal: 20 },
-  selected: { backgroundColor: 'rgba(166,217,211,0.16)' },
+  selected: { backgroundColor: colors.soft },
   pressed: { opacity: 0.75 },
-  itemText: { color: '#d5dae0', fontSize: 15, flex: 1 },
-  selectedText: { color: 'white', fontWeight: '600' },
-  badge: { borderRadius: 8, borderWidth: 1.5, borderColor: colors.peach, minWidth: 28, paddingHorizontal: 8, paddingVertical: 2, alignItems: 'center' },
-  badgeText: { color: colors.peach, fontWeight: '700', fontSize: 12 },
+  itemText: { color: colors.muted, fontSize: 15, flex: 1 },
+  selectedText: { color: colors.green, fontWeight: '600' },
+  badge: { borderRadius: 8, borderWidth: 1.5, borderColor: colors.line, minWidth: 28, paddingHorizontal: 8, paddingVertical: 2, alignItems: 'center' },
+  badgeText: { color: colors.green, fontWeight: '700', fontSize: 12 },
   bellBadgeText: { color: colors.deep, fontWeight: '700', fontSize: 12 },
   sidebarFooter: { padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' },
   footerText: { color: '#bac2cc', fontSize: 11, lineHeight: 16, flex: 1 },

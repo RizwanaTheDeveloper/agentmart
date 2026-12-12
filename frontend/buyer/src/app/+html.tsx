@@ -10,7 +10,7 @@ export default function Root({ children }: PropsWithChildren) {
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <ScrollViewStyleReset />
-        <style dangerouslySetInnerHTML={{ __html: 'html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#F5F8F9}input,select,textarea{font-size:16px}' }} />
+        <style dangerouslySetInnerHTML={{ __html: 'html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#FDECF3}input,select,textarea{font-size:16px}' }} />
       </head>
       <body>{children}</body>
     </html>

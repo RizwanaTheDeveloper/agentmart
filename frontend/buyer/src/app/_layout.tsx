@@ -23,14 +23,9 @@ for (const Component of [NativeText, TextInput] as { defaultProps?: { maxFontSiz
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     ...Ionicons.font,
-    AgentMartBody: require('../../assets/fonts/DMSans-Regular.ttf'),
-    AgentMartBodySemiBold: require('../../assets/fonts/DMSans-SemiBold.ttf'),
-    AgentMartBodyBold: require('../../assets/fonts/DMSans-Bold.ttf'),
-    AgentMartHeading: require('../../assets/fonts/Manrope-Bold.ttf'),
-    AgentMartHeadingExtraBold: require('../../assets/fonts/Manrope-ExtraBold.ttf'),
   });
   // On a slow connection the fonts can take a while. Show a visible loader, and stop waiting after a few seconds
-  // so the app opens with system fonts instead of a blank screen (the custom fonts apply once they arrive).
+  // so the app opens instead of leaving a blank screen while the icon font loads.
   const [waited, setWaited] = useState(false), [prefsReady, setPrefsReady] = useState(false);
   // Language, theme and distance preferences are read before the first screen is drawn.
   useEffect(() => { void loadAppPrefs().finally(() => setPrefsReady(true)); }, []);

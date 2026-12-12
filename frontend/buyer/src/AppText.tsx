@@ -8,5 +8,5 @@ export function AppText({ style, ...props }: TextProps) {
   const heading = props.accessibilityRole === 'header' || (resolved?.fontSize || 0) >= 20;
   const fontFamily = heading ? (weight >= 800 ? fonts.headingBold : fonts.heading)
     : weight >= 700 ? fonts.bold : weight >= 500 ? fonts.semibold : fonts.regular;
-  return <Text {...props} style={[style, { fontFamily, fontWeight: 'normal' }]} />;
+  return <Text {...props} style={[style, { fontFamily, fontWeight: resolved?.fontWeight || 'normal' }]} />;
 }

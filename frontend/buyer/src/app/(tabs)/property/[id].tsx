@@ -1,3 +1,4 @@
+import { gradients } from '../../../palette';
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -375,7 +376,7 @@ export default function PropertyDetails() {
             }}
             style={({ pressed }) => [
               cc.whatsapp,
-              { backgroundColor: colors.green, boxShadow: '0 6px 16px rgba(22,117,111,0.28)' },
+              { backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 6px 16px rgba(101,52,220,0.28)' },
               pressed && cc.pressed,
             ]}
           >

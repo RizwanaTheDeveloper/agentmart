@@ -1,3 +1,4 @@
+import { gradients } from './palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -56,7 +57,7 @@ export default function BuyerFilters({ value, onChange, lists }: { value: Proper
 const st = themed(() => StyleSheet.create({
   button: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   buttonText: { color: colors.green, fontWeight: '700', fontSize: 13 },
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },
   headerText: { fontSize: 20, fontWeight: '700', color: colors.ink },
   section: { gap: 10 },
@@ -67,6 +68,6 @@ const st = themed(() => StyleSheet.create({
   footer: { flexDirection: 'row', gap: 12, padding: 16, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line },
   clear: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   clearText: { color: colors.ink, fontWeight: '700', fontSize: 15 },
-  apply: { flex: 2, minHeight: 48, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  apply: { flex: 2, minHeight: 48, borderRadius: 12, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   applyText: { color: 'white', fontWeight: '700', fontSize: 15 },
 }));

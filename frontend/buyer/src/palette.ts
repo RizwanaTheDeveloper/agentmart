@@ -1,9 +1,10 @@
 // Theme colours and light/dark state, kept free of react-native so Seller Studio (web, Vite) can import them too.
 
-// Shared with Seller Studio: charcoal, cool grey and teal accents.
-const light = { green: '#16756F', deep: '#203237', hover: '#105D58', emerald: '#388D86', gold: '#A6D9D3', paleGold: '#E5F3F1', peach: '#A6D9D3', saved: '#B84560', ink: '#243238', muted: '#687980', line: '#DEE7E9', background: '#F5F8F9', surface: '#FFFFFF', sage: '#E7F3F1', soft: '#EFF7F6', danger: '#B3261E', dangerSoft: '#FBEAEA' };
-// The same teal brand on dark surfaces: the green is lifted slightly so it stays readable on dark backgrounds.
-const dark: typeof light = { green: '#2A9A90', deep: '#0B1416', hover: '#23867D', emerald: '#4FB0A7', gold: '#7CC7BE', paleGold: '#173235', peach: '#7CC7BE', saved: '#E07A92', ink: '#E6EEF0', muted: '#9AABB1', line: '#2A3A3E', background: '#0E1719', surface: '#162225', sage: '#1B3133', soft: '#1A2B2E', danger: '#F2867D', dangerSoft: '#3A2326' };
+// Reference: 5GenVoice-RingMitra-v1.7.apk, final app.css and mitra.css overrides.
+// `green` remains the primary-action alias used by existing screens; the brand is purple.
+const light = { green: '#6534DC', deep: '#302642', hover: '#5124BC', emerald: '#187D68', gold: '#D7C1F2', paleGold: '#FFF0DE', peach: '#E6D1F5', saved: '#AA354D', ink: '#2E2945', muted: '#716B82', line: '#EDE3F1', background: '#FDECF3', surface: '#FFFFFF', sage: '#F4EBFA', soft: '#EFE7FB', danger: '#AA354D', dangerSoft: '#FCE8EE' };
+// A matching purple dark variant preserves the app's existing appearance preference.
+const dark: typeof light = { green: '#B894F6', deep: '#160F20', hover: '#A881EA', emerald: '#7CCDB2', gold: '#D7C1F2', paleGold: '#3B2C24', peach: '#E0B5E9', saved: '#EF9BAE', ink: '#F5EFFA', muted: '#BCACC8', line: '#46364F', background: '#19131F', surface: '#251D2D', sage: '#33243D', soft: '#37264B', danger: '#EF9BAE', dangerSoft: '#452432' };
 // One shared object: its values are swapped when the theme changes, so `colors.green` read while drawing is always current.
 export const colors = { ...light };
 let themeVersion = 0, darkMode = false;
@@ -25,3 +26,9 @@ export function themed<T extends object>(make: () => T): T {
     getOwnPropertyDescriptor: (_, key) => { const found = Reflect.getOwnPropertyDescriptor(current(), key); return found && { ...found, configurable: true }; },
   });
 }
+
+// CSS gradient syntax is supported by the web and React Native 0.88 used by this app.
+export const gradients = themed(() => ({
+  primary: darkMode ? 'linear-gradient(105deg, #7445BA, #A83CA4)' : 'linear-gradient(105deg, #6534DC, #C923C3)',
+  page: darkMode ? 'linear-gradient(180deg, #251D35, #19131F)' : 'radial-gradient(ellipse at 1% 0%, #C9E1FB 0%, transparent 60%), radial-gradient(ellipse at 100% 20%, #FFE4CC 0%, transparent 55%), linear-gradient(180deg, #E8E8FA 0%, #FDEBF2 55%, #FFF2F7 100%)',
+}));

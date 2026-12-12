@@ -1,3 +1,4 @@
+import { gradients } from './palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { usePathname } from 'expo-router';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -27,7 +28,7 @@ export default function WorkspaceSwitch() {
 }
 
 const styles = themed(() => StyleSheet.create({
-  safe: { backgroundColor: colors.green, borderBottomWidth: 1, borderBottomColor: colors.green },
+  safe: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderBottomWidth: 1, borderBottomColor: colors.green },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
   compactBar: { minHeight: 64, flexWrap: 'wrap', paddingHorizontal: 14, gap: 8 },
   brand: { fontSize: 25, fontWeight: '800', color: 'white' },

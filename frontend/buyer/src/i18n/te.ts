@@ -1,6 +1,8 @@
 // Telugu screen text, keyed by the English text (see ../i18n.ts).
 // Machine-assisted translation: have a native speaker review it before release.
 export const te: Record<string, string> = {
+  "SMS verification is available in the latest installed AgentMart app. Open the app to verify your mobile number.": "SMS ధృవీకరణ తాజా AgentMart యాప్‌లో అందుబాటులో ఉంది. మీ మొబైల్ నంబర్‌ను ధృవీకరించడానికి యాప్‌ను తెరవండి.",
+  "SMS verification is unavailable in this version. Install the latest AgentMart app to verify your mobile number.": "ఈ వెర్షన్‌లో SMS ధృవీకరణ అందుబాటులో లేదు. మీ మొబైల్ నంబర్‌ను ధృవీకరించడానికి తాజా AgentMart యాప్‌ను ఇన్‌స్టాల్ చేయండి.",
   "+ Compare": "+ పోల్చండి",
   "/ month": "/ నెలకు",
   "10-digit mobile number": "10 అంకెల మొబైల్ నంబర్",

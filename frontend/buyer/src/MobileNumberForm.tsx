@@ -1,3 +1,4 @@
+import { gradients } from './palette';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -86,8 +87,8 @@ const s = themed(() => StyleSheet.create({
   form: { gap: 12, borderTopWidth: 1, borderColor: colors.line, paddingTop: 20 }, heading: { fontSize: 18, fontWeight: '600', color: colors.ink }, note: { color: colors.muted, fontSize: 13, lineHeight: 20 },
   input: { minHeight: 48, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 8, color: colors.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 }, rowInput: { flex: 1 },
-  verify: { backgroundColor: colors.green, minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  verify: { backgroundColor: colors.green, backgroundImage: gradients.primary, minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   savedTag: { minHeight: 48, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
-  save: { backgroundColor: colors.green, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8 }, saveText: { color: 'white', fontWeight: '600' }, error: { color: colors.danger },
+  save: { backgroundColor: colors.green, backgroundImage: gradients.primary, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8 }, saveText: { color: 'white', fontWeight: '600' }, error: { color: colors.danger },
   link: { color: colors.green, fontWeight: '600' }, disabled: { opacity: 0.5 },
 }));

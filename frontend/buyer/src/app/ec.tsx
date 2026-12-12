@@ -1,3 +1,4 @@
+import { gradients } from '../palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -120,7 +121,7 @@ export default function EncumbranceCertificate() {
 
 const blue = '#0284C7', teal = '#1F5F6B';
 const s = themed(() => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background }, content: { padding: 18, alignItems: 'center' },
+  screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page }, content: { padding: 18, alignItems: 'center' },
   card: { width: '100%', maxWidth: 560, padding: 22, gap: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 20, backgroundColor: colors.surface },
   back: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center' }, link: { color: blue, fontSize: 16, fontWeight: '700' },
   title: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.6 }, text: { color: colors.muted, fontSize: 15, lineHeight: 22, flexShrink: 1 },
