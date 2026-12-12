@@ -36,7 +36,12 @@ function friendly(error: unknown): string {
   if (code.endsWith('quota-exceeded')) return 'SMS limit reached for today. Try again later.';
   if (code.endsWith('app-not-authorized') || code.endsWith('missing-client-identifier')) return 'This app version is not set up for mobile verification yet.';
   if (code.endsWith('network-request-failed')) return 'No internet connection. Check your network and try again.';
-  return 'Could not verify your mobile number. Try again.';
+  // Set-up problems in the Firebase project: the app owner has to fix these in the Firebase console.
+  if (code.endsWith('operation-not-allowed')) return 'Mobile verification is switched off for this app. Please try again later.';
+  if (code.endsWith('billing-not-enabled')) return 'SMS codes are not available for this app yet. Please try again later.';
+  if (code.endsWith('captcha-check-failed') || code.endsWith('web-context-cancelled')) return 'The security check was not completed. Try again.';
+  // Anything else: keep the code in the message so a failed attempt can be diagnosed from a screenshot.
+  return code ? `Could not verify your mobile number (${code.replace(/^auth\//, '')}). Try again.` : 'Could not verify your mobile number. Try again.';
 }
 
 // The verified Firebase user's ID token proves the number to the AgentMart server. AgentMart keeps its own session,
