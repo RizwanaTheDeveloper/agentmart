@@ -20,23 +20,23 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #243238;
-  --card: #ffffff;
+  --foreground: #292637;
+  --card: #FCF7FC;
   --card-foreground: #171717;
-  --popover: #ffffff;
+  --popover: #FCF7FC;
   --popover-foreground: #171717;
-  --primary: #16756F;
+  --primary: #7854B7;
   --primary-foreground: #ffffff;
   --secondary: #f5f5f5;
   --secondary-foreground: #171717;
   --muted: #f5f5f5;
-  --muted-foreground: #687980;
-  --accent: #E7F3F1;
+  --muted-foreground: #797384;
+  --accent: #E4E2FC;
   --accent-foreground: #171717;
   --destructive: #e7000b;
-  --border: #DEE7E9;
-  --input: #DEE7E9;
-  --ring: #388D86;
+  --border: #E9DFF0;
+  --input: #E9DFF0;
+  --ring: #A279C1;
   --chart-1: #f54900;
   --chart-2: #08478f;
   --chart-3: #104e64;
@@ -45,12 +45,12 @@
   --radius: 0.625rem;
   --sidebar: #fafafa;
   --sidebar-foreground: #171717;
-  --sidebar-primary: #16756F;
+  --sidebar-primary: #7854B7;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #f5f5f5;
   --sidebar-accent-foreground: #171717;
   --sidebar-border: #e5e5e5;
-  --sidebar-ring: #388D86;
+  --sidebar-ring: #A279C1;
 }
 
 @theme inline {

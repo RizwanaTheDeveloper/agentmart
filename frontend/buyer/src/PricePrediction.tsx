@@ -38,7 +38,7 @@ const COLORS = {
   green: '#15803D',
   red: '#DC2626',
   blue: '#2563EB',
-  teal: '#007B78',
+  teal: '#7854B7',
 };
 
 const DEMO_PRICES = [

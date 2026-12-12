@@ -43,7 +43,7 @@ export const webTheme = () => fonts + `
   .classiccard h3,.marketcard h3,.interestcard h3{font-size:16px;line-height:1.5}
   .classiccard .price,.marketcard .price{font-size:20px}
   input,select,textarea{font-size:16px;min-height:44px}
-  input:focus,textarea:focus,select:focus{border-color:${colors.green};box-shadow:0 0 0 3px rgba(22,117,111,.12)}
+  input:focus,textarea:focus,select:focus{border-color:${colors.green};box-shadow:0 0 0 3px rgba(120, 84, 183,.12)}
   .classiccard:hover,.marketcard:hover,.interestcard:hover{box-shadow:0 4px 14px rgba(32,50,55,.06)}
   @media(max-width:600px){.panel,.classiccard .cardbody,.marketcard .cardbody,.interestcard{padding:14px}.panel,details,.classiccard,.marketcard,.interestcard,.interestcounts>div{border-radius:12px}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}

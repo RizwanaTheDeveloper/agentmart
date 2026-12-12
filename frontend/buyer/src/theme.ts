@@ -31,7 +31,7 @@ export const styles = themed(() => StyleSheet.create({
   filterRow: { flexDirection: 'row', gap: 8, paddingRight: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   card: { backgroundColor: colors.surface, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: colors.line, ...lift },
-  art: { width: '100%', aspectRatio: 16 / 10, backgroundColor: '#E7F3F1', overflow: 'hidden' },
+  art: { width: '100%', aspectRatio: 16 / 10, backgroundColor: '#E4E2FC', overflow: 'hidden' },
   eyebrowSmall: { flex: 1, fontSize: 11, letterSpacing: 0.8, fontWeight: '700', color: colors.green },
   heartInline: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   cardBadge: { position: 'absolute', left: 12, top: 12, backgroundColor: '#fffffff0', padding: 7, borderRadius: 6 },

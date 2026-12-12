@@ -269,7 +269,7 @@ function Field({ label, value }: { label: string; value: string }) {
 // Each Settings item opens as its own full page: a header with a back arrow, then the content. Android's back button closes it too.
 function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
   return <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-    <SafeAreaProvider><SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={st.page}>
+    <SafeAreaProvider><SafeAreaView edges={['top']} style={st.pageTop}><SafeAreaView edges={['bottom', 'left', 'right']} style={st.page}>
       <View style={st.pageHead}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={onClose} hitSlop={10} style={({ pressed }) => [st.back, pressed && st.pressed]}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
         <Text accessibilityRole="header" numberOfLines={1} style={st.pageTitle}>{t(title)}</Text>
@@ -277,7 +277,7 @@ function Sheet({ visible, title, onClose, children }: { visible: boolean; title:
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={st.pageContent}>{children}</ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView></SafeAreaProvider>
+    </SafeAreaView></SafeAreaView></SafeAreaProvider>
   </Modal>;
 }
 
@@ -342,6 +342,7 @@ const st = themed(() => StyleSheet.create({
   dialogCancelText: { fontSize: 16, fontWeight: '600', color: colors.ink },
   dialogPressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
   errorText: { fontSize: 13, color: colors.danger, textAlign: 'center' },
+  pageTop: { flex: 1, backgroundColor: colors.green },
   page: { flex: 1, backgroundColor: colors.background },
   pageHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingHorizontal: 8, backgroundColor: colors.surface, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

@@ -10,7 +10,7 @@ import Appearance from "./appearance";
 // (see lib/seller-preferences.ts for the stored values).
 const themeScript = `try{var v=localStorage.getItem('seller-theme');var d=v==='dark'||(v==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';var l=localStorage.getItem('seller-language');if(l==='te'||l==='hi')document.documentElement.lang=l}catch(e){}`;
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, minimumScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover", themeColor: "#203237" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, minimumScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover", themeColor: "#292637" };
 
 export const metadata: Metadata = {
   title: "AgentMart · Seller Studio",

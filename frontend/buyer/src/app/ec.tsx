@@ -118,7 +118,7 @@ export default function EncumbranceCertificate() {
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
 
-const blue = '#0284C7', teal = '#1F5F6B';
+const blue = '#0284C7', teal = '#7854B7';
 const s = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background }, content: { padding: 18, alignItems: 'center' },
   card: { width: '100%', maxWidth: 560, padding: 22, gap: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 20, backgroundColor: colors.surface },

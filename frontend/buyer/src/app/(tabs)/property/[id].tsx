@@ -375,7 +375,7 @@ export default function PropertyDetails() {
             }}
             style={({ pressed }) => [
               cc.whatsapp,
-              { backgroundColor: colors.green, boxShadow: '0 6px 16px rgba(22,117,111,0.28)' },
+              { backgroundColor: colors.green, boxShadow: '0 6px 16px rgba(120, 84, 183,0.28)' },
               pressed && cc.pressed,
             ]}
           >
