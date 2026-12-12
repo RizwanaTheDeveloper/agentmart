@@ -151,7 +151,14 @@ export class AuthService {
   }
 
   // Lets a signed-in user add or change their own mobile number (10 digits, already validated by the controller).
-  async updatePhone(principal: AuthPrincipal, phone: string): Promise<PublicUser> {
+  // When FIREBASE_PROJECT_ID is set, the new number must be proven with an SMS OTP, as at sign-up.
+  async updatePhone(principal: AuthPrincipal, phone: string, phoneProof?: string): Promise<PublicUser> {
+    const projectId = this.config.get<string>('firebase.projectId');
+    if (projectId) {
+      if (!phoneProof) throw new BadRequestException('Verify your mobile number with the OTP first.');
+      const verified = await verifyPhoneProof(phoneProof, projectId);
+      if (nationalNumber(phone) !== verified.phone) throw new BadRequestException('The verified mobile number does not match the one entered.');
+    }
     try { return await this.database().user.update({ where: { id: principal.user.id }, data: { phone }, select: publicUser }); }
     catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('An account with this mobile number already exists.');

@@ -79,7 +79,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Add or change your own mobile number' })
   @ApiOkResponse({ type: CurrentUserResponseDto })
   @UseGuards(JwtAuthGuard)
-  async updateMe(@Req() request: AuthenticatedRequest, @Body() input: UpdatePhoneDto) { return { user: await this.auth.updatePhone(request.user, input.phone) }; }
+  async updateMe(@Req() request: AuthenticatedRequest, @Body() input: UpdatePhoneDto) { return { user: await this.auth.updatePhone(request.user, input.phone, input.phoneProof) }; }
 
   @Delete('me')
   @HttpCode(200)
