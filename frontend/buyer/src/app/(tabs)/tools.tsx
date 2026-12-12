@@ -36,7 +36,7 @@ export default function BuyerTools() {
     }).catch(() => { if (active) setError(t('Could not load Buyer tools data. Your existing Buyer workspace is unaffected.')); });
     return () => { active = false; };
   }, [channel]);
-  return <SafeAreaView edges={['left', 'right', 'bottom']} style={s.screen}>
+  return <SafeAreaView edges={showCards ? ['left', 'right'] : ['left', 'right', 'bottom']} style={s.screen}>
     {showCards ? <BuyerSettings /> : <>
     {destination !== 'map' && destination !== 'legal' && <View style={s.intro}><Text style={s.title}>{t(heading)}</Text>{!!description && <Text style={s.note}>{t(description)}</Text>}</View>}
     {!!error && <View style={s.error}><Text style={s.errorText}>{error}</Text><Pressable accessibilityRole="button" onPress={() => setError('')} style={s.dismiss}><Text>{t('Dismiss')}</Text></Pressable></View>}

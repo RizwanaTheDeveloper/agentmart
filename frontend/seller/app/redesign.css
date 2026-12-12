@@ -849,4 +849,44 @@ dialog.modal .send-btn:disabled { opacity: .6; }
 .chat-page form > textarea[name="body"]::-webkit-resizer { display: none; }
 
 /* Chat top ribbon stays in view while the messages scroll. */
-.chat-head { position: sticky; top: 0; z-index: 6; }
+.chat-head { position: sticky; top: var(--hdr-h, 0px); z-index: 6; }
+
+/* Chats list matches the Buyer app: refresh button, search, filter chips with counts, rows with a lilac avatar, bold preview when unread. */
+.chat-toolbar { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+.chat-toolbar .icon-btn { color: #6534DC; border: 0; background: transparent; min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.chat-filters button { display: inline-flex; align-items: center; gap: 10px; background: #FDECF3; }
+.chat-filters button.active { background: #E2D9F1; color: #6534DC; }
+.chat-count { font-size: .875rem; }
+.enquiry-card > .avatar, .chat-head > .avatar { background: #D7CDE8; color: #6534DC; }
+.enquiry-card-property { color: #6534DC; }
+.enquiry-card-preview.unread { color: var(--rd-ink); font-weight: 700; }
+.conversation .bubble { color: #2E2945; }
+
+/* The chat header (profile, name, property) sticks right under the AgentMart and Workspace bars while the messages scroll. */
+.chat-page > .chat-head { position: sticky; top: var(--hdr-h, 0px); z-index: 24; }
+
+/* Keyboard open: the bars follow the visible part of the screen instead of scrolling away. */
+.app-header, .chat-page > .chat-head { transform: translateY(var(--vv-top, 0px)); }
+
+/* Newest message scrolls into view above the message bar and the bottom menu, not behind them. */
+.chat-page .conversation > :last-child { scroll-margin-bottom: calc(var(--nav-h, 0px) + 84px); }
+
+/* Chats title and the refresh button share one line, with no extra gap below. */
+.page-heading:has(.chat-refresh) { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 8px; }
+.page-heading:has(.chat-refresh) h1 { margin: 0; }
+.chat-refresh { flex: none; color: #6534DC; border: 0; background: transparent; min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+.chat-toolbar { display: none; }
+.chat-filters { padding-top: 0; }
+
+/* Phones: the chat page reaches the bottom of the visible area (above the keyboard or the bottom menu), so no blank band shows under the message bar. */
+@media (max-width: 760px) {
+  html .main-shell main:has(.chat-page), html[data-in-app] .main-shell main:has(.chat-page) { padding-bottom: 0 !important; }
+  .chat-page { margin-bottom: 0; box-sizing: border-box; padding-bottom: var(--nav-h, 0px); min-height: calc(100vh - var(--hdr-h, 0px)); min-height: calc(100dvh - var(--hdr-h, 0px)); }
+  body:has(.chat-page textarea:focus) .chat-page { padding-bottom: 0; }
+}
+
+/* Opening screen: icon, text and loading bar are centred on the screen, not pushed to the left. */
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 60vh; min-height: 60dvh; padding: 24px 20px; margin: 0 auto; width: 100%; }
+.loading svg { display: block; margin: 0 auto; color: #6534DC; }
+.loading h2 { margin: 18px 0 0; text-align: center; }
+.load-bar { margin: 14px auto 0; align-self: center; flex: none; }
