@@ -79,7 +79,7 @@ export default function MobileNumberForm() {
         <Pressable accessibilityRole="button" disabled={busy || resendIn > 0} onPress={() => void sendOtp()} style={(busy || resendIn > 0) && s.disabled}><Text style={s.link}>{resendIn > 0 ? t('Resend in {seconds}s', { seconds: resendIn }) : t('Resend code')}</Text></Pressable>
       </>
       : <Pressable accessibilityRole="button" accessibilityState={{ disabled: !canStart }} disabled={!canStart} onPress={() => void save()} style={[s.save, !canStart && s.disabled]}><Text style={s.saveText}>{busy ? t('Saving…') : saved ? t('Update mobile number') : t('Save mobile number')}</Text></Pressable>}
-    {!!message && <Text accessibilityRole="status" style={s.note}>{message}</Text>}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    {!!message && <Text accessibilityLiveRegion="polite" style={s.note}>{message}</Text>}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
   </View>;
 }
 
