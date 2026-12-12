@@ -10,7 +10,7 @@ import { freshAppToken } from '../lib/app-token';
 import { sellerLanguages, sellerThemes, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
 
 type Icon = ComponentType<{ size?: number }>;
-type Sheet = '' | 'profile' | 'business' | 'account' | 'notifications' | 'language' | 'theme' | 'help' | 'terms' | 'about' | 'password';
+type Sheet = '' | 'profile' | 'business' | 'account' | 'notifications' | 'language' | 'theme' | 'help' | 'terms' | 'about' | 'password' | 'delete';
 type Props = {
   data: WorkspaceData;
   t: (text: string) => string;
@@ -126,7 +126,7 @@ export default function SellerSettings(p: Props) {
 
     <Section t={t} title="Privacy & security">
       {data.demo ? <Row t={t} icon={KeyRound} label="Change password" caption="Not available in the sample workspace" /> : <Row t={t} icon={KeyRound} label="Change password" onClick={() => setSheet('password')} />}
-      <Row t={t} icon={Trash2} label="Delete account" soon danger />
+      {data.demo ? <Row t={t} icon={Trash2} label="Delete account" caption="Not available in the sample workspace" danger /> : <Row t={t} icon={Trash2} label="Delete account" caption="Permanently remove your account and listings" danger onClick={() => setSheet('delete')} />}
     </Section>
 
     <Section t={t} title="Help & support">
@@ -220,6 +220,10 @@ export default function SellerSettings(p: Props) {
 
     {sheet === 'password' && <Page t={t} title="Change password" onClose={() => setSheet('')}>
       <ChangePassword t={t} onDone={() => setSheet('')} />
+    </Page>}
+
+    {sheet === 'delete' && <Page t={t} title="Delete account" onClose={() => setSheet('')}>
+      <DeleteAccount t={t} owner={data.user.role === 'owner'} onCancel={() => setSheet('')} onDeleted={() => { setSheet(''); p.onSignOut(); }} />
     </Page>}
 
     {sheet === 'terms' && <Page t={t} title="Terms & Conditions" onClose={() => setSheet('')}>
@@ -333,5 +337,33 @@ function ChangePassword({ t, onDone }: { t: Props['t']; onDone: () => void }) {
     <button type="button" className="ss-show" aria-pressed={show} onClick={() => setShow(!show)}>{show ? <EyeOff size={18} /> : <Eye size={18} />}{show ? t('Hide passwords') : t('Show passwords')}</button>
     {!!error && <p className="ss-error" role="alert">{t(error)}</p>}
     <button className="btn ss-password-save" disabled={busy || !ready}>{busy ? t('Saving…') : t('Change password')}</button>
+  </form>;
+}
+
+// Settings -> Delete account. Asks for the password, then the server deletes the AgentMart account and the seller's Seller Studio data.
+function DeleteAccount({ t, owner, onCancel, onDeleted }: { t: Props['t']; owner: boolean; onCancel: () => void; onDeleted: () => void }) {
+  const [password, setPassword] = useState(''), [show, setShow] = useState(false), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const ready = !!password && sure;
+  async function remove(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy || !ready) return;
+    setBusy(true); setError('');
+    try {
+      const response = await fetch('/api/app-auth/delete', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
+      const result = await response.json().catch(() => ({})) as { error?: string };
+      if (!response.ok) throw new Error(result.error || t('Could not delete your account.'));
+      setPassword('');
+      try { localStorage.removeItem('seller-workspace-cache'); } catch { /* Nothing cached. */ }
+      onDeleted();
+    } catch (cause) { setError((cause as Error).message || t('Could not delete your account.')); setBusy(false); }
+  }
+  return <form className="ss-form ss-password" onSubmit={remove} noValidate>
+    <p className="ss-meta"><b>{t('This cannot be undone.')}</b> {owner ? t('Your account, all your properties, enquiries, documents and your team’s access to this workspace will be permanently deleted.') : t('Your account will be permanently deleted and you will be removed from this workspace.')}</p>
+    <label className="ss-field"><span>{t('Password')}</span><input type={show ? 'text' : 'password'} autoComplete="current-password" value={password} maxLength={128} disabled={busy} onChange={e => { setPassword(e.target.value); setError(''); }} /></label>
+    <button type="button" className="ss-show" aria-pressed={show} onClick={() => setShow(!show)}>{show ? <EyeOff size={18} /> : <Eye size={18} />}{show ? t('Hide password') : t('Show password')}</button>
+    <label className="ss-check"><input type="checkbox" checked={sure} disabled={busy} onChange={e => setSure(e.target.checked)} /><span>{t('I understand my account and data will be deleted permanently.')}</span></label>
+    {!!error && <p className="ss-error" role="alert">{t(error)}</p>}
+    <button className="btn ss-delete-confirm" disabled={busy || !ready}>{busy ? t('Deleting…') : t('Delete my account')}</button>
+    <button type="button" className="ss-confirm-cancel" disabled={busy} onClick={onCancel}>{t('Cancel')}</button>
   </form>;
 }

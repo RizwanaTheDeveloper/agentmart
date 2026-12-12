@@ -124,3 +124,9 @@ html[data-theme="dark"] .ss-confirm-card { border: 1px solid #2A383D; box-shadow
 .ss-password-done .btn { align-self: stretch; min-height: 50px; border-radius: 14px; margin-top: 8px; }
 html[data-theme="dark"] .ss-password-done-icon { background: #1B3133; color: #7CC7BE; }
 html[data-theme="dark"] .ss-show { color: #7CC7BE; }
+
+/* Delete account */
+.ss-check { display: flex; align-items: flex-start; gap: 10px; font-size: .875rem; color: var(--ss-text, #243238); }
+.ss-check input { margin-top: 3px; width: 18px; height: 18px; flex-shrink: 0; }
+.ss-delete-confirm { background: #B3261E !important; border-color: #B3261E !important; color: #fff !important; min-height: 48px; border-radius: 14px; font-weight: 700; }
+.ss-delete-confirm:disabled { opacity: .5; }
