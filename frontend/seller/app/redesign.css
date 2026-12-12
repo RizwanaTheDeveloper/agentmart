@@ -825,3 +825,18 @@ dialog.modal .send-btn:disabled { opacity: .6; }
   border-radius: 50% !important; aspect-ratio: 1 / 1; display: grid !important; place-items: center; overflow: hidden;
 }
 .chat-page form .send-btn svg { width: 22px; height: 22px; margin: 0; }
+
+/* No lines around the chat area or the bubbles (as in the Buyer app). */
+.chat-page .conversation { border: 0 !important; margin: 0 !important; }
+.chat-page .conversation .bubble { border: 0 !important; }
+
+/* Message bar sits exactly on the measured bottom menu (no gap). */
+@media (max-width: 760px) { .chat-page form:has(> textarea[name="body"]) { bottom: var(--nav-h, 56px); padding-bottom: 0; } }
+@media (max-width: 760px) { body:has(.chat-page textarea:focus) .chat-page form:has(> textarea[name="body"]) { bottom: 0; } }
+
+/* A little breathing room between the message bar and the bottom menu. */
+@media (max-width: 760px) { .chat-page form:has(> textarea[name="body"]) { padding-bottom: 6px; } }
+
+/* Hide the textarea's drag-to-resize grip (the two tiny lines at its bottom-right corner). */
+.chat-page form > textarea[name="body"] { resize: none !important; }
+.chat-page form > textarea[name="body"]::-webkit-resizer { display: none; }

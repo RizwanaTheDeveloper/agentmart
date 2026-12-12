@@ -27,6 +27,8 @@ const selected=selectedRecord?.id?data?.records.find(item=>item.id===selectedRec
 // New buyer enquiries arrive while the page is open: re-check quietly every 30 seconds and whenever the tab is shown again.
 useEffect(()=>{const again=()=>{if(document.visibilityState==='visible'&&!busyRef.current&&!(window as any).__am_leaving)load()};const timer=setInterval(again,30000);document.addEventListener('visibilitychange',again);return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',again)}},[]);
 const chatRef=useRef<HTMLDivElement>(null);
+// Measure the phone bottom menu so the chat message bar can sit exactly on top of it.
+useEffect(()=>{const set=()=>{const n=document.querySelector('.mobile-nav') as HTMLElement|null;document.documentElement.style.setProperty('--nav-h',(n&&n.offsetHeight?n.offsetHeight:0)+'px')};set();window.addEventListener('resize',set);const timer=setInterval(set,1500);return()=>{window.removeEventListener('resize',set);clearInterval(timer)}},[]);
 // Like the Buyer chats: check for new messages every 5 seconds while Enquiries is open, keep the newest message in view, and mark the chat read while it is open.
 useEffect(()=>{if(page!=='Enquiries')return;const timer=setInterval(()=>{if(document.visibilityState==='visible'&&!busyRef.current&&!(window as any).__am_leaving)load()},5000);return()=>clearInterval(timer)},[page]);
 useEffect(()=>{if(modal==='enquiry')chatRef.current?.lastElementChild?.scrollIntoView({block:'end'})},[modal,selected?.messages?.length]);
