@@ -18,7 +18,7 @@ export default function Discover() {
   const { listings, session } = useBuyer();
   const auth = useAuth();
   const accountId = auth.session?.user.id || session?.user.id;
-  const [search, setSearch] = useState(''), [purpose, setPurpose] = useState('Sale'), [type, setType] = useState('All types'), [city, setCity] = useState('All cities'), [budget, setBudget] = useState(0), [sort, setSort] = useState('Recommended');
+  const [search, setSearch] = useState(''), [purpose, setPurpose] = useState('Sale'), [type, setType] = useState('All types'), [city, setCity] = useState('All cities'), [budget, setBudget] = useState(0), [sort, setSort] = useState('Recommended'), [adv, setAdv] = useState<PropertyFilters>(emptyFilters);
   useFocusEffect(useCallback(() => {
     let active = true;
     if (accountId) void readBuyerPreferences(accountId).then(saved => { if (active && saved) { setCity(saved.city || 'All cities'); setType(saved.type || 'All types'); setBudget(Number(saved.maxPrice) || 0); } }).catch(() => { /* Keep the current filters when device storage is unavailable. */ });
