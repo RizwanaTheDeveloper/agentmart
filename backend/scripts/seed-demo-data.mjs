@@ -174,20 +174,24 @@ try {
   }
 
   // ===== Workspace tables the apps read (public schema) =====================================================
+  // Seller Studio identifies a seller who signed in through the app as 'app_' + account id (frontend/seller/app/api/app-session),
+  // so workspace members, assignments and seller chat messages use that form. Buyer data keeps the plain account id.
+  const studioId = userId => 'app_' + userId;
+  const sellerIds = new Set([owner.id, agent.id]);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const created = iso(-30);
     await client.query('INSERT INTO seller_workspaces(id,name,created) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [workspaceId, 'Sunrise Realty (demo)', created]);
     for (const [u, role] of [[owner, 'owner'], [agent, 'agent']]) {
-      await client.query('INSERT INTO seller_members(workspace_id,user_id,email,name,role,active,joined) VALUES($1,$2,$3,$4,$5,1,$6) ON CONFLICT DO NOTHING', [workspaceId, u.id, u.email, u.name, role, created]);
+      await client.query('INSERT INTO seller_members(workspace_id,user_id,email,name,role,active,joined) VALUES($1,$2,$3,$4,$5,1,$6) ON CONFLICT DO NOTHING', [workspaceId, studioId(u.id), u.email, u.name, role, created]);
     }
     for (const p of properties) {
       const payload = {
         title: p.title, type: p.type, purpose: p.purpose, price: p.price, area: p.area, unit: p.unit, village: p.locality, city: p.city,
         district: p.city === 'Vijayawada' ? 'NTR' : 'Guntur', facing: p.facing, ...(p.bedrooms !== undefined ? { bedrooms: p.bedrooms } : {}),
         description: p.description, highlights: p.highlights, status: 'Available', published: true, views: 12, phone: owner.phone,
-        seller: 'Sunrise Realty (demo)', assignedTo: p.assignedTo, lat: p.lat, lon: p.lon, geoConfirmed: true,
+        seller: 'Sunrise Realty (demo)', assignedTo: studioId(p.assignedTo), lat: p.lat, lon: p.lon, geoConfirmed: true,
       };
       await client.query('INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES($1,$2,$3,$4,1,$5,$5) ON CONFLICT DO NOTHING', [p.uuid, workspaceId, 'property', JSON.stringify(payload), created]);
     }
@@ -199,9 +203,9 @@ try {
     for (const e of enquiries) {
       const payload = {
         name: e.buyer.name, email: e.buyer.email, buyerId: e.buyer.id, buyerMessage: e.messages[0].body, propertyId: e.property.uuid,
-        status: e.status, stage: e.stage, source: 'AgentMart Buyer', assignedTo: e.property.assignedTo, phone: e.buyer.phone,
+        status: e.status, stage: e.stage, source: 'AgentMart Buyer', assignedTo: studioId(e.property.assignedTo), phone: e.buyer.phone,
         note: 'Demo enquiry.', nextAt: e.nextAt || '', history: [],
-        messages: e.messages.map(m => ({ body: m.body, sender: m.from.id, at: m.at })),
+        messages: e.messages.map(m => ({ body: m.body, sender: sellerIds.has(m.from.id) ? studioId(m.from.id) : m.from.id, at: m.at })),
       };
       const first = e.messages[0].at, last = e.messages.at(-1).at;
       await client.query('INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES($1,$2,$3,$4,1,$5,$6) ON CONFLICT DO NOTHING', [e.id, workspaceId, 'enquiry', JSON.stringify(payload), first, last]);

@@ -21,6 +21,7 @@ import Svg, {
 } from 'react-native-svg';
 
 import Dropdown from './Dropdown';
+import { colors, gradients } from './theme';
 
 import {
   getPricePrediction,
@@ -561,9 +562,10 @@ export default function PricePrediction({
     <View style={styles.container}>
       {/* Header */}
 
-      <View style={styles.header}>
+      {/* Theme gradient (purple to pink), read while drawing so it follows light and dark mode. */}
+      <View style={[styles.header, { backgroundColor: colors.green, backgroundImage: gradients.primary }]}>
         <View style={styles.headerRow}>
-          <Text style={styles.aiLabel}>
+          <Text style={[styles.aiLabel, { color: colors.gold }]}>
             AI-POWERED INSIGHTS
           </Text>
 
@@ -579,7 +581,7 @@ export default function PricePrediction({
             <Ionicons
               name="information-circle-outline"
               size={26}
-              color={COLORS.gold}
+              color={colors.gold}
             />
           </TouchableOpacity>
         </View>
@@ -593,7 +595,7 @@ export default function PricePrediction({
           estimates powered by Nixtla TimeGPT.
         </Text>
 
-        <Text style={styles.demoLabel}>
+        <Text style={[styles.demoLabel, { color: colors.gold }]}>
           SAMPLE DATA • NOT VERIFIED MARKET PRICES
         </Text>
       </View>
@@ -614,7 +616,7 @@ export default function PricePrediction({
             </Text>
 
             <Text style={styles.bodyText}>
-              Expected Price: the model's central
+              Expected Price: the model&apos;s central
               forecast.
             </Text>
 
@@ -714,6 +716,7 @@ export default function PricePrediction({
           disabled={loading}
           style={[
             styles.button,
+            { backgroundColor: colors.green, backgroundImage: gradients.primary },
             loading && { opacity: 0.5 },
           ]}
         >
@@ -728,7 +731,7 @@ export default function PricePrediction({
           <View style={styles.loading}>
             <ActivityIndicator
               size="large"
-              color={COLORS.gold}
+              color={colors.green}
             />
 
             <Text style={styles.caption}>
@@ -1079,7 +1082,7 @@ const styles = StyleSheet.create({
   },
 
   subtitle: {
-    color: '#CBD5E1',
+    color: 'rgba(255,255,255,0.86)',
     fontSize: 13,
     lineHeight: 20,
     marginTop: 8,

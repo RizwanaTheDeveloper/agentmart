@@ -26,7 +26,7 @@ export default function BuyerPreferencesForm({ accountId }: { accountId: string 
     <Text style={s.label}>Preferred property type</Text><View style={s.types}>{preferredTypes.map(type => <Pressable key={type} accessibilityRole="button" accessibilityLabel={`Prefer ${type || 'any property type'}`} accessibilityState={{ selected: value.type === type }} disabled={busy} onPress={() => setValue({ ...value, type })} style={[s.type, value.type === type && s.active]}><Text style={value.type === type ? s.selected : s.label}>{type || 'Any type'}</Text></Pressable>)}</View>
     <Text style={s.label}>Budget ceiling (INR)</Text><TextInput accessibilityLabel="Budget ceiling (INR)" keyboardType="decimal-pad" value={value.maxPrice} maxLength={16} onChangeText={maxPrice => setValue({ ...value, maxPrice })} editable={!busy} style={s.input} placeholder="No budget limit" />
     <Pressable accessibilityRole="button" accessibilityLabel="Save preferences" disabled={busy} onPress={() => void save()} style={s.save}><Text style={s.selected}>{busy ? 'Please wait...' : 'Save preferences'}</Text></Pressable>
-    {!!message && <Text accessibilityRole="status" style={s.note}>{message}</Text>}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    {!!message && <Text accessibilityLiveRegion="polite" style={s.note}>{message}</Text>}{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
   </View>;
 }
 

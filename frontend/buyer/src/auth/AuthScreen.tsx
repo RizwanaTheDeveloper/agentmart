@@ -112,7 +112,7 @@ export default function AuthScreen() {
             ? <View accessibilityLabel={t('Mobile number verified')} style={s.phoneVerified}><Ionicons name="checkmark-circle" size={22} color={colors.green} /></View>
             : !otpSent && <Pressable accessibilityRole="button" accessibilityState={{ disabled: !phoneOtpAvailable || otpBusy || !phoneOk }} disabled={!phoneOtpAvailable || otpBusy || !phoneOk} onPress={() => void sendOtp()} style={[s.phoneVerify, (!phoneOtpAvailable || otpBusy || !phoneOk) && s.disabled]}><Text style={s.primaryText}>{otpBusy ? t('Sending…') : t('Verify')}</Text></Pressable>)}
         </View>}
-        {create && !phoneOtpAvailable && <Text accessibilityRole="status" style={s.otpNote}>{t(Platform.OS === 'web' ? 'SMS verification is available in the latest installed AgentMart app. Open the app to verify your mobile number.' : 'SMS verification is unavailable in this version. Install the latest AgentMart app to verify your mobile number.')}</Text>}
+        {create && !phoneOtpAvailable && <Text accessibilityLiveRegion="polite" style={s.otpNote}>{t(Platform.OS === 'web' ? 'SMS verification is available in the latest installed AgentMart app. Open the app to verify your mobile number.' : 'SMS verification is unavailable in this version. Install the latest AgentMart app to verify your mobile number.')}</Text>}
         {needOtp && phoneOk && (proof
           ? <View style={s.verified}><Ionicons name="checkmark-circle" size={20} color={colors.green} /><Text style={s.verifiedText}>{t('Mobile number verified')}</Text></View>
           : otpSent && <View style={s.otpBox}>
