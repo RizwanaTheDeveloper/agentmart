@@ -745,3 +745,83 @@ button:focus-visible, a:focus-visible { outline: 3px solid #187D68; outline-offs
 
 /* Every title reserves two lines, so the location row lines up across cards whether the name is one or two lines. */
 .main-shell .property-grid .property-card .card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; min-height: 2.7em !important; text-align: left; }
+
+/* Wider property cards: smaller gaps between cards and smaller page side margins, still two per row. */
+.main-shell .property-grid { gap: 6px !important; }
+.main-shell main > .property-grid, .main-shell main .property-grid { margin-inline: -6px; }
+@media (max-width: 760px) {
+  .main-shell main .property-grid { margin-inline: 0; gap: 5px !important; }
+  .main-shell .property-grid .property-content { padding: 8px; }
+}
+
+/* Enquiry chat reads like the buyer chat: message first, small time at the bottom right of each bubble. */
+.conversation .bubble { display: flex; flex-direction: column; gap: 2px; }
+.conversation .bubble p { margin: 0; }
+.conversation .bubble small { align-self: flex-end; font-size: .6875rem; opacity: .75; }
+
+/* Enquiries match the Buyer app's Chats: filter chips, a chat thread with a coloured top, pale background, message bubbles and a pill composer. */
+.chat-filters { display: flex; gap: 8px; padding: 4px 0 12px; }
+.chat-filters button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 20px; background: var(--rd-soft, #EFF7F6); color: var(--rd-muted); font-size: .875rem; cursor: pointer; }
+.chat-filters button.active { background: #D9F1E5; color: var(--rd-navy); font-weight: 700; }
+dialog.modal .thread-sub { margin: -4px 0 10px; font-size: .8125rem; color: var(--rd-navy); }
+dialog.modal .conversation { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px; background: #EFEAE2; max-height: 52vh; overflow-y: auto; }
+.conversation .bubble { max-width: 82%; padding: 6px 9px 4px; border-radius: 9px; box-shadow: 0 1px .5px rgba(11,20,26,.13); color: #111B21; font-size: .9375rem; line-height: 1.4; }
+.conversation .bubble.buyer { align-self: flex-start; background: #fff; border-top-left-radius: 0; }
+.conversation .bubble.seller { align-self: flex-end; background: #D9F1E5; border-top-right-radius: 0; }
+dialog.modal form:has(> textarea[name="body"]) { display: flex; align-items: flex-end; gap: 8px; margin-top: 10px; }
+dialog.modal form > textarea[name="body"] { flex: 1; min-height: 46px; max-height: 130px; padding: 12px 18px; border-radius: 24px; border: 1px solid var(--rd-line); background: #fff; resize: none; font: inherit; }
+dialog.modal .send-btn { width: 48px; height: 48px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--rd-navy, #16756F); color: #fff; cursor: pointer; }
+dialog.modal .send-btn:disabled { opacity: .6; }
+
+/* Enquiry chat opens as a full page inside the app (like the Buyer app's chat): gradient top bar, note, bubbles, pill composer. */
+.chat-page { display: flex; flex-direction: column; min-height: calc(100vh - 190px); margin: -22px -18px -100px; background: var(--rd-page); }
+.chat-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: #fff; background: linear-gradient(105deg, #6534DC, #C923C3); }
+.chat-back { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 0; background: transparent; color: #fff; cursor: pointer; }
+.chat-head > .avatar { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #CDE8E3; color: var(--rd-navy); font-size: 1.4rem; font-weight: 700; }
+.chat-head-copy { display: grid; gap: 4px; min-width: 0; }
+.chat-head-copy strong { font-size: 1.0625rem; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-head-copy small { font-size: .8125rem; color: rgba(255,255,255,.8); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-note { align-self: center; margin: 14px 12px 6px; padding: 7px 12px; border-radius: 8px; background: #FFEECD; color: #54656F; font-size: .72rem; text-align: center; }
+.chat-page .detail-actions { justify-content: center; margin: 4px 12px; }
+.chat-page .conversation { flex: 1; max-height: none; border-radius: 0; background: transparent; padding: 8px 12px 16px; }
+.chat-page .conversation .bubble.buyer { align-self: flex-start; background: #fff; }
+.chat-page .conversation .bubble.seller { align-self: flex-end; background: #F4EBFA; }
+.chat-page form:has(> textarea[name="body"]) { display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 14px; margin: 0; }
+.chat-page form > textarea[name="body"] { flex: 1; min-height: 48px; padding: 13px 18px; border-radius: 24px; border: 0; background: #fff; box-shadow: none; }
+.chat-page .send-btn { background: linear-gradient(105deg, #6534DC, #C923C3); }
+@media (min-width: 761px) { .chat-page { margin: -22px -24px -100px; border-radius: 0; } }
+
+/* Keep the chat message bar visible: pinned to the bottom of the screen (above the phone's bottom menu). */
+.chat-page form:has(> textarea[name="body"]) { position: sticky; bottom: 0; z-index: 5; background: var(--rd-page); }
+@media (max-width: 760px) { .chat-page form:has(> textarea[name="body"]) { bottom: calc(68px + env(safe-area-inset-bottom)); } }
+
+/* Phones: hide the bottom menu while a text box is focused (the keyboard is open), so it no longer rides up above the keyboard. */
+@media (max-width: 760px) {
+  body:has(input:focus, textarea:focus) .mobile-nav { display: none !important; }
+  body:has(.chat-page textarea:focus) .chat-page form:has(> textarea[name="body"]) { bottom: 0; }
+}
+
+/* Message bar sits flush on the bottom menu: no extra space under it. */
+.chat-page form:has(> textarea[name="body"]) { padding-bottom: 2px; }
+@media (max-width: 760px) { .chat-page form:has(> textarea[name="body"]) { bottom: calc(64px + env(safe-area-inset-bottom)); } }
+
+/* Send button like the Buyer app: round, solid purple with a filled white arrow; faded while the box is empty. */
+.chat-page .send-btn { background: #6534DC; width: 48px; height: 48px; }
+.chat-page .send-btn:disabled { opacity: .5; }
+.chat-page form > textarea[name="body"] { font-size: 1rem; color: #111B21; line-height: 1.4; overflow-y: auto; box-sizing: border-box; }
+.chat-page form > textarea[name="body"]::placeholder { color: var(--rd-muted); }
+
+/* Message bar exactly like the reference: white pill with a small italic placeholder, lilac round button with a soft arrow when empty, solid purple with a white arrow once there is text. */
+.chat-page form > textarea[name="body"] { min-height: 44px; padding: 11px 18px; font-size: .9375rem; }
+.chat-page form > textarea[name="body"]::placeholder { font-style: italic; font-size: .875rem; color: #6B6580; opacity: 1; }
+.chat-page .send-btn { width: 46px; height: 46px; background: #6534DC; color: #fff; opacity: 1; transition: background .15s, color .15s; }
+.chat-page .send-btn:disabled { background: #B994F0; color: #EADDFB; opacity: 1; }
+
+/* The send button is always a perfect circle, whatever generic button rules say. */
+.chat-page form .send-btn, .chat-page form button.send-btn {
+  width: 46px !important; min-width: 46px !important; max-width: 46px !important;
+  height: 46px !important; min-height: 46px !important; max-height: 46px !important;
+  flex: 0 0 46px !important; padding: 0 !important; margin: 0 !important;
+  border-radius: 50% !important; aspect-ratio: 1 / 1; display: grid !important; place-items: center; overflow: hidden;
+}
+.chat-page form .send-btn svg { width: 22px; height: 22px; margin: 0; }
