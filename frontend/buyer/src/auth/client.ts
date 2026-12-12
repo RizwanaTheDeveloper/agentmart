@@ -118,11 +118,11 @@ export const authClient = {
     if (!current || current.expiresAt <= Date.now() + 30000) await refresh();
     return current?.accessToken || null;
   },
-  async signIn(create: boolean, values: { name: string; email: string; phone?: string; password: string; role: AccountUser['role'] }) {
+  async signIn(create: boolean, values: { name: string; email: string; phone?: string; phoneProof?: string; password: string; role: AccountUser['role'] }) {
     const operation = ++epoch;
     const identifier = values.email.trim(), phone = values.phone?.trim();
     // The login field takes an email or a mobile number.
-    const body = create ? { name: values.name, email: identifier, ...(phone ? { phone } : {}), password: values.password, role: values.role } : { ...(identifier.includes('@') ? { email: identifier } : { phone: identifier }), password: values.password, role: values.role };
+    const body = create ? { name: values.name, email: identifier, ...(phone ? { phone } : {}), ...(values.phoneProof ? { phoneProof: values.phoneProof } : {}), password: values.password, role: values.role } : { ...(identifier.includes('@') ? { email: identifier } : { phone: identifier }), password: values.password, role: values.role };
     const session = await request<AccountSession>(create ? 'register' : 'login', { body });
     const saved = await remember(session, operation);
     if (!saved) throw new Error('Account request was replaced. Please try again.');
@@ -142,6 +142,12 @@ export const authClient = {
   async me() {
     const response = await authenticated<{ user: AccountUser }>('me');
     return current ? { ...current, user: response.user } : null;
+  },
+  // Deletes the signed-in account on the server, then forgets it on this device.
+  async deleteAccount() {
+    await authenticated<{ ok: boolean }>('me', 'DELETE');
+    epoch++; current = null;
+    try { await authStorage.remove(); } catch { /* Cleared on the next start. */ }
   },
   async signOut() {
     // Sign out on this device immediately; the server revoke runs in the background so a sleeping or slow server never delays or blocks it.

@@ -17,7 +17,7 @@ export default function Notifications() {
   if (before === null && ready) setBefore(lastSeen);
   useEffect(() => { if (ready && signedIn) { void store.refreshEnquiries(); const timer = setTimeout(markSeen, 1500); return () => clearTimeout(timer); } }, [ready, signedIn, notices.length]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Screen>
-    <Intro title={t('News from sellers.')} subtitle={t('Replies, accepted enquiries and follow-ups from the sellers you wrote to.')} />
+    <Intro noEyebrow title={t('News from sellers.')} subtitle="" />
     {!signedIn ? <Empty title={t('Sign in to see seller replies.')} message={t('Your notifications appear here once you have sent an enquiry.')} />
       : !notices.length ? <Empty title={t('Nothing new yet.')} message={t('When a seller replies to your enquiry, you will see it here.')} />
         : notices.map(n => {

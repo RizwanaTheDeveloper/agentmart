@@ -8,9 +8,13 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthPrincipal, AuthTokens, PublicUser } from '../../common/interfaces/auth.interface.js';
 import type { RegisterDto, LoginDto, GoogleLoginDto, ChangePasswordDto } from './dto/auth.dto.js';
 import { refreshPattern, uuidPattern } from '../../common/constants/auth.constants.js';
+import { nationalNumber, verifyPhoneProof } from './firebase-phone.js';
 
 const publicUser = { id: true, email: true, name: true, role: true, phone: true } as const;
 const passwordOptions = { algorithm: Algorithm.Argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1, outputLen: 32 };
+// Neon can take several seconds to wake from sleep, and a slow network adds more. Prisma's defaults (2 s to start, 5 s to finish)
+// made sign-up fail with P2028 "Transaction not found / timed out", so allow more time.
+const transactionLimits = { maxWait: 15000, timeout: 20000 };
 export const issuer = 'agentmart-api';
 export const audience = 'agentmart-clients';
 
@@ -55,14 +59,23 @@ export class AuthService {
 
   async register(input: RegisterDto): Promise<AuthTokens> {
     const db = this.database();
+    // When FIREBASE_PROJECT_ID is set, the mobile number must be proven with an SMS OTP before the account is created.
+    let phone = input.phone || null;
+    const projectId = this.config.get<string>('firebase.projectId');
+    if (projectId) {
+      if (!input.phoneProof) throw new BadRequestException('Verify your mobile number with the OTP to create an account.');
+      const verified = await verifyPhoneProof(input.phoneProof, projectId);
+      if (input.phone && nationalNumber(input.phone) !== verified.phone) throw new BadRequestException('The verified mobile number does not match the one entered.');
+      phone = verified.phone;
+    }
     const passwordHash = await hash(input.password, passwordOptions);
     try {
       const result = await db.$transaction(async tx => {
-        const user = await tx.user.create({ data: { email: input.email.trim().toLowerCase(), phone: input.phone || null, name: input.name.trim(), passwordHash, role: input.role || AccountRole.BUYER }, select: publicUser });
+        const user = await tx.user.create({ data: { email: input.email.trim().toLowerCase(), phone, name: input.name.trim(), passwordHash, role: input.role || AccountRole.BUYER }, select: publicUser });
         const session = this.newSession(user.id);
         await tx.refreshSession.create({ data: session.record });
         return { user, session };
-      });
+      }, transactionLimits);
       return this.issue(result.user, result.session.record.id, result.session.token, result.session.record.expiresAt);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException(String(error.meta?.target).includes('phone') ? 'An account with this mobile number already exists.' : 'An account with this email already exists.');
@@ -144,6 +157,19 @@ export class AuthService {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('An account with this mobile number already exists.');
       throw error;
     }
+  }
+
+  // Deletes the signed-in user's own account. Sessions, saved and compared properties and drafts are removed with it.
+  // Enquiries already sent stay with the seller (they are the seller's records) but lose the buyer's name, email and mobile number.
+  // A seller who still owns a firm or listings must remove or hand those over first, so their buyers' enquiries are not orphaned.
+  async deleteAccount(principal: AuthPrincipal): Promise<void> {
+    const id = principal.user.id;
+    await this.database().$transaction(async tx => {
+      const [firms, listings] = await Promise.all([tx.firm.count({ where: { ownerId: id } }), tx.property.count({ where: { ownerId: id } })]);
+      if (firms || listings) throw new ConflictException('This account still owns a firm or listings. Remove or hand them over in Seller Studio, then delete the account.');
+      await tx.enquiry.updateMany({ where: { buyerId: id }, data: { buyerId: null, name: 'Deleted user', email: null, phone: null } });
+      await tx.user.delete({ where: { id } });
+    }, transactionLimits);
   }
 
   // Change your own password: the current one must be right. Every other signed-in device is signed out; this one stays signed in.

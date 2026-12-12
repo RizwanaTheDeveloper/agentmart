@@ -2,7 +2,7 @@ services:
   - type: web
     name: agentmart-seller
     runtime: node
-    repo: https://github.com/kavyasri-allam/Agentmart
+    repo: https://github.com/RizwanaTheDeveloper/agentmart
     region: oregon
     plan: free
     buildCommand: cd frontend/seller && npm ci --include=dev && npm run build:render
@@ -16,7 +16,7 @@ services:
       - key: AGENTMART_RUNTIME
         value: render
       - key: AUTH_API_URL
-        value: https://agentmart-api-vn05.onrender.com/api/v1
+        value: https://agentmart-backend-vckh.onrender.com/api/v1
       - key: DATABASE_URL
         sync: false
       - key: SESSION_SECRET

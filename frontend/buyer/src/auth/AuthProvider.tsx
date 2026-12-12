@@ -3,9 +3,9 @@ import { authClient, AuthError, type AccountSession, type AccountUser } from './
 
 type AuthStore = {
   session: AccountSession | null; restoring: boolean; connectionError: string;
-  signIn: (create: boolean, values: { name: string; email: string; phone?: string; password: string; role: AccountUser['role'] }) => Promise<AccountSession>;
+  signIn: (create: boolean, values: { name: string; email: string; phone?: string; phoneProof?: string; password: string; role: AccountUser['role'] }) => Promise<AccountSession>;
   google: (idToken: string, role: AccountUser['role']) => Promise<AccountSession>;
-  signOut: () => Promise<void>; refresh: () => Promise<void>;
+  signOut: () => Promise<void>; deleteAccount: () => Promise<void>; refresh: () => Promise<void>;
 };
 const Context = createContext<AuthStore | null>(null);
 
@@ -40,6 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={{ session, restoring, connectionError, refresh,
     signIn: async (create, values) => { generation.current++; const next = await authClient.signIn(create, values); setSession(next); setConnectionError(''); return next; },
     google: async (idToken, role) => { generation.current++; const next = await authClient.google(idToken, role); setSession(next); setConnectionError(''); return next; },
+    deleteAccount: async () => { await authClient.deleteAccount(); generation.current++; setSession(null); setConnectionError(''); },
     signOut: async () => { await authClient.signOut(); generation.current++; setSession(null); setConnectionError(''); },
   }}>{children}</Context.Provider>;
 }

@@ -58,6 +58,7 @@ export function createToolsBridge(reply: Reply, onError: (message: string) => vo
       try { await Linking.openURL(url); } catch { onError('Could not open this link.'); }
       return;
     }
+    if (message.type === 'open-ec') { router.push('/ec'); return; }
     if (message.type === 'open-property') {
       // Opens a published property in the Buyer app from a map pin.
       if (typeof d.id === 'string' && d.id.length < 100) router.push({ pathname: '/property/[id]', params: { id: d.id } });

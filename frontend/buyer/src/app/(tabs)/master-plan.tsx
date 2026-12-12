@@ -20,7 +20,7 @@ export default function MasterPlan() {
 
 const s = themed(() => StyleSheet.create({
   screen: { flex: 1, minHeight: 0, backgroundColor: colors.background },
-  intro: { padding: 16, gap: 5, borderBottomWidth: 1, borderColor: colors.line },
+  intro: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8, gap: 5, borderBottomWidth: 1, borderColor: colors.line },
   title: { fontSize: 22, fontWeight: '700', color: colors.green },
   note: { fontSize: 12, lineHeight: 18, color: colors.muted },
   error: { color: colors.danger, fontSize: 13 },

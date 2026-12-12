@@ -282,3 +282,17 @@ test('an account whose email matches an older buyer account never gets the older
   assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM buyer_enquiries WHERE buyer_id=?").bind(account.user.id).first()).n, olderBefore);
   assert.equal((await db.prepare("SELECT id FROM buyer_users WHERE email='one@example.test'").first()).id, account.user.id);
 });
+test('deleting a buyer removes their data and strips their details from enquiries sellers keep', async () => {
+  const leaving = (await call('auth/register', { method: 'POST', body: { ...credentials, name: 'Leaving Buyer', email: 'leaving@example.test' } })).data;
+  const staying = (await call('auth/register', { method: 'POST', body: { ...credentials, name: 'Staying Buyer', email: 'staying@example.test' } })).data;
+  const sent = (await call('enquiries', { method: 'POST', token: leaving.token, body: { propertyId: 'public-one', message: 'Is it still available?', requestId: 'leaving-one', phone: '9876543210' } })).data;
+  assert.ok(sent.id);
+  assert.equal((await call('auth/delete', { method: 'POST' })).status, 401);
+  assert.equal((await call('auth/delete', { method: 'POST', token: leaving.token })).status, 200);
+  for (const [table, column] of [['buyer_users', 'id'], ['buyer_sessions', 'user_id'], ['buyer_state', 'user_id'], ['buyer_enquiries', 'buyer_id']])
+    assert.equal((await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${column}=?`).bind(leaving.user.id).first()).n, 0, table);
+  const kept = JSON.parse((await db.prepare('SELECT payload FROM seller_records WHERE id=?').bind(sent.id).first()).payload);
+  assert.equal(kept.name, 'Deleted user'); assert.equal(kept.email, ''); assert.equal(kept.phone, ''); assert.equal(kept.buyerMessage, 'Is it still available?');
+  assert.equal((await call('state', { token: leaving.token })).status, 401);
+  assert.equal((await call('state', { token: staying.token })).status, 200);
+});

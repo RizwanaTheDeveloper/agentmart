@@ -127,7 +127,6 @@ export default function Chats() {
           {connecting || loading ? <><ActivityIndicator color={colors.green} /><Text style={c.emptyTitle}>{t('Loading your chats…')}</Text></> : <><Ionicons name={search ? 'search-outline' : 'chatbubbles-outline'} size={48} color={colors.green} /><Text style={c.emptyTitle}>{search || filter !== 'All' ? t('No matching chats') : t('No chats yet')}</Text><Text style={c.emptyText}>{search || filter !== 'All' ? t('Try another search or filter.') : t('Start a conversation from a property. Your messages will appear here.')}</Text>{!search && filter === 'All' && <Pressable accessibilityRole="button" onPress={() => router.navigate('/discover')} style={c.browse}><Text style={c.browseText}>{t('Explore properties')}</Text></Pressable>}</>}
         </View>}
       </ScrollView>
-      <View style={c.inboxFooter}><Ionicons name="chatbubble-outline" size={14} color={colors.muted} /><Text style={c.footerText}>{t('Conversations stay inside AgentMart')}</Text></View>
     </View>}
     {(desktop || !!id || !!propertyId) && <View style={c.threadPane}>{active ? <ChatThread key={`${token}:${active.id}`} enquiry={active} title={title(active)} seller={seller(active)} token={token} refresh={refresh} /> : newChatProperty && !connecting && !loading ? <NewChat key={newChatProperty.id} property={newChatProperty} refresh={refresh} onSent={setSentChat} /> : <View style={c.empty}>
       {(id || propertyId) && (connecting || loading) ? <ActivityIndicator color={colors.green} /> : <Ionicons name="chatbubbles-outline" size={68} color={colors.green} />}
@@ -223,7 +222,7 @@ const c = themed(() => StyleSheet.create({
   inbox: { backgroundColor: colors.surface, minHeight: 0 },
   mobileInbox: { flex: 1 },
   desktopInbox: { flexShrink: 0, width: 360, borderRightWidth: 1, borderRightColor: colors.line },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 14 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 2, paddingBottom: 8 },
   title: { fontSize: 28, fontWeight: '800', color: colors.ink },
   actions: { flexDirection: 'row', gap: 4 },
   iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
