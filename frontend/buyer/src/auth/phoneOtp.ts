@@ -17,6 +17,8 @@ type FirebaseAuth = typeof import('@react-native-firebase/auth');
 type Confirmation = { confirm(code: string): Promise<{ user: { getIdToken(force?: boolean): Promise<string> } } | null> };
 let firebase: FirebaseAuth | null = null;
 let confirmation: Confirmation | null = null;
+// True while a verification is being turned into a proof, so a typed code and Android's automatic check never both finish it.
+let settling = false;
 
 function load(): FirebaseAuth {
   if (!phoneOtpAvailable) throw new Error('Mobile verification is not available in this version of the app.');
@@ -69,21 +71,28 @@ export async function sendPhoneCode(phone: string, onAutoVerified?: (proof: stri
     confirmation = null;
     throw new Error(friendly(error));
   }
+  settling = false;
   return onAuthStateChanged(auth, user => {
-    if (user?.phoneNumber === expected && confirmation) void proofFrom(user).then(proof => onAutoVerified?.(proof)).catch(() => undefined);
+    if (user?.phoneNumber !== expected || !confirmation || settling) return;
+    settling = true;
+    void proofFrom(user).then(proof => onAutoVerified?.(proof)).catch(() => undefined).finally(() => { settling = false; });
   });
 }
 
 // Checks the 6-digit code and returns the proof the server verifies before creating the account.
 export async function confirmPhoneCode(code: string): Promise<string> {
   if (!confirmation) throw new Error('Request a verification code first.');
+  if (settling) throw new Error('Your number is already being verified. Please wait.');
+  settling = true;
   try {
     const result = await confirmation.confirm(code.trim());
     if (!result?.user) throw new Error('No user');
     return await proofFrom(result.user);
   } catch (error) {
     throw new Error(friendly(error));
+  } finally {
+    settling = false;
   }
 }
 
-export function resetPhoneCode() { confirmation = null; }
+export function resetPhoneCode() { confirmation = null; settling = false; }

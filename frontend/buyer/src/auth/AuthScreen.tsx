@@ -22,7 +22,8 @@ export default function AuthScreen() {
   const [role, setRole] = useState<'BUYER' | 'SELLER'>(params.workspace === 'seller' ? 'SELLER' : 'BUYER');
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [phone, setPhone] = useState(''), [password, setPassword] = useState(''), [confirm, setConfirm] = useState('');
   const [show, setShow] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const phoneOk = /^[0-9]{10}$/.test(phone.replace(/[\s\-().+]/g, ''));
+  // Indian mobile numbers are 10 digits starting with 6, 7, 8 or 9 (as in Settings), so the Verify button never sends an SMS to a number that cannot receive one.
+  const phoneOk = /^[6-9][0-9]{9}$/.test(phone.replace(/[\s\-().+]/g, ''));
   // Mobile-number OTP (installed app with Firebase only): send a code, type it, and the number is proven before sign-up.
   const [otpSent, setOtpSent] = useState(false), [code, setCode] = useState(''), [proof, setProof] = useState(''), [otpBusy, setOtpBusy] = useState(false), [resendIn, setResendIn] = useState(0);
   const stopAutoVerify = useRef<(() => void) | null>(null);
@@ -48,7 +49,7 @@ export default function AuthScreen() {
     finally { setOtpBusy(false); }
   }
   // Say what is missing instead of leaving the Create account button silently greyed out.
-  const hints = create ? [!name.trim() && t('Enter your name'), !email.includes('@') && t('Enter a valid email address'), !phoneOk && t('Enter a mobile number (10 digits)'), phoneOk && !phoneVerified && t('Verify your mobile number with the OTP'), password.length < 10 && t('Password needs at least 10 characters ({count}/10)', { count: password.length }), password.length >= 10 && confirm !== password && t('Passwords do not match')].filter(Boolean) as string[] : [];
+  const hints = create ? [!name.trim() && t('Enter your name'), !email.includes('@') && t('Enter a valid email address'), !phoneOk && t('Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.'), phoneOk && !phoneVerified && t('Verify your mobile number with the OTP'), password.length < 10 && t('Password needs at least 10 characters ({count}/10)', { count: password.length }), password.length >= 10 && confirm !== password && t('Passwords do not match')].filter(Boolean) as string[] : [];
   const disabled = busy || auth.restoring || !email.trim() || !password || (create && (!name.trim() || !email.includes('@') || !phoneOk || !phoneVerified || password.length < 10 || confirm !== password));
 
   const openWorkspace = useCallback((next: 'BUYER' | 'SELLER') => {

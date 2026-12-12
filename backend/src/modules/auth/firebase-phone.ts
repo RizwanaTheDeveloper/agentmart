@@ -9,7 +9,9 @@ export type VerifiedPhone = { uid: string; phone: string };
 
 async function signingCerts(refresh = false): Promise<Record<string, string>> {
   if (!refresh && certCache && certCache.expires > Date.now()) return certCache.certs;
-  const response = await fetch(certsUrl);
+  let response: Response;
+  try { response = await fetch(certsUrl, { signal: AbortSignal.timeout(8000) }); }
+  catch { throw new ServiceUnavailableException('Phone verification is temporarily unavailable. Try again shortly.'); }
   if (!response.ok) throw new ServiceUnavailableException('Phone verification is temporarily unavailable. Try again shortly.');
   const maxAge = /max-age=(\d+)/.exec(response.headers.get('cache-control') || '');
   const certs = await response.json() as Record<string, string>;
