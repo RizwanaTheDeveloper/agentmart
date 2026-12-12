@@ -849,4 +849,4 @@ dialog.modal .send-btn:disabled { opacity: .6; }
 .chat-page form > textarea[name="body"]::-webkit-resizer { display: none; }
 
 /* Chat top ribbon stays in view while the messages scroll. */
-.chat-head { position: sticky; top: var(--hdr-h, 0px); z-index: 6; }
+.chat-head { position: sticky; top: 0; z-index: 6; }
