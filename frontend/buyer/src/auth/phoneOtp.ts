@@ -3,9 +3,13 @@ import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
 // Mobile-number OTP at sign-up, using native Firebase Phone Auth (@react-native-firebase/auth).
 // Firebase is built into the APK only when frontend/google-services.json exists (see app.config.js), so Expo Go,
 // web and builds without it skip the OTP step instead of crashing. The server decides whether OTP is required.
+// Current React Native Firebase (v27 here) registers its app module as NativeRNFBTurboApp; older versions used RNFBAppModule.
+const firebaseModuleNames = ['NativeRNFBTurboApp', 'RNFBAppModule'];
 function hasNativeFirebase() {
   if (Platform.OS === 'web') return false;
-  try { return !!(NativeModules.RNFBAppModule || TurboModuleRegistry.get('RNFBAppModule')); } catch { return false; }
+  return firebaseModuleNames.some(name => {
+    try { return !!(NativeModules[name] || TurboModuleRegistry.get(name)); } catch { return false; }
+  });
 }
 export const phoneOtpAvailable = hasNativeFirebase();
 
