@@ -389,10 +389,10 @@ html[data-theme="dark"] .scenario-result>p {
     color: hsl(211.8 15% 53.2%)
 }
 html[data-theme="dark"] .scenario-chart {
-    border-bottom: 1px solid hsl(189.1 18% 25.2%)
+    border-bottom: 1px solid hsl(266.7 18% 26.2%)
 }
 html[data-theme="dark"] .scenario-chart>div:nth-child(2n) {
-    background-color: hsl(199.4 45% 29.6%)
+    background-color: hsl(267.5 22% 8.5%)
 }
 html[data-theme="dark"] .sample-banner {
     border: 1px solid hsl(40 18% 24.1%);
@@ -415,7 +415,7 @@ html[data-theme="dark"] .loading {
 }
 @media (max-width:760px) {
     html[data-theme="dark"] .mobile-nav button.active {
-        color: hsl(222.2 50% 72.5%)
+        color: hsl(257.8 50% 62.1%)
     }
 }
 @media (max-width:760px) {
@@ -468,7 +468,7 @@ html[data-theme="dark"] .profile-menu button.danger:hover {
     background-color: hsl(6.3 22% 13.9%)
 }
 html[data-theme="dark"] .btn.light:hover:not(:disabled) {
-    background-color: hsl(217.5 22% 12.3%)
+    background-color: hsl(263.6 22% 12.3%)
 }
 html[data-theme="dark"] .badge.green {
     color: hsl(161.3 50% 76.5%);
@@ -503,36 +503,36 @@ html[data-theme="dark"] .text-btn:hover {
     color: hsl(167.5 50% 73.1%)
 }
 html[data-theme="dark"] .filter-toggle {
-    border: 1px solid hsl(275.3 18% 26.2%);
-    background-color: hsl(300 22% 14.7%);
-    color: hsl(261.8 40.7% 55.7%)
+    border: 1px solid hsl(282.9 18% 26.4%);
+    background-color: hsl(280 18% 15.5%);
+    color: hsl(257.5 50% 55%)
 }
 html[data-theme="dark"] .fp-group h4 {
-    color: hsl(250.6 18.3% 81.3%)
+    color: hsl(250.7 25.5% 78.8%)
 }
 html[data-theme="dark"] .fp-field {
-    color: hsl(261.2 6.9% 58.7%)
+    color: hsl(255.7 9.7% 60.1%)
 }
 html[data-theme="dark"] .fp-field input,html[data-theme="dark"] .fp-field select {
-    border: 1px solid hsl(275.3 18% 26.2%);
-    background-color: hsl(300 22% 14.7%);
-    color: hsl(250.6 18.3% 81.3%)
+    border: 1px solid hsl(282.9 18% 26.4%);
+    background-color: hsl(280 18% 15.5%);
+    color: hsl(250.7 25.5% 78.8%)
 }
 html[data-theme="dark"] .fp-chips button {
-    border: 1px solid hsl(275.3 18% 26.2%);
-    background-color: hsl(300 22% 14.7%);
-    color: hsl(261.8 40.7% 55.7%)
+    border: 1px solid hsl(282.9 18% 26.4%);
+    background-color: hsl(280 18% 15.5%);
+    color: hsl(257.5 50% 55%)
 }
 html[data-theme="dark"] .profile-identity strong {
-    color: hsl(250.6 18.3% 81.3%)
+    color: hsl(250.7 25.5% 78.8%)
 }
 html[data-theme="dark"] .profile-identity small {
-    color: hsl(261.2 6.9% 58.7%)
+    color: hsl(255.7 9.7% 60.1%)
 }
 html[data-theme="dark"] .fp-clear {
-    border: 1px solid hsl(275.3 18% 26.2%);
-    background-color: hsl(300 22% 14.7%);
-    color: hsl(250.6 18.3% 81.3%)
+    border: 1px solid hsl(282.9 18% 26.4%);
+    background-color: hsl(280 18% 15.5%);
+    color: hsl(250.7 25.5% 78.8%)
 }
 html[data-theme="dark"] {
     --rd-ink: hsl(250.7 25.5% 78.8%);
@@ -661,6 +661,78 @@ html[data-theme="dark"] .sidebar .brand-mark.brand-logo {
         color: hsl(257.5 50% 55%)
     }
 }
+html[data-theme="dark"] .chat-filters button {
+    background-color: var(--rd-soft, hsl(172.5 22% 13.9%))
+}
+html[data-theme="dark"] .chat-filters button.active {
+    background-color: hsl(150 22% 11.9%)
+}
+html[data-theme="dark"] dialog.modal .conversation {
+    background-color: hsl(36.9 22% 12.4%)
+}
+html[data-theme="dark"] .conversation .bubble {
+    color: hsl(202.5 32% 87.6%)
+}
+html[data-theme="dark"] .conversation .bubble.buyer {
+    background-color: hsl(280 18% 15.5%)
+}
+html[data-theme="dark"] .conversation .bubble.seller {
+    background-color: hsl(150 22% 11.9%)
+}
+html[data-theme="dark"] dialog.modal form > textarea[name="body"] {
+    background-color: hsl(280 18% 15.5%)
+}
+html[data-theme="dark"] .chat-head > .avatar {
+    background-color: hsl(168.9 22% 10.5%)
+}
+html[data-theme="dark"] .chat-note {
+    background-color: hsl(39.6 22% 12.1%);
+    color: hsl(202.2 13.8% 66.3%)
+}
+html[data-theme="dark"] .chat-page .conversation .bubble.buyer {
+    background-color: hsl(280 18% 15.5%)
+}
+html[data-theme="dark"] .chat-page .conversation .bubble.seller {
+    background-color: hsl(276 22% 13.8%)
+}
+html[data-theme="dark"] .chat-page form > textarea[name="body"] {
+    background-color: hsl(280 18% 15.5%)
+}
+html[data-theme="dark"] .chat-page form > textarea[name="body"] {
+    color: hsl(202.5 32% 87.6%)
+}
+html[data-theme="dark"] .chat-page form > textarea[name="body"]::placeholder {
+    color: hsl(253.3 11.8% 61.3%)
+}
+html[data-theme="dark"] .chat-page .send-btn:disabled {
+    background-color: hsl(264.1 45% 30.4%)
+}
+html[data-theme="dark"] .chat-toolbar .icon-btn {
+    color: hsl(257.5 50% 55%)
+}
+html[data-theme="dark"] .chat-filters button {
+    background-color: hsl(335.3 22% 14.1%)
+}
+html[data-theme="dark"] .chat-filters button.active {
+    background-color: hsl(262.5 22% 11.9%);
+    color: hsl(257.5 50% 55%)
+}
+html[data-theme="dark"] .enquiry-card > .avatar,html[data-theme="dark"] .chat-head > .avatar {
+    background-color: hsl(262.2 22% 10.5%);
+    color: hsl(257.5 50% 55%)
+}
+html[data-theme="dark"] .enquiry-card-property {
+    color: hsl(257.5 50% 55%)
+}
+html[data-theme="dark"] .conversation .bubble {
+    color: hsl(250.7 25.5% 78.8%)
+}
+html[data-theme="dark"] .chat-refresh {
+    color: hsl(257.5 50% 55%)
+}
+html[data-theme="dark"] .loading svg {
+    color: hsl(257.5 50% 55%)
+}
 html[data-theme="dark"] .ss-settings {
     --ss-danger-soft: hsl(7.1 22% 13.8%)
 }
@@ -736,18 +808,8 @@ html[data-theme="dark"] .ss-page {
     background-color: var(--rd-page, hsl(335.3 22% 14.1%));
     --ss-danger-soft: hsl(7.1 22% 13.8%)
 }
-html[data-theme="dark"] .ss-page-head {
-    background-color: hsl(280 18% 15.5%);
-    border-bottom: 1px solid var(--rd-line, hsl(282.9 18% 26.4%))
-}
-html[data-theme="dark"] .ss-page-head h2 {
-    color: var(--rd-ink, hsl(250.7 25.5% 78.8%))
-}
-html[data-theme="dark"] .ss-back {
-    color: var(--rd-ink, hsl(250.7 25.5% 78.8%))
-}
 html[data-theme="dark"] .ss-back:hover {
-    background-color: var(--rd-sage, hsl(276 22% 13.8%))
+    background-color: hsl(280 18% 15.5% / 0.2)
 }
 html[data-theme="dark"] .ss-meta {
     color: var(--rd-muted, hsl(255.7 9.7% 60.1%))
@@ -834,4 +896,7 @@ html[data-theme="dark"] .ss-password-done-icon {
 }
 html[data-theme="dark"] .ss-password-done p {
     color: var(--rd-muted, hsl(255.7 9.7% 60.1%))
+}
+html[data-theme="dark"] .ss-check {
+    color: var(--rd-ink, hsl(250.7 25.5% 78.8%))
 }
