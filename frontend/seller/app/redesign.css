@@ -980,3 +980,7 @@ dialog.modal .send-btn:disabled { opacity: .6; }
 .doc-request small { color: #716B82; }
 .doc-request .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .doc-views { margin: 0; padding-left: 18px; font-size: .875rem; color: #54496B; display: grid; gap: 4px; }
+
+/* Text boxes with suggestions (locality, district) show no drop-down arrow; the suggestions still appear as you type. */
+input[list]::-webkit-calendar-picker-indicator { display: none !important; opacity: 0; }
+input[list] { background-image: none; }
