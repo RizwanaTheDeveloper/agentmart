@@ -64,6 +64,12 @@ function readLanguage() {
   return sellerLanguages.some(item => item.value === value) ? value : 'en';
 }
 
+// Locale for dates and times, so chat times and dates follow the chosen language.
+export function dateLocale() {
+  const language = readLanguage();
+  return language === 'te' ? 'te-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
+}
+
 // Returns the chosen language and a setter that reports whether the choice could be stored on the device.
 export function useSellerLanguage() {
   const lang = useSyncExternalStore(subscribe, readLanguage, () => 'en');

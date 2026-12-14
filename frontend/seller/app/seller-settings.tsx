@@ -7,7 +7,7 @@ import type { Item, WorkspaceData } from '../lib/model';
 import { useBackLayer } from '../lib/back-stack';
 import { sellerLegalUpdated, sellerTerms } from '../lib/seller-legal';
 import { freshAppToken } from '../lib/app-token';
-import { sellerLanguages, sellerDistances, sellerThemes, useSellerDistance, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
+import { dateLocale, sellerLanguages, sellerDistances, sellerThemes, useSellerDistance, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
 
 type Icon = ComponentType<{ size?: number }>;
 type Sheet = '' | 'profile' | 'business' | 'account' | 'notifications' | 'language' | 'theme' | 'distance' | 'help' | 'terms' | 'about' | 'password' | 'delete';
@@ -31,7 +31,7 @@ type Props = {
 
 const version = process.env.NEXT_PUBLIC_SELLER_VERSION || '';
 const roleLabel = (role: string) => role ? role.slice(0, 1).toUpperCase() + role.slice(1) : 'Seller';
-const shortDate = (iso?: string) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : ''; };
+const shortDate = (iso?: string) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }) : ''; };
 
 // Seller FAQs: each answer describes what Seller Studio does today.
 const faqs = [

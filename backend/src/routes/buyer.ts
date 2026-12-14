@@ -92,7 +92,7 @@ function listing(row: PropertyRow, origin: string) {
     highlights: Array.isArray(p.highlights) ? p.highlights.filter((x: unknown) => typeof x === 'string').slice(0, 20) : [] };
 }
 
-export function createBuyerHandler(db: Database | undefined, options: { origins?: string[]; accountApi?: string } = {}) {
+export function createBuyerHandler(db: Database | undefined, options: { origins?: string[]; accountApi?: string; documents?: { bucket?: import('../types').DocumentStore; key?: string } } = {}) {
   return async (req: Request): Promise<Response> => {
     const url = new URL(req.url), origin = req.headers.get('origin');
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname);
@@ -268,9 +268,12 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
       }
       if (path === 'auth/delete' && req.method === 'POST') {
         // Deletes this buyer and everything kept for them here. Enquiries they sent stay with the seller, without their name, email or number.
+        const docRows = await database.prepare("SELECT id,kind,payload FROM seller_records WHERE kind IN ('docaccess','docview') AND json_extract(payload,'$.buyerId')=?").bind(user.id).all<{ id: string; kind: string; payload: string }>();
         const sent = await database.prepare("SELECT r.id,r.payload FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=?").bind(user.id).all<{ id: string; payload: string }>();
         const updated = new Date(now).toISOString();
         await database.batch([
+          // Document requests and view logs stay in the seller's records without the buyer's name or email, and any open access ends.
+          ...docRows.results.map(row => database.prepare('UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=?').bind(JSON.stringify({ ...JSON.parse(row.payload), buyerName: 'Deleted user', buyerEmail: '', ...(row.kind === 'docaccess' ? { status: 'Revoked', expiresAt: '' } : {}) }), updated, row.id)),
           ...sent.results.map(row => {
             const p = JSON.parse(row.payload);
             return database.prepare("UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND kind='enquiry'").bind(JSON.stringify({ ...p, name: 'Deleted user', email: '', phone: '' }), updated, row.id);
@@ -296,6 +299,60 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         const result = await database.prepare('UPDATE buyer_state SET payload=?,version=version+1 WHERE user_id=? AND version=?').bind(JSON.stringify(state), user.id, b.version).run();
         if (!result.meta.changes) fail('Your account changed on another device. Refresh before saving.', 409);
         return json({ ...state, version: Number(b.version) + 1 });
+      }
+      // ---- Original documents: a buyer asks the seller team, and can only view while an approval is active. ----
+      // Requests and views are seller_records rows (kind 'docaccess' / 'docview') so the seller sees who asked and who looked.
+      const docStatus = (p: { status?: string; expiresAt?: string }) => p.status === 'Approved' && !(Date.parse(p.expiresAt || '') > now) ? 'Expired' : String(p.status || 'Pending');
+      const accessFor = (propertyId: string) => database.prepare("SELECT id,payload FROM seller_records WHERE kind='docaccess' AND json_extract(payload,'$.propertyId')=? AND json_extract(payload,'$.buyerId')=? ORDER BY updated DESC LIMIT 1").bind(propertyId, user.id).first<{ id: string; payload: string }>();
+      const docList = (propertyId: string) => database.prepare("SELECT id,payload FROM seller_records WHERE kind='document' AND json_extract(payload,'$.propertyId')=? ORDER BY created LIMIT 30").bind(propertyId).all<{ id: string; payload: string }>();
+      const docsRoute = path.match(/^properties\/([^/]+)\/documents$/);
+      if (docsRoute && req.method === 'GET') {
+        const property = await database.prepare(`SELECT id FROM seller_records WHERE id=? AND ${publicWhere}`).bind(docsRoute[1]).first();
+        if (!property) fail('This property is no longer available.', 404);
+        const [access, docs] = await Promise.all([accessFor(docsRoute[1]), docList(docsRoute[1])]);
+        const p = access ? JSON.parse(access.payload) : null, status = p ? docStatus(p) : 'none';
+        const view = (row: { id: string; payload: string }) => { const d = JSON.parse(row.payload); return { id: row.id, label: String(d.label || d.filename || 'Document'), mime: String(d.mime || ''), size: Number(d.size) || 0 }; };
+        return json({ status, expiresAt: status === 'Approved' ? p.expiresAt : '', count: docs.results.length, documents: status === 'Approved' ? docs.results.map(view) : [] });
+      }
+      const docsRequest = path.match(/^properties\/([^/]+)\/document-requests$/);
+      if (docsRequest && req.method === 'POST') {
+        await limit(`docreq:${user.id}`, 10);
+        const property = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`).bind(docsRequest[1]).first<PropertyRow>();
+        if (!property) fail('This property is no longer available.', 404);
+        const have = await accessFor(docsRequest[1]);
+        if (have) { const status = docStatus(JSON.parse(have.payload)); if (status === 'Pending' || status === 'Approved') return json({ status }); }
+        const docs = await docList(docsRequest[1]);
+        if (!docs.results.length) fail('The seller has not added original documents yet.', 409);
+        const at = new Date(now).toISOString(), listing = JSON.parse(property!.payload);
+        const payload = { propertyId: docsRequest[1], buyerId: user.id, buyerName: user.name, buyerEmail: user.email, status: 'Pending', requestedAt: at, decidedAt: '', expiresAt: '', assignedTo: listing.assignedTo || '', title: String(listing.title || '') };
+        if (have) {
+          const row = await database.prepare('SELECT version FROM seller_records WHERE id=?').bind(have.id).first<{ version: number }>();
+          const result = await database.prepare('UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND version=?').bind(JSON.stringify(payload), at, have.id, row?.version).run();
+          if (!result.meta.changes) fail('Try again.', 409);
+        } else await database.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,'docaccess',?,1,?,?)").bind(crypto.randomUUID(), property!.workspace_id, JSON.stringify(payload), at, at).run();
+        return json({ status: 'Pending' }, 201);
+      }
+      const docFile = path.match(/^documents\/([^/]+)\/file$/);
+      if (docFile && req.method === 'GET') {
+        await limit(`docview:${user.id}`, 60);
+        const doc = await database.prepare("SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND kind='document'").bind(docFile[1]).first<PropertyRow>();
+        if (!doc) fail('Document not found.', 404);
+        const d = JSON.parse(doc!.payload), access = await accessFor(String(d.propertyId));
+        const ap = access ? JSON.parse(access.payload) : null;
+        if (!ap || docStatus(ap) !== 'Approved') fail('The seller has not approved your access, or it has expired.', 403);
+        const bucket = options.documents?.bucket, secret = options.documents?.key;
+        if (!bucket || !secret) fail('Document viewing is not set up on the server.', 503);
+        const stored = await bucket!.get(String(d.objectKey));
+        if (!stored) fail('File not found.', 404);
+        const raw = Uint8Array.from(atob(secret!), c => c.charCodeAt(0));
+        if (raw.length !== 32) fail('Document viewing is not set up on the server.', 503);
+        const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+        const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: Uint8Array.from(atob(String(d.iv)), c => c.charCodeAt(0)) }, key, await stored!.arrayBuffer()));
+        let binary = '';
+        for (let i = 0; i < plain.length; i += 8192) binary += String.fromCharCode(...plain.subarray(i, i + 8192));
+        const at = new Date(now).toISOString();
+        await database.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,'docview',?,1,?,?)").bind(crypto.randomUUID(), doc!.workspace_id, JSON.stringify({ propertyId: d.propertyId, docId: doc!.id, label: String(d.label || d.filename || 'Document'), buyerId: user.id, buyerName: user.name, at, assignedTo: ap.assignedTo || '' }), at, at).run();
+        return json({ id: doc!.id, label: String(d.label || d.filename || 'Document'), mime: String(d.mime), data: btoa(binary), expiresAt: ap.expiresAt, viewer: user.name });
       }
       if (path === 'enquiries' && req.method === 'GET') {
         const rows = await database.prepare("SELECT b.id,b.property_id,b.created,r.updated,r.payload FROM buyer_enquiries b LEFT JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=? ORDER BY b.created DESC LIMIT 100").bind(user.id).all<{ id: string; property_id: string; created: string; updated: string | null; payload: string | null }>();

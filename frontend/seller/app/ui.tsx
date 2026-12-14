@@ -1,4 +1,5 @@
 'use client';
+import {dateLocale} from '../lib/seller-preferences';
 import {useEffect,useRef, type ReactNode} from 'react';
 import {X,MapPin,Building2,Eye} from 'lucide-react';
 import {money,type Item} from '../lib/model';
@@ -14,7 +15,7 @@ export function PropertyArt({type='Plot',variant=0}:{type?:string;variant?:numbe
 export function PropertyCard({p,index=0,onOpen}:{p:Item;index?:number;onOpen:()=>void}){return <article className="property-card"><button className="cover" onClick={onOpen} aria-label={'View '+p.title}>{p.photo?<img src={p.photo} alt={p.title}/>:<PropertyArt type={p.type} variant={index}/>}<span className="cover-badge">{p.sample?'Sample · ':''}{p.published?'Published':'Private draft'}</span></button><div className="property-content"><div className="row"><small className="eyebrow">{p.type} <span> / </span> {p.purpose}</small><button className="icon-btn" aria-label={'Open '+p.title} onClick={onOpen}><Eye size={18}/></button></div><button className="card-title" onClick={onOpen}>{p.title}</button><p className="location"><MapPin size={14}/>{p.village}, {p.city}</p><div className="property-facts"><span>{Number(p.area).toLocaleString('en-IN')} {p.unit}</span><span>{p.bhk?p.bhk+' BHK':p.facing||p.status}</span></div><div className="row card-bottom"><strong>{money(p.price)}{p.purpose==='Rent'&&<small> / month</small>}</strong><Badge tone={p.status==='Available'?'green':'gray'}>{p.status}</Badge></div></div></article>}
 export function formData(event:any){event.preventDefault();return Object.fromEntries(new FormData(event.currentTarget)) as Record<string,string>}
 export function localTime(iso?:string){return iso?new Date(new Date(iso).getTime()-new Date(iso).getTimezoneOffset()*60000).toISOString().slice(0,16):''}
-export function formatDate(iso?:string){return iso?new Date(iso).toLocaleString('en-IN',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not scheduled'}
+export function formatDate(iso?:string){return iso?new Date(iso).toLocaleString(dateLocale(),{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Not scheduled'}
 
 // navigator.clipboard only exists on secure (https) pages. On plain http, such as a LAN address during testing,
 // fall back to a hidden text box so copying still works instead of throwing.

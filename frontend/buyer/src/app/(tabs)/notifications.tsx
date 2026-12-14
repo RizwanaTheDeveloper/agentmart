@@ -7,7 +7,7 @@ import { Empty, Intro, Screen } from '../../components';
 import { useNotifications } from '../../notifications';
 import { useBuyer } from '../../state';
 import { colors, styles as s } from '../../theme';
-import { t } from '../../i18n';
+import { dateLocale, t } from '../../i18n';
 
 // What sellers have written back about your enquiries. Opening this screen marks everything as read.
 export default function Notifications() {
@@ -26,7 +26,7 @@ export default function Notifications() {
             <View style={s.between}><Text style={s.eyebrow}>{fresh ? `${t('NEW')} · ` : ''}{t(n.title).toUpperCase()}</Text><Ionicons name={n.title.includes('declined') ? 'close-circle-outline' : n.title.includes('accepted') ? 'checkmark-circle-outline' : 'chatbubble-ellipses-outline'} size={22} color={colors.green} /></View>
             <Text style={s.heading}>{property?.title || t('Property enquiry')}</Text>
             <Text style={s.subtitle}>{t(n.body)}</Text>
-            <Text style={s.location}>{new Date(n.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</Text>
+            <Text style={s.location}>{new Date(n.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</Text>
           </Pressable>;
         })}
   </Screen>;

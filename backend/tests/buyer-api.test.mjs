@@ -7,7 +7,7 @@ import ts from 'typescript';
 
 const root = new URL('../', import.meta.url);
 const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import .*\r?\n/gm, '')).join('\n');
-const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1"})(request)}};';
+const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY}})(request)}};';
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 const persist = fileURLToPath(new URL(`outputs/buyer-tests-${crypto.randomUUID()}/`, root));
 mkdirSync(persist, { recursive: true });
@@ -201,6 +201,53 @@ test('saved landmarks stay out of the seller workspace data', async () => {
   assert.ok(kinds.has('property') && kinds.has('enquiry'), 'the seller still sees their own records');
   assert.ok(!kinds.has('landmarks'), 'landmark copies are not part of the seller workspace');
   assert.ok((await db.prepare("SELECT count(*) n FROM seller_records WHERE kind='landmarks'").first()).n > 0, 'and they do exist in the database');
+});
+test('original documents: request, seller approval, protected view, expiry, revoke and the view log', async () => {
+  const seller = async (body) => { const r = await mf.dispatchFetch('http://localhost:5173/api/workspace', { method: body ? 'POST' : 'GET', headers: { 'x-test-seller': 'owner-one', ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { status: r.status, data: await r.json() }; };
+  // A stored original: encrypted exactly the way the seller upload does it.
+  const bytes = Uint8Array.from([137, 80, 78, 71, 1, 2, 3, 4, 5, 6]);
+  const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(mf.documentKey), c => c.charCodeAt(0)), 'AES-GCM', false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  await mf.bucket.put('seller-one/doc-1', await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes));
+  await db.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES('doc-1','seller-one','document',?,1,'2030-01-01T00:00:00Z','2030-01-01T00:00:00Z')").bind(JSON.stringify({ propertyId: 'public-one', filename: 'title.png', label: 'Title deed', mime: 'image/png', size: bytes.length, objectKey: 'seller-one/doc-1', iv: btoa(String.fromCharCode(...iv)) })).run();
+  const before = await call('properties/public-one/documents', { token: account.token });
+  assert.equal(before.status, 200); assert.equal(before.data.status, 'none'); assert.equal(before.data.count, 1); assert.deepEqual(before.data.documents, [], 'names stay hidden until approved');
+  assert.equal((await call('documents/doc-1/file', { token: account.token })).status, 403, 'no viewing without approval');
+  assert.equal((await call('documents/doc-1/file')).status, 401, 'sign-in is required');
+  assert.equal((await call('properties/public-one/document-requests', { method: 'POST', token: account.token, body: {} })).status, 201);
+  assert.equal((await call('properties/public-one/document-requests', { method: 'POST', token: account.token, body: {} })).data.status, 'Pending', 'asking twice does not create a second request');
+  assert.equal((await call('properties/private-one/documents', { token: account.token })).status, 404, 'unpublished properties are not reachable');
+  let records = (await seller()).data.records;
+  const asked = records.filter(r => r.kind === 'docaccess');
+  assert.equal(asked.length, 1); assert.equal(asked[0].buyerName, 'Buyer One'); assert.equal(asked[0].status, 'Pending');
+  assert.equal((await call('documents/doc-1/file', { token: second.token })).status, 403, 'another buyer is not covered by this approval');
+  assert.equal((await seller({ action: 'docaccess', id: asked[0].id, version: asked[0].version, decision: 'approve', hours: 24 })).status, 200);
+  const approved = await call('properties/public-one/documents', { token: account.token });
+  assert.equal(approved.data.status, 'Approved'); assert.equal(approved.data.documents[0].label, 'Title deed');
+  const opened = await call('documents/doc-1/file', { token: account.token });
+  assert.equal(opened.status, 200); assert.equal(opened.data.viewer, 'Buyer One'); assert.deepEqual([...Uint8Array.from(atob(opened.data.data), c => c.charCodeAt(0))], [...bytes], 'the original comes back unchanged');
+  assert.equal((await call('documents/doc-1/file', { token: second.token })).status, 403, 'the second buyer still cannot view');
+  records = (await seller()).data.records;
+  const views = records.filter(r => r.kind === 'docview');
+  assert.equal(views.length, 1); assert.equal(views[0].buyerName, 'Buyer One'); assert.equal(views[0].label, 'Title deed');
+  const live = records.find(r => r.kind === 'docaccess');
+  assert.equal((await seller({ action: 'docaccess', id: live.id, version: live.version, decision: 'revoke' })).status, 200);
+  assert.equal((await call('documents/doc-1/file', { token: account.token })).status, 403, 'revoked access stops viewing at once');
+  // An approval that ran out behaves like no approval, and the buyer may ask again.
+  const revoked = (await seller()).data.records.find(r => r.kind === 'docaccess');
+  assert.equal((await seller({ action: 'docaccess', id: revoked.id, version: revoked.version, decision: 'approve', hours: 24 })).status, 200);
+  await db.prepare("UPDATE seller_records SET payload=json_set(payload,'$.expiresAt','2020-01-01T00:00:00.000Z') WHERE kind='docaccess'").run();
+  assert.equal((await call('properties/public-one/documents', { token: account.token })).data.status, 'Expired');
+  assert.equal((await call('documents/doc-1/file', { token: account.token })).status, 403);
+  assert.equal((await call('properties/public-one/document-requests', { method: 'POST', token: account.token, body: {} })).status, 201, 'an expired buyer can ask again');
+  assert.equal((await call('properties/public-one/documents', { token: account.token })).data.status, 'Pending');
+  // Deleting a buyer account removes their name from the requests and the view log.
+  const third = (await call('auth/register', { method: 'POST', body: { ...credentials, name: 'Buyer Three', email: 'three@example.test' } })).data;
+  await call('properties/public-one/document-requests', { method: 'POST', token: third.token, body: {} });
+  assert.ok((await seller()).data.records.some(r => r.kind === 'docaccess' && r.buyerName === 'Buyer Three'));
+  assert.equal((await call('auth/delete', { method: 'POST', token: third.token, body: { password: credentials.password } })).status, 200);
+  const after = (await seller()).data.records.filter(r => r.kind === 'docaccess');
+  assert.ok(!after.some(r => r.buyerName === 'Buyer Three' || r.buyerEmail === 'three@example.test'), 'the deleted buyer is no longer named');
 });
 test('origin checks and preflight allow the local Expo app and reject other websites', async () => {
   const allowed = await call('state', { token: account.token, headers: { Origin: 'http://localhost:8083' } });
