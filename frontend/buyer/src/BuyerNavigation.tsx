@@ -87,7 +87,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
       {children}
       {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{[destinations[0], destinations[4], destinations[7], destinations[9]].map(item => {
         const selected = item.path === activePath;
-        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={s.bottomItem}>{selected ? <View style={s.bottomHalo}><View style={s.bottomIcon}><Ionicons name={item.icon} size={22} color="white" /></View></View> : <View style={s.bottomPlain}><Ionicons name={item.icon} size={24} color={colors.muted} /></View>}<Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
+        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomHalo, selected && { backgroundColor: colors.soft }]}><View style={[s.bottomIcon, selected && { backgroundColor: colors.green }]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
       })}</View></SafeAreaView>}
     </View>
     <Modal visible={!desktop && open} transparent animationType="fade" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
@@ -102,11 +102,11 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
 const s = themed(() => StyleSheet.create({
   bottomBar: { userSelect: 'none', borderTopLeftRadius: 25, borderTopRightRadius: 25, backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
   bottomItems: { flexDirection: 'row', paddingVertical: 5 },
-  bottomItem: { flex: 1, minHeight: 74, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  bottomHalo: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(101,52,220,0.1)' },
-  bottomPlain: { width: 40, height: 32, alignItems: 'center', justifyContent: 'center' },
-  bottomIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary },
-  bottomLabel: { fontSize: 12, color: colors.muted },
+  bottomItem: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  // The selected tab: a small purple circle inside a pale ring. A solid colour is used because a gradient background ignores the rounded corners on some phones.
+  bottomHalo: { padding: 2, borderRadius: 17, overflow: 'hidden' },
+  bottomIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  bottomLabel: { fontSize: 11, color: colors.muted },
   layout: { flex: 1, flexDirection: 'row', backgroundColor: colors.background, backgroundImage: gradients.page },
   main: { flex: 1, minWidth: 0 },
   sidebar: { width: 260, backgroundColor: colors.surface, flexShrink: 0, height: '100%' },

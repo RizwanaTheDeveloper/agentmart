@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 
 import {
   View,
@@ -21,6 +21,9 @@ import Svg, {
 } from 'react-native-svg';
 
 import Dropdown from './Dropdown';
+import type { BuyerListing } from './data/listings';
+import { estimatePriceHistory } from './price-history';
+import { useBuyer } from './state';
 import { colors, gradients } from './theme';
 
 import {
@@ -58,7 +61,7 @@ const YEAR_OPTIONS = Array.from({ length: 10 }, (_, i) => ({
 }));
 
 type Props = {
-  property?: unknown;
+  property?: BuyerListing;
   token?: string;
 };
 
@@ -118,8 +121,16 @@ function GrowthText({
 }
 
 export default function PricePrediction({
+  property,
   token,
 }: Props) {
+  // This property's own price history (estimated, see price-history.ts), so every property gets its own forecast. The fixed sample list is only a fallback.
+  const { listings } = useBuyer();
+  const prices = useMemo(
+    () => (property && property.price > 0 ? estimatePriceHistory(property, listings) : DEMO_PRICES),
+    [property, listings],
+  );
+
   const [pastYears, setPastYears] = useState(10);
   const [futureYears, setFutureYears] = useState(10);
 
@@ -135,21 +146,21 @@ export default function PricePrediction({
 
   const currentPrice =
     data?.currentPrice ??
-    DEMO_PRICES[DEMO_PRICES.length - 1];
+    prices[prices.length - 1];
 
   // Historical data with annual growth
 
-  const allHistorical = DEMO_PRICES.map(
+  const allHistorical = prices.map(
     (price, index) => ({
       year:
         baseYear -
-        (DEMO_PRICES.length - 1 - index),
+        (prices.length - 1 - index),
 
       price,
 
       annualChange:
         index > 0
-          ? growth(DEMO_PRICES[index - 1], price)
+          ? growth(prices[index - 1], price)
           : null,
     }),
   );
@@ -205,7 +216,7 @@ export default function PricePrediction({
 
     try {
       const result = await getPricePrediction(
-        DEMO_PRICES,
+        prices,
         10,
         token,
       );
@@ -610,9 +621,11 @@ export default function PricePrediction({
             </Text>
 
             <Text style={styles.bodyText}>
-              Historical prices are the sample
-              values supplied to the forecasting
-              model.
+              Historical prices are estimated from
+              this property&apos;s asking price, area and
+              location (compared with nearby listings)
+              and typical growth for its type.
+              They are not recorded sale prices.
             </Text>
 
             <Text style={styles.bodyText}>

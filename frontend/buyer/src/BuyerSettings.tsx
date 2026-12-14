@@ -14,6 +14,7 @@ import { languages, setAppPref, useAppPrefs, type AppPrefs } from './app-prefere
 import { t } from './i18n';
 import MobileNumberForm from './MobileNumberForm';
 import ChangePasswordForm from './ChangePasswordForm';
+import { ProfileAvatar } from './ProfileAvatar';
 import { useBuyer } from './state';
 import { colors, themed } from './theme';
 
@@ -92,7 +93,7 @@ export default function BuyerSettings() {
     <View style={[st.card, st.profile]}>
       {auth.restoring ? <ActivityIndicator color={colors.green} accessibilityLabel={t('Loading your account')} /> : user ? <>
         <View style={st.identity}>
-          <View style={st.avatar}><Text style={st.initial}>{(user.name || user.email).slice(0, 1).toUpperCase()}</Text></View>
+          <ProfileAvatar userId={user.id} name={user.name || user.email} size={60} backgroundColor={colors.green} textColor="white" />
           <View style={st.details}>
             <View style={st.nameRow}><Text numberOfLines={1} style={st.name}>{user.name}</Text><View style={st.badge}><Text style={st.badgeText}>{t('Buyer')}</Text></View></View>
             <Text numberOfLines={1} style={st.meta}>{user.email}</Text>

@@ -7,7 +7,11 @@
       "expo-router",
       "expo-font",
       "expo-secure-store",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-image-picker",
+        { "photosPermission": "AgentMart uses your photos so you can choose a profile picture." }
+      ]
     ],
     "version": "1.1.0",
     "orientation": "default",

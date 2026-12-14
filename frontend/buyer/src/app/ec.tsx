@@ -76,6 +76,10 @@ export default function EncumbranceCertificate() {
   }
 
   const ready = !!sro && /^[0-9A-Za-z/-]{1,20}$/.test(docNo.trim()) && /^(19|20)\d{2}$/.test(year.trim());
+  // Say what is still missing instead of leaving the button silently greyed out.
+  const missing = [!/^[0-9A-Za-z/-]{1,20}$/.test(docNo.trim()) && t('Enter the document number'), !/^(19|20)\d{2}$/.test(year.trim()) && t('Enter the 4-digit year of registration'), !sro && t('Choose the office from the list that appears as you type')].filter(Boolean) as string[];
+  // A signed-out visitor can never pick an office, so the button stays pressable for them and takes them to sign in.
+  const blocked = busy || (!!auth.session && !ready);
   const done = !!result && finished(result.status), ok = done && result!.status === 'succeeded' && result!.found !== false;
   const columns = result?.records.length ? Object.keys(result.records[0]).filter(key => typeof result.records[0][key] !== 'object').slice(0, 6) : [];
 
@@ -113,7 +117,8 @@ export default function EncumbranceCertificate() {
           {result!.records.slice(0, 25).map((row, index) => <View key={index} style={s.record}>{columns.map(column => <View key={column} style={s.recordRow}><Text style={s.recordLabel}>{heading(column)}</Text><Text style={s.recordValue}>{String(row[column] ?? '')}</Text></View>)}</View>)}
           {result!.documents.map(document => <Pressable key={document.filename} accessibilityRole="button" onPress={() => void openCertificate(document.filename)} style={s.outline}><Text style={s.outlineText}>{t('Open certificate PDF')}</Text></Pressable>)}
         </>}
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: !ready || busy }} disabled={!ready || busy} onPress={() => (auth.session ? void start() : router.push({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }))} style={[s.primary, (!ready || busy) && s.disabled]}><Text style={s.primaryText}>{!auth.session ? t('Sign in to submit') : busy && !done ? t('Checking…') : done ? t('Submit again') : t('Submit')}</Text></Pressable>
+        {!!auth.session && !busy && missing.length > 0 && (!!docNo || !!year || !!query) && <View accessibilityLiveRegion="polite" style={{ gap: 2 }}>{missing.map(item => <Text key={item} style={s.hint}>• {item}</Text>)}</View>}
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: blocked }} disabled={blocked} onPress={() => (auth.session ? void start() : router.push({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }))} style={[s.primary, blocked && s.disabled]}><Text style={s.primaryText}>{!auth.session ? t('Sign in to submit') : busy && !done ? t('Checking…') : done ? t('Submit again') : t('Submit')}</Text></Pressable>
       </>
     </View>
   </ScrollView></KeyboardAvoidingView></SafeAreaView>;

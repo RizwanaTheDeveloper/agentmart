@@ -293,14 +293,6 @@ export default function PropertyDetails() {
           <NearbyLandmarks property={p} />
         </View>
 
-        {/* Property description */}
-
-        {!!p.description?.trim() && (
-          <Text style={s.subtitle}>
-            {p.description}
-          </Text>
-        )}
-
         {/* Property highlights */}
 
         {p.highlights.length > 0 && (
