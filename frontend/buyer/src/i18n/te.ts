@@ -525,4 +525,12 @@ export const te: Record<string, string> = {
   "Use your new password the next time you sign in. Other devices signed in to your account have been signed out.": "తదుపరి సారి సైన్ ఇన్ చేసేటప్పుడు మీ కొత్త పాస్‌వర్డ్‌ను ఉపయోగించండి. మీ ఖాతాలో సైన్ ఇన్ అయిన ఇతర పరికరాలు సైన్ అవుట్ అయ్యాయి.",
   "Your current password is incorrect.": "మీ ప్రస్తుత పాస్‌వర్డ్ తప్పు.",
   "Change your password": "మీ పాస్‌వర్డ్ మార్చండి",
+  "Forgot password?": "పాస్‌వర్డ్ మర్చిపోయారా?",
+  "Reset your password": "మీ పాస్‌వర్డ్‌ను రీసెట్ చేయండి",
+  "Verify the mobile number on your account, then choose a new password.": "మీ ఖాతాలోని మొబైల్ నంబర్‌ను ధృవీకరించి, ఆపై కొత్త పాస్‌వర్డ్ ఎంచుకోండి.",
+  "Reset password": "పాస్‌వర్డ్ రీసెట్ చేయండి",
+  "Back to sign in": "సైన్ ఇన్‌కు తిరిగి వెళ్లండి",
+  "Password changed. Sign in with your new password.": "పాస్‌వర్డ్ మార్చబడింది. మీ కొత్త పాస్‌వర్డ్‌తో సైన్ ఇన్ చేయండి.",
+  "Password reset uses SMS verification, which is available in the installed AgentMart app. Open the app to reset your password.": "పాస్‌వర్డ్ రీసెట్‌కు SMS ధృవీకరణ అవసరం, ఇది ఇన్‌స్టాల్ చేసిన AgentMart యాప్‌లో అందుబాటులో ఉంది. పాస్‌వర్డ్ రీసెట్ చేయడానికి యాప్ తెరవండి.",
+  "SMS verification is unavailable in this version. Install the latest AgentMart app to reset your password.": "ఈ వెర్షన్‌లో SMS ధృవీకరణ అందుబాటులో లేదు. పాస్‌వర్డ్ రీసెట్ చేయడానికి తాజా AgentMart యాప్‌ను ఇన్‌స్టాల్ చేయండి.",
 };

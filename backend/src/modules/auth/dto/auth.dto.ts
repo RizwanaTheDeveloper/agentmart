@@ -126,6 +126,20 @@ export class GoogleLoginDto {
   role?: AccountRole;
 }
 
+export class ResetPasswordDto {
+  @ApiProperty({ description: 'Firebase ID token from a completed OTP for the mobile number on the account.' })
+  @IsString()
+  @MinLength(20)
+  @MaxLength(4096)
+  phoneProof!: string;
+
+  @ApiProperty({ minLength: 10, maxLength: 128, format: 'password', description: 'At least 10 characters, as for a new account.' })
+  @IsString()
+  @MinLength(10, { message: 'Use a new password of at least 10 characters.' })
+  @MaxLength(128, { message: 'Use a new password of at most 128 characters.' })
+  newPassword!: string;
+}
+
 export class ChangePasswordDto {
   @ApiProperty({ minLength: 1, maxLength: 128, format: 'password', description: 'The password you sign in with now.' })
   @IsString()

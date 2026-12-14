@@ -525,4 +525,12 @@ export const hi: Record<string, string> = {
   "Use your new password the next time you sign in. Other devices signed in to your account have been signed out.": "अगली बार साइन इन करते समय अपना नया पासवर्ड उपयोग करें। आपके खाते में साइन इन अन्य डिवाइस साइन आउट कर दिए गए हैं।",
   "Your current password is incorrect.": "आपका वर्तमान पासवर्ड गलत है।",
   "Change your password": "अपना पासवर्ड बदलें",
+  "Forgot password?": "पासवर्ड भूल गए?",
+  "Reset your password": "अपना पासवर्ड रीसेट करें",
+  "Verify the mobile number on your account, then choose a new password.": "अपने खाते का मोबाइल नंबर सत्यापित करें, फिर नया पासवर्ड चुनें।",
+  "Reset password": "पासवर्ड रीसेट करें",
+  "Back to sign in": "साइन इन पर वापस जाएँ",
+  "Password changed. Sign in with your new password.": "पासवर्ड बदल गया। अपने नए पासवर्ड से साइन इन करें।",
+  "Password reset uses SMS verification, which is available in the installed AgentMart app. Open the app to reset your password.": "पासवर्ड रीसेट के लिए SMS सत्यापन ज़रूरी है, जो इंस्टॉल किए गए AgentMart ऐप में उपलब्ध है। पासवर्ड रीसेट करने के लिए ऐप खोलें।",
+  "SMS verification is unavailable in this version. Install the latest AgentMart app to reset your password.": "इस संस्करण में SMS सत्यापन उपलब्ध नहीं है। पासवर्ड रीसेट करने के लिए नवीनतम AgentMart ऐप इंस्टॉल करें।",
 };

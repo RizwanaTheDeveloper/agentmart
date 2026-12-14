@@ -35,6 +35,7 @@ Interactive documentation: `http://localhost:4000/api/v1/docs`.
 | POST | `/api/v1/auth/login` | `email`, `password`, optional selected workspace `role`: `BUYER` or `SELLER` |
 | POST | `/api/v1/auth/refresh` | Refresh cookie for web; `refreshToken` JSON for native |
 | GET | `/api/v1/auth/me` | `Authorization: Bearer <accessToken>` |
+| POST | `/api/v1/auth/password/reset` | `phoneProof` (Firebase OTP ID token for the account's mobile number), `newPassword`; signs out every device. Needs `FIREBASE_PROJECT_ID`. |
 | POST | `/api/v1/auth/logout` | Bearer token; revokes current session |
 
 Registration and login return `user`, `accessToken` and `expiresAt` (Unix milliseconds). Native clients also receive `refreshToken`. Send `X-Auth-Client: web` for browser requests; the server sets an HttpOnly refresh cookie instead. Browser requests require credentials, and refresh requires an allowed Origin header. Native clients use `X-Auth-Client: native` and store the refresh token in Expo SecureStore. Access tokens stay in memory.
@@ -47,7 +48,7 @@ Passwords use Argon2id. Access tokens expire after 15 minutes by default; sessio
 
 Set a public HTTPS `EXPO_PUBLIC_AUTH_API_URL` for release builds, a valid `DATABASE_URL`, distinct random JWT secrets, and exact permitted `CORS_ORIGINS`. Browser frontend and API must share the same site because refresh cookies use SameSite Strict; production cookies require HTTPS. Rate limits currently use process memory, so multiple server instances need shared throttling storage.
 
-The new login authenticates PostgreSQL accounts. Existing property, enquiry and Seller workspace APIs continue to use their established authentication. Buyer browsing opens the public published-property catalogue; enquiry submission and account state still require the existing Buyer workspace session. Seller Studio may require its existing ChatGPT sign-in. Email verification, password reset and account import are not included.
+The new login authenticates PostgreSQL accounts. Existing property, enquiry and Seller workspace APIs continue to use their established authentication. Buyer browsing opens the public published-property catalogue; enquiry submission and account state still require the existing Buyer workspace session. Seller Studio may require its existing ChatGPT sign-in. Forgot password works through an SMS OTP to the account's mobile number in the installed app; email verification, email-based reset and account import are not included.
 
 ## Verification
 
