@@ -7,10 +7,10 @@ import type { Item, WorkspaceData } from '../lib/model';
 import { useBackLayer } from '../lib/back-stack';
 import { sellerLegalUpdated, sellerTerms } from '../lib/seller-legal';
 import { freshAppToken } from '../lib/app-token';
-import { sellerLanguages, sellerThemes, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
+import { sellerLanguages, sellerDistances, sellerThemes, useSellerDistance, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
 
 type Icon = ComponentType<{ size?: number }>;
-type Sheet = '' | 'profile' | 'business' | 'account' | 'notifications' | 'language' | 'theme' | 'help' | 'terms' | 'about' | 'password' | 'delete';
+type Sheet = '' | 'profile' | 'business' | 'account' | 'notifications' | 'language' | 'theme' | 'distance' | 'help' | 'terms' | 'about' | 'password' | 'delete';
 type Props = {
   data: WorkspaceData;
   t: (text: string) => string;
@@ -63,6 +63,9 @@ export default function SellerSettings(p: Props) {
   const language = sellerLanguages.find(item => item.value === p.lang) || sellerLanguages[0];
   const [theme, setTheme] = useSellerTheme();
   const [themeError, setThemeError] = useState('');
+  const [distance, setDistance] = useSellerDistance();
+  const [distanceError, setDistanceError] = useState('');
+  const distanceLabel = sellerDistances.find(item => item.value === distance)?.label || 'Kilometres';
   const themeLabel = sellerThemes.find(item => item.value === theme)?.label || 'Light';
 
   // The phone's back gesture closes the open dialog or sub-page first.
@@ -121,7 +124,7 @@ export default function SellerSettings(p: Props) {
       <Row t={t} icon={Globe} label="Language" value={language.native} onClick={() => { setLangError(''); setSheet('language'); }} />
       <Row t={t} icon={Contrast} label="Theme" value={t(themeLabel)} onClick={() => { setThemeError(''); setSheet('theme'); }} />
       <Row t={t} icon={IndianRupee} label="Currency" value="INR (₹)" />
-      <Row t={t} icon={Gauge} label="Distance unit" value={t('Kilometres')} />
+      <Row t={t} icon={Gauge} label="Distance unit" value={t(distanceLabel)} onClick={() => { setDistanceError(''); setSheet('distance'); }} />
     </Section>
 
     <Section t={t} title="Privacy & security">
@@ -206,6 +209,20 @@ export default function SellerSettings(p: Props) {
         </button>;
       })}</div>
       {!!themeError && <p className="ss-error" role="alert">{themeError}</p>}
+    </Page>}
+
+    {sheet === 'distance' && <Page t={t} title="Distance unit" onClose={() => setSheet('')}>
+      <div className="ss-card" role="radiogroup" aria-label={t('Distance unit')}>{sellerDistances.map(item => {
+        const selected = item.value === distance;
+        return <button type="button" key={item.value} role="radio" aria-checked={selected} className={'ss-row ss-press' + (selected ? ' selected' : '')} onClick={() => {
+          if (!setDistance(item.value)) { setDistanceError(t('Could not save this setting on your device. It applies until Seller Studio is reloaded.')); return; }
+          setSheet('');
+        }}>
+          <span className="ss-row-body"><b>{t(item.label)}</b></span>
+          <span className={'ss-radio' + (selected ? ' on' : '')} aria-hidden />
+        </button>;
+      })}</div>
+      {!!distanceError && <p className="ss-error" role="alert">{distanceError}</p>}
     </Page>}
 
     {sheet === 'help' && <Page t={t} title="Help centre & FAQs" onClose={() => setSheet('')}>

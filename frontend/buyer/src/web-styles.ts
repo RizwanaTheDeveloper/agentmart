@@ -13,6 +13,7 @@ html,body{background:#FDECF3;scroll-behavior:smooth;-webkit-font-smoothing:antia
 input,textarea,select{transition:border-color .18s ease,box-shadow .18s ease,background-color .18s ease}
 input:focus,textarea:focus{outline:none;border-color:#6534DC!important;box-shadow:0 0 0 3px rgba(101,52,220,.16)}
 [role=button]:focus-visible,[role=link]:focus-visible,[role=menuitem]:focus-visible{outline:3px solid #AD83EB;outline-offset:3px}
+[aria-label^="Quick "]:focus,[aria-label^="Quick "]:focus-visible,[aria-label^="Quick "]:active{outline:none!important;box-shadow:none!important;filter:none!important}
 img{transition:opacity .25s ease}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 `;

@@ -5,6 +5,7 @@ import { useEffect, useState, type PropsWithChildren } from 'react';
 import { Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from './AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { unreadCount, useChatRead } from './chat-read';
 import { useNotifications } from './notifications';
 import { useBuyer } from './state';
 import { useAuth } from './auth/AuthProvider';
@@ -41,6 +42,8 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
     return () => { show.remove(); hide.remove(); };
   }, []);
   const store = useBuyer(), auth = useAuth(), { unread } = useNotifications({ poll: true });
+  const chatReadState = useChatRead();
+  const unreadChats = chatReadState.loaded ? store.enquiries.reduce((total, e) => total + unreadCount(e, chatReadState.read), 0) : 0;
   const user = auth.session?.user;
   useEffect(() => {
     if (Platform.OS !== 'web' || !open || desktop) return;
@@ -70,6 +73,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
             <Ionicons name={item.icon} size={22} color={selected ? colors.green : colors.muted} />
             <Text style={[s.itemText, selected && s.selectedText]}>{t(item.label)}</Text>
             {count > 0 && <View style={s.badge}><Text style={s.badgeText}>{count}</Text></View>}
+            {item.path === '/chats' && unreadChats > 0 && <View accessibilityLabel={`${unreadChats} new messages`} style={s.unreadBadge}><Text style={s.unreadBadgeText}>{unreadChats > 99 ? '99+' : unreadChats}</Text></View>}
           </Pressable>;
         })}
       </ScrollView>
@@ -83,7 +87,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
       {children}
       {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{[destinations[0], destinations[4], destinations[7], destinations[9]].map(item => {
         const selected = item.path === activePath;
-        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomIcon, selected && { backgroundColor: colors.green, backgroundImage: gradients.primary }]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
+        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={s.bottomItem}>{selected ? <View style={s.bottomHalo}><View style={s.bottomIcon}><Ionicons name={item.icon} size={22} color="white" /></View></View> : <View style={s.bottomPlain}><Ionicons name={item.icon} size={24} color={colors.muted} /></View>}<Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
       })}</View></SafeAreaView>}
     </View>
     <Modal visible={!desktop && open} transparent animationType="fade" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
@@ -96,11 +100,13 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
 }
 
 const s = themed(() => StyleSheet.create({
-  bottomBar: { borderTopLeftRadius: 25, borderTopRightRadius: 25, backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
+  bottomBar: { userSelect: 'none', borderTopLeftRadius: 25, borderTopRightRadius: 25, backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
   bottomItems: { flexDirection: 'row', paddingVertical: 5 },
-  bottomItem: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  bottomIcon: { paddingVertical: 4, paddingHorizontal: 18, borderRadius: 14 },
-  bottomLabel: { fontSize: 11, color: colors.muted },
+  bottomItem: { flex: 1, minHeight: 74, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  bottomHalo: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(101,52,220,0.1)' },
+  bottomPlain: { width: 40, height: 32, alignItems: 'center', justifyContent: 'center' },
+  bottomIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary },
+  bottomLabel: { fontSize: 12, color: colors.muted },
   layout: { flex: 1, flexDirection: 'row', backgroundColor: colors.background, backgroundImage: gradients.page },
   main: { flex: 1, minWidth: 0 },
   sidebar: { width: 260, backgroundColor: colors.surface, flexShrink: 0, height: '100%' },
@@ -121,6 +127,8 @@ const s = themed(() => StyleSheet.create({
   pressed: { opacity: 0.75 },
   itemText: { color: colors.muted, fontSize: 15, flex: 1 },
   selectedText: { color: colors.green, fontWeight: '600' },
+  unreadBadge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center', marginLeft: 'auto' },
+  unreadBadgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   badge: { borderRadius: 8, borderWidth: 1.5, borderColor: colors.line, minWidth: 28, paddingHorizontal: 8, paddingVertical: 2, alignItems: 'center' },
   badgeText: { color: colors.green, fontWeight: '700', fontSize: 12 },
   bellBadgeText: { color: colors.deep, fontWeight: '700', fontSize: 12 },
