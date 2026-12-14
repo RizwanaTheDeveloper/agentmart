@@ -27,6 +27,8 @@ export default function AuthScreen() {
   // Forgot password: verify the account's mobile number by SMS, then choose a new password.
   const [resetting, setResetting] = useState(false), [notice, setNotice] = useState('');
   const newPassword = create || resetting;
+  // Without SMS verification (website, Expo Go) a reset cannot be proven, so only the explanation is shown.
+  const resetBlocked = resetting && !phoneOtpAvailable;
   // Indian mobile numbers are 10 digits starting with 6, 7, 8 or 9 (as in Settings), so the Verify button never sends an SMS to a number that cannot receive one.
   const phoneOk = /^[6-9][0-9]{9}$/.test(phone.replace(/[\s\-().+]/g, ''));
   // Mobile-number OTP (installed app with Firebase only): send a code, type it, and the number is proven before sign-up.
@@ -129,7 +131,7 @@ export default function AuthScreen() {
         {!resetting && <View style={s.segment}>{(['BUYER', 'SELLER'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: role === item }} aria-pressed={role === item} onPress={() => switchRole(item)} style={[s.segmentItem, role === item && s.segmentActive]}><Text style={[s.segmentText, role === item && s.segmentTextActive]}>{item === 'BUYER' ? t('Buyer') : t('Seller')}</Text></Pressable>)}</View>}
         {create && <TextInput accessibilityLabel={t('Your name')} placeholder={t('Your name')} placeholderTextColor={colors.muted} value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
         {!resetting && <TextInput accessibilityLabel={create ? t('Email') : t('Email or mobile number')} placeholder={create ? t('Email') : t('Email or mobile number')} placeholderTextColor={colors.muted} value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />}
-        {newPassword && <View style={s.phoneRow}>
+        {newPassword && !resetBlocked && <View style={s.phoneRow}>
           <TextInput accessibilityLabel={t('Mobile number')} placeholder={t('Mobile number')} placeholderTextColor={colors.muted} value={phone} onChangeText={changePhone} autoComplete="tel" keyboardType="number-pad" maxLength={10} editable={!busy && !otpBusy} style={[s.field, s.phoneInput]} />
           {(proof
             ? <View accessibilityLabel={t('Mobile number verified')} style={s.phoneVerified}><Ionicons name="checkmark-circle" size={22} color={colors.green} /></View>
@@ -147,17 +149,17 @@ export default function AuthScreen() {
               <Pressable accessibilityRole="button" disabled={otpBusy || resendIn > 0} onPress={() => void sendOtp()} style={[s.otpOutline, (otpBusy || resendIn > 0) && s.disabled]}><Text style={s.outlineText}>{resendIn > 0 ? t('Resend in {seconds}s', { seconds: resendIn }) : t('Resend code')}</Text></Pressable>
             </View>
           </View>)}
-        <View style={s.passwordRow}>
+        {!resetBlocked && <View style={s.passwordRow}>
           <TextInput accessibilityLabel={resetting ? t('New password') : t('Password')} placeholder={resetting ? t('New password') : t('Password')} placeholderTextColor={colors.muted} value={password} onChangeText={setPassword} autoComplete={newPassword ? 'new-password' : 'current-password'} autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} onSubmitEditing={() => { if (!newPassword) void submit(); }} style={s.passwordInput} />
           <Pressable accessibilityRole="button" accessibilityLabel={show ? t('Hide password') : t('Show password')} onPress={() => setShow(value => !value)} style={s.showButton}><Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.muted} /></Pressable>
-        </View>
+        </View>}
         {!newPassword && <Pressable accessibilityRole="button" disabled={busy} onPress={() => toggleReset(true)} style={s.forgot}><Text style={s.link}>{t('Forgot password?')}</Text></Pressable>}
-        {newPassword && <TextInput accessibilityLabel={t('Confirm password')} placeholder={t('Confirm password')} placeholderTextColor={colors.muted} value={confirm} onChangeText={setConfirm} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} style={s.field} />}
-        {newPassword && !busy && hints.length > 0 && (resetting ? phone || password || confirm : name || email || password || confirm) && <View accessibilityLiveRegion="polite" style={s.hints}>{hints.map(hint => <Text key={hint} style={s.hint}>• {hint}</Text>)}</View>}
+        {newPassword && !resetBlocked && <TextInput accessibilityLabel={t('Confirm password')} placeholder={t('Confirm password')} placeholderTextColor={colors.muted} value={confirm} onChangeText={setConfirm} autoComplete="new-password" autoCapitalize="none" autoCorrect={false} secureTextEntry={!show} maxLength={128} editable={!busy} style={s.field} />}
+        {newPassword && !resetBlocked && !busy && hints.length > 0 && (resetting ? phone || password || confirm : name || email || password || confirm) && <View accessibilityLiveRegion="polite" style={s.hints}>{hints.map(hint => <Text key={hint} style={s.hint}>• {hint}</Text>)}</View>}
         {busy && create && <Text style={s.hint}>{t('Creating your account… the server may take up to a minute to wake up the first time.')}</Text>}
         {!!notice && !error && <View accessibilityLiveRegion="polite" style={s.verified}><Ionicons name="checkmark-circle" size={20} color={colors.green} /><Text style={[s.verifiedText, { flex: 1 }]}>{notice}</Text></View>}
         {!!(error || auth.connectionError) && <Text accessibilityRole="alert" style={s.error}>{error || auth.connectionError}</Text>}
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={() => void submit()} style={[s.primary, disabled && s.disabled]}><Text style={s.primaryText}>{busy ? t('Please wait…') : resetting ? t('Reset password') : create ? t('Create account') : t('Sign In')}</Text></Pressable>
+        {!resetBlocked && <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={() => void submit()} style={[s.primary, disabled && s.disabled]}><Text style={s.primaryText}>{busy ? t('Please wait…') : resetting ? t('Reset password') : create ? t('Create account') : t('Sign In')}</Text></Pressable>}
         {resetting ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => toggleReset(false)} style={s.outline}><Text style={s.outlineText}>{t('Back to sign in')}</Text></Pressable> : <>
         <GoogleButton role={role} disabled={busy || auth.restoring} onError={setError} onDone={user => { setError(''); openWorkspace(user.role); }} />
         <View style={s.dividerRow}><View style={s.line} /><Text style={s.dividerText}>{create ? t('Already registered?') : t('New to AgentMart?')}</Text><View style={s.line} /></View>
