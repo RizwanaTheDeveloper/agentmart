@@ -6,7 +6,7 @@ import { AppText as Text } from './AppText';
 import { ApiError, buyerApi } from './api';
 import { useBuyer } from './state';
 import { colors, themed } from './theme';
-import { t } from './i18n';
+import { dateLocale, t } from './i18n';
 
 // Original documents: the buyer asks the seller team, and can view only while an approval is active.
 // The viewer blocks screenshots and screen recording (Android; iPhone hides the content from them), shows the buyer's name across the
@@ -27,7 +27,7 @@ function Viewer({ file, onClose }: { file: Opened; onClose: () => void }) {
     const timer = setTimeout(onClose, Math.max(0, left));
     return () => clearTimeout(timer);
   }, [file.expiresAt, onClose]);
-  const stamp = `${file.viewer} · ${new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · AgentMart`;
+  const stamp = `${file.viewer} · ${new Date().toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · AgentMart`;
   const isImage = file.mime.startsWith('image/');
   return <Modal visible animationType="fade" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
     <View style={s.viewer}>
@@ -95,7 +95,7 @@ export default function OriginalDocuments({ propertyId }: { propertyId: string }
       <Text style={s.status}>{status === 'Declined' ? t('The seller declined your request.') : status === 'Expired' ? t('Your access has ended.') : t('The seller ended your access.')}</Text>
       <Pressable accessibilityRole="button" disabled={busy} onPress={ask} style={s.button}><Text style={s.buttonText}>{t('Ask again')}</Text></Pressable></>}
     {!web && status === 'Approved' && <>
-      <Text style={s.status}>{t('Approved until {time}', { time: new Date(access.expiresAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) })}</Text>
+      <Text style={s.status}>{t('Approved until {time}', { time: new Date(access.expiresAt).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) })}</Text>
       {access.documents.map(d => <Pressable key={d.id} accessibilityRole="button" disabled={busy} onPress={() => open(d.id)} style={s.doc}>
         <Ionicons name="document-lock-outline" size={20} color={colors.green} /><Text style={s.docText} numberOfLines={1}>{d.label}</Text><Ionicons name="eye-outline" size={20} color={colors.muted} />
       </Pressable>)}</>}

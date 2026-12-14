@@ -10,7 +10,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { isChatUnread, unreadCount, useChatRead } from '../../chat-read';
 import { useBuyer } from '../../state';
 import { colors, fonts, themed } from '../../theme';
-import { t } from '../../i18n';
+import { dateLocale, t } from '../../i18n';
 
 export default function Chats() {
   const store = useBuyer();
@@ -152,7 +152,7 @@ function Avatar({ name }: { name: string }) {
 
 function chatDate(at: string) {
   const date = new Date(at);
-  return date.toDateString() === new Date().toDateString() ? date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  return date.toDateString() === new Date().toDateString() ? date.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' }) : date.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 }
 
 function ChatThread({ enquiry, title, seller, token, refresh }: { enquiry: BuyerEnquiry; title: string; seller: string; token: string; refresh: () => Promise<void> }) {
@@ -178,7 +178,7 @@ function ChatThread({ enquiry, title, seller, token, refresh }: { enquiry: Buyer
     <Text style={c.conversationNote}>{t('Chat inside AgentMart · No mobile numbers shared')}</Text>
     {messages.length >= 50 && <Text style={c.conversationNote}>{t('Showing the latest 50 messages.')}</Text>}
     <View accessibilityLiveRegion="polite" style={c.messages}>{messages.map((m, index) => <View key={`${m.at}:${index}`} style={[c.bubble, m.from === 'buyer' ? c.buyer : c.seller]}>
-      <Text selectable style={c.messageText}>{m.body}</Text><View style={c.timeRow}>{m.from === 'buyer' && (() => { const read = !!enquiry.sellerSeenAt && Date.parse(m.at) <= Date.parse(enquiry.sellerSeenAt); return <Ionicons accessibilityLabel={read ? t('Read by the seller') : t('Sent')} name={read ? 'checkmark-done' : 'checkmark'} size={15} color={read ? '#2196F3' : '#667781'} />; })()}<Text style={c.messageTime}>{new Date(m.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</Text></View>
+      <Text selectable style={c.messageText}>{m.body}</Text><View style={c.timeRow}>{m.from === 'buyer' && (() => { const read = !!enquiry.sellerSeenAt && Date.parse(m.at) <= Date.parse(enquiry.sellerSeenAt); return <Ionicons accessibilityLabel={read ? t('Read by the seller') : t('Sent')} name={read ? 'checkmark-done' : 'checkmark'} size={15} color={read ? '#2196F3' : '#667781'} />; })()}<Text style={c.messageTime}>{new Date(m.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</Text></View>
     </View>)}</View>
     </ScrollView>
     {!!error && <Text accessibilityRole="alert" style={c.errorText}>{error}</Text>}

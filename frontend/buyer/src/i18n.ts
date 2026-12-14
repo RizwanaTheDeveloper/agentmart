@@ -13,3 +13,9 @@ export function t(text: string, values?: Record<string, string | number>) {
   if (values) result = result.replace(/\{(\w+)\}/g, (match, name: string) => (name in values ? String(values[name]) : match));
   return result;
 }
+
+// Locale for dates and times, so chat times and dates follow the chosen language.
+export function dateLocale() {
+  const language = getAppPrefs().language;
+  return language === 'te' ? 'te-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
+}
