@@ -942,3 +942,19 @@ dialog.modal .send-btn:disabled { opacity: .6; }
   body:has(.chat-page textarea:focus) .chat-page form:has(> textarea[name="body"]) { bottom: 0 !important; }
   .app-header, .chat-page > .chat-head { transform: none !important; }
 }
+
+/* ===== Phone chat: one fixed panel the size of the visible screen. Header on top, messages scroll in the middle, message bar at the bottom. Nothing else on the page can scroll, so nothing shakes or drifts when the keyboard opens. ===== */
+@media (max-width: 760px) {
+  html.chat-open, html.chat-open body { overflow: hidden !important; overscroll-behavior: none; }
+  html.chat-open .chat-page {
+    position: fixed !important; left: 0; right: 0; top: var(--cvt, 0px); height: var(--cvh, 100dvh);
+    margin: 0 !important; padding: 0 !important; min-height: 0 !important; box-sizing: border-box;
+    display: flex; flex-direction: column; z-index: 1000; background: var(--rd-page); transition: none !important;
+  }
+  html.chat-open .chat-page > .chat-head { position: static !important; transform: none !important; height: auto; flex: none; }
+  html.chat-open .chat-page > .chat-note, html.chat-open .chat-page > .detail-actions { flex: none; }
+  html.chat-open .chat-page > .conversation { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: 10px; }
+  html.chat-open .chat-page .conversation > :last-child { scroll-margin-bottom: 0; }
+  html.chat-open .chat-page > form:has(> textarea[name="body"]) { position: static !important; flex: none; bottom: auto !important; transition: none !important; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  html.chat-open body:has(.chat-page textarea:focus) .chat-page > form:has(> textarea[name="body"]) { padding-bottom: 6px; }
+}

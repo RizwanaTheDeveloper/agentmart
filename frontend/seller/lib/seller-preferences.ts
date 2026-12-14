@@ -88,6 +88,21 @@ export function useSellerTheme() {
   return [theme, (value: SellerTheme) => write(themeKey, value)] as const;
 }
 
+// Distance unit (same two choices as the Buyer app): kilometres or miles.
+export type SellerDistance = 'km' | 'mi';
+export const sellerDistances: { value: SellerDistance; label: string }[] = [
+  { value: 'km', label: 'Kilometres' },
+  { value: 'mi', label: 'Miles' },
+];
+const distanceKey = 'seller-distance';
+function readDistance(): SellerDistance {
+  return readRaw(distanceKey) === 'mi' ? 'mi' : 'km';
+}
+export function useSellerDistance() {
+  const distance = useSyncExternalStore(subscribe, readDistance, () => 'km' as SellerDistance);
+  return [distance, (value: SellerDistance) => write(distanceKey, value)] as const;
+}
+
 // Whether the device currently prefers dark colours (for the "System default" theme).
 const darkQuery = '(prefers-color-scheme: dark)';
 function subscribeScheme(listener: () => void) {
