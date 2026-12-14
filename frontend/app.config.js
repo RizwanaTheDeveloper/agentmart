@@ -23,8 +23,17 @@ module.exports = {
   icon: './buyer/assets/icon.png',
   plugins: [['expo-router', { root: './buyer/src/app' }], 'expo-font', 'expo-secure-store', 'expo-web-browser', ['expo-build-properties', { android: { minSdkVersion: 24, targetSdkVersion: 35, kotlinVersion: '2.4.0' } }],
     ...(firebase ? ['@react-native-firebase/app', '@react-native-firebase/auth'] : [])],
+  // Seller Studio's "Use GPS" runs browser geolocation inside the WebView, which needs the app's own location permission.
+  ios: {
+    ...expo.ios,
+    infoPlist: {
+      ...expo.ios?.infoPlist,
+      NSLocationWhenInUseUsageDescription: 'Use your location to mark a property pin when you choose Use GPS.',
+    },
+  },
   android: {
     ...expo.android,
+    permissions: [...new Set([...(expo.android?.permissions || []), 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'])],
     ...(firebase ? { googleServicesFile: './google-services.json' } : {}),
     package: expo.android?.package || 'com.agentmart.app',
     adaptiveIcon: {
