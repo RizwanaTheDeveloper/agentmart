@@ -797,7 +797,7 @@ dialog.modal .send-btn:disabled { opacity: .6; }
 
 /* Phones: hide the bottom menu while a text box is focused (the keyboard is open), so it no longer rides up above the keyboard. */
 @media (max-width: 760px) {
-  body:has(input:focus, textarea:focus) .mobile-nav { display: none !important; }
+  body:has(input:focus, textarea:focus) .mobile-nav { transform: translateY(110%); opacity: 0; visibility: hidden; pointer-events: none; transition: transform .2s ease, opacity .15s ease, visibility 0s linear .2s; }
   body:has(.chat-page textarea:focus) .chat-page form:has(> textarea[name="body"]) { bottom: 0; }
 }
 
@@ -890,3 +890,55 @@ dialog.modal .send-btn:disabled { opacity: .6; }
 .loading svg { display: block; margin: 0 auto; color: #6534DC; }
 .loading h2 { margin: 18px 0 0; text-align: center; }
 .load-bar { margin: 14px auto 0; align-self: center; flex: none; }
+
+/* WhatsApp-style chat: day dividers, grouped bubbles (tail only on the first of a run), pending messages. */
+.chat-page .day-sep { align-self: center; margin: 10px 0 4px; }
+.chat-page .day-sep span { display: inline-block; padding: 4px 12px; border-radius: 8px; background: #fff; color: #54656F; font-size: .75rem; box-shadow: 0 1px .5px rgba(11,20,26,.13); }
+.chat-page .conversation .bubble.cont { border-radius: 9px !important; margin-top: -4px; }
+.chat-page .conversation .bubble.pending { opacity: .7; }
+.chat-page .conversation .bubble small { white-space: nowrap; }
+
+/* Keyboard open/close: no sudden jumps. The bottom menu slides away instead of vanishing, and the chat's spacing and message bar ease into place. */
+@media (max-width: 760px) {
+  .mobile-nav { transition: transform .2s ease, opacity .15s ease, visibility 0s; }
+  .chat-page { transition: padding-bottom .2s ease; }
+  .chat-page form:has(> textarea[name="body"]) { transition: bottom .2s ease; }
+}
+
+/* The chat page keeps the same height when the keyboard opens (short chats, such as ones not yet accepted, no longer jump). */
+@media (max-width: 760px) {
+  .chat-page { min-height: calc(var(--stable-vh, 100dvh) - var(--hdr-h, 0px)); }
+}
+
+/* Phones: the message bar is pinned to the bottom of the screen and stays put while the chat scrolls (above the bottom menu, or above the keyboard when it is open). */
+@media (max-width: 760px) {
+  .chat-page form:has(> textarea[name="body"]) { position: fixed; left: 0; right: 0; bottom: var(--nav-h, 56px); z-index: 30; }
+  body:has(.chat-page textarea:focus) .chat-page form:has(> textarea[name="body"]) { bottom: var(--kb, 0px); }
+  .chat-page .conversation { padding-bottom: 86px; }
+}
+
+/* The message bar follows the keyboard instantly (no easing), so it never lags behind or slides under it. */
+@media (max-width: 760px) {
+  .chat-page form:has(> textarea[name="body"]) { transition: none; }
+}
+
+/* Keyboard open: when the browser already shrinks the page above the keyboard, the bars need no extra shifting, so nothing moves while scrolling. */
+@media (max-width: 760px) {
+  .app-header, .chat-page > .chat-head { will-change: auto; }
+  body:has(.chat-page textarea:focus) .chat-page form:has(> textarea[name="body"]) { bottom: var(--kb, 0px); }
+}
+
+/* No shifting of the top bars while the keyboard is open: they are sticky and stay still when the chat scrolls. */
+.app-header, .chat-page > .chat-head { transform: none !important; }
+
+/* Phones: the chat header (profile picture, name, property) is pinned right under the top bar and never moves while the messages scroll. */
+@media (max-width: 760px) {
+  .chat-page { padding-top: 76px; }
+  .chat-page > .chat-head { position: fixed; top: var(--hdr-h, 0px); left: 0; right: 0; height: 76px; box-sizing: border-box; z-index: 24; }
+}
+
+/* Keyboard open: the page itself shrinks to the space above the keyboard, so the profile header and the message bar are simply fixed at the top and bottom of that space. Nothing is measured or shifted, so nothing can shake. */
+@media (max-width: 760px) {
+  body:has(.chat-page textarea:focus) .chat-page form:has(> textarea[name="body"]) { bottom: 0 !important; }
+  .app-header, .chat-page > .chat-head { transform: none !important; }
+}
