@@ -27,6 +27,8 @@ Use Expo Go supporting SDK 58 and scan the QR code from the same Wi-Fi network. 
 
 For a fresh installation run `npm run install:buyer` from the root, or `npm.cmd ci` in frontend/. The root `Start-Buyer.cmd` launcher also starts this app. CLI flags pass through: `npm run buyer -- --localhost` limits access to this computer; `npm run buyer -- --clear` clears Metro's cache after a folder move.
 
+If startup reports `Cannot read property 'ErrorBoundary' of undefined` or an invalid hook call near `useMemo`, check for conflicting installs in `frontend/node_modules` and `frontend/buyer/node_modules`. Stop the development server, run `npm run install:buyer` from the repository root to restore the shared lockfile, then run `npm run dev -- --clear`. The app and its routes must resolve the same Expo Router, React and React Native packages. Avoid separate dependency installs in `buyer/`.
+
 The Expo app dependencies are shared between frontend/ and this source package through an npm workspace. Seller web dependencies in frontend/seller/ remain separate because that application uses a different React version.
 
 ## Files
