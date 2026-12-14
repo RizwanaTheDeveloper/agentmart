@@ -83,7 +83,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
       {children}
       {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{[destinations[0], destinations[4], destinations[7], destinations[9]].map(item => {
         const selected = item.path === activePath;
-        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomIcon, selected && { backgroundColor: colors.sage }]}><Ionicons name={item.icon} size={20} color={selected ? colors.green : colors.muted} /></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
+        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={s.bottomItem}><View style={[s.bottomHalo, selected && { backgroundColor: 'rgba(101,52,220,0.1)' }]}><View style={[s.bottomIcon, selected && { backgroundColor: colors.green, backgroundImage: gradients.primary }]}><Ionicons name={item.icon} size={20} color={selected ? 'white' : colors.muted} /></View></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
       })}</View></SafeAreaView>}
     </View>
     <Modal visible={!desktop && open} transparent animationType="fade" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
@@ -96,11 +96,12 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
 }
 
 const s = themed(() => StyleSheet.create({
-  bottomBar: { backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
-  bottomItems: { flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 6 },
-  bottomItem: { flex: 1, minWidth: 0, minHeight: 48, alignItems: 'center', justifyContent: 'center', gap: 6 },
-  bottomIcon: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center', borderRadius: 5 },
-  bottomLabel: { fontSize: 10, color: colors.muted },
+  bottomBar: { userSelect: 'none', borderTopLeftRadius: 25, borderTopRightRadius: 25, backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
+  bottomItems: { flexDirection: 'row', paddingVertical: 5 },
+  bottomItem: { flex: 1, minHeight: 74, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  bottomHalo: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  bottomIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  bottomLabel: { fontSize: 11, color: colors.muted },
   layout: { flex: 1, flexDirection: 'row', backgroundColor: colors.background, backgroundImage: gradients.page },
   main: { flex: 1, minWidth: 0 },
   sidebar: { width: 260, backgroundColor: colors.surface, flexShrink: 0, height: '100%' },

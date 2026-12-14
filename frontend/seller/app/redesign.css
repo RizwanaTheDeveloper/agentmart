@@ -958,3 +958,12 @@ dialog.modal .send-btn:disabled { opacity: .6; }
   html.chat-open .chat-page > form:has(> textarea[name="body"]) { position: static !important; flex: none; bottom: auto !important; transition: none !important; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
   html.chat-open body:has(.chat-page textarea:focus) .chat-page > form:has(> textarea[name="body"]) { padding-bottom: 6px; }
 }
+
+/* Bottom menu: rounded top corners; the open tab shows a white icon on a purple gradient circle with a soft lilac halo, and a purple label. */
+.mobile-nav { border-top-left-radius: 25px; border-top-right-radius: 25px; }
+.mobile-nav button { gap: 10px; }
+.mobile-nav button.active { color: #6534DC; font-weight: 700; }
+.mobile-nav button.active svg { box-sizing: content-box; width: 20px; height: 20px; padding: 7px; color: #fff; background: linear-gradient(105deg, #6534DC, #C923C3); border-radius: 50%; box-shadow: 0 0 0 6px #EEE8FB; margin-top: 4px; }
+
+/* Bottom menu: tapping a tab never shows a square highlight or outline, only the round icon. */
+.mobile-nav button, .mobile-nav button:focus, .mobile-nav button:focus-visible, .mobile-nav button:active { outline: none; box-shadow: none; background: transparent; -webkit-tap-highlight-color: transparent; }
