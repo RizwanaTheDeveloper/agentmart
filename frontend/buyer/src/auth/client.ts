@@ -40,7 +40,7 @@ async function request<T>(path: string, options: { body?: unknown; token?: strin
 async function attempt<T>(path: string, options: { body?: unknown; token?: string; method?: string } = {}): Promise<T> {
   const controller = new AbortController();
   // The free server sleeps when idle and can take about a minute to wake, so sign-in and sign-up wait longer than other calls.
-  const slow = /^(register|login|google)$/.test(path.split('?')[0]);
+  const slow = /^(register|login|google|password\/reset)$/.test(path.split('?')[0]);
   const timer = setTimeout(() => controller.abort(), slow ? 60000 : 30000);
   // Resolve the address first so a missing configuration is reported as such, not as a network failure.
   const url = address(path);
@@ -139,6 +139,8 @@ export const authClient = {
   api<T>(path: string, method = 'GET', body?: unknown) { return authenticated<T>(path, method, body); },
   // Change the signed-in account's password. The account service signs out every other device; this one stays signed in.
   async changePassword(currentPassword: string, newPassword: string) { await authenticated<{ ok: true }>('password', 'POST', { currentPassword, newPassword }); },
+  // Forgot password: the proof comes from an SMS OTP for the account's mobile number. Every device is signed out; sign in again afterwards.
+  async resetPassword(phoneProof: string, newPassword: string) { await request<{ ok: true }>('password/reset', { body: { phoneProof, newPassword } }); },
   async me() {
     const response = await authenticated<{ user: AccountUser }>('me');
     return current ? { ...current, user: response.user } : null;

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { AccountRole, Prisma } from '@prisma/client';
@@ -6,7 +6,7 @@ import { hash, verify, Algorithm } from '@node-rs/argon2';
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AuthPrincipal, AuthTokens, PublicUser } from '../../common/interfaces/auth.interface.js';
-import type { RegisterDto, LoginDto, GoogleLoginDto, ChangePasswordDto } from './dto/auth.dto.js';
+import type { RegisterDto, LoginDto, GoogleLoginDto, ChangePasswordDto, ResetPasswordDto } from './dto/auth.dto.js';
 import { refreshPattern, uuidPattern } from '../../common/constants/auth.constants.js';
 import { nationalNumber, verifyPhoneProof } from './firebase-phone.js';
 
@@ -191,6 +191,22 @@ export class AuthService {
     await db.$transaction([
       db.user.update({ where: { id: user.id }, data: { passwordHash } }),
       db.refreshSession.updateMany({ where: { userId: user.id, revokedAt: null, id: { not: principal.sessionId } }, data: { revokedAt: new Date() } }),
+    ]);
+  }
+
+  // Forgot password: the mobile number on the account is proven with an SMS OTP (Firebase), then the password is replaced
+  // and every signed-in device is signed out. Without FIREBASE_PROJECT_ID there is no way to prove ownership, so reset is off.
+  async resetPassword(input: ResetPasswordDto): Promise<void> {
+    const projectId = this.config.get<string>('firebase.projectId');
+    if (!projectId) throw new ServiceUnavailableException('Password reset is not available yet. Contact support.');
+    const db = this.database();
+    const verified = await verifyPhoneProof(input.phoneProof, projectId);
+    const user = await db.user.findUnique({ where: { phone: verified.phone }, select: { id: true } });
+    if (!user) throw new NotFoundException('No AgentMart account uses this mobile number. Create an account instead.');
+    const passwordHash = await hash(input.newPassword, passwordOptions);
+    await db.$transaction([
+      db.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      db.refreshSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } }),
     ]);
   }
 

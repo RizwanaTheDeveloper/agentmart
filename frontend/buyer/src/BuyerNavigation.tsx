@@ -5,6 +5,7 @@ import { useEffect, useState, type PropsWithChildren } from 'react';
 import { Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from './AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { unreadCount, useChatRead } from './chat-read';
 import { useNotifications } from './notifications';
 import { useBuyer } from './state';
 import { useAuth } from './auth/AuthProvider';
@@ -41,6 +42,8 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
     return () => { show.remove(); hide.remove(); };
   }, []);
   const store = useBuyer(), auth = useAuth(), { unread } = useNotifications({ poll: true });
+  const chatReadState = useChatRead();
+  const unreadChats = chatReadState.loaded ? store.enquiries.reduce((total, e) => total + unreadCount(e, chatReadState.read), 0) : 0;
   const user = auth.session?.user;
   useEffect(() => {
     if (Platform.OS !== 'web' || !open || desktop) return;
@@ -70,6 +73,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
             <Ionicons name={item.icon} size={22} color={selected ? colors.green : colors.muted} />
             <Text style={[s.itemText, selected && s.selectedText]}>{t(item.label)}</Text>
             {count > 0 && <View style={s.badge}><Text style={s.badgeText}>{count}</Text></View>}
+            {item.path === '/chats' && unreadChats > 0 && <View accessibilityLabel={`${unreadChats} new messages`} style={s.unreadBadge}><Text style={s.unreadBadgeText}>{unreadChats > 99 ? '99+' : unreadChats}</Text></View>}
           </Pressable>;
         })}
       </ScrollView>
@@ -122,6 +126,8 @@ const s = themed(() => StyleSheet.create({
   pressed: { opacity: 0.75 },
   itemText: { color: colors.muted, fontSize: 15, flex: 1 },
   selectedText: { color: colors.green, fontWeight: '600' },
+  unreadBadge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center', marginLeft: 'auto' },
+  unreadBadgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   badge: { borderRadius: 8, borderWidth: 1.5, borderColor: colors.line, minWidth: 28, paddingHorizontal: 8, paddingVertical: 2, alignItems: 'center' },
   badgeText: { color: colors.green, fontWeight: '700', fontSize: 12 },
   bellBadgeText: { color: colors.deep, fontWeight: '700', fontSize: 12 },
