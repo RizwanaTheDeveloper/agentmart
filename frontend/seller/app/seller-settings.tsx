@@ -35,7 +35,7 @@ const shortDate = (iso?: string) => { const d = iso ? new Date(iso) : null; retu
 
 // Seller FAQs: each answer describes what Seller Studio does today.
 const faqs = [
-  { question: 'How do I add a property?', answer: 'Choose Add property on Overview or Properties and fill in each step of the form. You can add up to 2 photos. New properties start as private drafts.' },
+  { question: 'How do I add a property?', answer: 'Choose Add property on Overview or Properties and fill in each step of the form. Add 1 to 8 photos. New properties start as private drafts.' },
   { question: 'When do buyers see my property?', answer: 'Only after you publish it. Open the property and choose Publish; you will be asked to confirm that you are authorized to advertise it. Until then it stays in Private drafts, visible only to your team.' },
   { question: 'How do I take a listing down?', answer: 'Open the published property and choose Withdraw listing. It stops appearing in the Estanexa app and stays in your workspace as a private draft.' },
   { question: 'Where do I see buyer enquiries?', answer: 'Every enquiry is under Enquiries. New enquiries are marked Pending until you respond. Follow-ups that are due also appear on Overview and as a dot on the bell, unless you turn that reminder off in Settings.' },

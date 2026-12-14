@@ -3,6 +3,7 @@
 import { propertyDetailLabels } from '../../../frontend/shared/property-fields';
 import { landmarkRadii } from '../../../frontend/shared/landmarks';
 import { fetchLandmarksWithGoogle as fetchLandmarks } from '../lib/landmarks-server';
+import { cloudinaryPhotoPattern, sizedPhoto } from '../lib/cloudinary';
 type Database = import('../types').Database;
 type User = { id: string; email: string; name: string };
 type UserRow = User & { password_hash: string; salt: string };
@@ -74,6 +75,16 @@ function validateState(value: Record<string, unknown>): State {
 function maskPhone(value: unknown) { const digits = typeof value === "string" ? value.replace(/\D/g, "") : ""; return digits.length >= 10 ? `XXXXXX${digits.slice(-4)}` : undefined; }
 const photoPattern = /^data:image\/(jpeg|png|webp);base64,[a-z\d+/=]+$/i;
 function photoOf(p: { photo?: unknown }) { return typeof p.photo === 'string' && photoPattern.test(p.photo) && p.photo.length <= 700000 ? p.photo : undefined; }
+// Photos saved after the move to Cloudinary are https addresses, served by Cloudinary rather than from the database.
+function cloudPhotos(p: { photo?: unknown; photos?: unknown }) {
+  const list = Array.isArray(p.photos) ? p.photos : [p.photo];
+  return list.filter((x): x is string => typeof x === 'string' && cloudinaryPhotoPattern.test(x)).slice(0, 8);
+}
+function coverOf(p: { photo?: unknown; photos?: unknown }, id: string, origin: string) {
+  if (typeof p.photo === 'string' && cloudinaryPhotoPattern.test(p.photo)) return sizedPhoto(p.photo);
+  const embedded = photoOf(p);
+  return embedded ? `${origin}/api/buyer/photo?id=${encodeURIComponent(id)}&v=${embedded.length}` : undefined;
+}
 // The list sends a small web address for each photo instead of the whole picture, so it loads fast and the phone fetches and caches each image on demand.
 function listing(row: PropertyRow, origin: string) {
   const p = JSON.parse(row.payload);
@@ -86,7 +97,7 @@ function listing(row: PropertyRow, origin: string) {
     city: p.city, locality: p.village, facing: p.facing || 'Not specified', bedrooms: number(p.bhk ?? p.bedrooms),
     district: string(p.district), mandal: string(p.mandal), plotCode: string(p.plotCode), survey: string(p.survey), approval: string(p.approval), seller: string(p.seller), road: number(p.road), contact: maskPhone(p.phone),
     latitude: coordinates ? Number(p.lat) : undefined, longitude: coordinates ? Number(p.lon) : undefined,
-    photo: photoOf(p) ? `${origin}/api/buyer/photo?id=${encodeURIComponent(row.id)}&v=${photoOf(p)!.length}` : undefined,
+    photo: coverOf(p, row.id, origin), photos: cloudPhotos(p).map(url => sizedPhoto(url, 1200)),
     insights, amenities: amenities.filter((value: unknown) => typeof value === 'string').slice(0, 20).map((value: string) => value.trim().slice(0, 100)).filter(Boolean),
     description: typeof p.description === 'string' ? p.description : '',
     highlights: Array.isArray(p.highlights) ? p.highlights.filter((x: unknown) => typeof x === 'string').slice(0, 20) : [] };
@@ -192,7 +203,9 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         const propertyId = url.searchParams.get('id') || '';
         if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId)) fail('Property not found.', 404);
         const row = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`).bind(propertyId).first<PropertyRow>();
-        const photo = row ? photoOf(JSON.parse(row.payload)) : undefined;
+        const payload = row ? JSON.parse(row.payload) : {};
+        if (typeof payload.photo === 'string' && cloudinaryPhotoPattern.test(payload.photo)) return new Response(null, { status: 302, headers: { ...headers, Location: sizedPhoto(payload.photo), 'Cache-Control': 'public, max-age=3600' } });
+        const photo = photoOf(payload);
         if (!photo) fail('Photo not found.', 404);
         const comma = photo!.indexOf(','), type = photo!.slice(5, photo!.indexOf(';'));
         const binary = atob(photo!.slice(comma + 1)), bytes = new Uint8Array(binary.length);
