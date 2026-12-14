@@ -45,8 +45,8 @@ const credentials = { name: 'Buyer One', email: 'one@example.test', password: 'a
 before(async () => {
   mf = startHarness();
   db = mf.db;
-  for (const file of ['scripts/sql/bootstrap-seller.sql', 'migrations/0001_buyer_backend.sql']) {
-    const sql = readFileSync(new URL(file, root), 'utf8').replaceAll('--> statement-breakpoint', '');
+  for (const file of ['scripts/sql/bootstrap-seller.sql', '../frontend/seller/lib/render-schema.sql']) {
+    const sql = readFileSync(new URL(file, root), 'utf8').replace(/^--.*$/gm, '').replaceAll('--> statement-breakpoint', '');
     await db.batch(sql.split(';').map(s => s.trim()).filter(Boolean).map(s => db.prepare(s)));
   }
   const property = { title: 'Public plot', type: 'Plot', purpose: 'Sale', price: 1000000, area: 200, unit: 'sq yd', city: 'Guntur', village: 'Test village', phone: '9876543210', published: true, status: 'Available', assignedTo: 'agent-one', phone: '9999999999', confidential: 'PRIVATE', description: 'Public description', bhk: 3, district: 'Guntur', mandal: 'Test mandal', plotCode: 'TEST-PLOT', road: 12, lat: 16.52, lon: 80.46, geoConfirmed: true, insights: { projectName: 'Public project', carpetArea: 850, landUse: 'Residential', amenities: ['Water', 'Power'], phone: '9999999999', privateNotes: 'PRIVATE' }, privateNotes: 'PRIVATE', checkStatus: { title: 'Private review' } };
@@ -295,4 +295,69 @@ test('deleting a buyer removes their data and strips their details from enquirie
   assert.equal(kept.name, 'Deleted user'); assert.equal(kept.email, ''); assert.equal(kept.phone, ''); assert.equal(kept.buyerMessage, 'Is it still available?');
   assert.equal((await call('state', { token: leaving.token })).status, 401);
   assert.equal((await call('state', { token: staying.token })).status, 200);
+});
+
+test('site visits: a buyer requests, reschedules and cancels, with the rules enforced on the server', async () => {
+  const hours = h => new Date(Date.now() + h * 3600000).toISOString();
+  const second = (await call('auth/register', { method: 'POST', body: { ...credentials, name: 'Visit Buyer', email: 'visit-one@example.test' } })).data;
+  const account = (await call('auth/register', { method: 'POST', body: { ...credentials, name: 'Other Buyer', email: 'visit-other@example.test' } })).data;
+  const enquiry = (await call('enquiries', { method: 'POST', token: second.token, body: { propertyId: 'public-two', message: 'I would like to visit.', requestId: 'visit-request-1' } })).data.id;
+  const bad = (await call('visits', { method: 'POST', token: second.token, body: { enquiryId: enquiry, scheduled: hours(1) } }));
+  assert.equal(bad.status, 400);
+  assert.equal((await call('visits', { method: 'POST', token: second.token, body: { enquiryId: enquiry, scheduled: 'tomorrow' } })).status, 400);
+  assert.equal((await call('visits', { method: 'POST', token: account.token, body: { enquiryId: enquiry, scheduled: hours(48) } })).status, 404);
+  const created = await call('visits', { method: 'POST', token: second.token, body: { enquiryId: enquiry, scheduled: hours(48) } });
+  assert.equal(created.status, 201);
+  const visit = created.data.visit;
+  assert.equal(visit.status, 'Proposed'); assert.equal(visit.proposedBy, 'buyer'); assert.equal(visit.canReschedule, true);
+  const stored = await db.prepare('SELECT workspace_id,kind FROM seller_records WHERE id=?').bind(visit.id).first();
+  assert.equal(stored.workspace_id, 'seller-one'); assert.equal(stored.kind, 'visit');
+  assert.equal((await call('visits', { method: 'POST', token: second.token, body: { enquiryId: enquiry, scheduled: hours(72) } })).status, 409);
+  assert.equal((await call('visits', { token: second.token })).data.visits.length, 1);
+  assert.equal((await call('visits', { token: account.token })).data.visits.length, 0);
+  assert.equal((await call(`visits/${visit.id}/confirm`, { method: 'POST', token: second.token, body: {} })).status, 409);
+  assert.equal((await call(`visits/${visit.id}/cancel`, { method: 'POST', token: account.token, body: {} })).status, 404);
+  const first = await call(`visits/${visit.id}/reschedule`, { method: 'POST', token: second.token, body: { scheduled: hours(50) } });
+  assert.equal(first.status, 200); assert.equal(first.data.visit.rescheduleCount, 1);
+  assert.equal((await call(`visits/${visit.id}/reschedule`, { method: 'POST', token: second.token, body: { scheduled: hours(52) } })).status, 200);
+  assert.equal((await call(`visits/${visit.id}/reschedule`, { method: 'POST', token: second.token, body: { scheduled: hours(54) } })).status, 409);
+  const cancelled = await call(`visits/${visit.id}/cancel`, { method: 'POST', token: second.token, body: { reason: 'Plans changed' } });
+  assert.equal(cancelled.data.visit.status, 'Cancelled');
+  assert.equal((await call(`visits/${visit.id}/cancel`, { method: 'POST', token: second.token, body: {} })).status, 409);
+});
+
+test('site visits: a buyer confirms a time the seller proposed, and cannot change a visit that starts soon', async () => {
+  const hours = h => new Date(Date.now() + h * 3600000).toISOString();
+  const second = (await call('auth/register', { method: 'POST', body: { ...credentials, name: 'Visit Buyer Two', email: 'visit-two@example.test' } })).data;
+  const enquiry = (await call('enquiries', { method: 'POST', token: second.token, body: { propertyId: 'public-one', message: 'Another visit please.', requestId: 'visit-request-2' } })).data.id;
+  const insert = (id, scheduled) => db.prepare('INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,?,?,1,?,?)').bind(id, 'seller-one', 'visit', JSON.stringify({ enquiryId: enquiry, propertyId: 'public-one', scheduled, status: 'Proposed', buyerConfirmed: false }), '2026-11-24T00:00:00Z', '2026-11-24T00:00:00Z').run();
+  await insert('seller-visit-far', hours(48)); await insert('seller-visit-soon', hours(1));
+  const confirmed = await call('visits/seller-visit-far/confirm', { method: 'POST', token: second.token, body: {} });
+  assert.equal(confirmed.status, 200); assert.equal(confirmed.data.visit.status, 'Confirmed'); assert.equal(confirmed.data.visit.buyerConfirmed, true);
+  const soon = await call('visits/seller-visit-soon/cancel', { method: 'POST', token: second.token, body: {} });
+  assert.equal(soon.status, 409);
+});
+
+test('read receipts: the buyer opening a chat records when seller messages were read, and only for their own chats', async () => {
+  const reader = (await call('auth/register', { method: 'POST', body: { ...credentials, name: 'Receipt Buyer', email: 'receipt-one@example.test' } })).data;
+  const stranger = (await call('auth/register', { method: 'POST', body: { ...credentials, name: 'Receipt Stranger', email: 'receipt-two@example.test' } })).data;
+  const id = (await call('enquiries', { method: 'POST', token: reader.token, body: { propertyId: 'public-one', message: 'Is this available?', requestId: 'receipt-request-1' } })).data.id;
+  const stored = async () => JSON.parse((await db.prepare('SELECT payload FROM seller_records WHERE id=?').bind(id).first()).payload);
+  // Nothing from the seller yet, so there is nothing to mark as read.
+  assert.equal((await call(`enquiries/${id}/seen`, { method: 'POST', token: reader.token, body: {} })).status, 200);
+  assert.equal((await stored()).buyerSeenAt, undefined);
+  const payload = await stored();
+  payload.messages.push({ body: 'Yes, it is.', sender: 'agent-one', at: new Date().toISOString() });
+  await db.prepare('UPDATE seller_records SET payload=?,version=version+1 WHERE id=?').bind(JSON.stringify(payload), id).run();
+  assert.equal((await call('enquiries', { token: reader.token })).data.enquiries[0].buyerSeenAt, '');
+  assert.equal((await call(`enquiries/${id}/seen`, { method: 'POST', token: stranger.token, body: {} })).status, 404);
+  assert.equal((await stored()).buyerSeenAt, undefined);
+  assert.equal((await call(`enquiries/${id}/seen`, { method: 'POST', token: reader.token, body: {} })).status, 200);
+  const seenAt = (await stored()).buyerSeenAt;
+  assert.ok(Number.isFinite(Date.parse(seenAt)));
+  assert.equal((await call('enquiries', { token: reader.token })).data.enquiries[0].buyerSeenAt, seenAt);
+  // Opening the chat again with nothing new changes nothing.
+  const version = (await db.prepare('SELECT version FROM seller_records WHERE id=?').bind(id).first()).version;
+  assert.equal((await call(`enquiries/${id}/seen`, { method: 'POST', token: reader.token, body: {} })).status, 200);
+  assert.equal((await db.prepare('SELECT version FROM seller_records WHERE id=?').bind(id).first()).version, version);
 });

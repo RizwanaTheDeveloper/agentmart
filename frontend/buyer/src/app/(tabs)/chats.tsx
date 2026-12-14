@@ -7,7 +7,7 @@ import { AppText as Text } from '../../AppText';
 import { buyerApi, type BuyerEnquiry } from '../../api';
 import type { BuyerListing } from '../../data/listings';
 import { useAuth } from '../../auth/AuthProvider';
-import { chatRead, type ReadMap } from '../../chat-read';
+import { isChatUnread, unreadCount, useChatRead } from '../../chat-read';
 import { useBuyer } from '../../state';
 import { colors, fonts, themed } from '../../theme';
 import { t } from '../../i18n';
@@ -87,20 +87,28 @@ export default function Chats() {
   const connecting = account.restoring || (!!account.session && account.session.user.role === 'BUYER' && !token);
   useEffect(() => { if (forProperty) router.replace({ pathname: '/chats', params: { id: forProperty.id } }); }, [forProperty?.id]);
   // Unread = the latest message is from the seller and arrived after the buyer last opened that chat.
-  const [read, setRead] = useState<ReadMap>({});
-  const [readLoaded, setReadLoaded] = useState(false);
-  useEffect(() => { void chatRead.load().then(map => { setReadLoaded(true); setRead(prev => ({ ...map, ...prev })); }); }, []);
+  const { read, loaded: readLoaded, markRead } = useChatRead();
   const lastAt = (e: BuyerEnquiry) => { const last = e.messages?.at(-1); return last ? Date.parse(last.at) || 0 : 0; };
-  const isUnread = (e: BuyerEnquiry) => e.messages?.at(-1)?.from === 'seller' && lastAt(e) > (read[e.id] || 0);
+  const isUnread = (e: BuyerEnquiry) => isChatUnread(e, read);
   useEffect(() => {
     if (!id || !readLoaded) return;
     const open = enquiries.find(e => e.id === id);
     if (!open) return;
     const at = lastAt(open);
     if (at <= (read[id] || 0)) return;
-    const timer = setTimeout(() => { const next = { ...read, [id]: at }; setRead(next); void chatRead.save(next); }, 0);
+    const timer = setTimeout(() => markRead(id, at), 0);
     return () => clearTimeout(timer);
   }, [id, enquiries, read, readLoaded]);
+  // Tell the seller their messages were read: once for each new seller message, while the chat is open.
+  const receiptSent = useRef<Record<string, number>>({});
+  useEffect(() => {
+    if (!id || !token) return;
+    const open = enquiries.find(e => e.id === id);
+    const newest = open?.messages?.reduce((latest, m) => (m.from === 'seller' ? Math.max(latest, Date.parse(m.at) || 0) : latest), 0) || 0;
+    if (!open || !newest || newest <= (Date.parse(open.buyerSeenAt || '') || 0) || (receiptSent.current[id] || 0) >= newest) return;
+    receiptSent.current[id] = newest;
+    void buyerApi(`enquiries/${encodeURIComponent(id)}/seen`, { method: 'POST', token, body: {} }).catch(() => { receiptSent.current[id] = 0; });
+  }, [id, token, enquiries]);
   const counts = { All: enquiries.length, Unread: enquiries.filter(isUnread).length, Read: enquiries.filter(e => !isUnread(e)).length };
   const filtered = [...enquiries].sort((a, b) => Date.parse(b.updated || b.created) - Date.parse(a.updated || a.created)).filter(e => {
     return (filter === 'All' || (filter === 'Unread' ? isUnread(e) : filter === 'Read' ? !isUnread(e) : true)) && `${title(e)} ${seller(e)} ${e.messages?.at(-1)?.body || e.message}`.toLowerCase().includes(search.trim().toLowerCase());
@@ -120,7 +128,7 @@ export default function Chats() {
           const last = e.messages?.at(-1);
           return <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Open chat about ${title(e)}`} accessibilityState={{ selected: e.id === id }} onPress={() => router.push({ pathname: '/chats', params: { id: e.id } })} style={({ pressed }) => [c.chatRow, (e.id === id || pressed) && c.selectedRow]}>
             <Avatar name={seller(e)} />
-            <View style={c.chatSummary}><View style={c.row}><Text numberOfLines={1} style={c.chatName}>{seller(e)}</Text><Text style={c.time}>{chatDate(e.updated || e.created)}</Text></View>
+            <View style={c.chatSummary}><View style={c.row}><Text numberOfLines={1} style={c.chatName}>{seller(e)}</Text><Text style={c.time}>{chatDate(e.updated || e.created)}</Text>{isUnread(e) && <View accessibilityLabel={`${unreadCount(e, read)} new messages`} style={c.unreadBadge}><Text style={c.unreadBadgeText}>{Math.min(unreadCount(e, read), 99)}</Text></View>}</View>
               <Text numberOfLines={1} style={c.property}>{title(e)}</Text><Text numberOfLines={1} style={[c.preview, isUnread(e) && { color: colors.ink, fontWeight: '700' }]}>{last?.from === 'buyer' ? `${t('You')}: ` : ''}{last?.body || e.message}</Text>
             </View>
           </Pressable>;
@@ -170,7 +178,7 @@ function ChatThread({ enquiry, title, seller, token, refresh }: { enquiry: Buyer
     <Text style={c.conversationNote}>{t('Chat inside AgentMart · No mobile numbers shared')}</Text>
     {messages.length >= 50 && <Text style={c.conversationNote}>{t('Showing the latest 50 messages.')}</Text>}
     <View accessibilityLiveRegion="polite" style={c.messages}>{messages.map((m, index) => <View key={`${m.at}:${index}`} style={[c.bubble, m.from === 'buyer' ? c.buyer : c.seller]}>
-      <Text selectable style={c.messageText}>{m.body}</Text><View style={c.timeRow}>{m.from === 'buyer' && (!enquiry.sellerSeenAt || Date.parse(m.at) > Date.parse(enquiry.sellerSeenAt)) && <View accessibilityLabel={t('Not seen by the seller yet')} style={c.unseenDot} />}<Text style={c.messageTime}>{new Date(m.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</Text></View>
+      <Text selectable style={c.messageText}>{m.body}</Text><View style={c.timeRow}>{m.from === 'buyer' && (() => { const read = !!enquiry.sellerSeenAt && Date.parse(m.at) <= Date.parse(enquiry.sellerSeenAt); return <Ionicons accessibilityLabel={read ? t('Read by the seller') : t('Sent')} name={read ? 'checkmark-done' : 'checkmark'} size={15} color={read ? '#2196F3' : '#667781'} />; })()}<Text style={c.messageTime}>{new Date(m.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</Text></View>
     </View>)}</View>
     </ScrollView>
     {!!error && <Text accessibilityRole="alert" style={c.errorText}>{error}</Text>}
@@ -244,6 +252,8 @@ const c = themed(() => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chatName: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 16, fontWeight: '700' },
   time: { fontSize: 11, color: colors.muted },
+  unreadBadge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
+  unreadBadgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
   property: { fontSize: 12, color: colors.green },
   preview: { fontSize: 14, color: colors.muted },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 28 },
@@ -268,7 +278,6 @@ const c = themed(() => StyleSheet.create({
   seller: { alignSelf: 'flex-start', backgroundColor: colors.surface, borderTopLeftRadius: 0 },
   messageText: { fontSize: 15, lineHeight: 21, color: '#2E2945' },
   timeRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', gap: 6 },
-  unseenDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#25D366' },
   messageTime: { alignSelf: 'flex-end', color: '#667781', fontSize: 11 },
   composer: { backgroundColor: 'transparent', paddingHorizontal: 8, paddingVertical: 8, flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   messageInput: { flex: 1, minHeight: 46, maxHeight: 130, backgroundColor: '#FFFFFF', borderRadius: 24, paddingHorizontal: 18, paddingVertical: 12, fontFamily: fonts.regular, fontSize: 16, color: '#2E2945' },

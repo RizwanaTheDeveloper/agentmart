@@ -890,3 +890,8 @@ dialog.modal .send-btn:disabled { opacity: .6; }
 .loading svg { display: block; margin: 0 auto; color: #6534DC; }
 .loading h2 { margin: 18px 0 0; text-align: center; }
 .load-bar { margin: 14px auto 0; align-self: center; flex: none; }
+.nav-unseen{margin-left:auto}
+.nav-count + .nav-unseen{margin-left:8px}
+.unseen-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#25D366;color:#fff;font-size:11px;font-weight:700;margin-left:8px;vertical-align:middle;line-height:1}
+.bubble .tick{margin-left:6px;font-size:12px;font-weight:700;color:#8a8f98;letter-spacing:-2px}
+.bubble .tick.read{color:#2196F3}

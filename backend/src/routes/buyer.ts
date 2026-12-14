@@ -15,6 +15,8 @@ const memoryLimits = new Map<string, { attempts: number; expires: number }>();
 const digest = async (text: string) => hex(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
 const fail = (message: string, status = 400): never => { throw Object.assign(new Error(message), { status }); };
+// Visit rules: no changes within 2 hours of the visit, and at most two reschedules.
+const visitLockMs = 2 * 3600000, maxReschedules = 2;
 const publicWhere = "kind='property' AND json_extract(payload,'$.published')=1 AND json_extract(payload,'$.status')='Available'";
 // Landmarks around a listing are fetched once and kept for a week. A failed search is not retried for two minutes.
 const landmarkMaxAge = 7 * 86400000, landmarkFailures = new Map<string, number>();
@@ -299,7 +301,21 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         const rows = await database.prepare("SELECT b.id,b.property_id,b.created,r.updated,r.payload FROM buyer_enquiries b LEFT JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=? ORDER BY b.created DESC LIMIT 100").bind(user.id).all<{ id: string; property_id: string; created: string; updated: string | null; payload: string | null }>();
         return json({ enquiries: rows.results.map(row => { const p = JSON.parse(row.payload || '{}'); // What the seller team wrote to this buyer is shared; their private notes and history are not.
         const messages = (Array.isArray(p.messages) ? p.messages : []).filter((m: { body?: unknown; at?: unknown }) => typeof m?.body === 'string' && typeof m?.at === 'string').slice(-50).map((m: { body: string; at: string; sender?: string }) => ({ from: m.sender === p.buyerId ? 'buyer' : 'seller', body: m.body.slice(0, 2000), at: m.at }));
-        return { id: row.id, propertyId: row.property_id, created: row.created, updated: row.updated || row.created, messages, followUp: typeof p.nextAt === 'string' ? p.nextAt : '', message: p.buyerMessage || '', sellerSeenAt: typeof p.sellerSeenAt === 'string' ? p.sellerSeenAt : '', status: p.status || 'Closed', stage: p.stage || '' }; }) });
+        return { id: row.id, propertyId: row.property_id, created: row.created, updated: row.updated || row.created, messages, followUp: typeof p.nextAt === 'string' ? p.nextAt : '', message: p.buyerMessage || '', sellerSeenAt: typeof p.sellerSeenAt === 'string' ? p.sellerSeenAt : '', buyerSeenAt: typeof p.buyerSeenAt === 'string' ? p.buyerSeenAt : '', status: p.status || 'Closed', stage: p.stage || '' }; }) });
+      }
+      // Read receipt: records when the buyer last opened this chat, so the seller sees their messages were read. Only written when there is something new to mark.
+      const seenRoute = path.match(/^enquiries\/([^/]+)\/seen$/);
+      if (seenRoute && req.method === 'POST') {
+        const row = await database.prepare("SELECT r.id,r.payload,r.version FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.id=? AND b.buyer_id=?").bind(seenRoute[1], user.id).first<{ id: string; payload: string; version: number }>();
+        if (!row) fail('Conversation not found.', 404);
+        await limit(`seen:${user.id}`, 600);
+        const p = JSON.parse(row!.payload), messages = Array.isArray(p.messages) ? p.messages : [];
+        const newest = messages.reduce((latest: number, m: { sender?: string; at?: string }) => m.sender !== user.id ? Math.max(latest, Date.parse(m.at || '') || 0) : latest, 0);
+        if (!newest || newest <= (Date.parse(p.buyerSeenAt || '') || 0)) return json({ ok: true });
+        p.buyerSeenAt = new Date(now).toISOString();
+        const result = await database.prepare('UPDATE seller_records SET payload=?,version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(p), row!.id, row!.version).run();
+        if (!result.meta.changes) fail('The chat just changed. Try again.', 409);
+        return json({ ok: true });
       }
       const conversation = path.match(/^enquiries\/([^/]+)\/messages$/);
       if (conversation && req.method === 'POST') {
@@ -338,6 +354,65 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         const inserted = await database.prepare('SELECT id FROM buyer_enquiries WHERE id=?').bind(id).first();
         if (!inserted) fail('This property is no longer available.', 404);
         return json({ id }, 201);
+      }
+      // ---- Site visits: the buyer asks for a time, confirms the seller's proposal, reschedules or cancels. ----
+      // A visit is a seller_records row (kind='visit') linked to an enquiry the buyer owns; nothing else about the seller workspace is exposed.
+      const visitView = (row: { id: string; payload: string }) => {
+        const p = JSON.parse(row.payload), at = Date.parse(p.scheduled);
+        return { id: row.id, enquiryId: String(p.enquiryId || ''), propertyId: String(p.propertyId || ''), scheduled: String(p.scheduled || ''), status: String(p.status || 'Proposed'), proposedBy: p.proposedBy === 'buyer' ? 'buyer' : 'seller', buyerConfirmed: !!p.buyerConfirmed, rescheduleCount: Number(p.rescheduleCount) || 0, cancelReason: typeof p.cancelReason === 'string' ? p.cancelReason : '',
+          canChange: ['Proposed', 'Confirmed'].includes(p.status) && Number.isFinite(at) && at - now >= visitLockMs, canReschedule: ['Proposed', 'Confirmed'].includes(p.status) && Number.isFinite(at) && at - now >= visitLockMs && (Number(p.rescheduleCount) || 0) < maxReschedules };
+      };
+      const checkVisitTime = (value: unknown) => {
+        const at = typeof value === 'string' ? Date.parse(value) : NaN;
+        if (!Number.isFinite(at)) fail('Select a valid date and time.');
+        if (at - now < visitLockMs) fail('Choose a time at least 2 hours from now.');
+        if (at - now > 90 * 86400000) fail('Choose a time within the next 90 days.');
+        return new Date(at).toISOString();
+      };
+      if (path === 'visits' && req.method === 'GET') {
+        const rows = await database.prepare("SELECT v.id,v.payload FROM buyer_enquiries b JOIN seller_records v ON v.kind='visit' AND json_extract(v.payload,'$.enquiryId')=b.id WHERE b.buyer_id=? ORDER BY json_extract(v.payload,'$.scheduled') DESC LIMIT 100").bind(user.id).all<{ id: string; payload: string }>();
+        return json({ visits: rows.results.map(visitView) });
+      }
+      if (path === 'visits' && req.method === 'POST') {
+        const b = await body(req), enquiryId = text(b.enquiryId, 'Enquiry ID', 100), scheduled = checkVisitTime(b.scheduled);
+        await limit(`visit:${user.id}`, 30);
+        const enquiry = await database.prepare("SELECT r.id,r.workspace_id,r.payload FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.id=? AND b.buyer_id=?").bind(enquiryId, user.id).first<{ id: string; workspace_id: string; payload: string }>();
+        if (!enquiry) fail('Enquiry not found.', 404);
+        const e = JSON.parse(enquiry!.payload);
+        if (!['Pending', 'Accepted'].includes(e.status)) fail('This enquiry is closed, so a visit cannot be requested.', 409);
+        const open = await database.prepare("SELECT id FROM seller_records WHERE kind='visit' AND workspace_id=? AND json_extract(payload,'$.enquiryId')=? AND json_extract(payload,'$.status') IN ('Proposed','Confirmed') LIMIT 1").bind(enquiry!.workspace_id, enquiryId).first();
+        if (open) fail('You already have a visit planned for this property. Reschedule it instead.', 409);
+        const id = crypto.randomUUID(), created = new Date(now).toISOString();
+        const payload = { enquiryId, propertyId: e.propertyId, assignedTo: e.assignedTo || '', scheduled, status: 'Proposed', buyerConfirmed: true, proposedBy: 'buyer', rescheduleCount: 0, cancelReason: '', note: '', history: [{ at: created, by: 'buyer', action: 'requested', scheduled }] };
+        await database.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,'visit',?,1,?,?)").bind(id, enquiry!.workspace_id, JSON.stringify(payload), created, created).run();
+        return json({ visit: visitView({ id, payload: JSON.stringify(payload) }) }, 201);
+      }
+      const visitAction = path.match(/^visits\/([^/]+)\/(confirm|reschedule|cancel)$/);
+      if (visitAction && req.method === 'POST') {
+        const row = await database.prepare("SELECT v.id,v.payload,v.version FROM seller_records v JOIN buyer_enquiries b ON b.id=json_extract(v.payload,'$.enquiryId') WHERE v.id=? AND v.kind='visit' AND b.buyer_id=?").bind(visitAction[1], user.id).first<{ id: string; payload: string; version: number }>();
+        if (!row) fail('Visit not found.', 404);
+        await limit(`visit:${user.id}`, 30);
+        const p = JSON.parse(row!.payload), action = visitAction[2], at = Date.parse(p.scheduled), stamp = new Date(now).toISOString();
+        if (!['Proposed', 'Confirmed'].includes(p.status)) fail('This visit can no longer be changed.', 409);
+        if (!Number.isFinite(at) || at - now < visitLockMs) fail('This visit starts soon. Please call the seller to change it.', 409);
+        const history = Array.isArray(p.history) ? p.history.slice(-49) : [];
+        if (action === 'confirm') {
+          if (p.proposedBy === 'buyer') fail('You proposed this time. The seller needs to confirm it.', 409);
+          if (p.status === 'Confirmed' && p.buyerConfirmed) return json({ visit: visitView(row!) });
+          p.buyerConfirmed = true; p.status = 'Confirmed'; history.push({ at: stamp, by: 'buyer', action: 'confirmed', scheduled: p.scheduled });
+        } else if (action === 'reschedule') {
+          const b = await body(req), scheduled = checkVisitTime(b.scheduled);
+          if ((Number(p.rescheduleCount) || 0) >= maxReschedules) fail(`A visit can be rescheduled ${maxReschedules} times. Please call the seller.`, 409);
+          p.scheduled = scheduled; p.status = 'Proposed'; p.buyerConfirmed = true; p.proposedBy = 'buyer'; p.rescheduleCount = (Number(p.rescheduleCount) || 0) + 1; p.remindersSent = {};
+          history.push({ at: stamp, by: 'buyer', action: 'rescheduled', scheduled });
+        } else {
+          const b = await body(req).catch(() => ({} as Record<string, unknown>));
+          p.status = 'Cancelled'; p.cancelReason = typeof b.reason === 'string' ? b.reason.trim().slice(0, 300) : ''; history.push({ at: stamp, by: 'buyer', action: 'cancelled', scheduled: p.scheduled });
+        }
+        p.history = history;
+        const result = await database.prepare("UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND kind='visit' AND version=?").bind(JSON.stringify(p), stamp, row!.id, row!.version).run();
+        if (!result.meta.changes) fail('This visit was just updated. Refresh and try again.', 409);
+        return json({ visit: visitView({ id: row!.id, payload: JSON.stringify(p) }) });
       }
       return fail('Endpoint not found.', 404);
     } catch (error) {
