@@ -34,6 +34,7 @@ import PricePrediction from '../../../PricePrediction';
 import NearbyLandmarks from '../../../NearbyLandmarks';
 import { colors, styles as s, themed } from '../../../theme';
 import { t } from '../../../i18n';
+import OriginalDocuments from '../../../OriginalDocuments';
 
 export default function PropertyDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -358,6 +359,8 @@ export default function PropertyDetails() {
               </View>
             </View>
           </View>
+
+          <OriginalDocuments propertyId={p.id} />
 
           {/* Chat button: opens the Chats screen (the existing conversation for this property, if there is one) */}
 

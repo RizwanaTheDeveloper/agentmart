@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 function handle(request: Request) {
   const bindings = env;
   const host = request.headers.get('host') || new URL(request.url).host;
-  return createBuyerHandler(bindings.DB, { origins: bindings.BUYER_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean), accountApi: authApiFor(env as any, host) || undefined })(publicRequest(request));
+  return createBuyerHandler(bindings.DB, { documents: { bucket: bindings.BUCKET, key: (bindings as { DOCUMENT_KEY?: string }).DOCUMENT_KEY }, origins: bindings.BUYER_ORIGINS?.split(',').map(origin => origin.trim()).filter(Boolean), accountApi: authApiFor(env as any, host) || undefined })(publicRequest(request));
 }
 export const GET = handle;
 export const POST = handle;

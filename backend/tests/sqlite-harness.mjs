@@ -33,11 +33,16 @@ export function createHarness(filename, handler, outbound) {
     },
   };
   const exports = {};
+  // In-memory stand-in for private file storage, plus a fixed test encryption key (32 bytes, base64).
+  const files = new Map();
+  const bucket = { put: async (key, bytes) => { files.set(key, new Uint8Array(bytes).slice().buffer); }, get: async key => files.has(key) ? { arrayBuffer: async () => files.get(key) } : null, delete: async key => { files.delete(key); } };
+  const documentKey = Buffer.alloc(32, 7).toString('base64');
   // The handler source is repository-owned. Inject upstream stubs without changing global fetch.
   new Function('exports', 'fetch', handler)(exports, (request, options) => outbound(new Request(request, options)));
   return {
     db,
-    dispatchFetch: (url, options) => exports.default.fetch(new Request(url, options), { DB: db }),
+    bucket, documentKey,
+    dispatchFetch: (url, options) => exports.default.fetch(new Request(url, options), { DB: db, BUCKET: bucket, DOCUMENT_KEY: documentKey }),
     dispose: async () => connection.close(),
   };
 }
