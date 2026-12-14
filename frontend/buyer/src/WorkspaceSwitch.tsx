@@ -20,7 +20,7 @@ export default function WorkspaceSwitch() {
     <View style={[styles.bar, home && styles.welcomeBar, compact && styles.compactBar]}>
       {home && <View style={styles.logo}><Ionicons name="business-outline" size={23} color="white" /></View>}
       <View style={styles.home}>
-        <Text accessibilityRole="header" style={[styles.brand, home && styles.welcomeBrand]}>AgentMart</Text>
+        <Text accessibilityRole="header" style={[styles.brand, home && styles.welcomeBrand]}>Estanexa</Text>
       </View>
       {home && <><Text style={[styles.breadcrumb, compact && styles.hidden]}>Your workspace  /  {pathname === '/account' ? 'Account' : 'Welcome'}</Text><Text style={styles.language}>EN</Text></>}
     </View>

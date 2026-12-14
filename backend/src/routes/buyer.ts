@@ -224,16 +224,16 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         return json({ places: record.places, source: record.source, fetchedAt, cached: false });
       }
       if (path === 'auth/account' && req.method === 'POST') {
-        // Lets a signed-in AgentMart buyer account use enquiries without a second sign-in. The account service vouches for the token;
+        // Lets a signed-in Estanexa buyer account use enquiries without a second sign-in. The account service vouches for the token;
         // the buyer record is keyed by the account id (never by email), so nobody can claim another person's buyer data by registering their email.
         await limit(`auth-ip:${req.headers.get('cf-connecting-ip') || 'local'}`, 50);
         const b = await body(req), token = typeof b.accessToken === 'string' ? b.accessToken : '';
         if (!options.accountApi) fail('Account sign-in is not available on this server.', 503);
-        if (!token || token.length > 4000) fail('Sign in to your AgentMart account again.', 401);
+        if (!token || token.length > 4000) fail('Sign in to your Estanexa account again.', 401);
         let account: { id?: string; email?: string; name?: string; role?: string } | undefined;
         try {
           const response = await fetch(`${options.accountApi}/auth/me`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
-          if (response.status === 401) fail('Sign in to your AgentMart account again.', 401);
+          if (response.status === 401) fail('Sign in to your Estanexa account again.', 401);
           if (!response.ok) throw new Error('account service');
           account = ((await response.json()) as { user?: typeof account }).user;
         } catch (error) {

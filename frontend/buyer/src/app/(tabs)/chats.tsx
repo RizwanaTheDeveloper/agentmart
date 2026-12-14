@@ -139,7 +139,7 @@ export default function Chats() {
     </View>}
     {(desktop || !!id || !!propertyId) && <View style={c.threadPane}>{active ? <ChatThread key={`${token}:${active.id}`} enquiry={active} title={title(active)} seller={seller(active)} token={token} refresh={refresh} /> : newChatProperty && !connecting && !loading ? <NewChat key={newChatProperty.id} property={newChatProperty} refresh={refresh} onSent={setSentChat} /> : <View style={c.empty}>
       {(id || propertyId) && (connecting || loading) ? <ActivityIndicator color={colors.green} /> : <Ionicons name="chatbubbles-outline" size={68} color={colors.green} />}
-      <Text style={c.emptyTitle}>{id || propertyId ? connecting || loading ? t('Loading conversation…') : t('Conversation unavailable') : t('AgentMart chats')}</Text>
+      <Text style={c.emptyTitle}>{id || propertyId ? connecting || loading ? t('Loading conversation…') : t('Conversation unavailable') : t('Estanexa chats')}</Text>
       <Text style={c.emptyText}>{id || propertyId ? t('Your conversations will appear when they finish syncing.') : t('Choose a chat to read and reply. No mobile numbers are shared.')}</Text>
       {(!!id || !!propertyId) && <Pressable accessibilityRole="button" onPress={() => router.replace('/chats')} style={c.browse}><Text style={c.browseText}>{t('All chats')}</Text></Pressable>}
     </View>}</View>}
@@ -175,7 +175,7 @@ function ChatThread({ enquiry, title, seller, token, refresh }: { enquiry: Buyer
   return <View style={c.thread}>
     <View style={c.threadHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('Back to chats')} onPress={() => router.replace('/chats')} style={c.iconButton}><Ionicons name="arrow-back" size={23} color="white" /></Pressable><Avatar name={seller} /><View style={c.headerText}><Text numberOfLines={1} style={[c.chatName, c.headerName]}>{seller}</Text><Text numberOfLines={1} style={[c.preview, c.headerSub]}>{title}</Text></View></View>
     <ScrollView ref={scroll} style={c.messageScroll} contentContainerStyle={c.messageContent} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
-    <Text style={c.conversationNote}>{t('Chat inside AgentMart · No mobile numbers shared')}</Text>
+    <Text style={c.conversationNote}>{t('Chat inside Estanexa · No mobile numbers shared')}</Text>
     {messages.length >= 50 && <Text style={c.conversationNote}>{t('Showing the latest 50 messages.')}</Text>}
     <View accessibilityLiveRegion="polite" style={c.messages}>{messages.map((m, index) => <View key={`${m.at}:${index}`} style={[c.bubble, m.from === 'buyer' ? c.buyer : c.seller]}>
       <Text selectable style={c.messageText}>{m.body}</Text><View style={c.timeRow}>{m.from === 'buyer' && (() => { const read = !!enquiry.sellerSeenAt && Date.parse(m.at) <= Date.parse(enquiry.sellerSeenAt); return <Ionicons accessibilityLabel={read ? t('Read by the seller') : t('Sent')} name={read ? 'checkmark-done' : 'checkmark'} size={15} color={read ? '#2196F3' : '#667781'} />; })()}<Text style={c.messageTime}>{new Date(m.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</Text></View>
@@ -214,7 +214,7 @@ function NewChat({ property, refresh, onSent }: { property: BuyerListing; refres
   return <View style={c.thread}>
     <View style={c.threadHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('Back to chats')} onPress={() => router.replace('/chats')} style={c.iconButton}><Ionicons name="arrow-back" size={23} color="white" /></Pressable><Avatar name={seller} /><View style={c.headerText}><Text numberOfLines={1} style={[c.chatName, c.headerName]}>{seller}</Text><Text numberOfLines={1} style={[c.preview, c.headerSub]}>{property.title}</Text></View></View>
     <ScrollView style={c.messageScroll} contentContainerStyle={c.messageContent} keyboardShouldPersistTaps="handled">
-      <Text style={c.conversationNote}>{t('Chat inside AgentMart · No mobile numbers shared')}</Text>
+      <Text style={c.conversationNote}>{t('Chat inside Estanexa · No mobile numbers shared')}</Text>
       <Text style={c.conversationNote}>{t('Write your first message to the seller below.')}</Text>
     </ScrollView>
     {!!error && <Text accessibilityRole="alert" style={c.errorText}>{error}</Text>}

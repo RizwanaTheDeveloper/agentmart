@@ -95,7 +95,7 @@ export function toolsDocument(storage: Record<string, string>, channel: string) 
     const embeddedStart=startMarketDemo;
     startMarketDemo=function(){embeddedStart('buyer');showPublished([]);render();loadPublishedCatalog()};
     const embeddedAbout=aboutPage;
-    aboutPage=function(){embeddedAbout();const notice=document.querySelector('#app .notice');if(notice)notice.textContent='Buyer features from the supplied AgentMart Customer 4.5 APK. This workspace runs inside your current app; it does not reuse the APK signing identity. Keep a copy of important device-local records.';};
+    aboutPage=function(){embeddedAbout();const notice=document.querySelector('#app .notice');if(notice)notice.textContent='Buyer features from the supplied Estanexa Customer 4.5 APK. This workspace runs inside your current app; it does not reuse the APK signing identity. Keep a copy of important device-local records.';};
     const embeddedRender=render;
     render=function(){if(route==='roleEntry'||route==='portal'){route='marketAuth';args={side:'buyer',mode:'login'}}
       if(route==='marketAuth')args.side='buyer';embeddedRender();};

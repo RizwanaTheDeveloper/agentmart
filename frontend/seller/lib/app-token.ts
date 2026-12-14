@@ -1,5 +1,5 @@
 'use client';
-// A fresh AgentMart app sign-in token for account changes (such as Change password). Inside the app (WebView) or the
+// A fresh Estanexa app sign-in token for account changes (such as Change password). Inside the app (WebView) or the
 // web preview frame, the host app is asked for a renewed token, since tokens last 15 minutes. Returns '' when Seller
 // Studio was opened on its own in a browser.
 export function freshAppToken(): Promise<string> {

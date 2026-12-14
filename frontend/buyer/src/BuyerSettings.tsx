@@ -142,7 +142,7 @@ export default function BuyerSettings() {
     <Section tight title="Help & support">
       <Row icon="help-circle-outline" label="Help centre & FAQs" caption="Frequently asked questions" onPress={() => { setOpenFaq(-1); setSheet('help'); }} />
       <Row icon="document-lock-outline" label="Terms & privacy policy" onPress={() => { setLegalTab('terms'); setSheet('legal'); }} />
-      <Row icon="information-circle-outline" label="About AgentMart" onPress={() => setSheet('about')} />
+      <Row icon="information-circle-outline" label="About Estanexa" onPress={() => setSheet('about')} />
       {!!version && <Row icon="phone-portrait-outline" label="App version" value={version} />}
     </Section>
 
@@ -161,7 +161,7 @@ export default function BuyerSettings() {
         <Pressable accessibilityLabel={t('Cancel')} style={StyleSheet.absoluteFill} onPress={() => setConfirmOut(false)} />
         <View accessibilityViewIsModal style={st.dialog}>
           <View style={st.dialogRing}><View style={st.dialogIcon}><Ionicons name="log-out-outline" size={26} color={colors.danger} /></View></View>
-          <Text accessibilityRole="header" style={st.dialogTitle}>{t('Sign out of AgentMart?')}</Text>
+          <Text accessibilityRole="header" style={st.dialogTitle}>{t('Sign out of Estanexa?')}</Text>
           <Text style={st.dialogText}>{t('You will need to sign in again to see your saved properties and enquiries.')}</Text>
           <View style={st.dialogActions}>
             <Pressable accessibilityRole="button" onPress={() => { setConfirmOut(false); void signOut(); }} style={({ pressed }) => [st.dialogDanger, pressed && st.dialogPressed]}><Text style={st.dialogDangerText}>{t('Sign out')}</Text></Pressable>
@@ -175,7 +175,7 @@ export default function BuyerSettings() {
         <Pressable accessibilityLabel={t('Cancel')} style={StyleSheet.absoluteFill} onPress={() => setConfirmDeleteOpen(false)} />
         <View accessibilityViewIsModal style={st.dialog}>
           <View style={st.dialogRing}><View style={st.dialogIcon}><Ionicons name="trash-outline" size={26} color={colors.danger} /></View></View>
-          <Text accessibilityRole="header" style={st.dialogTitle}>{t('Delete your AgentMart account?')}</Text>
+          <Text accessibilityRole="header" style={st.dialogTitle}>{t('Delete your Estanexa account?')}</Text>
           <Text style={st.dialogText}>{t('This permanently deletes your account, saved properties, comparisons and drafts. Sellers keep enquiries you already sent, without your name, email or mobile number. This cannot be undone.')}</Text>
           <View style={st.dialogActions}>
             <Pressable accessibilityRole="button" onPress={() => { setConfirmDeleteOpen(false); void deleteAccount(); }} style={({ pressed }) => [st.dialogDanger, pressed && st.dialogPressed]}><Text style={st.dialogDangerText}>{t('Delete account')}</Text></Pressable>
@@ -190,7 +190,7 @@ export default function BuyerSettings() {
         <Field label="Name" value={user.name} />
         <Field label="Email" value={user.email} />
         <Text style={st.meta}>{t('Your name and email come from the account you signed in with.')}</Text>
-        {auth.session ? <MobileNumberForm /> : <Note text="Sign in with your AgentMart account to add a mobile number." />}
+        {auth.session ? <MobileNumberForm /> : <Note text="Sign in with your Estanexa account to add a mobile number." />}
       </View>}
     </Sheet>
     <Sheet visible={sheet === 'password'} title="Change password" onClose={() => setSheet('')}>
@@ -219,8 +219,8 @@ export default function BuyerSettings() {
         {section.body.map((line, index) => <Text key={index} style={st.legalBody}>{line}</Text>)}
       </View>)}
     </Sheet>
-    <Sheet visible={sheet === 'about'} title="About AgentMart" onClose={() => setSheet('')}>
-      <Text style={st.body}>{t('AgentMart helps you discover plots, homes and rentals, research them with maps and CRDA records, and send enquiries to sellers.')}</Text>
+    <Sheet visible={sheet === 'about'} title="About Estanexa" onClose={() => setSheet('')}>
+      <Text style={st.body}>{t('Estanexa helps you discover plots, homes and rentals, research them with maps and CRDA records, and send enquiries to sellers.')}</Text>
       {!!version && <Text style={st.meta}>{t('Version {version}', { version })}</Text>}
     </Sheet>
     {picker !== '' && <Sheet visible title={choices[picker].title} onClose={() => setPicker('')}>

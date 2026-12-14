@@ -37,7 +37,7 @@ const shortDate = (iso?: string) => { const d = iso ? new Date(iso) : null; retu
 const faqs = [
   { question: 'How do I add a property?', answer: 'Choose Add property on Overview or Properties and fill in each step of the form. You can add up to 2 photos. New properties start as private drafts.' },
   { question: 'When do buyers see my property?', answer: 'Only after you publish it. Open the property and choose Publish; you will be asked to confirm that you are authorized to advertise it. Until then it stays in Private drafts, visible only to your team.' },
-  { question: 'How do I take a listing down?', answer: 'Open the published property and choose Withdraw listing. It stops appearing in the AgentMart app and stays in your workspace as a private draft.' },
+  { question: 'How do I take a listing down?', answer: 'Open the published property and choose Withdraw listing. It stops appearing in the Estanexa app and stays in your workspace as a private draft.' },
   { question: 'Where do I see buyer enquiries?', answer: 'Every enquiry is under Enquiries. New enquiries are marked Pending until you respond. Follow-ups that are due also appear on Overview and as a dot on the bell, unless you turn that reminder off in Settings.' },
   { question: 'Who can see my documents?', answer: 'Documents are private property files. Access is controlled by your firm, and they are never shown to buyers.' },
   { question: 'Can I use Seller Studio in Telugu or Hindi?', answer: 'Yes. Go to Settings → Language and choose Telugu or Hindi. Details you type, such as property names and addresses, stay as you entered them.' },
@@ -115,7 +115,7 @@ export default function SellerSettings(p: Props) {
 
     <Section t={t} title="Property management">
       <Row t={t} icon={Building2} label="My property listings" value={String(p.properties.length)} onClick={() => go('Properties', 'All properties')} />
-      <Row t={t} icon={Eye} label="Published listings" caption="Visible to buyers in the AgentMart app" value={String(published.length)} onClick={() => go('Properties', 'Published')} />
+      <Row t={t} icon={Eye} label="Published listings" caption="Visible to buyers in the Estanexa app" value={String(published.length)} onClick={() => go('Properties', 'Published')} />
       <Row t={t} icon={EyeOff} label="Private drafts" caption="Only your team can see these" value={String(p.properties.length - published.length)} onClick={() => go('Properties', 'Private drafts')} />
       <Row t={t} icon={PackageCheck} label="Available properties" caption="Marked as available for sale or rent" value={String(available.length)} onClick={() => go('Properties', 'Available')} />
     </Section>
@@ -135,7 +135,7 @@ export default function SellerSettings(p: Props) {
     <Section t={t} title="Help & support">
       <Row t={t} icon={CircleHelp} label="Help centre & FAQs" caption="Frequently asked questions" onClick={() => { setOpenFaq(-1); setSheet('help'); }} />
       <Row t={t} icon={FileLock2} label="Terms & Conditions" onClick={() => setSheet('terms')} />
-      <Row t={t} icon={Info} label="About AgentMart" onClick={() => setSheet('about')} />
+      <Row t={t} icon={Info} label="About Estanexa" onClick={() => setSheet('about')} />
       {!!version && <Row t={t} icon={Smartphone} label="App version" value={version} />}
     </Section>
 
@@ -145,7 +145,7 @@ export default function SellerSettings(p: Props) {
       <Locked t={t} label="Name" value={user.name} />
       <Locked t={t} label="Email" value={user.email} />
       <Locked t={t} label="Account type" value={t(roleLabel(user.role))} />
-      <p className="ss-meta">{t('Your name and email come from the AgentMart account you signed in with. Your role is set by your workspace owner.')}</p>
+      <p className="ss-meta">{t('Your name and email come from the Estanexa account you signed in with. Your role is set by your workspace owner.')}</p>
       <button type="button" className="ss-link" onClick={() => { setNameError(''); setSheet('business'); }}>{t('Edit business information')}<ChevronRight size={16} /></button>
     </Page>}
 
@@ -168,7 +168,7 @@ export default function SellerSettings(p: Props) {
 
     {sheet === 'account' && <Page t={t} title="Manage account" onClose={() => setSheet('')}>
       <Locked t={t} label="Signed in as" value={user.email} />
-      <Locked t={t} label="Sign-in method" value={t('AgentMart seller account')} />
+      <Locked t={t} label="Sign-in method" value={t('Estanexa seller account')} />
       <Locked t={t} label="Role" value={t(roleLabel(user.role))} />
       <Locked t={t} label="Workspace" value={data.workspace.name} />
       <button type="button" className="ss-logout" onClick={() => { setSheet(''); setConfirmOut(true); }}><LogOut size={19} />{t('Sign out')}</button>
@@ -251,8 +251,8 @@ export default function SellerSettings(p: Props) {
       </section>)}</div>
     </Page>}
 
-    {sheet === 'about' && <Page t={t} title="About AgentMart" onClose={() => setSheet('')}>
-      <p className="ss-body">{t('AgentMart Seller Studio helps you manage your property inventory, publish listings to buyers in the AgentMart app, and follow up on buyer enquiries with your team.')}</p>
+    {sheet === 'about' && <Page t={t} title="About Estanexa" onClose={() => setSheet('')}>
+      <p className="ss-body">{t('Estanexa Seller Studio helps you manage your property inventory, publish listings to buyers in the Estanexa app, and follow up on buyer enquiries with your team.')}</p>
       {!!version && <p className="ss-meta">{t('Version')} {version}</p>}
     </Page>}
 
@@ -317,7 +317,7 @@ export function SignOutDialog({ t, onCancel, onConfirm }: { t: Props['t']; onCan
   </dialog>;
 }
 
-// Settings → Change password. The server route checks the current password with the AgentMart account service,
+// Settings → Change password. The server route checks the current password with the Estanexa account service,
 // saves the new one and signs out the account's other devices (inside the app, the app itself stays signed in).
 function ChangePassword({ t, onDone }: { t: Props['t']; onDone: () => void }) {
   const [current, setCurrent] = useState(''), [next, setNext] = useState(''), [confirm, setConfirm] = useState('');
@@ -357,7 +357,7 @@ function ChangePassword({ t, onDone }: { t: Props['t']; onDone: () => void }) {
   </form>;
 }
 
-// Settings -> Delete account. Asks for the password, then the server deletes the AgentMart account and the seller's Seller Studio data.
+// Settings -> Delete account. Asks for the password, then the server deletes the Estanexa account and the seller's Seller Studio data.
 function DeleteAccount({ t, owner, onCancel, onDeleted }: { t: Props['t']; owner: boolean; onCancel: () => void; onDeleted: () => void }) {
   const [password, setPassword] = useState(''), [show, setShow] = useState(false), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const ready = !!password && sure;

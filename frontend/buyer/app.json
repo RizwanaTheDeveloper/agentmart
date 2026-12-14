@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "AgentMart",
+    "name": "Estanexa",
     "slug": "agentmart",
     "scheme": ["agentmart", "com.agentmart.app", "com.googleusercontent.apps.973890138628-ti07grq435doh0hddh565877eo23k8l0"],
     "plugins": [
@@ -18,7 +18,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#075985",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

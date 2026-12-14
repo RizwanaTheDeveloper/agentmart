@@ -92,7 +92,7 @@ export default function PropertyDetails() {
       const text =
         `Hello${contact.seller ? ` ${contact.seller}` : ''}, ` +
         `I am interested in "${p.title}" ` +
-        `(${p.locality}, ${p.city}) listed on AgentMart. ` +
+        `(${p.locality}, ${p.city}) listed on Estanexa. ` +
         `Please share more details.`;
 
       await Linking.openURL(

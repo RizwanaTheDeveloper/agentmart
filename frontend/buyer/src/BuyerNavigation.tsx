@@ -58,10 +58,10 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
     return <SafeAreaView edges={drawer ? ['top', 'left', 'bottom'] : ['left', 'bottom']} style={[s.sidebar, drawer && { width: Math.min(Math.round(width * 0.78), 340) }]}>
       <View style={s.profile}>
         <View style={s.profileTop}>
-          <View style={s.avatar}><Image source={require('../assets/icon.png')} accessibilityLabel="AgentMart logo" style={{ width: '100%', height: '100%' }} resizeMode="cover" /></View>
+          <View style={s.avatar}><Image source={require('../assets/icon.png')} accessibilityLabel="Estanexa logo" style={{ width: '100%', height: '100%' }} resizeMode="cover" /></View>
           {drawer && <Pressable accessibilityRole="button" accessibilityLabel="Close buyer navigation" onPress={() => setOpen(false)} style={s.iconButton}><Ionicons name="close-outline" color={colors.ink} size={26} /></Pressable>}
         </View>
-        <Text numberOfLines={1} style={s.profileName}>{user?.name || t('Welcome to AgentMart')}</Text>
+        <Text numberOfLines={1} style={s.profileName}>{user?.name || t('Welcome to Estanexa')}</Text>
         {!!user?.email && <Text numberOfLines={1} style={s.profileEmail}>{user.email}</Text>}
         <Pressable accessibilityRole="button" accessibilityLabel={user ? t('Profile settings') : t('Sign in')} onPress={() => { setOpen(false); if (user) router.navigate('/profile'); else router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }); }}><Text style={s.profileLink}>{user ? t('Profile settings') : t('Sign in')}</Text></Pressable>
       </View>

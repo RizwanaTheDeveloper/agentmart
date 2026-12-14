@@ -14,7 +14,7 @@ const themeScript = `try{var v=localStorage.getItem('seller-theme');var d=v==='d
 export const viewport: Viewport = { width: "device-width", initialScale: 1, minimumScale: 1, maximumScale: 1, userScalable: false, viewportFit: "cover", interactiveWidget: "resizes-content", themeColor: "#FDECF3" };
 
 export const metadata: Metadata = {
-  title: "AgentMart · Seller Studio",
+  title: "Estanexa · Seller Studio",
   description: "Your properties, people and next opportunities. A dedicated seller workspace.",
   icons: {
     icon: "/favicon.svg",

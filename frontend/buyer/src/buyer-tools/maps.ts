@@ -6,7 +6,7 @@ export const mapProvider = {
 
 // Render the original pins/polygons, then load only the visible street tiles.
 // Web requests go through the parent browser so sandbox isolation does not strip
-// the HTTP Referer. Native WebView requests carry the AgentMart user agent.
+// the HTTP Referer. Native WebView requests carry the Estanexa user agent.
 export const mapAdapter = `
   // Attach point lookup to every embedded map while retaining pin selection and dragging.
   const originalMakeMapWithCrda=makeMap;
