@@ -8,6 +8,7 @@ import { useBackLayer } from '../lib/back-stack';
 import { sellerLegalUpdated, sellerTerms } from '../lib/seller-legal';
 import { freshAppToken } from '../lib/app-token';
 import { dateLocale, sellerLanguages, sellerDistances, sellerThemes, useSellerDistance, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
+import { EditableAvatar } from './profile-photo';
 
 type Icon = ComponentType<{ size?: number }>;
 type Sheet = '' | 'profile' | 'business' | 'account' | 'notifications' | 'language' | 'theme' | 'distance' | 'help' | 'terms' | 'about' | 'password' | 'delete';
@@ -86,7 +87,7 @@ export default function SellerSettings(p: Props) {
     {/* Account & profile */}
     <section className="ss-card ss-profile">
       <div className="ss-identity">
-        <span className="ss-avatar">{(user.name || user.email || 'S').slice(0, 1).toUpperCase()}</span>
+        <EditableAvatar userId={user.userId} name={user.name || user.email} size={60} />
         <div className="ss-details">
           <div className="ss-name-row"><strong>{user.name}</strong><span className="ss-badge">{t(roleLabel(user.role))}</span></div>
           <p>{user.email}</p>
@@ -142,6 +143,7 @@ export default function SellerSettings(p: Props) {
     <button type="button" className="ss-logout" onClick={() => setConfirmOut(true)}><LogOut size={19} />{t('Sign out')}</button>
 
     {sheet === 'profile' && <Page t={t} title="Edit profile" onClose={() => setSheet('')}>
+      <div className="ss-photo-row"><EditableAvatar userId={user.userId} name={user.name || user.email} size={84} withButton /></div>
       <Locked t={t} label="Name" value={user.name} />
       <Locked t={t} label="Email" value={user.email} />
       <Locked t={t} label="Account type" value={t(roleLabel(user.role))} />

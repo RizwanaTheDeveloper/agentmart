@@ -980,3 +980,16 @@ dialog.modal .send-btn:disabled { opacity: .6; }
 .doc-request small { color: #716B82; }
 .doc-request .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .doc-views { margin: 0; padding-left: 18px; font-size: .875rem; color: #54496B; display: grid; gap: 4px; }
+
+/* Profile photo: fills the round avatar; on the Profile page the avatar is a button with a camera badge and a Remove link. */
+.avatar { overflow: hidden; }
+.avatar-photo { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+.avatar-edit { display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+.avatar-edit .avatar-edit-button { position: relative; overflow: visible; width: 72px; height: 72px; font-size: 1.6rem; border: 0; padding: 0; cursor: pointer; display: grid; place-items: center; }
+.avatar-edit .avatar-edit-button .avatar-photo { border-radius: 50%; }
+.avatar-edit .avatar-edit-button:disabled { opacity: .6; cursor: progress; }
+.avatar-camera { position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 50%; background: #6534DC; color: #fff; border: 2px solid #fff; display: grid; place-items: center; }
+.avatar-remove { border: 0; background: transparent; color: #716B82; font-size: .75rem; text-decoration: underline; cursor: pointer; padding: 0; }
+.avatar-action { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #6534DC; background: transparent; color: #6534DC; border-radius: 999px; padding: 6px 12px; font-size: .8125rem; font-weight: 600; cursor: pointer; }
+.avatar-action:disabled { opacity: .6; cursor: progress; }
+.ss-photo-row { display: flex; justify-content: center; padding: 6px 0 14px; }

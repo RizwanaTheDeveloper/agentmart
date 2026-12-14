@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../AppText';
 import { Screen } from '../../components';
+import { ProfileAvatar } from '../../ProfileAvatar';
 import { useAuth } from '../../auth/AuthProvider';
 import { useBuyer } from '../../state';
 import { colors, themed } from '../../theme';
@@ -30,7 +31,7 @@ export default function BuyerProfile() {
   return <Screen><View style={s.card}>
     <Text accessibilityRole="header" style={s.title}>{t('Your profile')}</Text>
     {auth.restoring ? <ActivityIndicator color={colors.green} /> : user ? <>
-      <View style={s.identity}><View style={s.avatar}><Text style={s.initial}>{user.name.slice(0, 1).toUpperCase()}</Text></View><View style={s.details}><Text style={s.name}>{user.name}</Text><Text style={s.email}>{user.email}</Text></View></View>
+      <View style={s.identity}><ProfileAvatar userId={user.id} name={user.name} size={72} /><View style={s.details}><Text style={s.name}>{user.name}</Text><Text style={s.email}>{user.email}</Text></View></View>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={() => setConfirmOut(true)} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Sign out')}</Text></Pressable>
     </> : <>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={() => setConfirmOut(true)} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Sign out')}</Text></Pressable>
