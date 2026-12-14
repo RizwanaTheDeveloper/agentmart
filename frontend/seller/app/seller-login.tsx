@@ -56,7 +56,7 @@ export default function SellerLogin({ onSignedIn }: { onSignedIn: () => Promise<
   }
 
   if (resetting) return <form onSubmit={reset} className="form-grid">
-    <p className="muted">Reset your password with the mobile number on your AgentMart account.</p>
+    <p className="muted">Reset your password with the mobile number on your Estanexa account.</p>
     <label className="field">Mobile number<input aria-label="Mobile number" type="tel" inputMode="numeric" autoComplete="tel" required maxLength={14} value={phone} onChange={event => { setPhone(event.target.value); setCodeSent(false); }} disabled={busy} /></label>
     {codeSent && <>
       <label className="field">SMS code<input aria-label="SMS code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} disabled={busy} /></label>

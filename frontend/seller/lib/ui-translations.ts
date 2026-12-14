@@ -4,7 +4,7 @@
 export const uiTranslations: Record<'te' | 'hi', Record<string, string>> = {
   te: {
     "Forgot password?": "పాస్‌వర్డ్ మర్చిపోయారా?",
-    "Reset your password with the mobile number on your AgentMart account.": "మీ AgentMart ఖాతాలోని మొబైల్ నంబర్‌తో మీ పాస్‌వర్డ్‌ను రీసెట్ చేయండి.",
+    "Reset your password with the mobile number on your Estanexa account.": "మీ Estanexa ఖాతాలోని మొబైల్ నంబర్‌తో మీ పాస్‌వర్డ్‌ను రీసెట్ చేయండి.",
     "SMS code": "SMS కోడ్",
     "Send code": "కోడ్ పంపండి",
     "Send a new code": "కొత్త కోడ్ పంపండి",
@@ -640,7 +640,7 @@ export const uiTranslations: Record<'te' | 'hi', Record<string, string>> = {
   },
   hi: {
     "Forgot password?": "पासवर्ड भूल गए?",
-    "Reset your password with the mobile number on your AgentMart account.": "अपने AgentMart खाते के मोबाइल नंबर से अपना पासवर्ड रीसेट करें।",
+    "Reset your password with the mobile number on your Estanexa account.": "अपने Estanexa खाते के मोबाइल नंबर से अपना पासवर्ड रीसेट करें।",
     "SMS code": "SMS कोड",
     "Send code": "कोड भेजें",
     "Send a new code": "नया कोड भेजें",
