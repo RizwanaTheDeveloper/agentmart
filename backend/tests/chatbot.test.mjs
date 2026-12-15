@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
 // The two files are joined with their imports removed, as the API tests do.
-const source = ['chatbot-lang.ts', 'chatbot.ts'].map(file => readFileSync(new URL(`../src/lib/${file}`, import.meta.url), 'utf8').replace(/^import .*\r?\n/gm, '')).join('\n');
+const source = ['chatbot-lang.ts', 'chatbot-general.ts', 'chatbot.ts'].map(file => readFileSync(new URL(`../src/lib/${file}`, import.meta.url), 'utf8').replace(/^import .*\r?\n/gm, '')).join('\n');
 const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
 const bot = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
 
@@ -56,7 +56,16 @@ test('answers averages, FAQs for each role, greetings and unknown messages', () 
   assert.equal(bot.botReply({ message: 'forgot password', role: 'seller', listings }).faq, 'password');
   assert.equal(bot.botReply({ message: 'How do I add photos?', role: 'seller', listings }).faq, 'photos');
   assert.equal(bot.botReply({ message: 'How do I add a property?', role: 'seller', listings }).faq, 'add');
-  assert.match(bot.botReply({ message: 'hello', listings }).reply, /iSmart Realty Assistant/);
+  assert.match(bot.botReply({ message: 'help', listings }).reply, /iSmart Realty Assistant/);
+  // A greeting gets a short hello, not the welcome the chat already shows.
+  for (const m of ['hi', 'HI', 'Hi!', 'hii', 'hello', 'hi there', 'hello bot', 'hey assistant', 'hlo', 'hai', 'yo', 'hi sir', 'namaste']) assert.match(bot.botReply({ message: m, listings }).reply, /^Hello! 👋 How can I help you today\?/, m);
+  assert.match(bot.botReply({ message: 'good morning', listings }).reply, /^Good morning! 👋/);
+  assert.match(bot.botReply({ message: 'Good evening!', listings, role: 'seller' }).reply, /^Good evening! 👋 How can I help with your listings/);
+  assert.match(bot.botReply({ message: 'హాయ్', listings }).reply, /^నమస్కారం! 👋 ఈరోజు/);
+  assert.match(bot.botReply({ message: 'नमस्ते', listings }).reply, /^नमस्ते! 👋 आज/);
+  assert.match(bot.botReply({ message: 'hi', listings, lang: 'te' }).reply, /^నమస్కారం!/);
+  assert.match(bot.botReply({ message: 'hi how are you', listings }).reply, /doing well/);
+  assert.equal(bot.botReply({ message: 'hi, 2 bhk flats in Vijayawada', listings }).total, 1);
   assert.match(bot.botReply({ message: 'purple elephants', listings }).reply, /didn't get that/);
 });
 
@@ -75,7 +84,7 @@ test('understands Telugu, in Telugu script and in English letters', () => {
   assert.equal(bot.botReply({ message: 'guntur lo adde illu', listings }).listings[0].id, 'e');
   assert.equal(bot.botReply({ message: 'ఈసీ ఎలా చూడాలి?', listings }).faq, 'ec');
   assert.match(bot.botReply({ message: 'అమ్మకందారును ఎలా సంప్రదించాలి?', listings }).reply, /చాట్ ప్రారంభించండి/);
-  assert.match(bot.botReply({ message: 'నమస్కారం', listings }).reply, /iSmart Realty అసిస్టెంట్/);
+  assert.match(bot.botReply({ message: 'నమస్కారం', listings }).reply, /^నమస్కారం! 👋/);
   assert.match(bot.botReply({ message: 'తెనాలిలో ప్లాట్లు', listings }).reply, /"తెనాలి"లో ప్రస్తుతం/);
   assert.match(bot.botReply({ message: 'గుంటూరులో ప్లాట్ల సగటు ధర', role: 'seller', listings }).reply, /సగటు ధర ₹25 లక్షలు/);
 });
@@ -105,4 +114,47 @@ test('answers in the app language for English text, and every starter and chip i
   // The buyer app's existing translations of its help question reach the same answer.
   for (const m of ['అమ్మకందారుని ఎలా సంప్రదించాలి?', 'मैं विक्रेता से संपर्क कैसे करूँ?']) assert.equal(bot.botReply({ message: m, listings }).faq, 'contact', m);
   for (const id of Object.keys(bot.botFaqAnswers.te)) assert.ok(bot.botFaqAnswers.hi[id], `Hindi answer for ${id}`);
+});
+
+test('answers general questions: small talk, real-estate terms, EMI and land areas', () => {
+  const ask = (message, extra = {}) => bot.botReply({ message, listings, ...extra });
+  assert.match(ask('who are you?').reply, /iSmart Realty Assistant/);
+  assert.match(ask('are you a human?').reply, /not a person/);
+  assert.match(ask('how are you').reply, /doing well/);
+  assert.match(ask('tell me a joke').reply, /window pains/);
+  assert.match(ask('what time is it').reply, /India time/);
+  for (const [message, topic] of [['What is an EC?', 'ec'], ['what is RERA', 'rera'], ['what is DTCP approval', 'approval'], ['explain stamp duty', 'stampduty'],
+    ['what is a sale deed', 'saledeed'], ['difference between carpet area and super built up area', 'areas'], ['what is mutation', 'mutation'],
+    ['what is GPA', 'gpa'], ['what is UDS', 'uds'], ['which documents should i check before buying', 'checklist'], ['how to get a home loan', 'homeloan']]) assert.equal(ask(message).topic, topic, message);
+  // App questions stay with the app FAQ, and searches stay searches.
+  assert.equal(ask('how do I get the EC for a property?').faq, 'ec');
+  assert.equal(ask('2 bhk flats in Vijayawada under 50 lakhs').total, 1);
+  assert.ok(ask('approved plots in Guntur').total > 0);
+  assert.equal(ask('ready to move flats in Vijayawada').topic, undefined);
+
+  const emi = ask('EMI for 40 lakhs at 8.5% for 20 years');
+  assert.equal(emi.topic, 'emi');
+  assert.match(emi.reply, /₹34,713 a month/);
+  assert.match(ask('emi calculator').reply, /loan amount, interest rate/);
+  assert.match(ask('1 acre in sq yards').reply, /^1 acre = 4,840 sq yd/);
+  assert.match(ask('how many sq ft in a cent').reply, /^1 cent = 435\.6 sq ft/);
+  assert.match(ask('200 gajam to sq ft').reply, /^200 sq yd \(gajam\) = 1,800 sq ft/);
+  assert.match(ask('2 guntha to cents').reply, /= 5 cents/);
+
+  assert.match(ask('what is the capital of France?').reply, /property assistant/);
+  assert.equal(ask('asdfgh').reply, bot.botCopy.en.unknown.buyer, 'a statement that is not a question keeps the usual reply');
+
+  // Telugu and Hindi.
+  assert.equal(ask('ఈసీ అంటే ఏమిటి?').topic, 'ec');
+  assert.match(ask('ఈసీ అంటే ఏమిటి?').reply, /ఎన్‌కంబ్రెన్స్/);
+  assert.equal(ask('रेरा क्या है?').topic, 'rera');
+  assert.match(ask('1 ఎకరం ఎన్ని గజాలు?').reply, /^1 ఎకరం = 4,840 చదరపు గజాలు/);
+  assert.match(ask('1 एकड़ में कितने गज?').reply, /^1 एकड़ = 4,840 वर्ग गज/);
+  assert.match(ask('40 లక్షలకు 8.5% వడ్డీతో 20 ఏళ్ల EMI').reply, /₹34,713/);
+  assert.match(ask('40 लाख के लोन पर 8.5% ब्याज, 20 साल की EMI').reply, /₹34,713/);
+  assert.match(ask('నువ్వు ఎవరు?').reply, /అసిస్టెంట్/);
+  assert.match(ask('आप कौन हैं?').reply, /असिस्टेंट/);
+  // Every general chip is understood in its own language.
+  for (const lang of ['en', 'te', 'hi']) for (const chip of bot.botGeneralChips(lang)) assert.ok(ask(chip, { lang }).topic, `${lang}: ${chip}`);
+  for (const lang of ['te', 'hi']) for (const t of bot.botTopics) assert.ok(t.text[lang], `${lang} ${t.id}`);
 });
