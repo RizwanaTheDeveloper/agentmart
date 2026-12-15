@@ -1,7 +1,7 @@
 'use client';
 // iSmart Realty Assistant uses server-side rules through /api/buyer/chat. No AI model or API key.
 import {useEffect,useRef,useState} from 'react';
-import {ArrowLeft,MessageCircle,Send,Sparkles,X} from 'lucide-react';
+import {ArrowLeft,MessageCircle,Send,Sparkles} from 'lucide-react';
 import {useBackLayer} from '../lib/back-stack';
 import {useSellerLanguage} from '../lib/seller-preferences';
 
@@ -36,7 +36,7 @@ export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:strin
   // The welcome (id 0) and the starter chips follow the current language until the server sends its own suggestions.
   const [open,setOpen]=useState(false),[messages,setMessages]=useState<Message[]>([{id:0,from:'bot',text:''}]),[suggestions,setSuggestions]=useState<string[]|null>(null),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false);
   const context=useRef<Record<string,unknown>|undefined>(undefined),nextId=useRef(1),list=useRef<HTMLDivElement>(null),input=useRef<HTMLInputElement>(null);
-  // On phones the assistant fills the screen: the phone's back button (inside the app) and the back arrow close it.
+  // The assistant fills the screen: the back arrow, and the phone's back button inside the app, close it.
   useBackLayer(open,()=>setOpen(false));
   useEffect(()=>{if(open)list.current?.scrollTo({top:list.current.scrollHeight,behavior:'smooth'})},[messages,open]);
   useEffect(()=>{if(!open)return;input.current?.focus();const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false)};document.addEventListener('keydown',esc);return()=>document.removeEventListener('keydown',esc)},[open]);
@@ -56,7 +56,7 @@ export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:strin
   return <>
     {!open&&<button type="button" className="sa-fab" aria-label={copy.open} onClick={()=>setOpen(true)}><MessageCircle size={26}/></button>}
     {open&&<section className="sa-panel" aria-label={copy.title}>
-      <header className="sa-head"><button type="button" className="sa-back" aria-label={copy.back} onClick={()=>setOpen(false)}><ArrowLeft size={22}/></button><span className="sa-avatar"><Sparkles size={18}/></span><div><strong>{copy.title}</strong><small>{copy.subtitle}</small></div><button type="button" className="sa-close" aria-label={copy.close} onClick={()=>setOpen(false)}><X size={22}/></button></header>
+      <header className="sa-head"><button type="button" className="sa-back" aria-label={copy.back} onClick={()=>setOpen(false)}><ArrowLeft size={22}/></button><span className="sa-avatar"><Sparkles size={18}/></span><div><strong>{copy.title}</strong><small>{copy.subtitle}</small></div></header>
       <div className="sa-messages" ref={list} aria-live="polite">
         {messages.map(m=><div key={m.id} className={'sa-row '+m.from}>
           <p className={'sa-bubble '+m.from}>{m.id===0?copy.welcome:m.text}</p>
