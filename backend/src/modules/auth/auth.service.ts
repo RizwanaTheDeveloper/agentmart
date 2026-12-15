@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { AccountRole, Prisma } from '@prisma/client';
@@ -89,9 +89,8 @@ export class AuthService {
     let valid = false;
     try { valid = await verify(user?.passwordHash || await this.dummyHash, input.password); } catch { /* Malformed stored hashes cannot authenticate. */ }
     if (!user || !valid) throw new UnauthorizedException('Email or password is incorrect.');
-    if (input.role && user.role !== input.role) {
-      throw new ForbiddenException(`This is a ${user.role === AccountRole.BUYER ? 'Buyer' : 'Seller'} account. Use ${user.role === AccountRole.BUYER ? 'Buyer' : 'Seller'} login.`);
-    }
+    // One account works as both Buyer and Seller: signing in from the other workspace switches the account to it.
+    if (input.role && user.role !== input.role) { await db.user.update({ where: { id: user.id }, data: { role: input.role } }); user.role = input.role; }
     const session = this.newSession(user.id);
     await db.refreshSession.create({ data: session.record });
     return this.issue({ id: user.id, email: user.email, name: user.name, role: user.role, phone: user.phone }, session.record.id, session.token, session.record.expiresAt);
@@ -114,9 +113,7 @@ export class AuthService {
     }
     const email = claims.email.trim().toLowerCase();
     let user = await db.user.findUnique({ where: { email }, select: publicUser });
-    if (user && input.role && user.role !== input.role) {
-      throw new ForbiddenException(`This is a ${user.role === AccountRole.BUYER ? 'Buyer' : 'Seller'} account. Use ${user.role === AccountRole.BUYER ? 'Buyer' : 'Seller'} login.`);
-    }
+    if (user && input.role && user.role !== input.role) user = await db.user.update({ where: { id: user.id }, data: { role: input.role }, select: publicUser });
     if (!user) {
       // New Google accounts get a random password nobody knows, so they can only sign in with Google (or after a reset).
       const passwordHash = await hash(randomBytes(32).toString('base64url'), passwordOptions);
@@ -148,6 +145,11 @@ export class AuthService {
     const session = await this.database().refreshSession.findFirst({ where: { id: payload.sid, userId: payload.sub, revokedAt: null, expiresAt: { gt: new Date() } }, include: { user: { select: publicUser } } });
     if (!session) throw new UnauthorizedException('Your session has expired. Sign in again.');
     return { user: session.user, sessionId: session.id };
+  }
+
+  // Switches the signed-in account between its Buyer and Seller workspaces. It is the same account, so no new sign-in is needed.
+  async switchRole(principal: AuthPrincipal, role: AccountRole): Promise<PublicUser> {
+    return this.database().user.update({ where: { id: principal.user.id }, data: { role }, select: publicUser });
   }
 
   // Lets a signed-in user add or change their own mobile number (10 digits, already validated by the controller).

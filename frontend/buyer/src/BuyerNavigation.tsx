@@ -1,5 +1,5 @@
 import { gradients } from './palette';
-import { BrandMark } from './BrandLogo';
+import { BrandLockup } from './BrandLogo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import { useEffect, useState, type PropsWithChildren } from 'react';
@@ -61,7 +61,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
     return <SafeAreaView edges={drawer ? ['top', 'left', 'bottom'] : ['left', 'bottom']} style={[s.sidebar, drawer && { width: Math.min(Math.round(width * 0.78), 340) }]}>
       <View style={s.profile}>
         <View style={s.profileTop}>
-          <View style={s.avatar}><BrandMark size={64} /></View>
+          <View style={s.logoPlate}><BrandLockup width={170} /></View>
           {drawer && <Pressable accessibilityRole="button" accessibilityLabel="Close buyer navigation" onPress={() => setOpen(false)} style={s.iconButton}><Ionicons name="close-outline" color={colors.ink} size={26} /></Pressable>}
         </View>
         <Text numberOfLines={1} style={s.profileName}>{user?.name || t('Welcome to iSmart Realty')}</Text>
@@ -115,6 +115,7 @@ const s = themed(() => StyleSheet.create({
   sidebar: { width: 260, backgroundColor: colors.surface, flexShrink: 0, height: '100%' },
   profile: { backgroundColor: colors.sage, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 18, gap: 4, marginBottom: 8 },
   profileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 },
+  logoPlate: { backgroundColor: '#FFFFFF', borderRadius: 18, paddingHorizontal: 6, overflow: 'hidden' },
   avatar: { width: 64, height: 64, borderRadius: 18, backgroundColor: '#E1F0FA', overflow: 'hidden' },
   profileName: { color: colors.ink, fontSize: 18, fontWeight: '700' },
   profileEmail: { color: colors.muted, fontSize: 13 },

@@ -6,7 +6,7 @@ import type { CookieOptions, Request, Response } from 'express';
 import type { AuthenticatedRequest, AuthTokens } from '../../common/interfaces/auth.interface.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { AuthService } from './auth.service.js';
-import { ChangePasswordDto, CurrentUserResponseDto, GoogleLoginDto, LoginDto, LogoutResponseDto, RefreshDto, RegisterDto, ResetPasswordDto, SessionResponseDto, UpdatePhoneDto } from './dto/auth.dto.js';
+import { ChangePasswordDto, CurrentUserResponseDto, GoogleLoginDto, LoginDto, LogoutResponseDto, RefreshDto, RegisterDto, ResetPasswordDto, SessionResponseDto, SwitchRoleDto, UpdatePhoneDto } from './dto/auth.dto.js';
 
 const cookieName = 'agentmart_refresh';
 
@@ -80,6 +80,15 @@ export class AuthController {
   @ApiOkResponse({ type: CurrentUserResponseDto })
   @UseGuards(JwtAuthGuard)
   async updateMe(@Req() request: AuthenticatedRequest, @Body() input: UpdatePhoneDto) { return { user: await this.auth.updatePhone(request.user, input.phone, input.phoneProof) }; }
+
+  @Post('switch-role')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Switch this account between its Buyer and Seller workspaces' })
+  @ApiOkResponse({ type: CurrentUserResponseDto })
+  @UseGuards(JwtAuthGuard)
+  async switchRole(@Req() request: AuthenticatedRequest, @Body() input: SwitchRoleDto) { return { user: await this.auth.switchRole(request.user, input.role) }; }
 
   @Delete('me')
   @HttpCode(200)
