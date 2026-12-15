@@ -3,6 +3,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { type ComponentRef, type PropsWithChildren, useEffect, useRef, useState } from 'react';
+import { BrandMark } from './BrandLogo';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
@@ -73,7 +74,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
             <View style={s.header}>
               <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => setOpen(false)}><Ionicons name="arrow-back" size={24} color={colors.green} /></Pressable>
-              <View style={s.avatar}><Ionicons name="sparkles" size={18} color="white" /></View>
+              <View style={s.avatar}><BrandMark size={40} /></View>
               <View style={{ flex: 1 }}>
                 <Text accessibilityRole="header" style={s.title}>{t('iSmart Realty Assistant')}</Text>
                 <Text style={s.subtitle}>{t('Find properties and get help')}</Text>
@@ -111,7 +112,7 @@ const s = themed(() => StyleSheet.create({
   content: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' },
   panel: { backgroundColor: colors.background, borderColor: colors.line, minHeight: 0 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 40, height: 40, borderRadius: 12, overflow: 'hidden' },
   title: { fontSize: 17, fontWeight: '700', color: colors.ink },
   subtitle: { fontSize: 12, color: colors.muted },
   messages: { padding: 14, gap: 12 },
