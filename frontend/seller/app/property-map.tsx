@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Badge,Empty} from './ui';
 import {money,type Item} from '../lib/model';
+import SegmentedSelector from './segmented-selector';
 
 const LEAFLET='1.9.4';
 let loader:Promise<any>|null=null;
@@ -43,7 +44,7 @@ export default function PropertyMap({properties,onOpen,onEdit,canEdit}:{properti
   },[pins.map(p=>p.id+p.lat+p.lon+p.published).join('|')]);
   useEffect(()=>()=>{if(map.current){map.current.remove();map.current=null}},[]);
   return <>
-    <div className="tabs">{['All','Published','Private drafts'].map(x=><button key={x} className={filter===x?'active':''} onClick={()=>setFilter(x)}>{x==='Private drafts'?'Private':x}</button>)}</div>
+    <SegmentedSelector className="map-status-selector" ariaLabel="Filter map by listing status" value={filter} onChange={setFilter} options={[{value:'All',label:'All properties',count:properties.length},{value:'Published',label:'Published',count:properties.filter(p=>p.published).length},{value:'Private drafts',label:'Private drafts',count:properties.filter(p=>!p.published).length}]}/>
     {error?<Empty title="Map unavailable" description={error+'. Check your connection and try again.'}/>:<div className="panel map-panel"><div ref={box} className="property-map" role="region" aria-label="Map of your properties"/><div className="map-legend"><span><i className="map-pin live"/>Published</span><span><i className="map-pin"/>Private draft</span></div></div>}
     {!properties.length&&<Empty title="No properties yet" description="Add a property with a location to see it on the map."/>}
     {missing.length>0&&<section className="panel padded map-missing"><div className="section-heading"><div><h2>No location yet</h2></div></div>{missing.map(p=><div key={p.id} className="followup-row"><span className="followup-text"><strong>{p.title}</strong><small>{p.type} · {p.village||p.city||'No address'} · {money(p.price)}</small></span><Badge>{p.published?'Published':'Draft'}</Badge>{canEdit&&<button className="text-btn" onClick={()=>onEdit(p)}>Add location</button>}</div>)}</section>}

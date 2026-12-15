@@ -8,7 +8,7 @@ export type BuyerListing = {
   unit: string;
   city: string;
   locality: string;
-  facing: string;
+  facing?: string;
   bedrooms?: number;
   description: string;
   highlights: string[];
@@ -23,6 +23,8 @@ export type BuyerListing = {
   latitude?: number;
   longitude?: number;
   photo?: string;
+  video?: string;
+  videoPoster?: string;
   amenities?: string[];
   insights?: Record<string, string | number>;
 };

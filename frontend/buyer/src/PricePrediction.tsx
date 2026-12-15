@@ -22,6 +22,7 @@ import Svg, {
 
 import Dropdown from './Dropdown';
 import type { BuyerListing } from './data/listings';
+import { money as appMoney } from './components';
 import { estimatePriceHistory } from './price-history';
 import { useBuyer } from './state';
 import { colors, gradients } from './theme';
@@ -65,24 +66,9 @@ type Props = {
   token?: string;
 };
 
-const money = (
-  value: number | null | undefined,
-) =>
-  value == null || !Number.isFinite(value)
-    ? '—'
-    : `₹${value.toLocaleString('en-IN', {
-        maximumFractionDigits: 2,
-      })}`;
-
-// Short prices for the chart labels (lakh and crore), so they fit beside the lines.
-const shortMoney = (value: number) =>
-  !Number.isFinite(value)
-    ? '—'
-    : value >= 1e7
-      ? `₹${(value / 1e7).toFixed(2)}Cr`
-      : value >= 1e5
-        ? `₹${(value / 1e5).toFixed(1)}L`
-        : `₹${Math.round(value).toLocaleString('en-IN')}`;
+// Prices are drawn in the currency chosen in Settings (see components.tsx).
+const money = (value: number | null | undefined) => (value == null || !Number.isFinite(value) ? '—' : appMoney(value));
+const shortMoney = (value: number) => (!Number.isFinite(value) ? '—' : appMoney(value));
 
 const growth = (
   previous: number,

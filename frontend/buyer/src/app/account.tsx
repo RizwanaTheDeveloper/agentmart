@@ -26,7 +26,7 @@ function LegacyAccount() {
 
   async function signIn() {
     setError('');
-    // Seller sign-in uses the AgentMart email/password account, not ChatGPT.
+    // Seller sign-in uses the iSmart Realty email/password account, not ChatGPT.
     router.replace({ pathname: '/login', params: { workspace: 'seller', mode: 'login' } });
   }
   async function authenticate() {
@@ -40,7 +40,7 @@ function LegacyAccount() {
   return <SafeAreaView edges={['left', 'right', 'bottom']} style={s.screen}><ScrollView style={s.screen} contentInsetAdjustmentBehavior="never" contentContainerStyle={[s.content, compact && s.compactContent]}>
     <View style={[s.card, compact && s.compactCard]}>
       <Text accessibilityRole="header" style={s.title}>{title}</Text>
-      <Text style={s.text}>{seller ? 'Sign in with your AgentMart seller account to open your seller dashboard.' : store.session ? `Signed in as ${store.session.user.name} (${store.session.user.email}). Your saved properties and drafts sync to this account.` : 'Sign in to save properties across devices and send enquiries to sellers.'}</Text>
+      <Text style={s.text}>{seller ? 'Sign in with your iSmart Realty seller account to open your seller dashboard.' : store.session ? `Signed in as ${store.session.user.name} (${store.session.user.email}). Your saved properties and drafts sync to this account.` : 'Sign in to save properties across devices and send enquiries to sellers.'}</Text>
       {!seller && !store.session && <View style={{ gap: 12 }}>
         {create && <TextInput accessibilityLabel="Your name" placeholder="Your name" value={name} onChangeText={setName} maxLength={100} autoComplete="name" style={s.field} />}
         <TextInput accessibilityLabel="Email" placeholder="Email" value={email} onChangeText={setEmail} maxLength={254} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" style={s.field} />
@@ -52,8 +52,8 @@ function LegacyAccount() {
       {!seller && <Pressable accessibilityRole="button" onPress={() => { store.browse(true); router.replace('/discover'); }} style={s.secondary}><Text style={s.secondaryText}>Browse published properties</Text></Pressable>}
       {seller && <Pressable accessibilityRole="button" onPress={() => { void signIn(); }} style={s.primary}><Text style={s.primaryText}>Sign in as Seller</Text></Pressable>}
       {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
-      <Text style={s.text}>This workspace uses a separate account. For your AgentMart email and password, use AgentMart account login.</Text>
-      <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: '/login', params: { workspace: seller ? 'seller' : 'buyer', mode: 'login' } })} style={s.secondary}><Text style={s.secondaryText}>AgentMart account login</Text></Pressable>
+      <Text style={s.text}>This workspace uses a separate account. For your iSmart Realty email and password, use iSmart Realty account login.</Text>
+      <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: '/login', params: { workspace: seller ? 'seller' : 'buyer', mode: 'login' } })} style={s.secondary}><Text style={s.secondaryText}>iSmart Realty account login</Text></Pressable>
     </View>
   </ScrollView></SafeAreaView>;
 }

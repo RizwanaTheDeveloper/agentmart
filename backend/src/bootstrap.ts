@@ -32,7 +32,7 @@ export async function createApplication() {
   app.useGlobalFilters(new HttpExceptionFilter());
   app.enableShutdownHooks();
   if (swagger) {
-    const description = new DocumentBuilder().setTitle('AgentMart Nest API').setDescription('PostgreSQL account authentication and health checks. Existing property workspace APIs remain on the current host until migrated.').setVersion('1.0.0').addBearerAuth().build();
+    const description = new DocumentBuilder().setTitle('iSmart Realty Nest API').setDescription('PostgreSQL account authentication and health checks. Existing property workspace APIs remain on the current host until migrated.').setVersion('1.0.0').addBearerAuth().build();
     SwaggerModule.setup(`${prefix}/docs`, app, SwaggerModule.createDocument(app, description));
   }
   return app;

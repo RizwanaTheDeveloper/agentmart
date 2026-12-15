@@ -1,9 +1,10 @@
 import { Stack, router } from 'expo-router';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useFonts } from 'expo-font';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, Text as NativeText, TextInput, View } from 'react-native';
+import { AppState, Pressable, Text as NativeText, TextInput, View } from 'react-native';
 import { warmServices } from '../warm-up';
 import { installWebStyles } from '../web-styles';
 import { AppText as Text } from '../AppText';
@@ -14,6 +15,7 @@ import { loadAppPrefs, takeReturnRoute, useAppPrefs } from '../app-preferences';
 import WorkspaceSwitch from '../WorkspaceSwitch';
 import { AuthProvider } from '../auth/AuthProvider';
 import { t } from '../i18n';
+import AnimatedSplash from '../AnimatedSplash';
 
 function Notice() { const store = useBuyer(); const insets = useSafeAreaInsets(); return store.notice ? <View style={[s.toast, { bottom: 18 + insets.bottom }]} accessibilityLiveRegion="polite"><Text style={s.toastText}>{t(store.notice)}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('Dismiss notification')} onPress={store.dismiss} style={{ padding: 10 }}><Text style={{ color: 'white', fontSize: 20 }}>×</Text></Pressable></View> : null; }
 installWebStyles();
@@ -39,15 +41,21 @@ export default function RootLayout() {
     const subscription = AppState.addEventListener('change', state => { if (state === 'active') warmServices(); });
     return () => subscription.remove();
   }, []);
-  if ((!fontsLoaded && !fontError && !waited) || (!prefsReady && !waited)) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}><ActivityIndicator size="large" color={colors.green} /></View>;
-  return <AuthProvider><BuyerProvider><View key={version} style={{ flex: 1, backgroundColor: colors.background }}><StatusBar style={isDarkTheme() ? 'light' : 'dark'} /><WorkspaceSwitch />
+  const [splashDone, setSplashDone] = useState(false);
+  const loading = (!fontsLoaded && !fontError && !waited) || (!prefsReady && !waited);
+  // The opening animation covers the app while it loads, then fades away; it plays once each time the app opens.
+  const splash = splashDone ? null : <AnimatedSplash ready={!loading} onDone={() => setSplashDone(true)} />;
+
+  // The animation sits outside the app (and outside its theme-change key) so it keeps playing without restarting.
+  const app = loading ? null : <AuthProvider><BuyerProvider><View key={version} style={{ flex: 1, backgroundColor: colors.background }}><StatusBar style={isDarkTheme() ? 'light' : 'dark'} /><WorkspaceSwitch />
     <Stack screenOptions={{ headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.green, headerTitleStyle: { fontFamily: fonts.heading }, contentStyle: { backgroundColor: colors.background } }}>
-      <Stack.Screen name="index" options={{ headerShown: false, title: 'AgentMart' }} />
-      <Stack.Screen name="seller" options={{ headerShown: false, title: 'AgentMart Seller' }} />
-      <Stack.Screen name="account" options={{ headerShown: false, title: 'AgentMart account' }} />
-      <Stack.Screen name="login" options={{ headerShown: false, title: 'AgentMart login' }} />
+      <Stack.Screen name="index" options={{ headerShown: false, title: 'iSmart Realty' }} />
+      <Stack.Screen name="seller" options={{ headerShown: false, title: 'iSmart Realty Seller' }} />
+      <Stack.Screen name="account" options={{ headerShown: false, title: 'iSmart Realty account' }} />
+      <Stack.Screen name="login" options={{ headerShown: false, title: 'iSmart Realty login' }} />
       <Stack.Screen name="oauthredirect" options={{ headerShown: false, animation: 'none' }} />
       <Stack.Screen name="ec" options={{ headerShown: false, title: 'Encumbrance Certificate' }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
     </Stack><Notice /></View></BuyerProvider></AuthProvider>;
+  return <KeyboardProvider preload={false} statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge><View style={{ flex: 1, backgroundColor: colors.background }}>{app}{splash}</View></KeyboardProvider>;
 }

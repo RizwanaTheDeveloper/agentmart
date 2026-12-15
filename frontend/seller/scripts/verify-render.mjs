@@ -112,6 +112,33 @@ try {
     await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign in with AgentMart', exact: true })).toHaveCount(0);
     assert.ok(!page.url().includes('chatgpt'));
+    await page.locator('.sidebar nav').getByRole('button', { name: 'Properties', exact: true }).click();
+    const propertySegments = page.getByRole('group', { name: 'Filter properties by status' });
+    await expect(propertySegments).toBeVisible();
+    assert.equal(await propertySegments.locator('.segmented-selector-count').count(), 4);
+    await propertySegments.getByRole('button', { name: /Published/ }).click();
+    await expect(propertySegments.getByRole('button', { name: /Published/ })).toHaveAttribute('aria-pressed', 'true');
+    await propertySegments.getByRole('button', { name: /All properties/ }).click();
+    await expect(propertySegments.getByRole('button', { name: /All properties/ })).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('.sidebar nav').getByRole('button', { name: 'Map', exact: true }).click();
+    const mapSegments = page.getByRole('group', { name: 'Filter map by listing status' });
+    await expect(mapSegments).toBeVisible();
+    assert.equal(await mapSegments.locator('.segmented-selector-count').count(), 3);
+    await mapSegments.getByRole('button', { name: /Private drafts/ }).click();
+    await expect(mapSegments.getByRole('button', { name: /Private drafts/ })).toHaveAttribute('aria-pressed', 'true');
+    await mapSegments.getByRole('button', { name: /All properties/ }).click();
+    await expect(mapSegments.getByRole('button', { name: /All properties/ })).toHaveAttribute('aria-pressed', 'true');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('.mobile-nav').getByRole('button', { name: 'Properties', exact: true }).click();
+    await expect(propertySegments).toBeVisible();
+    assert.ok(await propertySegments.evaluate(element => element.scrollWidth > element.clientWidth), 'Property selector should scroll horizontally on a phone.');
+    await propertySegments.getByRole('button', { name: /Available/ }).click();
+    await expect(propertySegments.getByRole('button', { name: /Available/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(async () => propertySegments.getByRole('button', { name: /Available/ }).evaluate(element => {
+      const container = element.parentElement.getBoundingClientRect();
+      const button = element.getBoundingClientRect();
+      return button.left >= container.left - 1 && button.right <= container.right + 1;
+    })).toBe(true);
     console.log('PASS production seller browser login opens the authenticated workspace');
   }
 } finally {

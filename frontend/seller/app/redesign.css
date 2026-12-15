@@ -624,11 +624,6 @@ button:focus-visible, a:focus-visible { outline: 3px solid #187D68; outline-offs
   .mini-stats.reports-stats span{font-size:.62rem;line-height:1.25;margin-top:4px}
 }
 
-/* Research: more space between the three tabs */
-.tabs.research-tabs{gap:34px}
-@media(max-width:760px){.tabs.research-tabs{gap:28px}}
-
-
 /* Overview: a little more space above "View all properties" */
 .properties-view-all{margin-top:18px}
 
@@ -689,8 +684,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid #187D68; outline-offs
 /* Sidebar header and menu sized like the Buyer app's drawer: the AgentMart app logo on top, then the name; 15px menu text. */
 .sidebar .brand,
 .sidebar.show .brand { flex-direction: column; align-items: flex-start; gap: 12px; font-size: 18px; letter-spacing: -.3px; }
-.sidebar .brand-mark.brand-logo { width: 64px; height: 64px; border: 0; border-radius: 18px; background: #E1F0FA; overflow: hidden; display: block; flex-shrink: 0; }
-.sidebar .brand-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sidebar .brand-mark.brand-logo { width: 64px; height: 64px; border: 0; border-radius: 18px; background: #fff; overflow: hidden; display: block; flex-shrink: 0; }
+.sidebar .brand-logo img { width: 100%; height: 100%; object-fit: cover; padding: 0; box-sizing: border-box; display: block; }
 .sidebar nav button,
 .sidebar.show nav button { font-size: 15px; }
 
@@ -980,6 +975,10 @@ dialog.modal .send-btn:disabled { opacity: .6; }
 .doc-request small { color: #716B82; }
 .doc-request .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .doc-views { margin: 0; padding-left: 18px; font-size: .875rem; color: #54496B; display: grid; gap: 4px; }
+
+/* Text boxes with suggestions (locality, district) show no drop-down arrow; the suggestions still appear as you type. */
+input[list]::-webkit-calendar-picker-indicator { display: none !important; opacity: 0; }
+input[list] { background-image: none; }
 
 /* Profile photo: fills the round avatar; on the Profile page the avatar is a button with a camera badge and a Remove link. */
 .avatar { overflow: hidden; }

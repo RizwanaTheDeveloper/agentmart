@@ -23,7 +23,7 @@ let confirmation: ConfirmationResult | null = null;
 let settling = false;
 
 function load(): Auth {
-  if (!phoneOtpAvailable) throw new Error('Mobile verification is not available on this website yet. Use the installed AgentMart app.');
+  if (!phoneOtpAvailable) throw new Error('Mobile verification is not available on this website yet. Use the installed iSmart Realty app.');
   if (!auth) {
     const app = getApps().length ? getApp() : initializeApp(config);
     auth = getAuth(app);
@@ -43,7 +43,7 @@ function freshVerifier(current: Auth): RecaptchaVerifier {
   return verifier;
 }
 
-// AgentMart keeps its own session, so the Firebase sign-in is ended straight after the proof is taken.
+// iSmart Realty keeps its own session, so the Firebase sign-in is ended straight after the proof is taken.
 async function proofFrom(user: User) {
   const token = await user.getIdToken(true);
   await signOut(load()).catch(() => undefined);

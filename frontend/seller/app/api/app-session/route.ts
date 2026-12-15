@@ -5,7 +5,7 @@ import { publicRequest } from '../../public-request';
 export const dynamic = 'force-dynamic';
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra } });
 
-// Exchange an AgentMart app access token (seller role) for a Seller Studio session cookie.
+// Exchange an iSmart Realty app access token (seller role) for a Seller Studio session cookie.
 export async function POST(request: Request) {
   const url = new URL(publicRequest(request).url), host = request.headers.get('host') || url.host;
   const origin = request.headers.get('origin');

@@ -27,7 +27,7 @@ function Viewer({ file, onClose }: { file: Opened; onClose: () => void }) {
     const timer = setTimeout(onClose, Math.max(0, left));
     return () => clearTimeout(timer);
   }, [file.expiresAt, onClose]);
-  const stamp = `${file.viewer} · ${new Date().toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · AgentMart`;
+  const stamp = `${file.viewer} · ${new Date().toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · iSmart Realty`;
   const isImage = file.mime.startsWith('image/');
   return <Modal visible animationType="fade" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
     <View style={s.viewer}>
@@ -88,7 +88,7 @@ export default function OriginalDocuments({ propertyId }: { propertyId: string }
   return <View style={s.card}>
     <View style={s.head}><Ionicons name="shield-checkmark-outline" size={22} color={colors.green} /><Text style={s.title}>{t('Original documents')}</Text></View>
     <Text style={s.body}>{t('The seller has {n} original document(s) on file. Viewing is private: you must ask first, and the viewer blocks screenshots and recording.', { n: access.count })}</Text>
-    {web && <Text style={s.body}>{t('Open the AgentMart app on your phone to view original documents.')}</Text>}
+    {web && <Text style={s.body}>{t('Open the iSmart Realty app on your phone to view original documents.')}</Text>}
     {!web && status === 'none' && <Pressable accessibilityRole="button" disabled={busy} onPress={ask} style={s.button}><Text style={s.buttonText}>{t('Ask to view originals')}</Text></Pressable>}
     {!web && status === 'Pending' && <Text style={s.status}>{t('Request sent. Waiting for the seller to approve.')}</Text>}
     {!web && ['Declined', 'Expired', 'Revoked'].includes(status) && <>

@@ -202,7 +202,7 @@ export class AuthService {
     const db = this.database();
     const verified = await verifyPhoneProof(input.phoneProof, projectId);
     const user = await db.user.findUnique({ where: { phone: verified.phone }, select: { id: true } });
-    if (!user) throw new NotFoundException('No AgentMart account uses this mobile number. Create an account instead.');
+    if (!user) throw new NotFoundException('No iSmart Realty account uses this mobile number. Create an account instead.');
     const passwordHash = await hash(input.newPassword, passwordOptions);
     await db.$transaction([
       db.user.update({ where: { id: user.id }, data: { passwordHash } }),

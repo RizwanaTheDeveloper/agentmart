@@ -301,6 +301,31 @@ test('moved Seller handlers retain auth, publication and Buyer delivery', async 
   assert.ok(records.some(record => record.id === sent.data.id && record.kind === 'enquiry'));
   assert.equal((await request({ action: 'publish', id: made.data.id, version: 2, published: false }, 'another-seller')).status, 404);
 });
+test('property videos upload to server storage, save with a listing and stream to buyers with range support', async () => {
+  const mp4 = new Uint8Array(4000); mp4.set([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32]); for (let n = 12; n < mp4.length; n++) mp4[n] = n % 251;
+  const upload = (bytes, type = 'video/mp4', seller = 'test-seller') => mf.dispatchFetch('http://localhost:5173/api/workspace', { method: 'POST', headers: { 'x-test-seller': seller, 'Content-Type': type }, body: bytes });
+  await mf.dispatchFetch('http://localhost:5173/api/workspace', { headers: { 'x-test-seller': 'video-seller' } });
+  assert.equal((await upload(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]), 'video/mp4', 'video-seller')).status, 400); // not a real video
+  assert.equal((await upload(new Uint8Array(0), 'video/mp4', 'video-seller')).status, 400);
+  const sent = await upload(mp4, 'video/mp4', 'video-seller');
+  assert.equal(sent.status, 200);
+  const { video } = await sent.json();
+  assert.match(video, /^agentmart-video:[a-f0-9]{32}\.mp4$/);
+  const save = (body) => mf.dispatchFetch('http://localhost:5173/api/workspace', { method: 'POST', headers: { 'x-test-seller': 'video-seller', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(async r => ({ status: r.status, data: await r.json() }));
+  const property = { title: 'Video property', type: 'Plot', purpose: 'Sale', price: 1000000, area: 200, unit: 'sq yd', city: 'Guntur', village: 'Test village', phone: '9876543210', status: 'Available', video };
+  assert.equal((await save({ action: 'save', kind: 'property', data: { ...property, video: 'https://evil.example/x.mp4' } })).status, 400);
+  const made = await save({ action: 'save', kind: 'property', data: property });
+  assert.equal(made.status, 200);
+  assert.equal((await save({ action: 'publish', id: made.data.id, version: 1, published: true, authorized: true })).status, 200);
+  const listed = (await call('listings')).data.listings.find(p => p.id === made.data.id);
+  assert.match(listed.video, /\/api\/buyer\/video\?token=[a-f0-9]{32}\.mp4$/);
+  const token = new URL(listed.video).searchParams.get('token');
+  const whole = await mf.dispatchFetch('http://localhost:5173/api/buyer/video?token=' + token);
+  assert.equal(whole.status, 200); assert.equal(whole.headers.get('content-type'), 'video/mp4'); assert.equal((await whole.arrayBuffer()).byteLength, 4000);
+  const part = await mf.dispatchFetch('http://localhost:5173/api/buyer/video?token=' + token, { headers: { Range: 'bytes=100-199' } });
+  assert.equal(part.status, 206); assert.equal(part.headers.get('content-range'), 'bytes 100-199/4000'); assert.equal((await part.arrayBuffer()).byteLength, 100);
+  assert.equal((await mf.dispatchFetch('http://localhost:5173/api/buyer/video?token=' + '0'.repeat(32) + '.mp4')).status, 404);
+});
 test('expired sessions and logged-out tokens cannot be reused', async () => {
   await db.prepare('UPDATE buyer_sessions SET expires=0 WHERE user_id=?').bind(second.user.id).run();
   assert.equal((await call('state', { token: second.token })).status, 401);

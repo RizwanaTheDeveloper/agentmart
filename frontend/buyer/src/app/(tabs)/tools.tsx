@@ -21,7 +21,7 @@ export default function BuyerTools() {
     map: '',
     legal: '',
     crda: 'Search CRDA plot references, preview imports and view parcel details. References do not establish ownership or sale availability.',
-    home: 'Maps, property insights, legal notes, research and account tools from AgentMart Customer. Sample data is separate from your current workspace.',
+    home: 'Maps, property insights, legal notes, research and account tools from iSmart Realty Customer. Sample data is separate from your current workspace.',
   }[destination];
   const [channel] = useState(() => `buyer-tools-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const [html, setHtml] = useState('');

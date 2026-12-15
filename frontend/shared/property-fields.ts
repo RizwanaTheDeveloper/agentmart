@@ -8,14 +8,15 @@ export const propertyDetailLabels: Record<string, string> = {
   lengthM: 'Plot length (m)', widthM: 'Plot width (m)', roadStatus: 'Road condition', water: 'Water supply', power: 'Power / backup', drainage: 'Drainage', landUse: 'Seller-stated land use', boundary: 'Boundary / survey status', expectedRent: 'Seller-quoted monthly rent (INR)',
   landmark: 'Nearby landmark', builderGrade: 'Builder grade (A or B)', listingKind: 'New booking or resale', microMarket: 'Micro market / zone', localityRating: 'Locality rating (1-4 stars)', localityCategory: 'Locality category (Affordable, Mid segment, Premium)', categories: 'Tags (Luxury, Trending, New Launch, Fast Selling)',
   furnishing: 'Furnishing', ownership: 'Ownership type', soil: 'Soil type', irrigation: 'Irrigation', cultivation: 'Cultivation status', commercialType: 'Commercial use', ceilingHeight: 'Ceiling height', frontage: 'Frontage', mortgage: 'Mortgage / charges', disputes: 'Disputes',
+  garden: 'Garden', boundaryWall: 'Boundary wall', landType: 'Land type', approvalStatus: 'Approval status', plotArea: 'Plot area (sq ft)', washrooms: 'Washrooms', businessSuitability: 'Suitable for', landClassification: 'Land classification', roadAccess: 'Road access',
 };
 
-export const numericPropertyDetails = new Set(['localityRating', 'carpetArea', 'builtUpArea', 'superArea', 'baths', 'balconies', 'floor', 'totalFloors', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'lengthM', 'widthM', 'expectedRent', 'ceilingHeight', 'frontage']);
+export const numericPropertyDetails = new Set(['localityRating', 'carpetArea', 'builtUpArea', 'superArea', 'baths', 'balconies', 'floor', 'totalFloors', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'lengthM', 'widthM', 'expectedRent', 'ceilingHeight', 'frontage', 'plotArea', 'washrooms']);
 
 export const propertyDetailGroups = [
-  { title: 'Project and building', keys: ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'areaBasis', 'carpetArea', 'builtUpArea', 'superArea', 'floor', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'furnishing'] },
-  { title: 'Plot and utilities', keys: ['lengthM', 'widthM', 'landUse', 'roadStatus', 'water', 'power', 'drainage', 'boundary', 'soil', 'irrigation', 'cultivation', 'commercialType', 'ceilingHeight', 'frontage'] },
-  { title: 'Seller-stated references', keys: ['rera', 'oc', 'cc', 'ownership', 'mortgage', 'disputes', 'expectedRent'] },
+  { title: 'Project and building', keys: ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'areaBasis', 'carpetArea', 'builtUpArea', 'superArea', 'floor', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'furnishing', 'plotArea', 'garden', 'washrooms', 'businessSuitability'] },
+  { title: 'Plot and utilities', keys: ['lengthM', 'widthM', 'landUse', 'roadStatus', 'water', 'power', 'drainage', 'boundary', 'soil', 'irrigation', 'cultivation', 'commercialType', 'ceilingHeight', 'frontage', 'landType', 'landClassification', 'roadAccess', 'boundaryWall'] },
+  { title: 'Seller-stated references', keys: ['rera', 'oc', 'cc', 'ownership', 'mortgage', 'disputes', 'expectedRent', 'approvalStatus'] },
 ];
 
 // Which detail fields make sense for each property type (the form only shows these).
@@ -23,11 +24,11 @@ const utilities = ['water', 'power', 'drainage'];
 const legal = ['ownership', 'mortgage', 'disputes'];
 const building = ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'areaBasis', 'carpetArea', 'builtUpArea', 'superArea', 'floor', 'totalFloors', 'baths', 'age', 'parking', 'furnishing'];
 export const propertyDetailKeysByType: Record<string, string[]> = {
-  'Plot': ['landmark', 'microMarket', 'localityRating', 'localityCategory', 'listingKind', 'lengthM', 'widthM', 'landUse', 'roadStatus', 'frontage', 'boundary', ...utilities, 'rera', ...legal],
-  'Farm land': ['landmark', 'landUse', 'roadStatus', 'frontage', 'boundary', 'soil', 'irrigation', 'cultivation', 'water', 'power', ...legal],
+  'Plot': ['landmark', 'microMarket', 'localityRating', 'localityCategory', 'listingKind', 'lengthM', 'widthM', 'landType', 'landUse', 'roadStatus', 'frontage', 'boundary', 'boundaryWall', 'approvalStatus', ...utilities, 'rera', ...legal],
+  'Farm land': ['landmark', 'landUse', 'landClassification', 'roadAccess', 'roadStatus', 'frontage', 'boundary', 'boundaryWall', 'soil', 'irrigation', 'cultivation', 'water', 'power', ...legal],
   'Apartment': [...building, 'balconies', 'lifts', 'maintenance', 'uds', 'water', 'power', 'rera', 'oc', 'cc', ...legal],
-  'House': ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'carpetArea', 'builtUpArea', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'furnishing', 'lengthM', 'widthM', 'roadStatus', 'frontage', 'boundary', ...utilities, 'oc', 'cc', ...legal],
-  'Commercial': [...building, 'lifts', 'maintenance', 'commercialType', 'ceilingHeight', 'frontage', 'roadStatus', ...utilities, 'rera', 'oc', 'cc', ...legal],
+  'House': ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'carpetArea', 'builtUpArea', 'plotArea', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'furnishing', 'garden', 'boundaryWall', 'lengthM', 'widthM', 'roadStatus', 'frontage', 'boundary', ...utilities, 'oc', 'cc', ...legal],
+  'Commercial': [...building, 'washrooms', 'businessSuitability', 'lifts', 'maintenance', 'commercialType', 'ceilingHeight', 'frontage', 'roadStatus', ...utilities, 'rera', 'oc', 'cc', ...legal],
 };
 export const typesWithBedrooms = new Set(['Apartment', 'House']);
 
@@ -38,18 +39,52 @@ export function propertyDetailGroupsFor(type: string, purpose: string) {
   return propertyDetailGroups.map(g => ({ title: rename(g.title), keys: g.keys.filter(k => allowed.has(k)) })).filter(g => g.keys.length);
 }
 
-// Details a seller must supply for each property type before the listing can be saved.
+// Details a seller must supply for each property type before the listing can be saved. Kept to the few facts that define the
+// listing: everything else is optional, and anything left empty is simply not stored or shown.
 export const requiredDetailKeysByType: Record<string, string[]> = {
-  'Plot': ['lengthM', 'widthM', 'landUse', 'roadStatus', 'ownership'],
-  'Farm land': ['landUse', 'soil', 'irrigation', 'cultivation', 'ownership'],
-  'Apartment': ['constructionStatus', 'builtUpArea', 'floor', 'totalFloors', 'baths', 'ownership'],
-  'House': ['constructionStatus', 'builtUpArea', 'totalFloors', 'baths', 'ownership'],
-  'Commercial': ['commercialType', 'constructionStatus', 'builtUpArea', 'floor', 'ownership'],
+  'Plot': [],
+  'Farm land': [],
+  'Apartment': ['builtUpArea'],
+  'House': ['builtUpArea'],
+  'Commercial': ['commercialType'],
 };
 export const requiredDetailsFor = (type: string) => requiredDetailKeysByType[type] || [];
 
 export function propertyDetailSectionsFor(type: string, purpose: string) {
   const required = requiredDetailsFor(type);
   const optional = propertyDetailGroupsFor(type, purpose).map(g => ({ ...g, keys: g.keys.filter(k => !required.includes(k)) })).filter(g => g.keys.length);
-  return [{ title: `Required for ${type.toLowerCase()}`, keys: required }, ...optional.map(g => ({ ...g, title: g.title + ' (optional)' }))];
+  return [{ title: `Required for ${type.toLowerCase()}`, keys: required }, ...optional.map(g => ({ ...g, title: g.title + (required.length ? ' (optional)' : '') }))].filter(g => g.keys.length);
+}
+
+
+// Dropdown choices for detail fields. A field listed here is shown as a dropdown; anything else is a number or free text.
+const yesNo = ['Yes', 'No'];
+export const propertyDetailOptions: Record<string, string[]> = {
+  furnishing: ['Unfurnished', 'Semi-furnished', 'Fully furnished'],
+  constructionStatus: ['Ready to move', 'Under construction', 'New launch'],
+  ownership: ['Freehold', 'Leasehold', 'Co-operative society', 'Power of attorney'],
+  roadStatus: ['Tar / concrete road', 'Gravel road', 'Mud road', 'No road yet'],
+  water: ['Municipal', 'Borewell', 'Both', 'None yet'], power: ['Available', 'With backup', 'Not yet connected'], drainage: ['Underground', 'Open drain', 'Septic tank', 'None yet'],
+  boundary: ['Surveyed', 'Fenced', 'Not surveyed'], boundaryWall: yesNo, garden: yesNo,
+  landType: ['Residential', 'Residential layout plot', 'Semi-urban'], approvalStatus: ['CRDA approved', 'DTCP approved', 'Panchayat approved', 'Approval in progress'],
+  soil: ['Red soil', 'Black soil', 'Alluvial', 'Sandy', 'Loamy'], irrigation: ['Canal', 'Borewell', 'Drip', 'Rain-fed'], cultivation: ['Cultivated', 'Fallow', 'Orchard', 'Open land'],
+  landClassification: ['Agricultural (wet)', 'Agricultural (dry)', 'Converted (non-agricultural)'], roadAccess: ['Direct road access', 'Through a pathway', 'No road access'],
+  commercialType: ['Shop / showroom', 'Office space', 'Warehouse / godown', 'Commercial building', 'Co-working', 'Other'],
+  oc: ['Available', 'Applied for', 'Not available'], cc: ['Available', 'Applied for', 'Not available'],
+  areaBasis: ['Carpet area', 'Built-up area', 'Super built-up area'], builderGrade: ['A', 'B'], listingKind: ['New booking', 'Resale'],
+  localityCategory: ['Affordable', 'Mid segment', 'Premium'],
+};
+
+// A seller-entered value counts only when it says something. Empty text, null, and old placeholder words never count.
+const PLACEHOLDERS = new Set(['', 'none', 'n/a', 'na', 'null', 'undefined', 'not supplied', 'not specified', 'not provided', 'not available', 'not applicable', 'unknown', '-', '—']);
+export function hasValue(value: unknown): boolean {
+  if (value === null || value === undefined) return false;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value === 'boolean') return true;
+  if (Array.isArray(value)) return value.some(hasValue);
+  return typeof value === 'string' && !PLACEHOLDERS.has(value.trim().toLowerCase());
+}
+/** Only the entries of a details object that hold a real value. */
+export function presentDetails<T extends Record<string, unknown>>(details: T | undefined | null): Partial<T> {
+  return Object.fromEntries(Object.entries(details || {}).filter(([, v]) => hasValue(v))) as Partial<T>;
 }

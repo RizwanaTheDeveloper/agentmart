@@ -10,6 +10,7 @@ import { useAuth } from './auth/AuthProvider';
 import { useNotificationPrefs, type NotificationPrefs } from './buyer-settings';
 import { faqs } from './help-faqs';
 import { legalUpdated, privacy, terms } from './legal';
+import { currencies } from './currency';
 import { languages, setAppPref, useAppPrefs, type AppPrefs } from './app-preferences';
 import { t } from './i18n';
 import MobileNumberForm from './MobileNumberForm';
@@ -42,6 +43,7 @@ export default function BuyerSettings() {
   const choices: { [K in keyof AppPrefs]: { title: string; options: { value: AppPrefs[K]; label: string; caption?: string }[] } } = {
     language: { title: 'Language', options: languages.map(item => ({ value: item.value, label: item.native, caption: item.value === 'en' ? undefined : item.label })) },
     theme: { title: 'Theme', options: [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'system', label: 'System default', caption: 'Follows your phone setting' }] },
+    currency: { title: 'Currency', options: currencies.map(item => ({ value: item.code, label: item.symbol ? `${item.code} (${item.symbol})` : item.code, caption: item.name })) },
     distance: { title: 'Distance unit', options: [{ value: 'km', label: 'Kilometres' }, { value: 'mi', label: 'Miles' }] },
   };
   const chosen = <K extends keyof AppPrefs>(name: K) => choices[name].options.find(option => option.value === prefs[name])?.label || '';
@@ -130,7 +132,7 @@ export default function BuyerSettings() {
     <Section tight title="App preferences">
       <Row icon="globe-outline" label="Language" value={chosen('language')} onPress={() => setPicker('language')} />
       <Row icon="contrast-outline" label="Theme" value={t(chosen('theme'))} onPress={() => setPicker('theme')} />
-      <Row icon="cash-outline" label="Currency" value="INR (₹)" />
+      <Row icon="cash-outline" label="Currency" value={chosen('currency')} onPress={() => setPicker('currency')} />
       <Row icon="speedometer-outline" label="Distance unit" value={t(chosen('distance'))} onPress={() => setPicker('distance')} />
       {!!prefError && <Note text={prefError} error />}
     </Section>
@@ -143,7 +145,7 @@ export default function BuyerSettings() {
     <Section tight title="Help & support">
       <Row icon="help-circle-outline" label="Help centre & FAQs" caption="Frequently asked questions" onPress={() => { setOpenFaq(-1); setSheet('help'); }} />
       <Row icon="document-lock-outline" label="Terms & privacy policy" onPress={() => { setLegalTab('terms'); setSheet('legal'); }} />
-      <Row icon="information-circle-outline" label="About AgentMart" onPress={() => setSheet('about')} />
+      <Row icon="information-circle-outline" label="About iSmart Realty" onPress={() => setSheet('about')} />
       {!!version && <Row icon="phone-portrait-outline" label="App version" value={version} />}
     </Section>
 
@@ -162,7 +164,7 @@ export default function BuyerSettings() {
         <Pressable accessibilityLabel={t('Cancel')} style={StyleSheet.absoluteFill} onPress={() => setConfirmOut(false)} />
         <View accessibilityViewIsModal style={st.dialog}>
           <View style={st.dialogRing}><View style={st.dialogIcon}><Ionicons name="log-out-outline" size={26} color={colors.danger} /></View></View>
-          <Text accessibilityRole="header" style={st.dialogTitle}>{t('Sign out of AgentMart?')}</Text>
+          <Text accessibilityRole="header" style={st.dialogTitle}>{t('Sign out of iSmart Realty?')}</Text>
           <Text style={st.dialogText}>{t('You will need to sign in again to see your saved properties and enquiries.')}</Text>
           <View style={st.dialogActions}>
             <Pressable accessibilityRole="button" onPress={() => { setConfirmOut(false); void signOut(); }} style={({ pressed }) => [st.dialogDanger, pressed && st.dialogPressed]}><Text style={st.dialogDangerText}>{t('Sign out')}</Text></Pressable>
@@ -176,7 +178,7 @@ export default function BuyerSettings() {
         <Pressable accessibilityLabel={t('Cancel')} style={StyleSheet.absoluteFill} onPress={() => setConfirmDeleteOpen(false)} />
         <View accessibilityViewIsModal style={st.dialog}>
           <View style={st.dialogRing}><View style={st.dialogIcon}><Ionicons name="trash-outline" size={26} color={colors.danger} /></View></View>
-          <Text accessibilityRole="header" style={st.dialogTitle}>{t('Delete your AgentMart account?')}</Text>
+          <Text accessibilityRole="header" style={st.dialogTitle}>{t('Delete your iSmart Realty account?')}</Text>
           <Text style={st.dialogText}>{t('This permanently deletes your account, saved properties, comparisons and drafts. Sellers keep enquiries you already sent, without your name, email or mobile number. This cannot be undone.')}</Text>
           <View style={st.dialogActions}>
             <Pressable accessibilityRole="button" onPress={() => { setConfirmDeleteOpen(false); void deleteAccount(); }} style={({ pressed }) => [st.dialogDanger, pressed && st.dialogPressed]}><Text style={st.dialogDangerText}>{t('Delete account')}</Text></Pressable>
@@ -191,7 +193,7 @@ export default function BuyerSettings() {
         <Field label="Name" value={user.name} />
         <Field label="Email" value={user.email} />
         <Text style={st.meta}>{t('Your name and email come from the account you signed in with.')}</Text>
-        {auth.session ? <MobileNumberForm /> : <Note text="Sign in with your AgentMart account to add a mobile number." />}
+        {auth.session ? <MobileNumberForm /> : <Note text="Sign in with your iSmart Realty account to add a mobile number." />}
       </View>}
     </Sheet>
     <Sheet visible={sheet === 'password'} title="Change password" onClose={() => setSheet('')}>
@@ -220,15 +222,15 @@ export default function BuyerSettings() {
         {section.body.map((line, index) => <Text key={index} style={st.legalBody}>{line}</Text>)}
       </View>)}
     </Sheet>
-    <Sheet visible={sheet === 'about'} title="About AgentMart" onClose={() => setSheet('')}>
-      <Text style={st.body}>{t('AgentMart helps you discover plots, homes and rentals, research them with maps and CRDA records, and send enquiries to sellers.')}</Text>
+    <Sheet visible={sheet === 'about'} title="About iSmart Realty" onClose={() => setSheet('')}>
+      <Text style={st.body}>{t('iSmart Realty helps you discover plots, homes and rentals, research them with maps and CRDA records, and send enquiries to sellers.')}</Text>
       {!!version && <Text style={st.meta}>{t('Version {version}', { version })}</Text>}
     </Sheet>
     {picker !== '' && <Sheet visible title={choices[picker].title} onClose={() => setPicker('')}>
       <View style={st.card}>{(choices[picker].options as { value: string; label: string; caption?: string }[]).map(option => {
         const selected = prefs[picker] === option.value;
         return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => void choose(picker, option.value as never)} style={({ pressed }) => [st.row, pressed && { backgroundColor: colors.soft }]}>
-          <View style={st.rowBody}><Text style={[st.rowLabel, selected && { color: colors.green, fontWeight: '700' }]}>{picker === 'language' ? option.label : t(option.label)}</Text>{!!option.caption && <Text style={st.rowCaption}>{t(option.caption)}</Text>}</View>
+          <View style={st.rowBody}><Text style={[st.rowLabel, selected && { color: colors.green, fontWeight: '700' }]}>{picker === 'language' || picker === 'currency' ? option.label : t(option.label)}</Text>{!!option.caption && <Text style={st.rowCaption}>{t(option.caption)}</Text>}</View>
           <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={selected ? colors.green : colors.muted} />
         </Pressable>;
       })}</View>

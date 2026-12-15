@@ -43,7 +43,7 @@ export default function BuyerProfile() {
       <Pressable accessibilityLabel={t('Cancel')} style={StyleSheet.absoluteFill} onPress={() => setConfirmOut(false)} />
       <View accessibilityViewIsModal style={s.dialog}>
         <View style={s.dialogRing}><View style={s.dialogIcon}><Ionicons name="log-out-outline" size={26} color={colors.danger} /></View></View>
-        <Text accessibilityRole="header" style={s.dialogTitle}>{t('Sign out of AgentMart?')}</Text>
+        <Text accessibilityRole="header" style={s.dialogTitle}>{t('Sign out of iSmart Realty?')}</Text>
         <Text style={s.dialogText}>{t('You will need to sign in again to see your saved properties and enquiries.')}</Text>
         <View style={s.dialogActions}>
           <Pressable accessibilityRole="button" onPress={() => { setConfirmOut(false); void leave(); }} style={({ pressed }) => [s.dialogDanger, pressed && s.dialogPressed]}><Text style={s.dialogDangerText}>{t('Sign out')}</Text></Pressable>

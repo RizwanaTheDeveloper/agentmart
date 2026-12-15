@@ -1,10 +1,10 @@
 import { gradients } from './palette';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { usePathname } from 'expo-router';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from './AppText';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { BrandLockup } from './BrandLogo';
 import { colors, themed } from './theme';
 
 export default function WorkspaceSwitch() {
@@ -18,9 +18,8 @@ export default function WorkspaceSwitch() {
   if (pathname === '/' || pathname === '/login') return null;
   return <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}><StatusBar style="light" />
     <View style={[styles.bar, home && styles.welcomeBar, compact && styles.compactBar]}>
-      {home && <View style={styles.logo}><Ionicons name="business-outline" size={23} color="white" /></View>}
       <View style={styles.home}>
-        <Text accessibilityRole="header" style={[styles.brand, home && styles.welcomeBrand]}>AgentMart</Text>
+        <View accessibilityRole="header" accessibilityLabel="iSmart Realty" style={styles.pill}><BrandLockup width={150} /></View>
       </View>
       {home && <><Text style={[styles.breadcrumb, compact && styles.hidden]}>Your workspace  /  {pathname === '/account' ? 'Account' : 'Welcome'}</Text><Text style={styles.language}>EN</Text></>}
     </View>
@@ -31,7 +30,8 @@ const styles = themed(() => StyleSheet.create({
   safe: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderBottomWidth: 1, borderBottomColor: colors.green },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
   compactBar: { minHeight: 64, flexWrap: 'wrap', paddingHorizontal: 14, gap: 8 },
-  brand: { fontSize: 25, fontWeight: '800', color: 'white' },
+  // The exact logo, uncoloured, on a white plate so its own colours stay true on the purple bar.
+  pill: { backgroundColor: '#FFFFFF', borderRadius: 16, paddingHorizontal: 6, overflow: 'hidden' },
   home: { minHeight: 44, justifyContent: 'center', flexShrink: 1, minWidth: 0 },
   welcomeBrand: { color: 'white' },
   welcomeBar: { minHeight: 80, justifyContent: 'flex-start', gap: 12, paddingHorizontal: 18, backgroundColor: colors.green },

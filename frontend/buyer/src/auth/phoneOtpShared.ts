@@ -19,7 +19,7 @@ export function friendly(error: unknown): string {
   if (code.endsWith('operation-not-allowed')) return 'Mobile verification is switched off for this app. Please try again later.';
   if (code.endsWith('billing-not-enabled')) return 'SMS codes are not available for this app yet. Please try again later.';
   if (code.endsWith('captcha-check-failed') || code.endsWith('web-context-cancelled') || code.endsWith('invalid-app-credential')) return 'The security check was not completed. Try again.';
-  if (code.endsWith('unauthorized-domain')) return 'SMS verification is not set up for this website yet. Use the installed AgentMart app.';
+  if (code.endsWith('unauthorized-domain')) return 'SMS verification is not set up for this website yet. Use the installed iSmart Realty app.';
   // Anything else: keep the code in the message so a failed attempt can be diagnosed from a screenshot.
   return code ? `Could not verify your mobile number (${code.replace(/^auth\//, '')}). Try again.` : 'Could not verify your mobile number. Try again.';
 }

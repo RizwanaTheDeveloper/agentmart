@@ -10,12 +10,14 @@ export default function BuyerLayout() {
     <Stack.Screen name="discover" />
     <Stack.Screen name="saved" />
     <Stack.Screen name="compare" />
+    <Stack.Screen name="calculators" />
     <Stack.Screen name="drafts" />
     <Stack.Screen name="chats" />
     <Stack.Screen name="notifications" />
     <Stack.Screen name="tools" />
     <Stack.Screen name="profile" />
     <Stack.Screen name="master-plan" />
+    <Stack.Screen name="planner" />
     {/* Compact header: the built-in one added extra status-bar space under the app's own top bars. */}
     <Stack.Screen name="property/[id]" options={{ headerShown: true, header: () => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.background }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))}><Ionicons name="arrow-back" size={24} color={colors.green} /></Pressable>

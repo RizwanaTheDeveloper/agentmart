@@ -89,7 +89,7 @@ export type PricePredictionResponse = {
   predictions: PricePredictionPoint[];
 };
 
-// The prediction service is part of the AgentMart backend (port 4000). Use the configured address, else the account
+// The prediction service is part of the iSmart Realty backend (port 4000). Use the configured address, else the account
 // service address, else (during development) the computer running Expo, which a phone can reach. 'localhost' on a phone is the phone itself.
 function predictionBaseUrl() {
   const configured = process.env.EXPO_PUBLIC_PREDICTION_API_URL?.trim();
