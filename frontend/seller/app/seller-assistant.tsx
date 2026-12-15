@@ -41,11 +41,11 @@ export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:strin
   useEffect(()=>{if(open)list.current?.scrollTo({top:list.current.scrollHeight,behavior:'smooth'})},[messages,open]);
   // On phones the keyboard shrinks the visible screen and the browser scrolls the page to show the field, which pushed the fixed panel (and its header) around.
   // Lock the page and fit the panel to the visible area so the header stays put.
-  useEffect(()=>{if(!open)return;const vv=window.visualViewport,root=document.documentElement;root.classList.add('sa-lock');const fit=()=>{root.style.setProperty('--sa-h',(vv?vv.height:window.innerHeight)+'px');root.style.setProperty('--sa-top',(vv?vv.offsetTop:0)+'px');if(window.scrollY)window.scrollTo(0,0)};fit();vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);window.addEventListener('scroll',fit);return()=>{vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);window.removeEventListener('scroll',fit);root.classList.remove('sa-lock');root.style.removeProperty('--sa-h');root.style.removeProperty('--sa-top')}},[open]);
+  useEffect(()=>{if(!open)return;const vv=window.visualViewport,root=document.documentElement;root.classList.add('sa-lock');const inApp=!!(window as any).ReactNativeWebView||window.parent!==window;if(inApp)root.classList.add('sa-inapp');const fit=()=>{root.style.setProperty('--sa-h',(vv?vv.height:window.innerHeight)+'px');root.style.setProperty('--sa-top',(vv?vv.offsetTop:0)+'px');if(window.scrollY)window.scrollTo(0,0)};fit();vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);window.addEventListener('scroll',fit);return()=>{vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);window.removeEventListener('scroll',fit);root.classList.remove('sa-lock','sa-inapp');root.style.removeProperty('--sa-h');root.style.removeProperty('--sa-top')}},[open]);
   useEffect(()=>{if(!open)return;input.current?.focus();const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false)};document.addEventListener('keydown',esc);return()=>document.removeEventListener('keydown',esc)},[open]);
   async function send(text:string){
     const message=text.trim().slice(0,500);if(!message||busy)return;
-    setDraft('');setMessages(m=>[...m,{id:nextId.current++,from:'user',text:message}]);setBusy(true);
+    setDraft('');setMessages(m=>[...m,{id:nextId.current++,from:'user',text:message}]);setBusy(true);input.current?.focus();
     try{
       const r=await fetch('/api/buyer/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message,role:'seller',lang,context:context.current})});
       const answer=await r.json() as BotAnswer&{error?:string};
@@ -54,7 +54,7 @@ export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:strin
       setMessages(m=>[...m,{id:nextId.current++,from:'bot',text:answer.reply,listings:answer.listings}]);
       setSuggestions(answer.suggestions?.length?answer.suggestions:null);
     }catch(e){const text=e instanceof Error&&!/json|fetch/i.test(e.message)?e.message:copy.offline;setMessages(m=>[...m,{id:nextId.current++,from:'bot',text}])}
-    finally{setBusy(false)}
+    finally{setBusy(false);input.current?.focus()}
   }
   return <>
     {!open&&<button type="button" className="sa-fab" aria-label={copy.open} onClick={()=>setOpen(true)}><MessageCircle size={26}/></button>}
@@ -72,7 +72,7 @@ export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:strin
         {busy&&<p className="sa-bubble bot sa-typing" aria-label={copy.typing}><span/><span/><span/></p>}
       </div>
       <div className="sa-chips">{(suggestions||copy.starters).map(x=><button type="button" key={x} disabled={busy} onClick={()=>void send(x)}>{x}</button>)}</div>
-      <form className="sa-input" onSubmit={e=>{e.preventDefault();void send(draft)}}><input ref={input} value={draft} maxLength={500} onChange={e=>setDraft(e.target.value)} placeholder={copy.placeholder} aria-label={copy.message}/><button type="submit" disabled={!draft.trim()||busy} aria-label={copy.send}><Send size={19}/></button></form>
+      <form className="sa-input" onSubmit={e=>{e.preventDefault();void send(draft)}}><input ref={input} value={draft} maxLength={500} onChange={e=>setDraft(e.target.value)} placeholder={copy.placeholder} aria-label={copy.message}/><button type="submit" disabled={!draft.trim()||busy} aria-label={copy.send} onMouseDown={e=>e.preventDefault()}><Send size={19}/></button></form>
     </section>}
   </>;
 }

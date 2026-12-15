@@ -44,6 +44,8 @@
   html.sa-lock, html.sa-lock body { background: var(--background, #FDF7FB); }
   html.sa-lock .app-shell > :not(.sa-panel), html.sa-lock .mobile-nav, html.sa-lock .app-band { visibility: hidden; }
   .sa-panel, .sa-panel * { visibility: visible; }
+  /* Inside the phone app the status bar space is already reserved above this page, so do not pad for it a second time. */
+  html.sa-inapp .sa-panel { padding-top: 0; }
   .sa-panel { background: var(--background, #FDF7FB); }
 }
 html[data-theme="dark"] .sa-panel { background: var(--rd-page); color: var(--rd-ink); border-color: var(--rd-line); }

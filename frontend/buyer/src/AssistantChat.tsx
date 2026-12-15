@@ -99,7 +99,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
               {suggestions.map(x => <Pressable key={x} accessibilityRole="button" disabled={busy} onPress={() => void send(x)} style={({ pressed }) => [s.chip, pressed && { opacity: 0.7 }]}><Text style={s.chipText}>{x}</Text></Pressable>)}
             </ScrollView>
             <View style={s.inputRow}>
-              <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} placeholder={t('Ask about properties or the app')} placeholderTextColor={colors.muted} accessibilityLabel={t('Message to the assistant')} maxLength={500} returnKeyType="send" style={s.input} />
+              <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} placeholder={t('Ask about properties or the app')} placeholderTextColor={colors.muted} accessibilityLabel={t('Message to the assistant')} maxLength={500} returnKeyType="send" submitBehavior="submit" style={s.input} />
               <Pressable accessibilityRole="button" accessibilityLabel={t('Send message')} disabled={!draft.trim() || busy} onPress={() => void send(draft)} style={[s.send, (!draft.trim() || busy) && { opacity: 0.5 }]}><Ionicons name="send" size={20} color="white" /></Pressable>
             </View>
           </KeyboardAvoidingView>;
