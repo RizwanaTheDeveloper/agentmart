@@ -20,6 +20,17 @@ const botPlaceNames: [string, string, string][] = [
 
 // Telugu joins words ("గుంటూరులో" = "in Guntur"), so these match anywhere in a word. Longer phrases come first.
 const botTelugu: [string, string][] = [
+  // General questions (chatbot-general.ts): who are you, real-estate terms, EMI and land areas.
+  ['నువ్వు ఎవరు', 'who are you'], ['మీరు ఎవరు', 'who are you'], ['ఎవరు నువ్వు', 'who are you'], ['ఎలా ఉన్నావు', 'how are you'], ['ఎలా ఉన్నారు', 'how are you'],
+  ['అంటే ఏమిటి', '_whatis_'], ['అంటే ఏంటి', '_whatis_'], ['అంటే', '_whatis_'], ['ఎన్ని', 'how many'],
+  ['సేల్ డీడ్', 'sale deed'], ['దస్తావేజు', 'sale deed'], ['రిజిస్ట్రేషన్', 'registration'], ['స్టాంప్ డ్యూటీ', 'stamp duty'], ['మ్యుటేషన్', 'mutation'],
+  ['పట్టాదార్ పాస్బుక్', 'passbook'], ['పాస్బుక్', 'passbook'], ['పట్టా', 'patta'], ['అడంగల్', 'adangal'], ['పహాణీ', 'pahani'], ['సర్వే నంబర్', 'survey number'],
+  ['రెరా', 'rera'], ['లేఅవుట్ అనుమతి', 'layout approval'], ['అనుమతి', 'approval'], ['కార్పెట్ ఏరియా', 'carpet area'], ['బిల్ట్ అప్', 'built up'], ['వాస్తు', 'vastu'],
+  ['అగ్రిమెంట్', 'agreement'], ['ఒప్పందం', 'agreement'], ['అడ్వాన్స్', 'advance'], ['ఆస్తి పన్ను', 'property tax'], ['ఇంటి పన్ను', 'property tax'], ['పన్ను', 'tax'],
+  ['గృహ రుణం', 'home loan'], ['హోమ్ లోన్', 'home loan'], ['రుణం', 'loan'], ['రుణానికి', 'loan'], ['లోన్', 'loan'], ['వడ్డీ', 'interest'], ['డౌన్ పేమెంట్', 'down payment'],
+  ['సంవత్సరాల', 'years'], ['సంవత్సరాలు', 'years'], ['ఏళ్ల', 'years'], ['ఏళ్లు', 'years'], ['నెలల', 'months'], ['నెలలు', 'months'],
+  ['ఎకరాలు', 'acres'], ['ఎకరాల', 'acres'], ['ఎకరం', 'acre'], ['ఎకరా', 'acre'], ['సెంట్లు', 'cents'], ['సెంటు', 'cent'], ['గజాలు', 'sq yards'], ['గజాల', 'sq yards'], ['గజం', 'sq yards'],
+  ['చదరపు అడుగులు', 'sq ft'], ['చదరపు అడుగు', 'sq ft'], ['అడుగులు', 'sq ft'], ['చదరపు మీటర్లు', 'sq m'], ['గుంటలు', 'gunthas'], ['గుంట', 'guntha'], ['అంకణాలు', 'ankanams'], ['అంకణం', 'ankanam'], ['హెక్టార్', 'hectare'],
   ['కంటే తక్కువ', '_under_'], ['లోపు', '_under_'], ['లోపల', '_under_'], ['వరకు', '_under_'], ['తక్కువ', '_under_'],
   ['కంటే ఎక్కువ', '_above_'], ['పైన', '_above_'], ['పైగా', '_above_'], ['ఎక్కువ', '_above_'],
   ['నుండి', 'to'], ['నుంచి', 'to'], ['మధ్య', ''],
@@ -49,6 +60,15 @@ const botTelugu: [string, string][] = [
 // Hindi separates words with spaces, so these match from the start of a word; `true` also needs the word to end there
 // (so "से" does not match inside "कैसे"). Longer phrases come first.
 const botHindi: [string, string, boolean?][] = [
+  // General questions (chatbot-general.ts): who are you, real-estate terms, EMI and land areas.
+  ['तुम कौन हो', 'who are you', true], ['आप कौन हैं', 'who are you', true], ['आप कौन हो', 'who are you', true], ['कैसे हो', 'how are you', true], ['कैसे हैं', 'how are you', true],
+  ['क्या होता है', '_whatis_', true], ['क्या होती है', '_whatis_', true], ['क्या है', '_whatis_', true], ['का मतलब', '_whatis_', true], ['कितने', 'how many', true], ['कितना', 'how many', true],
+  ['सेल डीड', 'sale deed'], ['बैनामा', 'sale deed'], ['रजिस्ट्री', 'registration'], ['रजिस्ट्रेशन', 'registration'], ['स्टांप ड्यूटी', 'stamp duty'], ['स्टाम्प ड्यूटी', 'stamp duty'],
+  ['दाखिल-खारिज', 'mutation'], ['दाखिल खारिज', 'mutation'], ['म्यूटेशन', 'mutation'], ['पासबुक', 'passbook'], ['सर्वे नंबर', 'survey number'], ['रेरा', 'rera'],
+  ['कारपेट एरिया', 'carpet area'], ['वास्तु', 'vastu'], ['इकरारनामा', 'agreement'], ['बयाना', 'token advance'], ['प्रॉपर्टी टैक्स', 'property tax'], ['टैक्स', 'tax'],
+  ['होम लोन', 'home loan'], ['लोन', 'loan', true], ['ऋण', 'loan', true], ['ब्याज', 'interest'], ['डाउन पेमेंट', 'down payment'],
+  ['साल', 'years', true], ['वर्ष', 'years', true], ['महीने', 'months', true], ['एकड़', 'acres', true], ['एकड', 'acres', true], ['सेंट', 'cents', true], ['गज', 'sq yards', true],
+  ['वर्ग फुट', 'sq ft', true], ['वर्ग मीटर', 'sq m', true], ['गुंठा', 'guntha', true], ['गुंठे', 'gunthas', true], ['हेक्टेयर', 'hectare', true],
   ['से कम', '_under_', true], ['के अंदर', '_under_', true], ['के भीतर', '_under_', true], ['तक', '_under_', true],
   ['से ज़्यादा', '_above_', true], ['से ज्यादा', '_above_', true], ['से अधिक', '_above_', true], ['से ऊपर', '_above_', true],
   ['के बीच', '', true], ['बीच', '', true], ['से', 'to', true], ['में', '', true],
@@ -121,6 +141,8 @@ export function botNormalize(message: string): { text: string; places: string[] 
   // Telugu and Hindi put "under" after the amount ("50 లక్షల లోపు", "50 लाख तक"); English puts it before.
   text = text.replace(/(\d[\d,]*(?:\.\d+)?\s*(?:lakhs|lakh|crore|thousand|cr|l|k)?)\s*_(under|above)_/gi, ' $2 $1 ').replace(/_(under|above)_/g, ' $1 ');
   text = text.replace(/\s+/g, ' ').trim();
+  // "ఈసీ అంటే ఏమిటి" / "ईसी क्या है": "what is" moves to the front, as in English.
+  if (text.includes('_whatis_')) text = `what is ${text.replace(/_whatis_/g, ' ')}`.replace(/\s+/g, ' ').trim();
   // "ఎలా సేవ్ చేయాలి" / "सेव कैसे करें": the question word moves to the front, as in English.
   if (/\b(how|where)\b/i.test(text) && !/^(how|where|what|can i|why|when|is it|do i|does)\b/i.test(text)) text = `how ${text}`;
   return { text, places: [...new Set(places)] };

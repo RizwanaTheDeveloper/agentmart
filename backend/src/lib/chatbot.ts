@@ -4,11 +4,12 @@
 // Everything here is plain functions so it can be tested without a server. Names start with "bot" because the
 // test harness joins several source files into one. Telugu and Hindi live in chatbot-lang.ts.
 import { botCopy, botDescribe, botDetectLang, botFaqAnswers, botMoney, botNormalize, botPlaceName, type BotLang } from './chatbot-lang';
+import { botConvert, botEmi, botGreeting, botGeneralChips, botOffTopic, botQuestionLike, botSmallTalk, botTopic } from './chatbot-general';
 
 export type BotRole = 'buyer' | 'seller';
 export type BotQuery = { city?: string; locality?: string; type?: string; purpose?: 'Sale' | 'Rent'; bedrooms?: number; minPrice?: number; maxPrice?: number; facing?: string };
 export type BotListing = { id: string; title: string; type: string; purpose: string; price: number; area: number; unit: string; city: string; locality: string; facing?: string; bedrooms?: number; photo?: string };
-export type BotReply = { reply: string; listings: BotListing[]; total: number; suggestions: string[]; query?: BotQuery; faq?: string };
+export type BotReply = { reply: string; listings: BotListing[]; total: number; suggestions: string[]; query?: BotQuery; faq?: string; topic?: string };
 
 // A key matches whole words; a two-word key counts double and a key starting with "~" counts half (a weak hint).
 type BotFaq = { id: string; keys: string[]; answer: string };
@@ -124,7 +125,7 @@ function botFaq(message: string, role: BotRole) {
     }
     if (score > bestScore) { best = faq; bestScore = score; }
   }
-  return best;
+  return best && { ...best, score: bestScore };
 }
 
 export function botMatches(listing: BotListing, q: BotQuery) {
@@ -164,9 +165,14 @@ export function botReply(input: { message: string; role?: BotRole; lang?: BotLan
   const lower = message.toLowerCase();
   const suggestions = copy.starters[role];
   const done = (reply: string, extra: Partial<BotReply> = {}): BotReply => ({ reply, listings: [], total: 0, suggestions, ...extra });
-  const greeting = /^(hi+|hello+|hey+|hai|namaste|namaskaram|good (morning|afternoon|evening)|start|help|menu)\b[\s!.]*$/i.test(message);
-  if (!message || greeting) return done(copy.welcome[role]);
+  if (!message || /^(start|help|menu)\b[\s!.]*$/i.test(message)) return done(copy.welcome[role]);
+  const hello = botGreeting(lower, lang, role);
+  if (hello) return done(hello);
   if (/^(thanks|thank you|thx|ok thanks|great|super|bye|goodbye)\b/i.test(message)) return done(copy.thanks);
+  // General questions: small talk first, so "are you a human?" is not sent to customer care.
+  const general = (reply: string, extra: Partial<BotReply> = {}) => ({ ...done(reply, extra), suggestions: botGeneralChips(lang) });
+  const chat = botSmallTalk(lower, lang);
+  if (chat) return general(chat);
   if (/\b(human|agent|person|support|customer care|complaint)\b/.test(lower) && !/\bagents?\b.*\b(invite|role|team)\b/.test(lower) && role === 'buyer') return done(copy.human);
 
   const cities = [...new Set(input.listings.map(l => l.city).filter(Boolean))], localities = [...new Set(input.listings.map(l => l.locality).filter(Boolean))];
@@ -180,9 +186,22 @@ export function botReply(input: { message: string; role?: BotRole; lang?: BotLan
   const faq = botFaq(message, role);
   const howTo = /^(how|where|what|can i|why|when|is it|do i|does)\b/.test(lower);
 
+  // Calculators: "EMI for 40 lakhs at 8.5% for 20 years", "1 acre in sq yards". The EMI check comes before the search,
+  // because "40 lakhs" would otherwise read as a budget.
+  const emi = botEmi(lower, lang);
+  if (emi) return general(emi, { topic: 'emi' });
+  const converted = !wantsSearch || howTo ? botConvert(lower, lang) : undefined;
+  if (converted) return general(converted, { topic: 'area' });
+
+  // Real-estate terms ("what is RERA?"). A definition question, or a better match than any app FAQ, gets the general
+  // answer; "how do I get an EC" stays with the app FAQ, and "approved plots in Guntur" stays a search.
+  const { topic, score: topicScore } = botTopic(botWords(message));
+  const definition = /^(what is|what s|whats|what are|what does|meaning of|define|explain|tell me about)\b/.test(lower) || /\b(meaning|means|stands for|full form)\b/.test(lower);
+  if (topic && (definition || topicScore > (faq?.score || 0)) && (definition || botQuestionLike(lower) || !(hasCriteria || wantsStats || wantsSearch))) return general(topic.text[lang], { topic: topic.id });
+
   // A how-to question is answered from the FAQ, even if it mentions a property word like "plot".
   if (faq && (howTo || (!hasCriteria && !wantsStats && !wantsSearch))) return done(lang === 'en' ? faq.answer : botFaqAnswers[lang][`${role}.${faq.id}`] || faq.answer, { faq: faq.id });
-  if (!hasCriteria && !wantsStats && !wantsSearch && !unknownPlace) return done(copy.unknown[role]);
+  if (!hasCriteria && !wantsStats && !wantsSearch && !unknownPlace) return botQuestionLike(lower) ? general(botOffTopic(lang)) : done(copy.unknown[role]);
 
   // A short follow-up such as "under 40 lakhs" refines the previous search; "new search" starts over.
   const fresh = /\b(new search|start over|reset|clear|instead)\b/.test(lower);

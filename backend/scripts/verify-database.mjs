@@ -66,7 +66,7 @@ async function writeTest() {
     const bindings = { DB: db, BUCKET: new PostgresDocuments(isolated),
       DOCUMENT_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64') };
     const files = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts',
-      '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts'];
+      '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts'];
     const source = files.map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import .*\r?\n/gm, '')).join('\n');
     const script = ts.transpileModule(source + '\nexports.handlers={createWorkspaceHandler,createBuyerHandler};',
       { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
