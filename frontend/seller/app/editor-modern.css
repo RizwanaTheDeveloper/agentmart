@@ -108,3 +108,14 @@ html body .workspace-page .tabs > button .tab-count, html body .workspace-page .
 .segmented-selector-count { min-width: 22px; padding: 1px 7px; border-radius: 10px; background: #efe7fb; color: #6534DC; font-size: .75rem; font-weight: 700; text-align: center; }
 .segmented-selector-option.active .segmented-selector-count { background: rgba(255, 255, 255, .25); color: #fff; }
 html[data-theme="dark"] .segmented-selector-option:not(.active) { background: #251d2d; border-color: #46364f; color: #d7c1f2; }
+
+/* Larger property list text */
+@media (max-width:900px){
+  html body .prop-table .c-prop small{font-size:.95rem}
+  html body .prop-table .c-loc{font-size:1rem}
+  html body .prop-table .c-vis{font-size:.95rem}
+  html body .prop-table .c-prop .text-btn,html body .prop-table .c-price{font-size:1.05rem}
+  html body .prop-table .c-status .badge{font-size:.9rem}
+}
+html body .property-card .eyebrow,html body .property-card .location,html body .property-card .property-facts span{font-size:.92rem}
+html body .property-card .cover-badge{font-size:.85rem}
