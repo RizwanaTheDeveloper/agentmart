@@ -51,6 +51,8 @@ async function withProviders(run) {
     const base = path.resolve(__dirname, '../buyer/src');
     let source = fs.readFileSync(path.join(base, 'nearby.ts'), 'utf8');
     source = source.replace("'./master-plan/api'", JSON.stringify(pathToFileURL(path.join(base, 'master-plan/api.ts')).href));
+    // Device storage is not available in Node: an in-memory stand-in, emptied for each loaded copy, so saved landmark lists never leak between tests.
+    source = source.replace("'@react-native-async-storage/async-storage'", JSON.stringify('data:text/javascript;base64,' + Buffer.from('const m = new Map(); export default { getItem: async k => (m.has(k) ? m.get(k) : null), setItem: async (k, v) => { m.set(k, v); }, removeItem: async k => { m.delete(k); } }; // ' + Math.random()).toString('base64')));
     source = source.replace("'./request-cache'", JSON.stringify(pathToFileURL(path.join(base, 'request-cache.ts')).href));
     source = source.replace("'../../shared/landmarks'", JSON.stringify(pathToFileURL(path.resolve(base, '../../shared/landmarks.ts')).href));
     const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText + `\n// Instance ${Math.random()}`;
@@ -90,11 +92,13 @@ test('landmarks come from the AgentMart server first: one small request, tidied,
   });
 });
 
-test('when the AgentMart server says its map sources are down, the public servers are not tried again', async () => {
+test('when the AgentMart server says its map sources are down, the public servers are asked directly as a backup', async () => {
   await withProviders(async ({ client, requests, setMode }) => {
     setMode('server-502');
-    await assert.rejects(client.landmarksAround(16.52, 80.52, 1000, undefined, saved), /not answering right now/);
-    assert.equal(requests.length, 1, 'no second search that would only make the person wait longer');
+    // The server's own network may be refused by the map servers while the phone's is not, so the phone tries them itself.
+    const places = await client.landmarksAround(16.52, 80.52, 1000, undefined, saved);
+    assert.equal(places[0].name, 'Test school');
+    assert.ok(requests[0].startsWith('/agentmart-seller.onrender.com/') && requests[1].startsWith('/overpass-api.de/'));
   });
 });
 
@@ -114,12 +118,12 @@ test('the app and the server agree on the kinds of place that have their own hea
   });
 });
 
-test('a server that never answers is abandoned after about 15 seconds, not 20', { timeout: 40000 }, async () => {
+test('a server that never answers does not hold the search up: the next one is asked after about 2 seconds', { timeout: 20000 }, async () => {
   await withProviders(async ({ client, requests, setMode }) => {
     setMode('hang-first');
     const started = Date.now(), result = await client.landmarksAround(16.52, 80.52, 1000), seconds = (Date.now() - started) / 1000;
     assert.equal(result.length, 1);
-    assert.ok(seconds >= 14.5 && seconds < 18, `waited ${seconds.toFixed(1)} s for the stalled server`);
+    assert.ok(seconds >= 1.8 && seconds < 5, `waited ${seconds.toFixed(1)} s for the stalled server`);
     assert.ok(requests[0].startsWith('/overpass-api.de/') && requests[1].startsWith('/overpass.kumi.systems/'));
   });
 });

@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { type ComponentRef, type PropsWithChildren, useEffect, useRef, useState } from 'react';
 import { BrandMark } from './BrandLogo';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
 import { buyerApi } from './api';
@@ -34,6 +34,23 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   const context = useRef<Record<string, unknown> | undefined>(undefined);
   const nextId = useRef(1);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  // Android draws edge to edge inside this full-screen window, so the keyboard can cover the typing box. When it opens, find where the
+  // box is and lift the chat by however much of it is hidden, so what you type stays visible (the same approach as the Chats screen).
+  const { height: windowHeight } = useWindowDimensions();
+  const [lift, setLift] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !open) return;
+    const show = Keyboard.addListener('keyboardDidShow', event => {
+      const keyboardTop = windowHeight - event.endCoordinates.height;
+      setTimeout(() => (TextInput as any).State?.currentlyFocusedInput?.()?.measureInWindow?.((_x: number, y: number, _w: number, h: number) => {
+        const hidden = Math.round(y + h + 12 - keyboardTop);
+        setLift(current => Math.max(0, current + hidden));
+        setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
+      }), 120);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => setLift(0));
+    return () => { show.remove(); hide.remove(); setLift(0); };
+  }, [open, windowHeight]);
 
   useEffect(() => { if (open) setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [messages, open]);
 
@@ -71,7 +88,8 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   </View>;
 
   function chat() {
-    return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+    const Root: any = Platform.OS === 'ios' ? KeyboardAvoidingView : View;
+    return <Root style={[{ flex: 1 }, Platform.OS === 'android' && { paddingBottom: lift }]} {...(Platform.OS === 'ios' ? { behavior: 'padding' } : {})}>
             <View style={s.header}>
               <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => setOpen(false)}><Ionicons name="arrow-back" size={24} color={colors.green} /></Pressable>
               <View style={s.avatar}><BrandMark size={40} /></View>
@@ -102,7 +120,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
               <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} placeholder={t('Ask about properties or the app')} placeholderTextColor={colors.muted} accessibilityLabel={t('Message to the assistant')} maxLength={500} returnKeyType="send" submitBehavior="submit" style={s.input} />
               <Pressable accessibilityRole="button" accessibilityLabel={t('Send message')} disabled={!draft.trim() || busy} onPress={() => void send(draft)} style={[s.send, (!draft.trim() || busy) && { opacity: 0.5 }]}><Ionicons name="send" size={20} color="white" /></Pressable>
             </View>
-          </KeyboardAvoidingView>;
+          </Root>;
   }
 }
 

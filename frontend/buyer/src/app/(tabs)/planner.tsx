@@ -52,7 +52,6 @@ function Home({ projects, onNew, onOpen, onDelete, onDuplicate }: { projects: Pr
         <Text style={st.cardTitle}>{p.title}</Text><Text style={st.sub}>{p.locality ? p.locality + ', ' : ''}{p.city} · {f.width} × {f.depth} ft (est.) · {f.facing}-facing</Text>
         <View style={st.rowBetween}><Text style={st.price}>{lakh(p.price)}</Text><Pressable accessibilityRole="button" onPress={() => onNew({ ...defaultInput(), ...f, plotId: p.id } as PlanInput)} style={st.smallBtn}><Text style={st.smallBtnText}>Plan on this plot</Text></Pressable></View>
       </View>; })}
-      <Text style={st.note}>Plot dimensions are estimated from the listed area. Edit them in step 1 if you know the exact size.</Text>
     </View>}
     <View style={{ gap: 10 }}>
       <SectionTitle icon="bookmark-outline" title="Saved projects" />
@@ -62,7 +61,6 @@ function Home({ projects, onNew, onOpen, onDelete, onDuplicate }: { projects: Pr
           <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${p.input.name}`} hitSlop={10} onPress={() => Alert.alert('Delete project?', p.input.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => onDelete(p.id) }])}><Ionicons name="trash-outline" size={20} color={colors.danger} /></Pressable></View>
       </Pressable>)}
     </View>
-    <Text style={st.note}>Concept only. Not a construction drawing, legal approval or promise of any outcome.</Text>
   </Screen>;
 }
 

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { planningRequest } from './master-plan/api';
 import { createReadCache } from './request-cache';
 import { isLandmarkCategory, landmarkPlaces, landmarkRadii, overpassQuery, overpassServers } from '../../shared/landmarks';
@@ -41,28 +42,38 @@ let preferred = 0;
 const readLandmarks = createReadCache<Place[]>(5 * 60 * 1000);
 const readBoundary = createReadCache<[number, number][][] | null>(5 * 60 * 1000);
 
-// A single active request avoids broadcasting the same search to several providers.
-// The overall budget keeps fallback latency bounded, including slow providers.
+// The public servers are often slow, so a slow server must not hold everything up: the next server is asked if the current one has not
+// answered within 2 seconds (or fails), and the first good answer wins. Slower requests are cancelled. At most 30 seconds in total.
 async function firstAnswer(body: string, outer?: AbortSignal): Promise<Element[]> {
   const order = servers.map((_, index) => servers[(index + preferred) % servers.length]);
-  const deadline = Date.now() + 30000;
-  let failure = 'no answer';
-  for (const server of order) {
-    if (outer?.aborted) throw Object.assign(Error('Cancelled'), { name: 'AbortError' });
-    const remaining = deadline - Date.now(); if (remaining <= 0) break;
-    const controller = new AbortController(), abort = () => controller.abort();
-    outer?.addEventListener('abort', abort, { once: true });
-    const timer = setTimeout(abort, Math.min(15000, remaining));
-    try {
-      const elements = await fromServer(server, body, controller.signal);
-      if (outer?.aborted) throw Object.assign(Error('Cancelled'), { name: 'AbortError' });
-      preferred = servers.indexOf(server); return elements;
-    } catch (error) {
-      if (outer?.aborted) throw Object.assign(Error('Cancelled'), { name: 'AbortError' });
-      failure = controller.signal.aborted ? 'timed out' : (error as Error).message;
-    } finally { clearTimeout(timer); outer?.removeEventListener('abort', abort); }
-  }
-  throw Error(failure);
+  const cancelled = () => Object.assign(Error('Cancelled'), { name: 'AbortError' });
+  if (outer?.aborted) throw cancelled();
+  return new Promise<Element[]>((resolve, reject) => {
+    const running: AbortController[] = [];
+    let started = 0, pending = 0, settled = false, failure = 'no answer', stagger: ReturnType<typeof setInterval>, limit: ReturnType<typeof setTimeout>;
+    const stop = () => { settled = true; clearInterval(stagger); clearTimeout(limit); outer?.removeEventListener('abort', onAbort); running.forEach(controller => controller.abort()); };
+    const onAbort = () => { if (!settled) { stop(); reject(cancelled()); } };
+    const launch = () => {
+      if (settled || started >= order.length) return;
+      const server = order[started++], controller = new AbortController(), timer = setTimeout(() => controller.abort(), 8000);
+      running.push(controller); pending++;
+      fromServer(server, body, controller.signal).then(elements => {
+        if (settled) return;
+        preferred = servers.indexOf(server); stop(); resolve(elements);
+      }).catch(error => {
+        failure = controller.signal.aborted ? 'timed out' : (error as Error).message;
+      }).finally(() => {
+        clearTimeout(timer); pending--;
+        if (settled) return;
+        if (started < order.length) launch();
+        else if (pending === 0) { stop(); reject(Error(failure)); }
+      });
+    };
+    outer?.addEventListener('abort', onAbort, { once: true });
+    limit = setTimeout(() => { if (!settled) { stop(); reject(Error(failure)); } }, 30000);
+    stagger = setInterval(launch, 2000);
+    launch();
+  });
 }
 
 // Backup provider: Photon (OpenStreetMap search by Komoot). It matches on names, so it finds fewer unnamed places than Overpass.
@@ -122,20 +133,49 @@ async function fromEstanexa(source: LandmarkServer, radius: number, outer?: Abor
 export async function landmarksAround(lat: number, lon: number, radius: number, outer?: AbortSignal, server?: LandmarkServer): Promise<Place[]> {
   if (![lat, lon, radius].every(Number.isFinite) || Math.abs(lat) > 85 || Math.abs(lon) > 180 || !radii.includes(radius as Radius)) throw Error('Choose valid coordinates and a supported search radius.');
   const key = `${lat},${lon},${radius}`;
-  return readLandmarks(key, signal => loadLandmarks(lat, lon, radius, signal, server), outer);
+  return readLandmarks(key, async signal => {
+    // A list found in the last day is shown at once, so opening the same property again does not search again.
+    const saved = await readSaved(key);
+    if (saved) return saved;
+    const places = await loadLandmarks(lat, lon, radius, signal, server);
+    if (places.length) void writeSaved(key, places);
+    return places;
+  }, outer);
+}
+
+// Asks the Estanexa server and, if it has not answered within 6 seconds (or fails), the public servers directly at the same time.
+// The first answer wins, so a slow or blocked server no longer holds the list up.
+const savedKey = (key: string) => `landmarks-v2:${key}`, savedFor = 24 * 3600 * 1000;
+async function readSaved(key: string): Promise<Place[] | null> {
+  try {
+    const raw = await AsyncStorage.getItem(savedKey(key));
+    const saved = raw ? JSON.parse(raw) as { at: number; places: unknown } : null;
+    if (!saved || Date.now() - saved.at > savedFor || !Array.isArray(saved.places)) return null;
+    const places = saved.places.filter(sensible);
+    return places.length ? places : null;
+  } catch { return null; }
+}
+async function writeSaved(key: string, places: Place[]) {
+  try { await AsyncStorage.setItem(savedKey(key), JSON.stringify({ at: Date.now(), places })); } catch { /* storage full or unavailable: the list is simply searched again next time */ }
 }
 
 async function loadLandmarks(lat: number, lon: number, radius: number, outer?: AbortSignal, server?: LandmarkServer): Promise<Place[]> {
-  if (server) {
-    try { return await fromEstanexa(server, radius, outer); }
-    catch (error) {
-      if (outer?.aborted) throw Object.assign(Error('Cancelled'), { name: 'AbortError' });
-      // The server answered but its map sources are down (502 or 503): the phone would fare no better, so show that message.
-      // Any other problem (not deployed yet, offline, too slow) falls through to asking the public servers directly.
-      const status = (error as { status?: number }).status;
-      if (status === 502 || status === 503) throw error;
-    }
+  if (!server) return loadDirect(lat, lon, radius, outer);
+  const viaServer = fromEstanexa(server, radius, outer);
+  const backup = new Promise<Place[]>((resolve, reject) => {
+    const start = () => { clearTimeout(timer); loadDirect(lat, lon, radius, outer).then(resolve, reject); };
+    const timer = setTimeout(start, 6000);
+    viaServer.then(() => clearTimeout(timer), start);
+  });
+  try { return await Promise.any([viaServer, backup]); }
+  catch (error) {
+    if (outer?.aborted) throw Object.assign(Error('Cancelled'), { name: 'AbortError' });
+    const failures = (error as AggregateError).errors || [error];
+    throw failures[failures.length - 1];
   }
+}
+
+async function loadDirect(lat: number, lon: number, radius: number, outer?: AbortSignal): Promise<Place[]> {
   let elements: Element[];
   try { elements = await firstAnswer(overpassQuery(lat, lon, radius), outer); }
   catch (error) {

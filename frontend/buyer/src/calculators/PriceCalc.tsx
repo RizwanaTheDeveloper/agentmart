@@ -26,11 +26,11 @@ export default function PriceCalc({ area, unit, price }: { area?: number; unit?:
     : `${formatNumber(areaNum, 6)} ${short(f.areaUnit)} = ${formatNumber(out.areaInRateUnit, 6)} ${short(f.rateUnit)}; ${formatInr(out.total)} ÷ ${formatNumber(out.areaInRateUnit, 6)} ${short(f.rateUnit)} = ${formatInr(out.rate)} per ${short(f.rateUnit)}`) : '';
   return <View style={{ gap: 14 }}>
     <Segment options={[{ value: 'total', label: 'Find total price' }, { value: 'rate', label: 'Find price per unit' }]} value={f.mode} onChange={mode => set({ mode })} />
-    <Field label="Area" value={f.area} onChangeText={v => set({ area: v })} error={errors.area} hint={area && unit ? 'Filled from this listing; you can change it. The listing itself is not changed.' : undefined} />
+    <Field label="Area" value={f.area} onChangeText={v => set({ area: v })} error={errors.area} />
     <UnitChips label="Area unit" value={f.areaUnit} onChange={areaUnit => set({ areaUnit })} />
     {f.mode === 'total'
       ? <Field label="Price per unit" value={f.rate} onChangeText={v => set({ rate: v })} error={errors.other} suffix={`INR / ${short(f.rateUnit)}`} />
-      : <Field label="Total price" value={f.total} onChangeText={v => set({ total: v })} error={errors.other} suffix="INR" hint={price ? 'Filled from this listing; you can change it. The listing itself is not changed.' : undefined} />}
+      : <Field label="Total price" value={f.total} onChangeText={v => set({ total: v })} error={errors.other} suffix="INR" />}
     <UnitChips label={f.mode === 'total' ? 'Price is per' : 'Show price per'} value={f.rateUnit} onChange={rateUnit => set({ rateUnit })} />
     <Actions onCalculate={calculate} onReset={() => { setF(initial); setErrors({}); setOut(null); }} />
     {out && <Results title="Arithmetic result" summary={`${t('Property price calculation')}\n${breakdown}`}

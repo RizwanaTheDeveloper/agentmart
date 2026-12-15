@@ -1,10 +1,22 @@
 import { tr } from './translations';
 import { uiTranslations } from './ui-translations';
+import { ta } from './lang/ta';
+import { kn } from './lang/kn';
+import { bn } from './lang/bn';
+import { ml } from './lang/ml';
+import { gu } from './lang/gu';
+import { mr } from './lang/mr';
+import { pa } from './lang/pa';
+import { or } from './lang/or';
+import { as_ } from './lang/as';
+import { ur } from './lang/ur';
+import { sa } from './lang/sa';
 
 // One dictionary per language: the dashboard translations used by t() in studio.tsx, plus the full screen text.
 const dictionaries: Record<string, Record<string, string>> = {
   te: { ...uiTranslations.te, ...tr.te },
   hi: { ...uiTranslations.hi, ...tr.hi },
+  ta, kn, bn, ml, gu, mr, pa, or, as: as_, ur, sa,
 };
 
 // Entries such as "New enquiry from {name}" match text that includes a name or number.
