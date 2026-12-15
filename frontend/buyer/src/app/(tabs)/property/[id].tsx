@@ -30,6 +30,7 @@ import {
 import { useAuth } from '../../../auth/AuthProvider';
 import { useBuyer } from '../../../state';
 import PropertyFacts from '../../../PropertyFacts';
+import CurrencyConverter from '../../../CurrencyConverter';
 import PricePrediction from '../../../PricePrediction';
 import NearbyLandmarks from '../../../NearbyLandmarks';
 import { colors, styles as s, themed } from '../../../theme';
@@ -285,6 +286,14 @@ export default function PropertyDetails() {
             />
           </View>
         )}
+
+        {/* Property calculators: opened with this listing's figures filled in (editable there; the listing is never changed) */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          {([['emi', 'Loan EMI', 'card-outline'], ['price', 'Property price', 'pricetag-outline'], ['cost', 'Purchase cost', 'wallet-outline'], ['yield', 'Rental yield', 'trending-up-outline']] as const).map(([tool, label, icon]) => <Pressable key={tool} accessibilityRole="button" accessibilityLabel={`${t(label)} ${t('calculator')}`} onPress={() => router.push({ pathname: '/calculators', params: { tool, price: String(p.price), area: String(p.area), unit: p.unit, purpose: p.purpose } })} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }}><Ionicons name={icon} size={16} color={colors.green} /><Text style={{ fontWeight: '600', color: colors.ink, fontSize: 13 }}>{t(label)}</Text></Pressable>)}
+        </View>
+
+        {/* Currency converter: the price in other currencies, for buyers paying from abroad */}
+        <CurrencyConverter key={`currency-${p.id}`} amountInr={p.price} />
 
         {/* Nearby landmarks */}
 

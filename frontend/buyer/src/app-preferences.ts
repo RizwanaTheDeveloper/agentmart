@@ -2,16 +2,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { Appearance } from 'react-native';
 import { applyPalette } from './theme';
+import { currencies, getRates } from './currency';
 
 // App-wide display preferences, saved on this device. Changing one redraws the app (see app/_layout.tsx).
 export type Language = 'en' | 'te' | 'hi';
 export type ThemeChoice = 'light' | 'dark' | 'system';
 export type DistanceUnit = 'km' | 'mi';
-export type AppPrefs = { language: Language; theme: ThemeChoice; distance: DistanceUnit };
+export type AppPrefs = { language: Language; theme: ThemeChoice; distance: DistanceUnit; currency: string };
 
 export const languages: { value: Language; label: string; native: string }[] = [{ value: 'en', label: 'English', native: 'English' }, { value: 'te', label: 'Telugu', native: 'తెలుగు' }, { value: 'hi', label: 'Hindi', native: 'हिन्दी' }];
-const defaults: AppPrefs = { language: 'en', theme: 'light', distance: 'km' };
-const allowed: { [K in keyof AppPrefs]: AppPrefs[K][] } = { language: ['en', 'te', 'hi'], theme: ['light', 'dark', 'system'], distance: ['km', 'mi'] };
+const defaults: AppPrefs = { language: 'en', theme: 'light', distance: 'km', currency: 'INR' };
+const allowed: { [K in keyof AppPrefs]: AppPrefs[K][] } = { language: ['en', 'te', 'hi'], theme: ['light', 'dark', 'system'], distance: ['km', 'mi'], currency: currencies.map(item => item.code) };
 const storageKey = 'agentmart-app-preferences-v1';
 
 let current: AppPrefs = defaults, version = 0, loaded = false, returnTo = '';
@@ -29,6 +30,7 @@ function applyTheme() {
 }
 
 export const getAppPrefs = () => current;
+const withinSeconds = (work: Promise<unknown>) => Promise.race([work.catch(() => undefined), new Promise(resolve => setTimeout(resolve, 4000))]);
 
 // Read once at start-up, before the first screen is drawn.
 export async function loadAppPrefs() {
@@ -39,6 +41,8 @@ export async function loadAppPrefs() {
     for (const name of Object.keys(allowed) as (keyof AppPrefs)[]) if ((allowed[name] as string[]).includes(saved?.[name])) (next as Record<string, string>)[name] = saved[name];
     current = next;
   } catch { current = defaults; /* Storage unavailable: use the defaults. */ }
+  // A non-rupee currency needs its rates before the first screen is drawn (saved rates answer at once; the wait is short if the network is slow).
+  if (current.currency !== 'INR') await withinSeconds(getRates());
   loaded = true;
   applyTheme();
 }
@@ -51,7 +55,7 @@ export async function setAppPref<K extends keyof AppPrefs>(name: K, value: AppPr
   if (current[name] === value) return;
   const previous = current;
   current = { ...current, [name]: value };
-  try { await AsyncStorage.setItem(storageKey, JSON.stringify(current)); }
+  try { await AsyncStorage.setItem(storageKey, JSON.stringify(current)); if (name === 'currency' && value !== 'INR') await withinSeconds(getRates()); }
   catch (cause) { current = previous; throw cause; }
   applyTheme(); returnTo = from; publish();
 }

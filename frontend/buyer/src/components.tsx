@@ -10,15 +10,11 @@ import { useBuyer } from './state';
 import { colors, styles as s } from './theme';
 import { useResponsive } from './responsive';
 import { t } from './i18n';
+import { getAppPrefs } from './app-preferences';
+import { formatMoney } from './currency';
 
-// Indian short form: ₹25L for lakhs, ₹1.3Cr for crores (done by hand because compact Intl output differs between devices).
-export function money(value: number) {
-  const n = Math.abs(value), sign = value < 0 ? '-' : '';
-  const fmt = (x: number) => String(Math.round(x * 100) / 100);
-  if (n >= 10000000) return `${sign}₹${fmt(n / 10000000)}Cr`;
-  if (n >= 100000) return `${sign}₹${fmt(n / 100000)}L`;
-  return `${sign}₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(n)}`;
-}
+// A price (stored in rupees) in the currency chosen in Settings → Currency: ₹25L / ₹1.3Cr in rupees, $32.5K / $1.2M and so on elsewhere.
+export function money(value: number) { return formatMoney(value, getAppPrefs().currency); }
 export function Screen({ children }: PropsWithChildren) { const r = useResponsive(); return <SafeAreaView style={s.screen} edges={['left', 'right']}><ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={[s.content, { padding: r.pad, paddingBottom: r.pad + 16, gap: r.gap }]}>{children}</ScrollView></SafeAreaView>; }
 export function Intro({ title, subtitle, noEyebrow }: { title: string; subtitle: string; noEyebrow?: boolean }) {
   const store = useBuyer();

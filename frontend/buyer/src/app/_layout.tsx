@@ -1,4 +1,5 @@
 import { Stack, router } from 'expo-router';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useFonts } from 'expo-font';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
@@ -56,5 +57,5 @@ export default function RootLayout() {
       <Stack.Screen name="ec" options={{ headerShown: false, title: 'Encumbrance Certificate' }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
     </Stack><Notice /></View></BuyerProvider></AuthProvider>;
-  return <View style={{ flex: 1, backgroundColor: colors.background }}>{app}{splash}</View>;
+  return <KeyboardProvider preload={false} statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge><View style={{ flex: 1, backgroundColor: colors.background }}>{app}{splash}</View></KeyboardProvider>;
 }
