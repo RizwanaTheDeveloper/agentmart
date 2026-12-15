@@ -1,7 +1,7 @@
 'use client';
 // iSmart Realty Assistant uses server-side rules through /api/buyer/chat. No AI model or API key.
 import {useEffect,useRef,useState} from 'react';
-import {ArrowLeft,MessageCircle,Send,Sparkles,X} from 'lucide-react';
+import {ArrowLeft,MessageCircle,Send,X} from 'lucide-react';
 import {useBackLayer} from '../lib/back-stack';
 import {useSellerLanguage} from '../lib/seller-preferences';
 
@@ -39,6 +39,9 @@ export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:strin
   // On phones the assistant fills the screen: the phone's back button (inside the app) and the back arrow close it.
   useBackLayer(open,()=>setOpen(false));
   useEffect(()=>{if(open)list.current?.scrollTo({top:list.current.scrollHeight,behavior:'smooth'})},[messages,open]);
+  // On phones the keyboard shrinks the visible screen and the browser scrolls the page to show the field, which pushed the fixed panel (and its header) around.
+  // Lock the page and fit the panel to the visible area so the header stays put.
+  useEffect(()=>{if(!open)return;const vv=window.visualViewport,root=document.documentElement;root.classList.add('sa-lock');const fit=()=>{root.style.setProperty('--sa-h',(vv?vv.height:window.innerHeight)+'px');root.style.setProperty('--sa-top',(vv?vv.offsetTop:0)+'px');if(window.scrollY)window.scrollTo(0,0)};fit();vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);window.addEventListener('scroll',fit);return()=>{vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);window.removeEventListener('scroll',fit);root.classList.remove('sa-lock');root.style.removeProperty('--sa-h');root.style.removeProperty('--sa-top')}},[open]);
   useEffect(()=>{if(!open)return;input.current?.focus();const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false)};document.addEventListener('keydown',esc);return()=>document.removeEventListener('keydown',esc)},[open]);
   async function send(text:string){
     const message=text.trim().slice(0,500);if(!message||busy)return;
@@ -56,7 +59,7 @@ export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:strin
   return <>
     {!open&&<button type="button" className="sa-fab" aria-label={copy.open} onClick={()=>setOpen(true)}><MessageCircle size={26}/></button>}
     {open&&<section className="sa-panel" aria-label={copy.title}>
-      <header className="sa-head"><button type="button" className="sa-back" aria-label={copy.back} onClick={()=>setOpen(false)}><ArrowLeft size={22}/></button><span className="sa-avatar"><Sparkles size={18}/></span><div><strong>{copy.title}</strong><small>{copy.subtitle}</small></div><button type="button" className="sa-close" aria-label={copy.close} onClick={()=>setOpen(false)}><X size={22}/></button></header>
+      <header className="sa-head"><button type="button" className="sa-back" aria-label={copy.back} onClick={()=>setOpen(false)}><ArrowLeft size={22}/></button><span className="sa-avatar"><img src="/app-icon.png" alt="iSmart Realty"/></span><div><strong>{copy.title}</strong><small>{copy.subtitle}</small></div><button type="button" className="sa-close" aria-label={copy.close} onClick={()=>setOpen(false)}><X size={22}/></button></header>
       <div className="sa-messages" ref={list} aria-live="polite">
         {messages.map(m=><div key={m.id} className={'sa-row '+m.from}>
           <p className={'sa-bubble '+m.from}>{m.id===0?copy.welcome:m.text}</p>

@@ -7,7 +7,8 @@
 .sa-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--card, #fff); border-bottom: 1px solid var(--border, #EDE3F1); }
 .sa-head div { flex: 1; display: grid; }
 .sa-head small { color: var(--muted-foreground, #716B82); font-size: 12px; }
-.sa-avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--primary, #6534DC); color: #fff; }
+.sa-avatar { width: 40px; height: 40px; flex: none; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: transparent; }
+.sa-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .sa-close { border: 0; background: none; color: inherit; cursor: pointer; padding: 4px; }
 /* The back arrow replaces the close button on phones, where the assistant fills the screen. */
 .sa-back { display: none; place-items: center; border: 0; background: none; color: var(--primary, #6534DC); cursor: pointer; padding: 4px; margin-left: -4px; }
@@ -47,7 +48,13 @@
   /* Phones: the assistant takes the whole screen, over the page and its bottom navigation. */
   .app-shell:has(.sa-panel) { width: 100%; height: auto; overflow: visible; }
   .app-shell:has(.sa-panel) .mobile-nav { bottom: 0; }
-  .sa-panel { inset: 0; width: 100%; height: 100dvh; z-index: 1000; border: 0; padding-top: env(safe-area-inset-top); }
+  .sa-panel { inset: auto; top: var(--sa-top, 0px); left: 0; width: 100%; height: var(--sa-h, 100dvh); z-index: 1000; border: 0; padding-top: env(safe-area-inset-top); }
+  html.sa-lock, html.sa-lock body { overflow: hidden; overscroll-behavior: none; }
+  /* The page behind must never show while the keyboard slides in or out: hide it and paint a solid backdrop. */
+  html.sa-lock, html.sa-lock body { background: var(--background, #FDF7FB); }
+  html.sa-lock .app-shell > :not(.sa-panel), html.sa-lock .mobile-nav, html.sa-lock .app-band { visibility: hidden; }
+  .sa-panel, .sa-panel * { visibility: visible; }
+  .sa-panel { background: var(--background, #FDF7FB); }
   .sa-back { display: grid; }
   .sa-close { display: none; }
 }
@@ -56,7 +63,7 @@ html[data-theme="dark"] .sa-head, html[data-theme="dark"] .sa-input, html[data-t
 html[data-theme="dark"] .sa-head small, html[data-theme="dark"] .sa-card-copy small { color: var(--rd-muted); }
 html[data-theme="dark"] .sa-chips button { background: var(--rd-sage); border-color: var(--rd-line); color: var(--rd-navy); }
 html[data-theme="dark"] .sa-input input { background: var(--rd-page); border-color: var(--rd-line); color: var(--rd-ink); }
-html[data-theme="dark"] .sa-fab, html[data-theme="dark"] .sa-avatar, html[data-theme="dark"] .sa-bubble.user, html[data-theme="dark"] .sa-input button { background: var(--rd-navy); color: #19131F; }
+html[data-theme="dark"] .sa-fab, html[data-theme="dark"] .sa-bubble.user, html[data-theme="dark"] .sa-input button { background: var(--rd-navy); color: #19131F; }
 html[data-theme="dark"] .sa-card > strong, html[data-theme="dark"] .sa-back { color: var(--rd-navy); }
 .sa-card-link { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .sa-card-link:hover { border-color: var(--primary, #6534DC); }
