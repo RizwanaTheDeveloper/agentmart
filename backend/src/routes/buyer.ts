@@ -1,3 +1,4 @@
+import { ensureListingAlerts, recordListingInterest, saveListingAlertPreferences } from '../lib/listing-alerts';
 // Request/Response handler shared by the Worker route and the HTTP integration tests.
 // Only the explicit public listing projection below may leave the seller workspace.
 import { hasValue, propertyDetailLabels } from '../../../frontend/shared/property-fields';
@@ -299,6 +300,35 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         return json(await issue(linked!));
       }
       const { user, hash } = await session();
+      if (path === 'property-interest' && req.method === 'POST') {
+        const input = await body(req), propertyId = text(input.propertyId, 'Property ID', 100);
+        const property = await database.prepare("SELECT payload FROM seller_records WHERE id=? AND " + publicWhere).bind(propertyId).first<{ payload: string }>();
+        if (!property) fail('Property is not published.', 404);
+        await recordListingInterest(database, user.id, JSON.parse(property!.payload));
+        return json({ ok: true });
+      }
+      if (path === 'listing-alert-preferences' && req.method === 'PUT') {
+        await saveListingAlertPreferences(database, user.id, await body(req));
+        return json({ ok: true });
+      }
+      if (path === 'push-device' && req.method === 'POST') {
+        const input = await body(req), token = text(input.token, 'Push token', 200);
+        if (!/^(Expo|Exponent)PushToken\[[A-Za-z0-9_-]+\]$/.test(token)) fail('Invalid Expo push token.');
+        await ensureListingAlerts(database);
+        if (input.remove === true) {
+          await database.batch([database.prepare('DELETE FROM buyer_push_jobs WHERE token=? AND alert_id IN (SELECT id FROM buyer_listing_alerts WHERE user_id=?)').bind(token, user.id), database.prepare('DELETE FROM buyer_push_devices WHERE token=? AND user_id=?').bind(token, user.id)]);
+        } else {
+          // A phone belongs to only its currently signed-in buyer.
+          await database.batch([database.prepare('DELETE FROM buyer_push_jobs WHERE token=? AND alert_id IN (SELECT id FROM buyer_listing_alerts WHERE user_id<>?)').bind(token, user.id),
+            database.prepare('INSERT INTO buyer_push_devices(token,user_id,session_hash) VALUES(?,?,?) ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id,session_hash=excluded.session_hash').bind(token, user.id, hash)]);
+        }
+        return json({ ok: true });
+      }
+      if (path === 'listing-alerts' && req.method === 'GET') {
+        await ensureListingAlerts(database);
+        const alerts = await database.prepare("SELECT a.id,a.property_id,a.title,a.body,a.created FROM buyer_listing_alerts a JOIN seller_records p ON p.id=a.property_id WHERE a.user_id=? AND p.kind='property' AND json_extract(payload,'$.published')=1 AND json_extract(payload,'$.status')='Available' ORDER BY a.created DESC LIMIT 100").bind(user.id).all<{ id: string; property_id: string; title: string; body: string; created: string }>();
+        return json({ alerts: alerts.results.map(a => ({ id: a.id, propertyId: a.property_id, title: a.title, body: a.body, at: a.created })) });
+      }
       if (path === 'auth/me' && req.method === 'GET') return json({ user });
       if (path === 'contact' && req.method === 'GET') {
         // The full seller mobile number is only given to a signed-in buyer, for a published listing, when they choose to contact the seller.

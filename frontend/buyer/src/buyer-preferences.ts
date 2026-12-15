@@ -1,5 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+const preferenceListeners = new Set<() => void>();
+export function subscribeBuyerPreferences(listener: () => void) { preferenceListeners.add(listener); return () => { preferenceListeners.delete(listener); }; }
+
 export type BuyerPreferences = { city: string; type: string; maxPrice: string };
 export const preferredTypes = ['', 'Plot', 'Apartment', 'House', 'Commercial', 'Farm land'];
 const key = (id: string) => `agentmart-buyer-preferences-v1:${id}`;
@@ -18,5 +21,6 @@ export async function readBuyerPreferences(id: string) {
 export async function saveBuyerPreferences(id: string, value: BuyerPreferences) {
   const validated = validate(value);
   await AsyncStorage.setItem(key(id), JSON.stringify(validated));
+  preferenceListeners.forEach(listener => listener());
   return validated;
 }

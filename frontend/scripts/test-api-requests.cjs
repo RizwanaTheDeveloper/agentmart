@@ -85,8 +85,8 @@ test('landmarks come from the AgentMart server first: one small request, tidied,
     const places = await client.landmarksAround(16.52, 80.52, 3000, undefined, saved);
     assert.equal(requests.length, 1);
     assert.equal(requests[0], '/agentmart-seller.onrender.com/api/buyer/landmarks?id=property-one&radius=3000');
-    assert.deepEqual(places.map(p => p.name), ['Server school', 'Unnamed pharmacy', 'Unnamed library', 'Unnamed university', 'Unnamed place of worship', 'Unnamed bus stop'], 'unnamed places are labelled in correct English; malformed entries are dropped');
-    assert.deepEqual(places.map(p => p.category), ['school', 'pharmacy', 'library', 'university', 'place_of_worship', 'bus_stop']);
+    assert.deepEqual(places.map(p => p.name), ['Server school', 'Unnamed medical shop'], 'only requested categories survive; unnamed places are labelled and malformed entries are dropped');
+    assert.deepEqual(places.map(p => p.category), ['school', 'pharmacy']);
   });
 });
 

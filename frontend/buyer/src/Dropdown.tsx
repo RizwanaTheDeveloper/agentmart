@@ -12,7 +12,7 @@ export type CustomEntry = { placeholder: string; preview?: (amount: number) => s
 
 // A labelled drop-down: tap the field, choose one option from the list. Works the same on web, Android and iOS.
 // searchable puts a search box at the top of the list; the first option (e.g. "All") always stays visible below it.
-export default function Dropdown({ title, options, value, onChange, inline, custom, searchable }: { title: string; options: Option[]; value: string; onChange: (next: string) => void; inline?: boolean; custom?: CustomEntry; searchable?: boolean }) {
+export default function Dropdown({ title, options, value, onChange, inline, custom, searchable, compact }: { title: string; options: Option[]; value: string; onChange: (next: string) => void; inline?: boolean; custom?: CustomEntry; searchable?: boolean; compact?: boolean }) {
   const [open, setOpen] = useState(false), [editing, setEditing] = useState(false), [text, setText] = useState(''), [query, setQuery] = useState('');
   const current = options.find(option => option.value === value);
   const needle = query.trim().toLowerCase();
@@ -21,7 +21,7 @@ export default function Dropdown({ title, options, value, onChange, inline, cust
   const choose = (next: string) => { close(); if (next !== value) onChange(next); };
   const amount = Number(text) || 0;
   const applyCustom = () => { if (amount > 0) choose(String(amount)); };
-  return <View style={[st.wrap, inline && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '24%', minWidth: 0, overflow: 'hidden' }]}>
+  return <View style={[st.wrap, compact && { flexGrow: 0, flexBasis: 'auto' }, inline && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '24%', minWidth: 0, overflow: 'hidden' }]}>
     <Text numberOfLines={1} style={[s.filterLabel, { fontSize: inline ? 11 : 12, marginBottom: 3 }]}>{title}</Text>
     <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${current?.label ?? value}. Change`} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={st.field}>
       <Text numberOfLines={1} style={st.value}>{current?.label ?? value}</Text>

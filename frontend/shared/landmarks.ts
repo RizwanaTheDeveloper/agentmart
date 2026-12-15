@@ -14,13 +14,10 @@ export const overpassServers = [
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
 
-// Kinds of place with their own heading in the app. Anything else that has a name is listed under a general heading.
-export const landmarkCategoryKeys = [
-  'school', 'college', 'university', 'kindergarten', 'hospital', 'clinic', 'pharmacy', 'bank', 'bus_station', 'bus_stop', 'railway_station',
-  'place_of_worship', 'marketplace', 'supermarket', 'mall', 'police', 'fuel', 'park', 'library', 'cinema',
-] as const;
+// Only the six requested categories are shown in the buyer list and map.
+export const landmarkCategoryKeys = ['school', 'college', 'hospital', 'pharmacy', 'restaurant', 'cinema'] as const;
 const knownCategories = new Set<string>(landmarkCategoryKeys);
-const foodAmenities = new Set(['restaurant', 'cafe', 'fast_food', 'food_court', 'bar', 'ice_cream', 'pub']);
+export const isLandmarkCategory = (category: string) => knownCategories.has(category);
 
 export function landmarkDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   const rad = (x: number) => (x * Math.PI) / 180, a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lon2 - lon1) / 2) ** 2;
@@ -30,9 +27,7 @@ export function landmarkDistance(lat1: number, lon1: number, lat2: number, lon2:
 export function overpassQuery(lat: number, lon: number, radius: number) {
   const around = `(around:${radius},${lat},${lon})`;
   return `[out:json][timeout:25];(`
-    + `nwr${around}[amenity~"^(school|college|university|kindergarten|hospital|clinic|pharmacy|bank|bus_station|place_of_worship|marketplace|police|fuel|library|cinema)$"];`
-    + `node${around}[highway=bus_stop];nwr${around}[railway=station];nwr${around}[shop~"^(supermarket|mall)$"];nwr${around}[leisure=park];`
-    + `nwr${around}[name][amenity];nwr${around}[name][tourism];nwr${around}[name][historic];nwr${around}[name][shop];nwr${around}[name][leisure];nwr${around}[name][office];`
+    + `nwr${around}[amenity~"^(school|college|hospital|pharmacy|restaurant|cinema|theatre)$"];`
     + `);out center tags 1000;`;
 }
 
@@ -43,14 +38,9 @@ export function landmarkPlaces(elements: LandmarkElement[], lat: number, lon: nu
   for (const element of elements) {
     const point = element.center || (element.lat !== undefined && element.lon !== undefined ? { lat: element.lat, lon: element.lon } : null), tags = element.tags || {};
     if (!point) continue;
-    const category = tags.amenity || (tags.highway === 'bus_stop' ? 'bus_stop' : tags.railway === 'station' ? 'railway_station' : tags.shop || (tags.leisure === 'park' ? 'park' : ''));
+    const kind = tags.amenity === 'theatre' ? 'cinema' : tags.amenity || '';
+    if (!isLandmarkCategory(kind)) continue;
     const name = tags.name || tags['name:en'] || tags['name:te'] || '';
-    let kind = category;
-    if (!knownCategories.has(kind)) {
-      if (!name) continue;
-      kind = foodAmenities.has(tags.amenity) ? 'x:food' : tags.amenity ? 'x:amenity' : tags.tourism ? 'x:tourism' : tags.historic ? 'x:historic' : tags.shop ? 'x:shop' : tags.leisure ? 'x:leisure' : tags.office ? 'x:office' : '';
-      if (!kind) continue;
-    }
     const distanceM = landmarkDistance(lat, lon, point.lat, point.lon);
     if (distanceM > radius) continue;
     const dedupe = `${kind}|${name}|${Math.round(point.lat * 2000)}|${Math.round(point.lon * 2000)}`;

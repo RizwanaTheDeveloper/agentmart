@@ -60,11 +60,11 @@ test('places are classified, limited to the radius, de-duplicated and sorted nea
     { type: 'way', id: 9, center: { lat: 16.5010, lon: 80.5000 }, tags: { leisure: 'park', name: 'Town park' } },
   ], 16.5, 80.5, 1500);
   // "Far hospital" is about 1.5 km away and "Outside radius" about 3 km, so both fall outside the 1,500 m search.
-  assert.deepEqual(places.map(p => p.name), ['Near school', '', 'Mess', 'Lodge', 'Town park']);
-  assert.deepEqual(places.map(p => p.category), ['school', 'pharmacy', 'x:food', 'x:tourism', 'park']);
+  assert.deepEqual(places.map(p => p.name), ['Near school', '', 'Mess']);
+  assert.deepEqual(places.map(p => p.category), ['school', 'pharmacy', 'restaurant']);
   assert.ok(places.every((p, i) => i === 0 || places[i - 1].distanceM <= p.distanceM), 'sorted by distance');
   assert.ok(places.every(p => p.distanceM <= 1500));
-  assert.equal(places.find(p => p.id === 'way/9').lat, 16.5010);
+  assert.ok(!places.some(p => p.id === 'way/9'), 'parks are excluded');
 });
 
 test('large areas are split into four boxes that together cover the single box', async () => {
@@ -83,4 +83,17 @@ test('the Overpass search names the radius and the position', async () => {
   assert.match(overpassQuery(16.5, 80.5, 3000), /\(around:3000,16\.5,80\.5\)/);
   assert.deepEqual([...landmarkRadii], [1000, 3000, 5000]);
   assert.ok(overpassServers.every(url => url.startsWith('https://')));
+});
+
+
+test('only the six requested types are displayed, including theaters', async () => {
+  const { landmarkPlaces, isLandmarkCategory, overpassQuery } = await load();
+  const allowed = ['school', 'college', 'hospital', 'pharmacy', 'restaurant', 'cinema'];
+  const excluded = ['bank', 'clinic', 'university', 'kindergarten', 'cafe', 'bar', 'bus_station', 'library', 'fuel', 'place_of_worship', 'bench'];
+  const elements = [...allowed, 'theatre', ...excluded].map((amenity, id) => ({ type: 'node', id, lat: 16.5, lon: 80.5, tags: { amenity, name: amenity } }));
+  assert.deepEqual(landmarkPlaces(elements, 16.5, 80.5, 1000).map(p => p.category), [...allowed, 'cinema']);
+  for (const category of [...excluded, 'x:food', 'x:shop', 'x:tourism']) assert.equal(isLandmarkCategory(category), false);
+  const query = overpassQuery(16.5, 80.5, 1000);
+  assert.ok(query.includes('school|college|hospital|pharmacy|restaurant|cinema|theatre'));
+  assert.doesNotMatch(query, /bank|clinic|tourism/);
 });

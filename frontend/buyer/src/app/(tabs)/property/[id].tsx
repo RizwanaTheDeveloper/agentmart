@@ -1,7 +1,7 @@
 import { gradients } from '../../../palette';
 
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import {
@@ -60,6 +60,11 @@ export default function PropertyDetails() {
   const { width } = useWindowDimensions();
 
   const p = store.listings.find(p => p.id === id);
+
+  const viewToken = store.session?.token;
+  useEffect(() => {
+    if (p?.id && viewToken) void buyerApi('property-interest', { method: 'POST', token: viewToken, body: { propertyId: p.id } }).catch(() => undefined);
+  }, [p?.id, viewToken]);
 
   // WhatsApp seller contact
   async function whatsapp() {

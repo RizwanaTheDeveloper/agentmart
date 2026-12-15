@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { listings as samples, type BuyerListing } from './data/listings';
-import { ApiError, buyerApi, publishedListings, warmBuyerApi, type BuyerEnquiry, type BuyerSession } from './api';
+import { ApiError, buyerApi, publishedListings, warmBuyerApi, type ListingAlert, type BuyerEnquiry, type BuyerSession } from './api';
 import { sessionStorage } from './session-storage';
 import { useAuth } from './auth/AuthProvider';
 import { authClient } from './auth/client';
@@ -14,7 +14,7 @@ type Store = Data & {
   ready: boolean; notice: string; dismiss: () => void; save: (id: string) => void; compare: (id: string) => void;
   addDraft: (id: string, message: string) => Promise<void>; deleteDraft: (id: string) => void;
   listings: BuyerListing[]; live: boolean; loading: boolean; connectionError: string; session: BuyerSession | null;
-  enquiries: BuyerEnquiry[]; refresh: () => Promise<void>; refreshEnquiries: () => Promise<void>; browse: (live: boolean) => void;
+  listingAlerts: ListingAlert[]; enquiries: BuyerEnquiry[]; refresh: () => Promise<void>; refreshEnquiries: () => Promise<void>; browse: (live: boolean) => void;
   authenticate: (create: boolean, name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>; sendEnquiry: (propertyId: string, message: string, requestId: string) => Promise<string>;
   ensureSession: () => Promise<BuyerSession | null>; deleteData: () => Promise<void>;
@@ -41,6 +41,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState(true), [catalogue, setCatalogue] = useState<BuyerListing[]>([]);
   const [loading, setLoading] = useState(false), [connectionError, setConnectionError] = useState('');
   const [enquiries, setEnquiries] = useState<BuyerEnquiry[]>([]), [hydrated, setHydrated] = useState(false);
+  const [listingAlerts, setListingAlerts] = useState<ListingAlert[]>([]);
   const dataRef = useRef(data), version = useRef(0), generation = useRef(0);
   const queue = useRef(Promise.resolve()), demoData = useRef<Data>(initial()), guestData = useRef<Data>(initial());
   const apply = useCallback((next: Data) => { dataRef.current = next; setData(next); }, []);
@@ -135,7 +136,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     let active = true;
     void Promise.resolve().then(() => {
       if (!active) return;
-      apply(initial()); setEnquiries([]); setCatalogue([]);
+      apply(initial()); setEnquiries([]); setListingAlerts([]); setCatalogue([]);
       void refresh();
     });
     return () => { active = false; invalidate(); };
@@ -207,10 +208,15 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     if (!session || !live) return;
     const current = generation.current;
     try {
-      const result = await buyerApi<{ enquiries: BuyerEnquiry[] }>('enquiries', { token: session.token });
-      if (current === generation.current) setEnquiries(result.enquiries);
+      const [result, alerts] = await Promise.all([
+        buyerApi<{ enquiries: BuyerEnquiry[] }>('enquiries', { token: session.token }).catch(() => null),
+        buyerApi<{ alerts: ListingAlert[] }>('listing-alerts', { token: session.token }).catch(() => null),
+      ]);
+      if (current === generation.current && alerts) setListingAlerts(alerts.alerts);
+      if (current === generation.current && result) setEnquiries(result.enquiries);
     } catch { /* Keep what is shown; the next check tries again. */ }
   }, [session, live]);
+  useEffect(() => { let active = true; void Promise.resolve().then(() => { if (active) void refreshEnquiries(); }); return () => { active = false; }; }, [refreshEnquiries]);
   // New or withdrawn listings from Seller Studio appear without a reload: re-check quietly every minute and whenever the app comes back to the front.
   useEffect(() => {
     if (!hydrated || !live) return;
@@ -224,7 +230,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
   }, [hydrated, live]);
   function browse(_next: boolean) { /* The sample catalogue was removed: the Buyer app only shows seller-published listings. */ }
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 7000); return () => clearTimeout(timer); }, [notice]);
-  return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, enquiries, refresh, refreshEnquiries, browse, authenticate, signOut, sendEnquiry, ensureSession, deleteData,
+  return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, listingAlerts, enquiries, refresh, refreshEnquiries, browse, authenticate, signOut, sendEnquiry, ensureSession, deleteData,
     save: id => change(old => ({ ...old, saved: old.saved.includes(id) ? old.saved.filter(x => x !== id) : [...old.saved, id] })),
     compare: id => change(old => { if (!old.compared.includes(id) && old.compared.length >= 3) throw Error('Compare up to three properties. Remove one first.'); return { ...old, compared: old.compared.includes(id) ? old.compared.filter(x => x !== id) : [...old.compared, id] }; }),
     addDraft: (propertyId, message) => { if (!message.trim()) return Promise.resolve(); return change(old => ({ ...old, drafts: [{ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, propertyId, message: message.trim().slice(0, 2000), created: new Date().toISOString() }, ...old.drafts] })); },

@@ -1,6 +1,6 @@
 import { gradients } from './palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { Chip } from './components';
@@ -12,30 +12,33 @@ import {
   possessionOptions, priceSegmentOptions, ratingOptions, timelineOptions, typeOptions,
 } from '../../shared/property-filters';
 
-type Lists = { cities: string[]; microMarkets: string[] };
+type Lists = { locations: { state: string; district: string }[]; microMarkets: string[] };
 const pick = (list: string[]) => [{ label: t('Any'), value: '' }, ...list.map(value => ({ label: t(value), value }))];
 
 // "Filters" button plus a full-screen sheet holding every search filter. Changes apply when "Show results" is pressed.
 export default function BuyerFilters({ value, onChange, lists, sort, onSort }: { value: PropertyFilters; onChange: (next: PropertyFilters) => void; lists: Lists; sort: string; onSort: (next: string) => void }) {
   const [open, setOpen] = useState(false), [draft, setDraft] = useState(value), [draftSort, setDraftSort] = useState(sort);
-  useEffect(() => { if (!open) { setDraft(value); setDraftSort(sort); } }, [value, sort, open]);
   const set = <K extends keyof PropertyFilters>(key: K, next: PropertyFilters[K]) => setDraft(old => ({ ...old, [key]: next }));
   const toggle = (key: 'types' | 'bhk' | 'categories', item: string) => set(key, draft[key].includes(item) ? draft[key].filter(x => x !== item) : [...draft[key], item]);
   const active = activeFilterCount(value) + (sort !== 'Recommended' ? 1 : 0);
+  const states = [...new Set(lists.locations.map(item => item.state).filter(Boolean))].sort();
+  const districts = [...new Set(lists.locations.filter(item => !draft.state || item.state === draft.state).map(item => item.district).filter(Boolean))].sort();
   const input = (key: keyof PropertyFilters, placeholder: string, numeric?: boolean) => <TextInput accessibilityLabel={t(placeholder)} placeholder={t(placeholder)} placeholderTextColor={colors.muted} value={String(draft[key])} onChangeText={next => set(key, (numeric ? next.replace(/[^\d.]/g, '') : next) as never)} keyboardType={numeric ? 'numeric' : 'default'} style={st.input} />;
+
   const chips = (key: 'types' | 'bhk' | 'categories', list: string[]) => <View style={st.wrap}>{list.map(item => <Chip small key={item} label={t(item)} active={draft[key].includes(item)} onPress={() => toggle(key, item)} />)}</View>;
-  const single = (key: keyof PropertyFilters, title: string, list: string[]) => <Dropdown title={t(title)} options={pick(list)} value={String(draft[key])} onChange={next => set(key, next as never)} />;
+  const single = (key: keyof PropertyFilters, title: string, list: string[], compact = true) => <Dropdown compact={compact} title={t(title)} options={pick(list)} value={String(draft[key])} onChange={next => set(key, next as never)} />;
   const section = (title: string, body: React.ReactNode) => <View style={st.section}><Text style={st.sectionTitle}>{t(title)}</Text>{body}</View>;
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel={t('More filters')} onPress={() => setOpen(true)} style={st.button}>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('More filters')} onPress={() => { setDraft(value); setDraftSort(sort); setOpen(true); }} style={st.button}>
       <Ionicons name="options-outline" size={18} color={colors.green} /><Text style={st.buttonText}>{t('More filters')}{active ? ` (${active})` : ''}</Text>
     </Pressable>
     <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
       <View style={st.screen}>
         <View style={st.header}><Text accessibilityRole="header" style={st.headerText}>{t('Filters')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={() => setOpen(false)} style={{ padding: 8 }}><Ionicons name="close" size={26} color={colors.ink} /></Pressable></View>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }} keyboardShouldPersistTaps="handled">
-          {section('Sort by', <Dropdown title={t('Sort by')} options={['Recommended', 'Price: low', 'Price: high'].map(v => ({ label: t(v), value: v }))} value={draftSort} onChange={setDraftSort} />)}
-          {section('Location', <>{single('city', 'City', lists.cities)}{input('locality', 'Locality')}{input('project', 'Project')}{input('landmark', 'Landmark')}</>)}
+        <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
+          {section('Sort by', <Dropdown compact title={t('Sort by')} options={['Recommended', 'Price: low', 'Price: high'].map(v => ({ label: t(v), value: v }))} value={draftSort} onChange={setDraftSort} />)}
+          {section('Location', <View style={{ gap: 6 }}><Dropdown compact title={t('State')} options={pick(states)} value={draft.state || ''} onChange={state => setDraft(old => ({ ...old, state, district: '' }))} />{single('district', 'District', districts, true)}</View>)}
+
           {section('Property type', chips('types', typeOptions))}
           {section('BHK configuration', chips('bhk', bhkOptions))}
           {section('Budget (₹)', <View style={st.pair}>{input('minPrice', 'Minimum price', true)}{input('maxPrice', 'Maximum price', true)}</View>)}
@@ -61,7 +64,7 @@ const st = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },
   headerText: { fontSize: 20, fontWeight: '700', color: colors.ink },
-  section: { gap: 10 },
+  section: { gap: 6 },
   sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   pair: { flexDirection: 'row', gap: 10 },
