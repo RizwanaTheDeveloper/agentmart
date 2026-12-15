@@ -1,10 +1,10 @@
 // iSmart Realty Assistant searches published listings and answers app FAQs using server-side rules.
-// On phones it opens full screen with a back arrow (and the Android back button closes it); on wide screens it docks beside the page.
+// It opens full screen on every screen size with a back arrow; the Android back button also closes it.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { type ComponentRef, type PropsWithChildren, useEffect, useRef, useState } from 'react';
 import { BrandMark } from './BrandLogo';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
 import { buyerApi } from './api';
@@ -34,9 +34,6 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   const context = useRef<Record<string, unknown> | undefined>(undefined);
   const nextId = useRef(1);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [availableWidth, setAvailableWidth] = useState(0);
-  const { fontScale } = useWindowDimensions();
-  const wide = availableWidth / Math.max(fontScale, 1) >= 900;
 
   useEffect(() => { if (open) setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [messages, open]);
 
@@ -57,19 +54,18 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   }
 
   function openListing(id: string) {
-    // Full screen on a phone would cover the property page, so close first; the docked panel stays open beside it.
-    if (!wide) setOpen(false);
+    // The full-screen assistant would cover the property page, so close it first. The conversation is kept.
+    setOpen(false);
     router.push({ pathname: '/property/[id]', params: { id } });
   }
 
-  return <View onLayout={event => setAvailableWidth(event.nativeEvent.layout.width)} style={[s.workspace, wide && s.wideWorkspace]}>
+  return <View style={s.workspace}>
     <View style={s.content}>{children}
     {!open && !hideButton && <Pressable accessibilityRole="button" accessibilityLabel={t('Open iSmart Realty Assistant')} onPress={() => setOpen(true)} style={({ pressed }) => [s.fab, { bottom: bottomOffset }, pressed && { opacity: 0.85 }]}>
       <Ionicons name="chatbubble-ellipses" size={26} color="white" />
     </Pressable>}
     </View>
-    {open && wide && <SafeAreaView edges={['left', 'right']} style={[s.panel, s.widePanel]}>{chat()}</SafeAreaView>}
-    <Modal visible={open && !wide} animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
+    <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
       <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={[s.panel, { flex: 1 }]}>{chat()}</SafeAreaView>
     </Modal>
   </View>;
@@ -77,13 +73,12 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   function chat() {
     return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
             <View style={s.header}>
-              {!wide && <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => setOpen(false)}><Ionicons name="arrow-back" size={24} color={colors.green} /></Pressable>}
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => setOpen(false)}><Ionicons name="arrow-back" size={24} color={colors.green} /></Pressable>
               <View style={s.avatar}><BrandMark size={40} /></View>
               <View style={{ flex: 1 }}>
                 <Text accessibilityRole="header" style={s.title}>{t('iSmart Realty Assistant')}</Text>
                 <Text style={s.subtitle}>{t('Find properties and get help')}</Text>
               </View>
-              {wide && <Pressable accessibilityRole="button" accessibilityLabel={t('Close assistant')} hitSlop={10} onPress={() => setOpen(false)}><Ionicons name="close" size={26} color={colors.ink} /></Pressable>}
             </View>
             <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={s.messages} keyboardShouldPersistTaps="handled">
               {messages.map(m => <View key={m.id} style={{ alignItems: m.from === 'user' ? 'flex-end' : 'flex-start', gap: 8 }}>
@@ -114,10 +109,8 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
 const s = themed(() => StyleSheet.create({
   fab: { position: 'absolute', right: 16, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6, zIndex: 50 },
   workspace: { flex: 1, minHeight: 0, minWidth: 0 },
-  wideWorkspace: { flexDirection: 'row' },
   content: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' },
   panel: { backgroundColor: colors.background, borderColor: colors.line, minHeight: 0 },
-  widePanel: { width: 380, borderLeftWidth: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   avatar: { width: 40, height: 40, borderRadius: 12, overflow: 'hidden' },
   title: { fontSize: 17, fontWeight: '700', color: colors.ink },

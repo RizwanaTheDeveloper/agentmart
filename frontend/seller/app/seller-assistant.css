@@ -1,17 +1,15 @@
 /* iSmart Realty Assistant (seller-assistant.tsx). */
 .sa-fab { position: fixed; right: 20px; bottom: 20px; z-index: 60; width: 58px; height: 58px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--primary, #6534DC); color: #fff; box-shadow: 0 6px 18px rgba(48, 38, 66, .3); cursor: pointer; }
 .sa-fab:hover { filter: brightness(1.08); }
-.sa-panel { position: fixed; right: 0; bottom: 0; z-index: 60; width: 400px; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; border-left: 1px solid var(--border, #EDE3F1); background: var(--background, #FDF7FB); color: var(--foreground, #2E2945); }
-/* Reserve space for chat instead of covering the workspace. */
-.app-shell:has(.sa-panel) { width: calc(100% - 400px); }
+/* The assistant covers the whole screen on every screen size, with a back arrow. */
+.sa-panel { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); background: var(--background, #FDF7FB); color: var(--foreground, #2E2945); }
 .sa-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--card, #fff); border-bottom: 1px solid var(--border, #EDE3F1); }
 .sa-head div { flex: 1; display: grid; }
 .sa-head small { color: var(--muted-foreground, #716B82); font-size: 12px; }
 .sa-avatar { width: 40px; height: 40px; flex: none; border-radius: 12px; overflow: hidden; display: grid; place-items: center; background: transparent; }
 .sa-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .sa-close { border: 0; background: none; color: inherit; cursor: pointer; padding: 4px; }
-/* The back arrow replaces the close button on phones, where the assistant fills the screen. */
-.sa-back { display: none; place-items: center; border: 0; background: none; color: var(--primary, #6534DC); cursor: pointer; padding: 4px; margin-left: -4px; }
+.sa-back { display: grid; place-items: center; border: 0; background: none; color: var(--primary, #6534DC); cursor: pointer; padding: 4px; margin-left: -4px; }
 .sa-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .sa-head, .sa-chips, .sa-input { flex-shrink: 0; }
 .sa-row { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
@@ -38,16 +36,8 @@
 .sa-input input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border-radius: 21px; border: 1px solid var(--border, #EDE3F1); background: var(--background, #FDF7FB); color: inherit; font-size: 14px; }
 .sa-input button { width: 42px; height: 42px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--primary, #6534DC); color: #fff; cursor: pointer; }
 .sa-input button:disabled { opacity: .5; cursor: default; }
-@media (max-width: 1100px) {
-  .app-shell:has(.sa-panel) { width: 100%; height: 55dvh; min-height: 0; overflow: auto; }
-  .app-shell:has(.sa-panel) .mobile-nav { bottom: 45dvh; }
-  .sa-panel { width: 100%; height: 45dvh; border-left: 0; border-top: 1px solid var(--border, #EDE3F1); padding-bottom: env(safe-area-inset-bottom); }
-}
 @media (max-width: 640px) {
   .sa-fab { bottom: 84px; }
-  /* Phones: the assistant takes the whole screen, over the page and its bottom navigation. */
-  .app-shell:has(.sa-panel) { width: 100%; height: auto; overflow: visible; }
-  .app-shell:has(.sa-panel) .mobile-nav { bottom: 0; }
   .sa-panel { inset: auto; top: var(--sa-top, 0px); left: 0; width: 100%; height: var(--sa-h, 100dvh); z-index: 1000; border: 0; padding-top: env(safe-area-inset-top); }
   html.sa-lock, html.sa-lock body { overflow: hidden; overscroll-behavior: none; }
   /* The page behind must never show while the keyboard slides in or out: hide it and paint a solid backdrop. */
@@ -55,8 +45,6 @@
   html.sa-lock .app-shell > :not(.sa-panel), html.sa-lock .mobile-nav, html.sa-lock .app-band { visibility: hidden; }
   .sa-panel, .sa-panel * { visibility: visible; }
   .sa-panel { background: var(--background, #FDF7FB); }
-  .sa-back { display: grid; }
-  .sa-close { display: none; }
 }
 html[data-theme="dark"] .sa-panel { background: var(--rd-page); color: var(--rd-ink); border-color: var(--rd-line); }
 html[data-theme="dark"] .sa-head, html[data-theme="dark"] .sa-input, html[data-theme="dark"] .sa-bubble.bot, html[data-theme="dark"] .sa-card { background: var(--rd-surface); border-color: var(--rd-line); color: var(--rd-ink); }
