@@ -25,3 +25,9 @@ export function sellerAddress() {
   }
   return { url: hostedSellerUrl, local: false };
 }
+
+// Seller Studio's assistant asks the app to open another seller's listing on the buyer property page with
+// "agentmart:open-property:<id>". Returns the listing ID, or undefined for any other or malformed message.
+export function openPropertyId(message: string) {
+  return /^agentmart:open-property:([A-Za-z0-9_-]{1,100})$/.exec(message)?.[1];
+}

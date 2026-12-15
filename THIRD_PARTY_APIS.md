@@ -17,6 +17,14 @@ No key values are stored in this file. Keys live in `backend/.env` and `frontend
 
 No third-party API and no key. It calls the AgentMart server at `/api/buyer/listings`, which reads the seller-published properties from the local database. The address is `EXPO_PUBLIC_API_URL`, or the seller server on port 5173 in development.
 
+## AgentMart Assistant (chatbot)
+
+The buyer app and Seller Studio call `POST /api/buyer/chat`. The code-based engine in [chatbot.ts](backend/src/lib/chatbot.ts) matches keywords, searches published listings and answers app questions from its buyer and seller FAQ lists. It uses no AI model, external AI service or API key. Add or change answers in `botBuyerFaqs` and `botSellerFaqs`.
+
+Telugu and Hindi live in [chatbot-lang.ts](backend/src/lib/chatbot-lang.ts): word lists that turn Telugu or Hindi (native script or typed in English letters, such as "50 lakh se kam ghar") into the words the parser understands, place names in both scripts (add a city to `botPlaceNames`), every reply, and the FAQ answers in `botFaqAnswers`. A message in Telugu or Hindi script is answered in that language; English text is answered in the language the app sends as `lang`. The translations are machine-assisted and should be reviewed by a native speaker.
+
+In Seller Studio, tapping a listing card opens the seller's own listing in Properties. Another seller's listing opens on the buyer property page: inside the AgentMart app, Seller Studio sends `agentmart:open-property:<id>` to the app, which opens `/property/<id>`. When Seller Studio is opened directly in a browser, set `NEXT_PUBLIC_BUYER_APP_URL` (the buyer web app address) to open the page in a new tab; without it those cards cannot be tapped.
+
 ## Active, no key needed
 
 | Service | Used for |
@@ -52,6 +60,7 @@ No third-party API and no key. It calls the AgentMart server at `/api/buyer/list
 `registration.ec.ap.gov.in`, `registration.ap.gov.in`, `rera.ap.gov.in`, `meebhoomi.ap.gov.in`, `crda.ap.gov.in`, `1acre.in`.
 
 ## Not used
+
 
 RealEstateAPI.com (US property data). `REAL_ESTATE_API_KEY` appears in `backend/.env` only as a commented-out line. No code reads it.
 

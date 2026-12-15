@@ -6,7 +6,7 @@ import { createHarness } from './sqlite-harness.mjs';
 import ts from 'typescript';
 
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import .*\r?\n/gm, '')).join('\n');
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import .*\r?\n/gm, '')).join('\n');
 const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY}})(request)}};';
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 const persist = fileURLToPath(new URL(`outputs/buyer-tests-${crypto.randomUUID()}/`, root));
@@ -74,6 +74,20 @@ test('only available, published listings and public fields are exposed', async (
   assert.equal((await call('listings?limit=1')).data.nextOffset, 1);
   assert.equal((await call('listings?limit=1&offset=1')).data.nextOffset, null);
   assert.equal((await call('listings?limit=-1')).status, 400);
+});
+test('the assistant searches only published listings and answers app questions without an account', async () => {
+  const found = await call('chat', { method: 'POST', body: { message: 'plots in Guntur under 20 lakhs' } });
+  assert.equal(found.status, 200);
+  assert.deepEqual(found.data.listings.map(p => p.id).sort(), ['public-one', 'public-two']);
+  assert.equal(found.data.query.city, 'Guntur'); assert.equal(found.data.query.maxPrice, 2000000);
+  for (const field of ['phone', 'contact', 'workspace_id', 'confidential', 'description']) assert.equal(found.data.listings[0][field], undefined);
+  const refined = await call('chat', { method: 'POST', body: { message: 'under 5 lakhs', context: found.data.query } });
+  assert.equal(refined.data.query.city, 'Guntur', 'a follow-up keeps the earlier city');
+  assert.match(refined.data.reply, /No exact matches/);
+  const faq = await call('chat', { method: 'POST', body: { message: 'How do I publish a listing?', role: 'seller' } });
+  assert.equal(faq.data.faq, 'publish'); assert.equal(faq.data.listings.length, 0);
+  assert.equal((await call('chat', { method: 'POST', body: { message: '' } })).status, 400);
+  assert.equal((await call('chat', { method: 'POST', body: { message: 'x'.repeat(501) } })).status, 400);
 });
 test('registration validates credentials and normalizes email', async () => {
   assert.equal((await call('auth/register', { method: 'POST', body: { ...credentials, email: 'ONE@EXAMPLE.TEST' } })).status, 409);

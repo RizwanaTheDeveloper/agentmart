@@ -558,4 +558,16 @@ export const te: Record<string, string> = {
   "The seller ended your access.": "విక్రేత మీ యాక్సెస్‌ను ముగించారు.",
   "Ask again": "మళ్లీ అడగండి",
   "Approved until {time}": "{time} వరకు ఆమోదించబడింది",
+  // AgentMart Assistant (AssistantChat.tsx).
+  "AgentMart Assistant": "AgentMart అసిస్టెంట్",
+  "Open AgentMart Assistant": "AgentMart అసిస్టెంట్‌ను తెరవండి",
+  "Close assistant": "అసిస్టెంట్‌ను మూసివేయండి",
+  "Find properties and get help": "ఆస్తులు వెతకండి, సహాయం పొందండి",
+  "Ask about properties or the app": "ఆస్తులు లేదా యాప్ గురించి అడగండి",
+  "Message to the assistant": "అసిస్టెంట్‌కు సందేశం",
+  "/mo": "/నెల",
+  "Hi! I'm the AgentMart Assistant. Tell me what you're looking for, like \"2 BHK flat in Guntur under 60 lakhs\", or ask how something in the app works.": "నమస్కారం! నేను AgentMart అసిస్టెంట్‌ని. మీకు ఏం కావాలో చెప్పండి, ఉదాహరణకు \"గుంటూరులో 60 లక్షల లోపు 2 BHK ఫ్లాట్\", లేదా యాప్‌లో ఏదైనా ఎలా చేయాలో అడగండి.",
+  "2 BHK flats under 60 lakhs": "60 లక్షల లోపు 2 BHK ఫ్లాట్లు",
+  "Plots for sale": "అమ్మకానికి ప్లాట్లు",
+  "How do I check the EC?": "ఈసీ ఎలా చూడాలి?",
 };

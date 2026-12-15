@@ -5,6 +5,7 @@ import "./seller-settings.css";
 import "./dark-theme.generated.css";
 import "./dark-theme.css";
 import "./reference-theme.css";
+import "./seller-assistant.css";
 import Appearance from "./appearance";
 
 // Applies the saved theme and language before the first paint, so a dark-theme seller never sees a white flash

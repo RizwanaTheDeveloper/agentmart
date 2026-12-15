@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { authClient } from '../auth/client';
 import { View } from 'react-native';
-import { sellerPreviewAddress } from './config';
+import { openPropertyId, sellerPreviewAddress } from './config';
 import { styles as s } from './theme';
 import SellerUnavailable from './SellerUnavailable';
 
@@ -21,6 +21,9 @@ export default function SellerWebView({ demo = false }: { demo?: boolean }) {
       if (event.source !== frame.current?.contentWindow || event.origin !== origin) return;
       if (event.data === 'agentmart:ready') send();
       // Signing out returns to the seller sign-in screen, not the buyer app.
+      // The Seller Studio assistant opens another seller's listing on the buyer property page.
+      const listing = typeof event.data === 'string' ? openPropertyId(event.data) : undefined;
+      if (listing) router.push({ pathname: '/property/[id]', params: { id: listing } });
       if (event.data === 'agentmart:signout') void auth.signOut().catch(() => undefined).finally(() => router.replace({ pathname: '/login', params: { workspace: 'seller', mode: 'login' } }));
     };
     send();
