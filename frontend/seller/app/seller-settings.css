@@ -130,3 +130,5 @@ html[data-theme="dark"] .ss-show { color: #E0B5E9; }
 .ss-check input { margin-top: 3px; width: 18px; height: 18px; flex-shrink: 0; }
 .ss-delete-confirm { background: #AA354D !important; border-color: #AA354D !important; color: #fff !important; min-height: 48px; border-radius: 14px; font-weight: 700; }
 .ss-delete-confirm:disabled { opacity: .5; }
+.ss-account-switch { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; margin-bottom: 10px; border-radius: 14px; background: #fff; border: 1px solid #6534DC; color: #6534DC; font-size: .9375rem; font-weight: 600; }
+.ss-account-switch:hover { background: #F1EBFD; }

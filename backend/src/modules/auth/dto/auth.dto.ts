@@ -112,6 +112,10 @@ export class CurrentUserResponseDto {
   @ApiProperty({ type: UserResponseDto }) user!: UserResponseDto;
 }
 
+export class SwitchRoleDto {
+  @ApiProperty({ enum: AccountRole }) @IsEnum(AccountRole) role!: AccountRole;
+}
+
 export class LogoutResponseDto {
   @ApiProperty({ enum: [true] }) ok!: boolean;
 }

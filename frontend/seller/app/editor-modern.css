@@ -96,8 +96,9 @@ html body .workspace-page .tabs > button.active * { color: #fff; }
 .sidebar .brand { display: block; }
 .sidebar .brand-lockup { display: block; background: #fff; border-radius: 18px; padding: 4px 6px; }
 .sidebar .brand-lockup img { display: block; width: 100%; height: auto; }
-.band-logo { display: inline-block; background: #fff; border-radius: 14px; line-height: 0; padding: 0 4px; }
-.band-logo img { display: block; width: 138px; height: auto; }
+.band-logo { display: inline-block; background: #fff; border-radius: 18px; line-height: 0; padding: 2px 8px; }
+.band-logo img { display: block; width: 170px; height: auto; }
+@media (max-width:900px){ html body .app-band { justify-content: center; } }
 html body .workspace-page .tabs > button .tab-count, html body .workspace-page .tabs > button small { margin-left: 6px; }
 
 /* Status / view selectors use the Buyer app's chips: white with a purple label; the selected one is filled with the brand gradient. */
