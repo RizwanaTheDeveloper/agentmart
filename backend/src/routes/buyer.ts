@@ -208,7 +208,7 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         return json({ listings: page.map(row => listing(row, url.origin)), nextOffset: combined.length > offset + limitValue ? offset + limitValue : null });
       }
       if (path === 'chat' && req.method === 'POST') {
-        // AgentMart Assistant: free rule-based chatbot over the same public listing projection. No account and no AI service.
+        // iSmart Realty Assistant: free rule-based chatbot over the same public listing projection. No account and no AI service.
         const b = await body(req), message = text(b.message, 'Message', 500);
         const listings = (await publishedRows(2000)).map(row => listing(row, url.origin)).map(p => ({ id: p.id, title: p.title, type: p.type, purpose: p.purpose, price: p.price, area: p.area, unit: p.unit, city: p.city, locality: p.locality, facing: p.facing, bedrooms: p.bedrooms, photo: p.photo }));
         return json(botReply({ message, role: b.role === 'seller' ? 'seller' : 'buyer', lang: b.lang === 'te' || b.lang === 'hi' ? b.lang : 'en', listings, context: botCleanQuery(b.context) }));

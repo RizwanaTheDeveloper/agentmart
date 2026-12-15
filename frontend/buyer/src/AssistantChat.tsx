@@ -1,8 +1,9 @@
-// AgentMart Assistant searches published listings and answers app FAQs using server-side rules.
+// iSmart Realty Assistant searches published listings and answers app FAQs using server-side rules.
+// On phones it opens full screen with a back arrow (and the Android back button closes it); on wide screens it docks beside the page.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { type ComponentRef, type PropsWithChildren, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
 import { buyerApi } from './api';
@@ -14,7 +15,7 @@ type BotListing = { id: string; title: string; type: string; purpose: string; pr
 type BotAnswer = { reply: string; listings: BotListing[]; total: number; suggestions: string[]; query?: Record<string, unknown> };
 type Message = { id: number; from: 'user' | 'bot'; text: string; listings?: BotListing[] };
 
-const welcome = "Hi! I'm the AgentMart Assistant. Tell me what you're looking for, like \"2 BHK flat in Guntur under 60 lakhs\", or ask how something in the app works.";
+const welcome = "Hi! I'm the iSmart Realty Assistant. Tell me what you're looking for, like \"2 BHK flat in Guntur under 60 lakhs\", or ask how something in the app works.";
 const starters = ['2 BHK flats under 60 lakhs', 'Plots for sale', 'How do I contact a seller?', 'How do I check the EC?'];
 
 function money(value: number) {
@@ -55,24 +56,33 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   }
 
   function openListing(id: string) {
+    // Full screen on a phone would cover the property page, so close first; the docked panel stays open beside it.
+    if (!wide) setOpen(false);
     router.push({ pathname: '/property/[id]', params: { id } });
   }
 
   return <View onLayout={event => setAvailableWidth(event.nativeEvent.layout.width)} style={[s.workspace, wide && s.wideWorkspace]}>
     <View style={s.content}>{children}
-    {!open && !hideButton && <Pressable accessibilityRole="button" accessibilityLabel={t('Open AgentMart Assistant')} onPress={() => setOpen(true)} style={({ pressed }) => [s.fab, { bottom: bottomOffset }, pressed && { opacity: 0.85 }]}>
+    {!open && !hideButton && <Pressable accessibilityRole="button" accessibilityLabel={t('Open iSmart Realty Assistant')} onPress={() => setOpen(true)} style={({ pressed }) => [s.fab, { bottom: bottomOffset }, pressed && { opacity: 0.85 }]}>
       <Ionicons name="chatbubble-ellipses" size={26} color="white" />
     </Pressable>}
     </View>
-    {open && <SafeAreaView edges={['left', 'right']} style={[s.panel, wide ? s.widePanel : s.bottomPanel]}>
-          <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+    {open && wide && <SafeAreaView edges={['left', 'right']} style={[s.panel, s.widePanel]}>{chat()}</SafeAreaView>}
+    <Modal visible={open && !wide} animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
+      <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={[s.panel, { flex: 1 }]}>{chat()}</SafeAreaView>
+    </Modal>
+  </View>;
+
+  function chat() {
+    return <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
             <View style={s.header}>
+              {!wide && <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => setOpen(false)}><Ionicons name="arrow-back" size={24} color={colors.green} /></Pressable>}
               <View style={s.avatar}><Ionicons name="sparkles" size={18} color="white" /></View>
               <View style={{ flex: 1 }}>
-                <Text accessibilityRole="header" style={s.title}>{t('AgentMart Assistant')}</Text>
+                <Text accessibilityRole="header" style={s.title}>{t('iSmart Realty Assistant')}</Text>
                 <Text style={s.subtitle}>{t('Find properties and get help')}</Text>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel={t('Close assistant')} hitSlop={10} onPress={() => setOpen(false)}><Ionicons name="close" size={26} color={colors.ink} /></Pressable>
+              {wide && <Pressable accessibilityRole="button" accessibilityLabel={t('Close assistant')} hitSlop={10} onPress={() => setOpen(false)}><Ionicons name="close" size={26} color={colors.ink} /></Pressable>}
             </View>
             <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={s.messages} keyboardShouldPersistTaps="handled">
               {messages.map(m => <View key={m.id} style={{ alignItems: m.from === 'user' ? 'flex-end' : 'flex-start', gap: 8 }}>
@@ -96,9 +106,8 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
               <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} placeholder={t('Ask about properties or the app')} placeholderTextColor={colors.muted} accessibilityLabel={t('Message to the assistant')} maxLength={500} returnKeyType="send" style={s.input} />
               <Pressable accessibilityRole="button" accessibilityLabel={t('Send message')} disabled={!draft.trim() || busy} onPress={() => void send(draft)} style={[s.send, (!draft.trim() || busy) && { opacity: 0.5 }]}><Ionicons name="send" size={20} color="white" /></Pressable>
             </View>
-          </KeyboardAvoidingView>
-        </SafeAreaView>}
-  </View>;
+          </KeyboardAvoidingView>;
+  }
 }
 
 const s = themed(() => StyleSheet.create({
@@ -108,7 +117,6 @@ const s = themed(() => StyleSheet.create({
   content: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' },
   panel: { backgroundColor: colors.background, borderColor: colors.line, minHeight: 0 },
   widePanel: { width: 380, borderLeftWidth: 1 },
-  bottomPanel: { height: '45%', borderTopWidth: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 17, fontWeight: '700', color: colors.ink },

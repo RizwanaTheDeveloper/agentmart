@@ -1,7 +1,8 @@
 'use client';
-// AgentMart Assistant uses server-side rules through /api/buyer/chat. No AI model or API key.
+// iSmart Realty Assistant uses server-side rules through /api/buyer/chat. No AI model or API key.
 import {useEffect,useRef,useState} from 'react';
-import {MessageCircle,Send,Sparkles,X} from 'lucide-react';
+import {ArrowLeft,MessageCircle,Send,Sparkles,X} from 'lucide-react';
+import {useBackLayer} from '../lib/back-stack';
 import {useSellerLanguage} from '../lib/seller-preferences';
 
 type BotListing={id:string;title:string;type:string;purpose:string;price:number;area:number;unit:string;city:string;locality:string;bedrooms?:number;photo?:string};
@@ -11,12 +12,12 @@ type Message={id:number;from:'user'|'bot';text:string;listings?:BotListing[]};
 // The widget's own text in the seller's language (Settings → Language). The server answers in the same language.
 // Machine-assisted translation: have a native speaker review it before release.
 type Lang='en'|'te'|'hi';
-const ui:Record<Lang,{welcome:string;starters:string[];title:string;subtitle:string;open:string;close:string;placeholder:string;message:string;send:string;typing:string;offline:string;unavailable:string;month:string;money:[string,string];openListing:string;other:string;openBuyer:string}>={
-  en:{welcome:"Hi! I'm the AgentMart Assistant. Ask me how to do something in Seller Studio, or compare prices, like \"average price of plots in Guntur\".",starters:['How do I add a property?','How do I publish a listing?','Average price of plots','How do I share documents with a buyer?'],title:'AgentMart Assistant',subtitle:'Help with Seller Studio and prices',open:'Open AgentMart Assistant',close:'Close assistant',placeholder:'Ask a question',message:'Message to the assistant',send:'Send message',typing:'Assistant is typing',offline:'Cannot reach the server. Please try again.',unavailable:'The assistant is unavailable right now.',month:'/mo',money:['Cr','L'],openListing:'Open in Properties',other:"Another seller's listing",openBuyer:'Open the buyer property page'},
-  te:{welcome:'నమస్కారం! నేను AgentMart అసిస్టెంట్‌ని. Seller Studioలో ఏదైనా ఎలా చేయాలో అడగండి, లేదా ధరలు పోల్చమనండి, ఉదాహరణకు "గుంటూరులో ప్లాట్ల సగటు ధర".',starters:['ఆస్తిని ఎలా జోడించాలి?','లిస్టింగ్‌ను ఎలా ప్రచురించాలి?','ప్లాట్ల సగటు ధర','కొనుగోలుదారుతో పత్రాలు ఎలా పంచుకోవాలి?'],title:'AgentMart అసిస్టెంట్',subtitle:'Seller Studio, ధరల గురించి సహాయం',open:'AgentMart అసిస్టెంట్‌ను తెరవండి',close:'అసిస్టెంట్‌ను మూసివేయండి',placeholder:'ప్రశ్న అడగండి',message:'అసిస్టెంట్‌కు సందేశం',send:'సందేశం పంపండి',typing:'అసిస్టెంట్ టైప్ చేస్తోంది',offline:'సర్వర్‌ను చేరుకోలేకపోయాం. మళ్లీ ప్రయత్నించండి.',unavailable:'అసిస్టెంట్ ప్రస్తుతం అందుబాటులో లేదు.',month:'/నెల',money:['కోట్లు','లక్షలు'],openListing:'ప్రాపర్టీలలో తెరవండి',other:'మరో అమ్మకందారు లిస్టింగ్',openBuyer:'కొనుగోలుదారు ఆస్తి పేజీని తెరవండి'},
-  hi:{welcome:'नमस्ते! मैं AgentMart असिस्टेंट हूँ। मुझसे पूछिए कि Seller Studio में कोई काम कैसे करें, या कीमतों की तुलना करवाइए, जैसे "गुंटूर में प्लॉट की औसत कीमत"।',starters:['प्रॉपर्टी कैसे जोड़ें?','लिस्टिंग कैसे प्रकाशित करें?','प्लॉट की औसत कीमत','खरीदार के साथ दस्तावेज़ कैसे साझा करें?'],title:'AgentMart असिस्टेंट',subtitle:'Seller Studio और कीमतों में मदद',open:'AgentMart असिस्टेंट खोलें',close:'असिस्टेंट बंद करें',placeholder:'सवाल पूछें',message:'असिस्टेंट को संदेश',send:'संदेश भेजें',typing:'असिस्टेंट लिख रहा है',offline:'सर्वर से संपर्क नहीं हो पाया। फिर से कोशिश करें।',unavailable:'असिस्टेंट अभी उपलब्ध नहीं है।',month:'/माह',money:['करोड़','लाख'],openListing:'प्रॉपर्टी में खोलें',other:'दूसरे विक्रेता की लिस्टिंग',openBuyer:'खरीदार प्रॉपर्टी पेज खोलें'},
+const ui:Record<Lang,{welcome:string;starters:string[];title:string;subtitle:string;open:string;close:string;placeholder:string;message:string;send:string;typing:string;offline:string;unavailable:string;month:string;back:string;money:[string,string];openListing:string;other:string;openBuyer:string}>={
+  en:{welcome:"Hi! I'm the iSmart Realty Assistant. Ask me how to do something in Seller Studio, or compare prices, like \"average price of plots in Guntur\".",starters:['How do I add a property?','How do I publish a listing?','Average price of plots','How do I share documents with a buyer?'],title:'iSmart Realty Assistant',subtitle:'Help with Seller Studio and prices',open:'Open iSmart Realty Assistant',close:'Close assistant',placeholder:'Ask a question',message:'Message to the assistant',send:'Send message',typing:'Assistant is typing',offline:'Cannot reach the server. Please try again.',unavailable:'The assistant is unavailable right now.',month:'/mo',back:'Back',money:['Cr','L'],openListing:'Open in Properties',other:"Another seller's listing",openBuyer:'Open the buyer property page'},
+  te:{welcome:'నమస్కారం! నేను iSmart Realty అసిస్టెంట్‌ని. Seller Studioలో ఏదైనా ఎలా చేయాలో అడగండి, లేదా ధరలు పోల్చమనండి, ఉదాహరణకు "గుంటూరులో ప్లాట్ల సగటు ధర".',starters:['ఆస్తిని ఎలా జోడించాలి?','లిస్టింగ్‌ను ఎలా ప్రచురించాలి?','ప్లాట్ల సగటు ధర','కొనుగోలుదారుతో పత్రాలు ఎలా పంచుకోవాలి?'],title:'iSmart Realty అసిస్టెంట్',subtitle:'Seller Studio, ధరల గురించి సహాయం',open:'iSmart Realty అసిస్టెంట్‌ను తెరవండి',close:'అసిస్టెంట్‌ను మూసివేయండి',placeholder:'ప్రశ్న అడగండి',message:'అసిస్టెంట్‌కు సందేశం',send:'సందేశం పంపండి',typing:'అసిస్టెంట్ టైప్ చేస్తోంది',offline:'సర్వర్‌ను చేరుకోలేకపోయాం. మళ్లీ ప్రయత్నించండి.',unavailable:'అసిస్టెంట్ ప్రస్తుతం అందుబాటులో లేదు.',month:'/నెల',back:'వెనుకకు',money:['కోట్లు','లక్షలు'],openListing:'ప్రాపర్టీలలో తెరవండి',other:'మరో అమ్మకందారు లిస్టింగ్',openBuyer:'కొనుగోలుదారు ఆస్తి పేజీని తెరవండి'},
+  hi:{welcome:'नमस्ते! मैं iSmart Realty असिस्टेंट हूँ। मुझसे पूछिए कि Seller Studio में कोई काम कैसे करें, या कीमतों की तुलना करवाइए, जैसे "गुंटूर में प्लॉट की औसत कीमत"।',starters:['प्रॉपर्टी कैसे जोड़ें?','लिस्टिंग कैसे प्रकाशित करें?','प्लॉट की औसत कीमत','खरीदार के साथ दस्तावेज़ कैसे साझा करें?'],title:'iSmart Realty असिस्टेंट',subtitle:'Seller Studio और कीमतों में मदद',open:'iSmart Realty असिस्टेंट खोलें',close:'असिस्टेंट बंद करें',placeholder:'सवाल पूछें',message:'असिस्टेंट को संदेश',send:'संदेश भेजें',typing:'असिस्टेंट लिख रहा है',offline:'सर्वर से संपर्क नहीं हो पाया। फिर से कोशिश करें।',unavailable:'असिस्टेंट अभी उपलब्ध नहीं है।',month:'/माह',back:'वापस',money:['करोड़','लाख'],openListing:'प्रॉपर्टी में खोलें',other:'दूसरे विक्रेता की लिस्टिंग',openBuyer:'खरीदार प्रॉपर्टी पेज खोलें'},
 };
-// Another seller's listing opens on the buyer property page. Inside the AgentMart app (phone WebView or web iframe) the
+// Another seller's listing opens on the buyer property page. Inside the iSmart Realty app (phone WebView or web iframe) the
 // app is asked to open it, as sign-out does; opened directly in a browser, the buyer web app is used if
 // NEXT_PUBLIC_BUYER_APP_URL is set. Returns false when there is nowhere to open it.
 const buyerAppUrl=process.env.NEXT_PUBLIC_BUYER_APP_URL;
@@ -35,6 +36,8 @@ export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:strin
   // The welcome (id 0) and the starter chips follow the current language until the server sends its own suggestions.
   const [open,setOpen]=useState(false),[messages,setMessages]=useState<Message[]>([{id:0,from:'bot',text:''}]),[suggestions,setSuggestions]=useState<string[]|null>(null),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false);
   const context=useRef<Record<string,unknown>|undefined>(undefined),nextId=useRef(1),list=useRef<HTMLDivElement>(null),input=useRef<HTMLInputElement>(null);
+  // On phones the assistant fills the screen: the phone's back button (inside the app) and the back arrow close it.
+  useBackLayer(open,()=>setOpen(false));
   useEffect(()=>{if(open)list.current?.scrollTo({top:list.current.scrollHeight,behavior:'smooth'})},[messages,open]);
   useEffect(()=>{if(!open)return;input.current?.focus();const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false)};document.addEventListener('keydown',esc);return()=>document.removeEventListener('keydown',esc)},[open]);
   async function send(text:string){
@@ -53,7 +56,7 @@ export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:strin
   return <>
     {!open&&<button type="button" className="sa-fab" aria-label={copy.open} onClick={()=>setOpen(true)}><MessageCircle size={26}/></button>}
     {open&&<section className="sa-panel" aria-label={copy.title}>
-      <header className="sa-head"><span className="sa-avatar"><Sparkles size={18}/></span><div><strong>{copy.title}</strong><small>{copy.subtitle}</small></div><button type="button" className="sa-close" aria-label={copy.close} onClick={()=>setOpen(false)}><X size={22}/></button></header>
+      <header className="sa-head"><button type="button" className="sa-back" aria-label={copy.back} onClick={()=>setOpen(false)}><ArrowLeft size={22}/></button><span className="sa-avatar"><Sparkles size={18}/></span><div><strong>{copy.title}</strong><small>{copy.subtitle}</small></div><button type="button" className="sa-close" aria-label={copy.close} onClick={()=>setOpen(false)}><X size={22}/></button></header>
       <div className="sa-messages" ref={list} aria-live="polite">
         {messages.map(m=><div key={m.id} className={'sa-row '+m.from}>
           <p className={'sa-bubble '+m.from}>{m.id===0?copy.welcome:m.text}</p>

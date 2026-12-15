@@ -56,7 +56,7 @@ test('answers averages, FAQs for each role, greetings and unknown messages', () 
   assert.equal(bot.botReply({ message: 'forgot password', role: 'seller', listings }).faq, 'password');
   assert.equal(bot.botReply({ message: 'How do I add photos?', role: 'seller', listings }).faq, 'photos');
   assert.equal(bot.botReply({ message: 'How do I add a property?', role: 'seller', listings }).faq, 'add');
-  assert.match(bot.botReply({ message: 'hello', listings }).reply, /AgentMart Assistant/);
+  assert.match(bot.botReply({ message: 'hello', listings }).reply, /iSmart Realty Assistant/);
   assert.match(bot.botReply({ message: 'purple elephants', listings }).reply, /didn't get that/);
 });
 
@@ -75,7 +75,7 @@ test('understands Telugu, in Telugu script and in English letters', () => {
   assert.equal(bot.botReply({ message: 'guntur lo adde illu', listings }).listings[0].id, 'e');
   assert.equal(bot.botReply({ message: 'ఈసీ ఎలా చూడాలి?', listings }).faq, 'ec');
   assert.match(bot.botReply({ message: 'అమ్మకందారును ఎలా సంప్రదించాలి?', listings }).reply, /చాట్ ప్రారంభించండి/);
-  assert.match(bot.botReply({ message: 'నమస్కారం', listings }).reply, /AgentMart అసిస్టెంట్/);
+  assert.match(bot.botReply({ message: 'నమస్కారం', listings }).reply, /iSmart Realty అసిస్టెంట్/);
   assert.match(bot.botReply({ message: 'తెనాలిలో ప్లాట్లు', listings }).reply, /"తెనాలి"లో ప్రస్తుతం/);
   assert.match(bot.botReply({ message: 'గుంటూరులో ప్లాట్ల సగటు ధర', role: 'seller', listings }).reply, /సగటు ధర ₹25 లక్షలు/);
 });
