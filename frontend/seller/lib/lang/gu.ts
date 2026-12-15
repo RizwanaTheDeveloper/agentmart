@@ -51,6 +51,7 @@ export const gu: Record<string, string> = {
   "Built-up area (sq ft)": "બિલ્ટ-અપ એરિયા (sq ft)",
   "Bus stations": "બસ સ્ટેશન",
   "Bus stops": "બસ સ્ટોપ",
+  "Buy": "ખરીદો",
   "Buy a property": "પ્રોપર્ટી ખરીદો",
   "Buyer": "ખરીદદાર",
   "Buyer account": "ખરીદદાર એકાઉન્ટ",

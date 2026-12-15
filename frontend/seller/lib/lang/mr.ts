@@ -51,6 +51,7 @@ export const mr: Record<string, string> = {
   "Built-up area (sq ft)": "बिल्ट-अप क्षेत्र (sq ft)",
   "Bus stations": "बस स्थानके",
   "Bus stops": "बस थांबे",
+  "Buy": "खरेदी",
   "Buy a property": "प्रॉपर्टी खरेदी करा",
   "Buyer": "खरेदीदार",
   "Buyer account": "खरेदीदार खाते",

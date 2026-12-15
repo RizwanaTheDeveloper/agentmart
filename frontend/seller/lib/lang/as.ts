@@ -51,6 +51,7 @@ export const as_: Record<string, string> = {
   "Built-up area (sq ft)": "নিৰ্মিত ক্ষেত্ৰফল (sq ft)",
   "Bus stations": "বাছ ষ্টেচন",
   "Bus stops": "বাছ ষ্টপ",
+  "Buy": "কিনক",
   "Buy a property": "সম্পত্তি কিনক",
   "Buyer": "ক্ৰেতা",
   "Buyer account": "ক্ৰেতাৰ একাউণ্ট",

@@ -51,6 +51,7 @@ export const pa: Record<string, string> = {
   "Built-up area (sq ft)": "ਬਿਲਟ-ਅੱਪ ਖੇਤਰਫਲ (sq ft)",
   "Bus stations": "ਬੱਸ ਅੱਡੇ",
   "Bus stops": "ਬੱਸ ਸਟਾਪ",
+  "Buy": "ਖਰੀਦੋ",
   "Buy a property": "ਪ੍ਰਾਪਰਟੀ ਖਰੀਦੋ",
   "Buyer": "ਖਰੀਦਦਾਰ",
   "Buyer account": "ਖਰੀਦਦਾਰ ਖਾਤਾ",

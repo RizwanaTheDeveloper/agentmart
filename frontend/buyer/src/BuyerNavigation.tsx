@@ -67,7 +67,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
         </View>
         <Text numberOfLines={1} style={s.profileName}>{user?.name || t('Welcome to iSmart Realty')}</Text>
         {!!user?.email && <Text numberOfLines={1} style={s.profileEmail}>{user.email}</Text>}
-        <Pressable accessibilityRole="button" accessibilityLabel={user ? t('Profile settings') : t('Sign in')} onPress={() => { setOpen(false); if (user) router.navigate('/profile'); else router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }); }}><Text style={s.profileLink}>{user ? t('Profile settings') : t('Sign in')}</Text></Pressable>
+        {!user && <Pressable accessibilityRole="button" accessibilityLabel={t('Sign in')} onPress={() => { setOpen(false); router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }); }}><Text style={s.profileLink}>{t('Sign in')}</Text></Pressable>}
       </View>
       <ScrollView showsVerticalScrollIndicator={false} style={s.sidebarScroll} contentContainerStyle={s.sidebarContent}>
         {destinations.map(item => {

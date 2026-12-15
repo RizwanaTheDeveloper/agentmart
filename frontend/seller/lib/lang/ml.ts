@@ -51,6 +51,7 @@ export const ml: Record<string, string> = {
   "Built-up area (sq ft)": "നിർമ്മിത വിസ്തീർണ്ണം (sq ft)",
   "Bus stations": "ബസ് സ്റ്റേഷനുകൾ",
   "Bus stops": "ബസ് സ്റ്റോപ്പുകൾ",
+  "Buy": "വാങ്ങുക",
   "Buy a property": "ഒരു പ്രോപ്പർട്ടി വാങ്ങുക",
   "Buyer": "വാങ്ങുന്നയാൾ",
   "Buyer account": "വാങ്ങുന്നയാളുടെ അക്കൗണ്ട്",

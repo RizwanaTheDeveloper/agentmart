@@ -51,6 +51,7 @@ export const kn: Record<string, string> = {
   "Built-up area (sq ft)": "ನಿರ್ಮಿತ ವಿಸ್ತೀರ್ಣ (sq ft)",
   "Bus stations": "ಬಸ್ ನಿಲ್ದಾಣಗಳು",
   "Bus stops": "ಬಸ್ ನಿಲುಗಡೆಗಳು",
+  "Buy": "ಖರೀದಿಸಿ",
   "Buy a property": "ಆಸ್ತಿ ಖರೀದಿಸಿ",
   "Buyer": "ಖರೀದಿದಾರ",
   "Buyer account": "ಖರೀದಿದಾರ ಖಾತೆ",

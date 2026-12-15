@@ -51,6 +51,7 @@ export const ur: Record<string, string> = {
   "Built-up area (sq ft)": "تعمیر شدہ رقبہ (sq ft)",
   "Bus stations": "بس اسٹیشن",
   "Bus stops": "بس اسٹاپ",
+  "Buy": "خریدیں",
   "Buy a property": "پراپرٹی خریدیں",
   "Buyer": "خریدار",
   "Buyer account": "خریدار کا اکاؤنٹ",

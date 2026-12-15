@@ -51,6 +51,7 @@ export const ta: Record<string, string> = {
   "Built-up area (sq ft)": "கட்டுமான பரப்பளவு (sq ft)",
   "Bus stations": "பேருந்து நிலையங்கள்",
   "Bus stops": "பேருந்து நிறுத்தங்கள்",
+  "Buy": "வாங்க",
   "Buy a property": "சொத்து வாங்குங்கள்",
   "Buyer": "வாங்குபவர்",
   "Buyer account": "வாங்குபவர் கணக்கு",

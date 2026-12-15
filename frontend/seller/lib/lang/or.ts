@@ -51,6 +51,7 @@ export const or: Record<string, string> = {
   "Built-up area (sq ft)": "ନିର୍ମିତ କ୍ଷେତ୍ରଫଳ (sq ft)",
   "Bus stations": "ବସ୍ ଷ୍ଟେସନ",
   "Bus stops": "ବସ୍ ଷ୍ଟପ୍",
+  "Buy": "କିଣନ୍ତୁ",
   "Buy a property": "ସମ୍ପତ୍ତି କିଣନ୍ତୁ",
   "Buyer": "କ୍ରେତା",
   "Buyer account": "କ୍ରେତା ଆକାଉଣ୍ଟ",
