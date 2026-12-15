@@ -5,14 +5,14 @@ import { applyPalette } from './theme';
 import { currencies, getRates } from './currency';
 
 // App-wide display preferences, saved on this device. Changing one redraws the app (see app/_layout.tsx).
-export type Language = 'en' | 'te' | 'hi';
+export type Language = 'en' | 'te' | 'hi' | 'ta' | 'kn' | 'bn' | 'ml' | 'gu' | 'mr' | 'pa' | 'or' | 'as' | 'ur' | 'sa';
 export type ThemeChoice = 'light' | 'dark' | 'system';
 export type DistanceUnit = 'km' | 'mi';
 export type AppPrefs = { language: Language; theme: ThemeChoice; distance: DistanceUnit; currency: string };
 
-export const languages: { value: Language; label: string; native: string }[] = [{ value: 'en', label: 'English', native: 'English' }, { value: 'te', label: 'Telugu', native: 'తెలుగు' }, { value: 'hi', label: 'Hindi', native: 'हिन्दी' }];
+export const languages: { value: Language; label: string; native: string }[] = [{ value: 'en', label: 'English', native: 'English' }, { value: 'te', label: 'Telugu', native: 'తెలుగు' }, { value: 'hi', label: 'Hindi', native: 'हिन्दी' }, { value: 'ta', label: 'Tamil', native: 'தமிழ்' }, { value: 'kn', label: 'Kannada', native: 'ಕನ್ನಡ' }, { value: 'bn', label: 'Bengali', native: 'বাংলা' }, { value: 'ml', label: 'Malayalam', native: 'മലയാളം' }, { value: 'gu', label: 'Gujarati', native: 'ગુજરાતી' }, { value: 'mr', label: 'Marathi', native: 'मराठी' }, { value: 'pa', label: 'Punjabi', native: 'ਪੰਜਾਬੀ' }, { value: 'or', label: 'Odia', native: 'ଓଡ଼ିଆ' }, { value: 'as', label: 'Assamese', native: 'অসমীয়া' }, { value: 'ur', label: 'Urdu', native: 'اردو' }, { value: 'sa', label: 'Sanskrit', native: 'संस्कृतम्' }];
 const defaults: AppPrefs = { language: 'en', theme: 'light', distance: 'km', currency: 'INR' };
-const allowed: { [K in keyof AppPrefs]: AppPrefs[K][] } = { language: ['en', 'te', 'hi'], theme: ['light', 'dark', 'system'], distance: ['km', 'mi'], currency: currencies.map(item => item.code) };
+const allowed: { [K in keyof AppPrefs]: AppPrefs[K][] } = { language: ['en', 'te', 'hi', 'ta', 'kn', 'bn', 'ml', 'gu', 'mr', 'pa', 'or', 'as', 'ur', 'sa'], theme: ['light', 'dark', 'system'], distance: ['km', 'mi'], currency: currencies.map(item => item.code) };
 const storageKey = 'agentmart-app-preferences-v1';
 
 let current: AppPrefs = defaults, version = 0, loaded = false, returnTo = '';

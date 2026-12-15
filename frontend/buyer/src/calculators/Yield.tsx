@@ -19,10 +19,10 @@ export default function Yield({ price, rent }: { price?: number; rent?: number }
   }
   const summary = out ? [t('Rental yield estimate'), `${t('Total acquisition cost')}: ${formatInr(out.totalAcquisition)}`, `${t('Potential annual rent')}: ${formatInr(out.potentialRent)}`, `${t('Expected collected annual rent')}: ${formatInr(out.collectedRent)}`, `${t('Annual operating expenses')}: ${formatInr(out.operating)}`, `${t('Estimated net operating income')}: ${formatInr(out.netIncome)}`, `${t('Gross rental yield')}: ${formatPercent(out.grossYieldPct)}`, `${t('Net operating yield')}: ${formatPercent(out.netYieldPct)}`].join('\n') : '';
   return <View style={{ gap: 14 }}>
-    <Field label="Property acquisition cost" value={f.acquisition} onChangeText={v => set({ acquisition: v })} error={errors.acquisition} suffix="INR" hint={price ? 'Filled from this listing; you can change it. The listing itself is not changed.' : undefined} />
-    <Field label="Additional acquisition costs" value={f.additional} onChangeText={v => set({ additional: v })} error={errors.additional} suffix="INR" hint="Duty, registration, brokerage and similar. Counted in the cost the yield is measured against." />
+    <Field label="Property acquisition cost" value={f.acquisition} onChangeText={v => set({ acquisition: v })} error={errors.acquisition} suffix="INR" />
+    <Field label="Additional acquisition costs" value={f.additional} onChangeText={v => set({ additional: v })} error={errors.additional} suffix="INR" />
     <Field label="Monthly rent" value={f.rent} onChangeText={v => set({ rent: v })} error={errors.rent} suffix="INR" />
-    <Field label="Expected vacant months per year" value={f.vacant} onChangeText={v => set({ vacant: v })} error={errors.vacant} hint="0 to 12" />
+    <Field label="Expected vacant months per year" value={f.vacant} onChangeText={v => set({ vacant: v })} error={errors.vacant} />
     <Field label="Annual maintenance and other operating expenses" value={f.operating} onChangeText={v => set({ operating: v })} error={errors.operating} suffix="INR" />
     <Actions onCalculate={calculate} onReset={() => { setF(initial); setErrors({}); setOut(null); }} />
     {out && <Results title="Rental yield estimate" summary={summary}

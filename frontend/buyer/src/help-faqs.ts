@@ -9,6 +9,7 @@ export const faqs: { question: string; answer: string }[] = [
   { question: 'What are enquiry drafts?', answer: 'On a property you can save your questions as a private draft without sending them. Drafts, and the enquiries you have sent, are under Drafts in the menu.' },
   { question: 'What are the Map, Legal and CRDA tools?', answer: 'Map shows property locations and CRDA parcel boundaries. Legal links to official record portals and keeps private document checklists. CRDA master plan lets you look up CRDA plot references. These references do not prove ownership or that a plot is for sale.' },
   { question: 'Does iSmart Realty verify listings?', answer: 'No. Sellers publish their own listings, and publication does not establish ownership or legal verification. Check the documents before you pay or sign anything.' },
-  { question: 'How do I change the language or theme?', answer: 'Go to Settings → App preferences. You can choose English, Telugu or Hindi, a light or dark theme, and kilometres or miles.' },
+  { question: 'How do I change the language or theme?', answer: 'Go to Settings → App preferences. You can choose English, Telugu, Hindi, Tamil, Kannada, Bengali, Malayalam, Gujarati, Marathi, Punjabi, Odia, Assamese, Urdu or Sanskrit, a light or dark theme, and kilometres or miles.' },
+
   { question: 'How do I add or change my mobile number?', answer: 'Go to Settings, tap Edit profile at the top and enter your 10-digit mobile number.' },
 ];

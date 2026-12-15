@@ -55,7 +55,7 @@ export default function Calculators() {
       {tool === 'price' && <PriceCalc area={area} unit={unit} price={price} />}
       {tool === 'cost' && <Purchase price={price} />}
       {tool === 'yield' && <Yield price={rent ? undefined : price} rent={rent} />}
-      {tool === 'currency' && <CurrencyConverter amountInr={price} />}
+      {tool === 'currency' && <CurrencyConverter bare amountInr={price} />}
     </View>
   </CalculatorScreen>;
 }

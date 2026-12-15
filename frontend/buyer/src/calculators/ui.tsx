@@ -48,7 +48,8 @@ export function Actions({ onCalculate, onReset, calculateLabel = 'Calculate' }: 
 export type ResultRow = { label: string; value: string; strong?: boolean };
 export function Results({ title, rows, notes, summary, children }: { title: string; rows: ResultRow[]; notes?: string[]; summary: string; children?: ReactNode }) {
   const [copied, setCopied] = useState(false);
-  const text = `${summary}\n\n${(notes || []).join('\n')}`.trim();
+  // The notes are not drawn on screen, but go into the copied or shared text so the assumptions travel with the figures.
+  const text = `${summary}\n\n${(notes || []).map(note => t(note)).join('\n')}`.trim();
   async function copy() {
     try { await (globalThis as { navigator?: { clipboard?: { writeText: (value: string) => Promise<void> } } }).navigator?.clipboard?.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); }
     catch { /* No clipboard on this device: Share below does the same job. */ }
@@ -58,15 +59,12 @@ export function Results({ title, rows, notes, summary, children }: { title: stri
     <Text style={st.resultsTitle}>{t(title)}</Text>
     {rows.map(row => <View key={row.label} style={st.resultRow}><Text style={[st.resultLabel, row.strong && { fontWeight: '700', color: colors.ink }]}>{t(row.label)}</Text><Text style={[st.resultValue, row.strong && st.resultStrong]}>{row.value}</Text></View>)}
     {children}
-    {(notes || []).map(note => <Text key={note} style={st.note}>{t(note)}</Text>)}
     <View style={st.shareRow}>
       {canCopy && <Pressable accessibilityRole="button" onPress={() => void copy()} style={st.share}><Ionicons name="copy-outline" size={16} color={colors.green} /><Text style={st.shareText}>{copied ? t('Copied') : t('Copy result')}</Text></Pressable>}
       <Pressable accessibilityRole="button" onPress={() => void Share.share({ message: text }).catch(() => undefined)} style={st.share}><Ionicons name="share-outline" size={16} color={colors.green} /><Text style={st.shareText}>{t('Share')}</Text></Pressable>
     </View>
   </View>;
 }
-
-export function Assumption({ text }: { text: string }) { return <Text style={st.assumption}>{t(text)}</Text>; }
 
 export const st = themed(() => StyleSheet.create({
   field: { gap: 6 },
@@ -91,5 +89,4 @@ export const st = themed(() => StyleSheet.create({
   shareRow: { flexDirection: 'row', gap: 16, marginTop: 4 },
   share: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
   shareText: { fontWeight: '700', color: colors.green, fontSize: 13 },
-  assumption: { fontSize: 11, lineHeight: 16, color: colors.muted },
 }));

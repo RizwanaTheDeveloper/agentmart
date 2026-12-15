@@ -27,7 +27,7 @@ export default function Purchase({ price }: { price?: number }) {
   }
   const summary = out ? [t('Purchase cost estimate'), `${t('Property price')}: ${formatInr(out.price)}`, ...out.lines.map(l => `${l.label}: ${l.amount === null ? t('not entered') : formatInr(l.amount)}`), `${t('Total additional costs')}: ${formatInr(out.additional)}${out.partial ? ` (${t('partial')})` : ''}`, `${t('Estimated total purchase cost')}: ${formatInr(out.totalCost)}`, `${t('Planned loan')}: ${formatInr(out.loan)}`, `${t('Own funds required')}: ${formatInr(out.ownFunds)}`].join('\n') : '';
   return <View style={{ gap: 14 }}>
-    <Field label="Property purchase price" value={f.price} onChangeText={v => { setF({ ...f, price: v }); setOut(null); }} error={errors.price} suffix="INR" hint={price ? 'Filled from this listing; you can change it. The listing itself is not changed.' : undefined} />
+    <Field label="Property purchase price" value={f.price} onChangeText={v => { setF({ ...f, price: v }); setOut(null); }} error={errors.price} suffix="INR" />
     <Text style={st.sub}>{t('Additional charges (enter only what applies)')}</Text>
     {f.rows.map((r, i) => <View key={i} style={st.row}>
       <Field label={r.label || 'Other charge'} value={r.value} onChangeText={v => setRow(i, { value: v })} error={errors[`row${i}`]} suffix={r.mode === 'amount' ? 'INR' : '%'} />
@@ -36,7 +36,7 @@ export default function Purchase({ price }: { price?: number }) {
       {i >= 4 && <Pressable accessibilityRole="button" onPress={() => { setF({ ...f, rows: f.rows.filter((_, j) => j !== i) }); setOut(null); }}><Text style={st.remove}>{t('Remove')}</Text></Pressable>}
     </View>)}
     <Pressable accessibilityRole="button" onPress={() => setF({ ...f, rows: [...f.rows, { label: `${t('Other charge')} ${f.rows.length - 3}`, mode: 'amount', value: '', base: 'price' }] })}><Text style={st.add}>+ {t('Add another charge')}</Text></Pressable>
-    <Field label="Planned loan (optional)" value={f.loan} onChangeText={v => { setF({ ...f, loan: v }); setOut(null); }} error={errors.loan} suffix="INR" hint="Only what you plan to borrow. This is not a loan approval." />
+    <Field label="Planned loan (optional)" value={f.loan} onChangeText={v => { setF({ ...f, loan: v }); setOut(null); }} error={errors.loan} suffix="INR" />
     <Actions onCalculate={calculate} onReset={() => { setF({ ...initial, rows: starter() }); setErrors({}); setOut(null); }} />
     {out && <Results title={out.partial ? 'Partial estimate' : 'Purchase cost estimate'} summary={summary}
       rows={[{ label: 'Property price', value: formatInr(out.price) }, ...out.lines.map(l => ({ label: l.label, value: l.amount === null ? t('not entered') : formatInr(l.amount) })), { label: 'Total additional costs', value: formatInr(out.additional) }, { label: 'Estimated total purchase cost', value: formatInr(out.totalCost), strong: true }, { label: 'Planned loan', value: out.loanEntered ? formatInr(out.loan) : t('not entered') }, { label: 'Own funds required', value: formatInr(out.ownFunds), strong: true }]}

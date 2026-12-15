@@ -13,7 +13,7 @@ export default function Area({ area, unit }: { area?: number; unit?: AreaUnitId 
   const fmt = (v: number) => formatNumber(v, 6);
   const summary = out === null ? '' : `${fmt(parsed.value!)} ${label(f.from)} = ${fmt(out)} ${label(f.to)}`;
   return <View style={{ gap: 14 }}>
-    <Field label="Area" value={f.value} onChangeText={value => setF({ ...f, value })} error={parsed.error} hint={area && unit ? 'Filled from this listing; you can change it. The listing itself is not changed.' : undefined} />
+    <Field label="Area" value={f.value} onChangeText={value => setF({ ...f, value })} error={parsed.error} />
     <UnitChips label="From" value={f.from} onChange={from => setF({ ...f, from })} />
     <UnitChips label="To" value={f.to} onChange={to => setF({ ...f, to })} />
     {out !== null && <Results title="Converted area" summary={summary} rows={[{ label: `${fmt(parsed.value!)} ${label(f.from)}`, value: `${fmt(out)} ${label(f.to)}`, strong: true }, ...areaUnits.filter(u => u.id !== f.from && u.id !== f.to).map(u => ({ label: u.label, value: `${fmt(convertArea(parsed.value!, f.from, u.id))} ${u.short}` }))]}

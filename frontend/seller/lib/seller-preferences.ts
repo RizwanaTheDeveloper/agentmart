@@ -11,6 +11,17 @@ export const sellerLanguages = [
   { value: 'en', label: 'English', native: 'English' },
   { value: 'te', label: 'Telugu', native: 'తెలుగు' },
   { value: 'hi', label: 'Hindi', native: 'हिन्दी' },
+  { value: 'ta', label: 'Tamil', native: 'தமிழ்' },
+  { value: 'kn', label: 'Kannada', native: 'ಕನ್ನಡ' },
+  { value: 'bn', label: 'Bengali', native: 'বাংলা' },
+  { value: 'ml', label: 'Malayalam', native: 'മലയാളം' },
+  { value: 'gu', label: 'Gujarati', native: 'ગુજરાતી' },
+  { value: 'mr', label: 'Marathi', native: 'मराठी' },
+  { value: 'pa', label: 'Punjabi', native: 'ਪੰਜਾਬੀ' },
+  { value: 'or', label: 'Odia', native: 'ଓଡ଼ିଆ' },
+  { value: 'as', label: 'Assamese', native: 'অসমীয়া' },
+  { value: 'ur', label: 'Urdu', native: 'اردو' },
+  { value: 'sa', label: 'Sanskrit', native: 'संस्कृतम्' },
 ] as const;
 
 const prefsKey = (userId: string) => `seller-settings-v1:${userId}`;
@@ -67,7 +78,8 @@ function readLanguage() {
 // Locale for dates and times, so chat times and dates follow the chosen language.
 export function dateLocale() {
   const language = readLanguage();
-  return language === 'te' ? 'te-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
+  const locales: Record<string, string> = { te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', kn: 'kn-IN', bn: 'bn-IN', ml: 'ml-IN', gu: 'gu-IN', mr: 'mr-IN', pa: 'pa-IN', or: 'or-IN', as: 'as-IN', ur: 'ur-IN', sa: 'sa-IN' };
+  return locales[language] || 'en-IN';
 }
 
 // Returns the chosen language and a setter that reports whether the choice could be stored on the device.

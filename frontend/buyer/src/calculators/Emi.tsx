@@ -60,11 +60,11 @@ export default function Emi({ price }: { price?: number }) {
     {f.mode === 'loan'
       ? <Field label="Loan amount" value={f.loan} onChangeText={loan => set({ loan })} error={errors.loan} suffix="INR" />
       : <>
-        <Field label="Property price" value={f.price} onChangeText={typePrice} error={errors.price} suffix="INR" hint={price ? 'Filled from this listing; you can change it. The listing itself is not changed.' : undefined} />
+        <Field label="Property price" value={f.price} onChangeText={typePrice} error={errors.price} suffix="INR" />
         <View style={st.two}><View style={{ flex: 1 }}><Field label="Down payment (amount)" value={f.downAmount} onChangeText={typeAmount} suffix="INR" /></View><View style={{ flex: 1 }}><Field label="Down payment (%)" value={f.downPercent} onChangeText={typePercent} suffix="%" /></View></View>
         {!!errors.down && <Text accessibilityRole="alert" style={st.err}>{errors.down}</Text>}
       </>}
-    <Field label="Interest rate" value={f.rate} onChangeText={rate => set({ rate })} error={errors.rate} suffix={t('% a year')} hint="Use the rate your lender quotes; none is assumed here." />
+    <Field label="Interest rate" value={f.rate} onChangeText={rate => set({ rate })} error={errors.rate} suffix={t('% a year')} />
     <View style={st.two}><View style={{ flex: 1 }}><Field label="Tenure" value={f.tenure} onChangeText={tenure => set({ tenure })} error={errors.tenure} keyboardType="decimal-pad" /></View>
       <View style={st.tenureUnits}><Segment options={[{ value: 'years', label: 'Years' }, { value: 'months', label: 'Months' }]} value={f.unit} onChange={unit => set({ unit })} /></View></View>
     <Actions onCalculate={calculate} onReset={reset} />

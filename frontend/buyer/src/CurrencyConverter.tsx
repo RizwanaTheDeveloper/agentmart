@@ -13,7 +13,7 @@ const digits = (code: string, value: number) => ['JPY'].includes(code) || value 
 const format = (code: string, value: number) => `${code} ${new Intl.NumberFormat(code === 'INR' ? 'en-IN' : 'en-US', { maximumFractionDigits: digits(code, value) }).format(value)}`;
 
 // Converts an amount between currencies, starting from the property's price in rupees, for buyers who pay from abroad.
-export default function CurrencyConverter({ amountInr }: { amountInr?: number }) {
+export default function CurrencyConverter({ amountInr, bare }: { amountInr?: number; bare?: boolean }) {
   const [text, setText] = useState(amountInr && amountInr > 0 ? String(Math.round(amountInr)) : '');
   const [from, setFrom] = useState('INR'), [to, setTo] = useState('USD');
   const [data, setData] = useState<Rates | null>(null), [error, setError] = useState(''), [attempt, setAttempt] = useState(0);
@@ -29,7 +29,7 @@ export default function CurrencyConverter({ amountInr }: { amountInr?: number })
   const oneUnit = same ? 1 : data ? convert(1, from, to, data) : null;
   const swap = () => { setFrom(to); setTo(from); };
   return <View style={st.box}>
-    <Text style={st.title}>{t('Currency converter')}</Text>
+    {!bare && <Text style={st.title}>{t('Currency converter')}</Text>}
     <Text style={st.label}>{t('Amount')}</Text>
     <TextInput accessibilityLabel={t('Amount')} value={text} onChangeText={value => setText(value.replace(/[^0-9.,]/g, ''))} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.muted} style={st.input} />
     <View style={st.pair}>
