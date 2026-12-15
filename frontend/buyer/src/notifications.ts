@@ -6,7 +6,7 @@ import { useBuyer } from './state';
 import { useNotificationPrefs, type NotificationPrefs } from './buyer-settings';
 
 // In-app notifications for the buyer, built from what sellers write on an enquiry: replies, acceptance or decline, and a planned follow-up.
-export type Notice = { kind: keyof NotificationPrefs; id: string; enquiryId: string; propertyId: string; title: string; body: string; at: string };
+export type Notice = { kind: keyof NotificationPrefs; id: string; enquiryId?: string; propertyId: string; title: string; body: string; at: string };
 
 const POLL_MS = 45000;
 const seenKey = (userId: string) => `agentmart-notices-seen-v1:${userId}`;
@@ -34,7 +34,7 @@ export function useNotifications({ poll = false }: { poll?: boolean } = {}) {
   const [, bump] = useState(0);
   // Only the kinds the buyer left switched on in Settings.
   const { prefs } = useNotificationPrefs(userId);
-  const notices = useMemo(() => (userId ? buildNotices(store.enquiries).filter(n => prefs[n.kind]) : []), [userId, store.enquiries, prefs]);
+  const notices = useMemo(() => (userId ? [...buildNotices(store.enquiries), ...store.listingAlerts.map(n => ({ ...n, kind: 'listings' as const }))].filter(n => prefs[n.kind]).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : []), [userId, store.enquiries, store.listingAlerts, prefs]);
 
   useEffect(() => { const listener = () => bump(value => value + 1); listeners.add(listener); return () => { listeners.delete(listener); }; }, []);
   useEffect(() => {

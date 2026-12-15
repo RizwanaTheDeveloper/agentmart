@@ -67,7 +67,7 @@ const groups: [string, string[]][] = [
   ['#dc2626', ['hospital', 'clinic', 'pharmacy']],
   ['#6534DC', ['school', 'kindergarten', 'college', 'university', 'library']],
   ['#3A2164', ['bus_station', 'bus_stop', 'railway_station', 'fuel']],
-  ['#A9771F', ['marketplace', 'supermarket', 'mall', 'bank', 'x:shop', 'x:food']],
+  ['#A9771F', ['marketplace', 'supermarket', 'mall', 'bank', 'x:shop', 'x:food', 'restaurant']],
 ];
 
 // One colour per kind of place, so a glance at the map shows what is where.

@@ -5,6 +5,7 @@ import "./seller-settings.css";
 import "./dark-theme.generated.css";
 import "./dark-theme.css";
 import "./reference-theme.css";
+import "./seller-assistant.css";
 import "./editor-modern.css";
 import Appearance from "./appearance";
 

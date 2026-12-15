@@ -12,6 +12,7 @@ import { useBuyer } from './state';
 import { useAuth } from './auth/AuthProvider';
 import { colors, themed } from './theme';
 import { t } from './i18n';
+import AssistantChat from './AssistantChat';
 
 const destinations = [
   { path: '/discover', label: 'Discover', icon: 'search-outline' },
@@ -87,7 +88,8 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
     {desktop && navigation(false)}
     <View style={s.main}>
       {!desktop && <SafeAreaView edges={['left', 'right']} style={s.mobileBar}><Pressable accessibilityRole="button" accessibilityLabel="Open buyer navigation" aria-expanded={open} onPress={() => setOpen(true)} style={s.menuButton}><Ionicons name="menu-outline" size={26} color={colors.green} /><Text style={s.menuText}>{t('Menu')}</Text></Pressable><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'} onPress={() => router.navigate('/notifications')} style={s.iconButton}><Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.green} />{unread > 0 && <View style={s.bellBadge}><Text style={s.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text></View>}</Pressable><Pressable accessibilityRole="button" accessibilityLabel="Buyer profile" onPress={() => router.navigate('/profile')} style={s.iconButton}><Ionicons name="person-circle-outline" size={29} color={colors.green} /></Pressable></SafeAreaView>}
-      {children}
+      {/* Dock the assistant so the page and navigation remain usable during a conversation. */}
+      <AssistantChat hideButton={keyboardOpen}>{children}</AssistantChat>
       {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{['/discover', '/saved', '/planner', '/chats', '/tools?view=home'].map(path => destinations.find(d => d.path === path)!).map(item => {
         const selected = item.path === activePath;
         return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomHalo, selected && { backgroundColor: colors.soft }]}><View style={[s.bottomIcon, selected && { backgroundColor: colors.green }]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;

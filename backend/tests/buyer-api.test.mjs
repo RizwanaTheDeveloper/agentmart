@@ -5,9 +5,11 @@ import { fileURLToPath } from 'node:url';
 import { createHarness } from './sqlite-harness.mjs';
 import ts from 'typescript';
 
+process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import .*\r?\n/gm, '')).join('\n');
-const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY}})(request)}};';
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot.ts', 'src/lib/listing-alerts.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import .*\r?\n/gm, '')).join('\n');
+const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY}})(request)}};';
+
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 const persist = fileURLToPath(new URL(`outputs/buyer-tests-${crypto.randomUUID()}/`, root));
 mkdirSync(persist, { recursive: true });
@@ -21,8 +23,16 @@ const accounts = {
   'buyer-token-clash': { id: 'acct-buyer-clash', email: 'one@example.test', name: 'Same Email Different Person', role: 'BUYER' },
   'seller-token': { id: 'acct-seller-1', email: 'seller.account@example.test', name: 'Account Seller', role: 'SELLER' },
 };
+const pushStub = { fail: false, messages: [] };
 const outbound = async request => {
   const url = new URL(request.url);
+  if (url.hostname === 'exp.host') {
+    if (pushStub.fail) return new Response('temporary failure', { status: 503 });
+    const input = await request.json();
+    if (url.pathname.endsWith('getReceipts')) return Response.json({ data: { 'test-ticket': { status: 'ok' } } });
+    pushStub.messages.push(input);
+    return Response.json({ data: { status: 'ok', id: 'test-ticket' } });
+  }
   if (url.hostname === 'account.test') {
     const user = accounts[(request.headers.get('authorization') || '').replace(/^Bearer /, '')];
     return user ? Response.json({ user }) : Response.json({ message: 'Unauthorized' }, { status: 401 });
@@ -74,6 +84,20 @@ test('only available, published listings and public fields are exposed', async (
   assert.equal((await call('listings?limit=1')).data.nextOffset, 1);
   assert.equal((await call('listings?limit=1&offset=1')).data.nextOffset, null);
   assert.equal((await call('listings?limit=-1')).status, 400);
+});
+test('the assistant searches only published listings and answers app questions without an account', async () => {
+  const found = await call('chat', { method: 'POST', body: { message: 'plots in Guntur under 20 lakhs' } });
+  assert.equal(found.status, 200);
+  assert.deepEqual(found.data.listings.map(p => p.id).sort(), ['public-one', 'public-two']);
+  assert.equal(found.data.query.city, 'Guntur'); assert.equal(found.data.query.maxPrice, 2000000);
+  for (const field of ['phone', 'contact', 'workspace_id', 'confidential', 'description']) assert.equal(found.data.listings[0][field], undefined);
+  const refined = await call('chat', { method: 'POST', body: { message: 'under 5 lakhs', context: found.data.query } });
+  assert.equal(refined.data.query.city, 'Guntur', 'a follow-up keeps the earlier city');
+  assert.match(refined.data.reply, /No exact matches/);
+  const faq = await call('chat', { method: 'POST', body: { message: 'How do I publish a listing?', role: 'seller' } });
+  assert.equal(faq.data.faq, 'publish'); assert.equal(faq.data.listings.length, 0);
+  assert.equal((await call('chat', { method: 'POST', body: { message: '' } })).status, 400);
+  assert.equal((await call('chat', { method: 'POST', body: { message: 'x'.repeat(501) } })).status, 400);
 });
 test('registration validates credentials and normalizes email', async () => {
   assert.equal((await call('auth/register', { method: 'POST', body: { ...credentials, email: 'ONE@EXAMPLE.TEST' } })).status, 409);
@@ -432,4 +456,76 @@ test('read receipts: the buyer opening a chat records when seller messages were 
   const version = (await db.prepare('SELECT version FROM seller_records WHERE id=?').bind(id).first()).version;
   assert.equal((await call(`enquiries/${id}/seen`, { method: 'POST', token: reader.token, body: {} })).status, 200);
   assert.equal((await db.prepare('SELECT version FROM seller_records WHERE id=?').bind(id).first()).version, version);
+});
+
+
+test('new published listings notify only matching history/preferences, once, with private authenticated inboxes', async () => {
+  const register = async name => (await call('auth/register', { method: 'POST', body: { ...credentials, name, email: name + '@alerts.test' } })).data;
+  const viewer = await register('viewer'), preferred = await register('preferred'), unrelated = await register('unrelated'), disabled = await register('disabled');
+  const seed = async (id, values = {}) => {
+    const p = { title: 'Vijayawada plot', type: 'Plot', city: 'Vijayawada', purpose: 'Sale', status: 'Available', published: false, price: 1000000, area: 200, unit: 'sq yd', ...values };
+    await db.prepare('INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,?,?,1,?,?)')
+      .bind(id, 'seller-one', 'property', JSON.stringify(p), '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z').run();
+  };
+  const seller = async id => {
+    const row = await db.prepare('SELECT version FROM seller_records WHERE id=?').bind(id).first();
+    const response = await mf.dispatchFetch('http://localhost:5173/api/workspace', {
+      method: 'POST', headers: { 'x-test-seller': 'owner-one', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'publish', id, version: row.version, published: true, authorized: true }),
+    });
+    assert.equal(response.status, 200, await response.text());
+  };
+  await seed('alert-viewed', { published: true });
+  await seed('alert-new');
+  await seed('alert-wrong-city', { city: 'Hyderabad' });
+  await seed('alert-wrong-type', { type: 'House' });
+  await seed('alert-rental', { purpose: 'Rent' });
+  assert.equal((await call('property-interest', { method: 'POST', body: { propertyId: 'alert-viewed' } })).status, 401);
+  assert.equal((await call('property-interest', { method: 'POST', token: viewer.token, body: { propertyId: 'alert-new' } })).status, 404, 'drafts cannot create interests');
+  for (const user of [viewer, disabled]) assert.equal((await call('property-interest', { method: 'POST', token: user.token, body: { propertyId: 'alert-viewed' } })).status, 200);
+  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: preferred.token, body: { city: 'vijayawada', type: 'plot', maxPrice: 2000000, enabled: true } })).status, 200);
+  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: disabled.token, body: { enabled: false } })).status, 200);
+  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: viewer.token, body: { enabled: true, maxPrice: -1 } })).status, 400);
+  // Make the event ordering deterministic without sleeping.
+  await db.prepare("UPDATE buyer_interests SET started='2026-01-01T00:00:00Z'").run();
+  await db.prepare("UPDATE buyer_alert_preferences SET started='2026-01-01T00:00:00Z'").run();
+  assert.equal((await call('push-device', { method: 'POST', token: viewer.token, body: { token: 'invalid' } })).status, 400);
+  assert.equal((await call('push-device', { method: 'POST', token: viewer.token, body: { token: 'ExpoPushToken[test-device]' } })).status, 200);
+  await seller('alert-new');
+  const inbox = async user => (await call('listing-alerts', { token: user.token })).data.alerts;
+  assert.deepEqual((await inbox(viewer)).map(n => n.propertyId), ['alert-new']);
+  assert.deepEqual((await inbox(preferred)).map(n => n.propertyId), ['alert-new']);
+  assert.deepEqual(await inbox(unrelated), []);
+  assert.deepEqual(await inbox(disabled), []);
+  await seller('alert-new');
+  assert.equal((await inbox(viewer)).length, 1, 'repeat publication never duplicates the alert');
+  for (const id of ['alert-wrong-city', 'alert-wrong-type', 'alert-rental']) await seller(id);
+  assert.equal((await inbox(viewer)).length, 1, 'history must match city, type and sale/rental purpose');
+  assert.equal((await call('listing-alerts')).status, 401);
+  const job = await db.prepare("SELECT * FROM buyer_push_jobs WHERE token='ExpoPushToken[test-device]'").first();
+  assert.ok(job && !job.done, 'phone delivery is durably queued');
+  const drain = async () => mf.dispatchFetch('http://localhost:5173/_test/push');
+  pushStub.fail = true;
+  await drain();
+  assert.equal((await db.prepare('SELECT done FROM buyer_push_jobs WHERE id=?').bind(job.id).first()).done, 0, 'temporary failures remain queued');
+  await db.prepare('UPDATE buyer_push_jobs SET next_at=0 WHERE id=?').bind(job.id).run();
+  pushStub.fail = false;
+  await drain();
+  assert.ok(pushStub.messages.some(m => m.to === 'ExpoPushToken[test-device]' && m.data.propertyId === 'alert-new'), 'push includes a property deep link');
+  assert.equal((await db.prepare('SELECT ticket FROM buyer_push_jobs WHERE id=?').bind(job.id).first()).ticket, 'test-ticket');
+  await db.prepare('UPDATE buyer_push_jobs SET next_at=0 WHERE id=?').bind(job.id).run();
+  await drain();
+  assert.equal((await db.prepare('SELECT done FROM buyer_push_jobs WHERE id=?').bind(job.id).first()).done, 1, 'delivery receipts are checked');
+  assert.equal((await call('push-device', { method: 'POST', token: viewer.token, body: { token: 'ExpoPushToken[test-device]', remove: true } })).status, 200);
+  await seed('alert-after-logout');
+  assert.equal((await call('push-device', { method: 'POST', token: viewer.token, body: { token: 'ExpoPushToken[logout-device]' } })).status, 200);
+  await seller('alert-after-logout');
+  await call('auth/logout', { method: 'POST', token: viewer.token });
+  const sentBefore = pushStub.messages.length;
+  await drain();
+  assert.equal(pushStub.messages.length, sentBefore, 'revoked sessions never receive pushes');
+  // Withdrawal removes an existing recommendation from the inbox.
+  const p = JSON.parse((await db.prepare('SELECT payload FROM seller_records WHERE id=?').bind('alert-new').first()).payload);
+  await db.prepare('UPDATE seller_records SET payload=? WHERE id=?').bind(JSON.stringify({ ...p, published: false }), 'alert-new').run();
+  assert.ok(!(await inbox(preferred)).some(n => n.propertyId === 'alert-new'));
 });

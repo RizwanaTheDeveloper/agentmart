@@ -1,9 +1,11 @@
+import { ensureListingAlerts, recordListingInterest, saveListingAlertPreferences } from '../lib/listing-alerts';
 // Request/Response handler shared by the Worker route and the HTTP integration tests.
 // Only the explicit public listing projection below may leave the seller workspace.
 import { hasValue, propertyDetailLabels } from '../../../frontend/shared/property-fields';
 import { landmarkRadii } from '../../../frontend/shared/landmarks';
 import { fetchLandmarksWithGoogle as fetchLandmarks } from '../lib/landmarks-server';
 import { cloudinaryPhotoPattern, sizedPhoto, cloudinaryVideoPattern, sizedVideo, storedVideoPattern, videoKey, videoPoster, videoTypes } from '../lib/cloudinary';
+import { botReply, botCleanQuery } from '../lib/chatbot';
 type Database = import('../types').Database;
 type User = { id: string; email: string; name: string };
 type UserRow = User & { password_hash: string; salt: string };
@@ -179,10 +181,9 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         if (!user || !equal(candidate, user.password_hash)) fail('Email or password is incorrect.', 401);
         return json(await issue(user!));
       }
-      if (path === 'listings' && req.method === 'GET') {
-        const limitValue = Number(url.searchParams.get('limit') || 50), offset = Number(url.searchParams.get('offset') || 0);
-        if (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 100 || !Number.isInteger(offset) || offset < 0 || offset > 100000) fail('Invalid pagination.');
-        const rows = await database.prepare(`SELECT id,workspace_id,payload,updated FROM seller_records WHERE ${publicWhere} ORDER BY updated DESC,id LIMIT ?`).bind(limitValue + offset + 1).all<PropertyRow>();
+      // Published, available listings, newest first: the current workspace listings plus the legacy table.
+      async function publishedRows(max: number) {
+        const rows = await database.prepare(`SELECT id,workspace_id,payload,updated FROM seller_records WHERE ${publicWhere} ORDER BY updated DESC,id LIMIT ?`).bind(max).all<PropertyRow>();
         // The supplied database also has the original published properties in public."Property".
         // Read them for Buyer discovery without copying or changing the legacy records.
         const pg = (database as any).pool as { query: (sql: string) => Promise<{ rows: any[] }> } | undefined;
@@ -197,9 +198,20 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         }
         const byId = new Map<string, PropertyRow>();
         for (const row of [...legacy, ...rows.results]) byId.set(row.id, row); // Current workspace listings win ID collisions.
-        const combined = [...byId.values()].sort((a, b) => (Date.parse(b.updated || '') || 0) - (Date.parse(a.updated || '') || 0) || a.id.localeCompare(b.id));
+        return [...byId.values()].sort((a, b) => (Date.parse(b.updated || '') || 0) - (Date.parse(a.updated || '') || 0) || a.id.localeCompare(b.id));
+      }
+      if (path === 'listings' && req.method === 'GET') {
+        const limitValue = Number(url.searchParams.get('limit') || 50), offset = Number(url.searchParams.get('offset') || 0);
+        if (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 100 || !Number.isInteger(offset) || offset < 0 || offset > 100000) fail('Invalid pagination.');
+        const combined = await publishedRows(limitValue + offset + 1);
         const page = combined.slice(offset, offset + limitValue);
         return json({ listings: page.map(row => listing(row, url.origin)), nextOffset: combined.length > offset + limitValue ? offset + limitValue : null });
+      }
+      if (path === 'chat' && req.method === 'POST') {
+        // AgentMart Assistant: free rule-based chatbot over the same public listing projection. No account and no AI service.
+        const b = await body(req), message = text(b.message, 'Message', 500);
+        const listings = (await publishedRows(2000)).map(row => listing(row, url.origin)).map(p => ({ id: p.id, title: p.title, type: p.type, purpose: p.purpose, price: p.price, area: p.area, unit: p.unit, city: p.city, locality: p.locality, facing: p.facing, bedrooms: p.bedrooms, photo: p.photo }));
+        return json(botReply({ message, role: b.role === 'seller' ? 'seller' : 'buyer', lang: b.lang === 'te' || b.lang === 'hi' ? b.lang : 'en', listings, context: botCleanQuery(b.context) }));
       }
       if (path === 'photo' && req.method === 'GET') {
         // Public, like listings: only the picture of a published, available listing.
@@ -288,6 +300,35 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         return json(await issue(linked!));
       }
       const { user, hash } = await session();
+      if (path === 'property-interest' && req.method === 'POST') {
+        const input = await body(req), propertyId = text(input.propertyId, 'Property ID', 100);
+        const property = await database.prepare("SELECT payload FROM seller_records WHERE id=? AND " + publicWhere).bind(propertyId).first<{ payload: string }>();
+        if (!property) fail('Property is not published.', 404);
+        await recordListingInterest(database, user.id, JSON.parse(property!.payload));
+        return json({ ok: true });
+      }
+      if (path === 'listing-alert-preferences' && req.method === 'PUT') {
+        await saveListingAlertPreferences(database, user.id, await body(req));
+        return json({ ok: true });
+      }
+      if (path === 'push-device' && req.method === 'POST') {
+        const input = await body(req), token = text(input.token, 'Push token', 200);
+        if (!/^(Expo|Exponent)PushToken\[[A-Za-z0-9_-]+\]$/.test(token)) fail('Invalid Expo push token.');
+        await ensureListingAlerts(database);
+        if (input.remove === true) {
+          await database.batch([database.prepare('DELETE FROM buyer_push_jobs WHERE token=? AND alert_id IN (SELECT id FROM buyer_listing_alerts WHERE user_id=?)').bind(token, user.id), database.prepare('DELETE FROM buyer_push_devices WHERE token=? AND user_id=?').bind(token, user.id)]);
+        } else {
+          // A phone belongs to only its currently signed-in buyer.
+          await database.batch([database.prepare('DELETE FROM buyer_push_jobs WHERE token=? AND alert_id IN (SELECT id FROM buyer_listing_alerts WHERE user_id<>?)').bind(token, user.id),
+            database.prepare('INSERT INTO buyer_push_devices(token,user_id,session_hash) VALUES(?,?,?) ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id,session_hash=excluded.session_hash').bind(token, user.id, hash)]);
+        }
+        return json({ ok: true });
+      }
+      if (path === 'listing-alerts' && req.method === 'GET') {
+        await ensureListingAlerts(database);
+        const alerts = await database.prepare("SELECT a.id,a.property_id,a.title,a.body,a.created FROM buyer_listing_alerts a JOIN seller_records p ON p.id=a.property_id WHERE a.user_id=? AND p.kind='property' AND json_extract(payload,'$.published')=1 AND json_extract(payload,'$.status')='Available' ORDER BY a.created DESC LIMIT 100").bind(user.id).all<{ id: string; property_id: string; title: string; body: string; created: string }>();
+        return json({ alerts: alerts.results.map(a => ({ id: a.id, propertyId: a.property_id, title: a.title, body: a.body, at: a.created })) });
+      }
       if (path === 'auth/me' && req.method === 'GET') return json({ user });
       if (path === 'contact' && req.method === 'GET') {
         // The full seller mobile number is only given to a signed-in buyer, for a published listing, when they choose to contact the seller.

@@ -21,7 +21,7 @@ module.exports = {
     },
   },
   icon: './buyer/assets/icon.png',
-  plugins: [['expo-router', { root: './buyer/src/app' }], 'expo-font', 'expo-secure-store', 'expo-web-browser', ['expo-build-properties', { android: { minSdkVersion: 24, targetSdkVersion: 35, kotlinVersion: '2.4.0' } }],
+  plugins: [['expo-router', { root: './buyer/src/app' }], 'expo-font', 'expo-notifications', 'expo-secure-store', 'expo-web-browser', ['expo-build-properties', { android: { minSdkVersion: 24, targetSdkVersion: 35, kotlinVersion: '2.4.0' } }],
     ...(firebase ? ['@react-native-firebase/app', '@react-native-firebase/auth'] : [])],
   // Seller Studio's "Use GPS" runs browser geolocation inside the WebView, which needs the app's own location permission.
   ios: {

@@ -3,13 +3,13 @@
 // record itself (Seller), so every lookup goes through field().
 
 export type PropertyFilters = {
-  search: string; city: string; locality: string; project: string; landmark: string;
+  search: string; state?: string; district?: string; city: string; locality: string; project: string; landmark: string;
   types: string[]; bhk: string[]; minPrice: string; maxPrice: string;
   possession: string; timeline: string; builder: string; builderGrade: string; categories: string[];
   localityCategory: string; microMarket: string; rating: string; minArea: string; maxArea: string; booking: string; priceSegment: string;
 };
 export const emptyFilters: PropertyFilters = {
-  search: '', city: '', locality: '', project: '', landmark: '', types: [], bhk: [], minPrice: '', maxPrice: '',
+  search: '', state: '', district: '', city: '', locality: '', project: '', landmark: '', types: [], bhk: [], minPrice: '', maxPrice: '',
   possession: '', timeline: '', builder: '', builderGrade: '', categories: [],
   localityCategory: '', microMarket: '', rating: '', minArea: '', maxArea: '', booking: '', priceSegment: '',
 };
@@ -100,6 +100,8 @@ export function activeFilterCount(f: PropertyFilters): number {
 export function matchesFilters(p: Rec, f: PropertyFilters, ctx: FilterContext): boolean {
   const needle = lower(f.search);
   if (needle && ![p.title, p.city, localityOf(p), field(p, 'projectName'), field(p, 'builder'), p.plotCode, p.survey].map(lower).join(' ').includes(needle)) return false;
+  if (f.state && lower(field(p, 'state')) !== lower(f.state)) return false;
+  if (f.district && lower(field(p, 'district')) !== lower(f.district)) return false;
   if (f.city && lower(p.city) !== lower(f.city)) return false;
   if (f.locality && !lower(localityOf(p)).includes(lower(f.locality))) return false;
   if (f.project && !lower(field(p, 'projectName')).includes(lower(f.project))) return false;

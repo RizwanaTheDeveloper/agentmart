@@ -2,7 +2,11 @@
   "expo": {
     "name": "iSmart Realty",
     "slug": "agentmart",
-    "scheme": ["agentmart", "com.agentmart.app", "com.googleusercontent.apps.973890138628-ti07grq435doh0hddh565877eo23k8l0"],
+    "scheme": [
+      "agentmart",
+      "com.agentmart.app",
+      "com.googleusercontent.apps.973890138628-ti07grq435doh0hddh565877eo23k8l0"
+    ],
     "plugins": [
       "expo-router",
       "expo-font",
@@ -10,8 +14,11 @@
       "expo-web-browser",
       [
         "expo-image-picker",
-        { "photosPermission": "AgentMart uses your photos so you can choose a profile picture." }
-      ]
+        {
+          "photosPermission": "AgentMart uses your photos so you can choose a profile picture."
+        }
+      ],
+      "expo-notifications"
     ],
     "version": "1.1.0",
     "orientation": "default",
