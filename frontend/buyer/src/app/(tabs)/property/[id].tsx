@@ -17,6 +17,8 @@ import {
 } from 'react-native';
 
 import { buyerApi } from '../../../api';
+import { WatchVideoButton } from '../../../PropertyVideos';
+import { hasValue } from '../../../../../shared/property-fields';
 import { AppText as Text } from '../../../AppText';
 
 import {
@@ -93,7 +95,7 @@ export default function PropertyDetails() {
       const text =
         `Hello${contact.seller ? ` ${contact.seller}` : ''}, ` +
         `I am interested in "${p.title}" ` +
-        `(${p.locality}, ${p.city}) listed on Estanexa. ` +
+        `(${p.locality}, ${p.city}) listed on iSmart Realty. ` +
         `Please share more details.`;
 
       await Linking.openURL(
@@ -203,6 +205,8 @@ export default function PropertyDetails() {
           )}
         </View>
 
+        <WatchVideoButton property={p} />
+
         {/* Property location */}
 
         <Text style={s.location}>
@@ -258,16 +262,7 @@ export default function PropertyDetails() {
         {/* Property information */}
 
         <Text style={s.facts}>
-          {t(p.type)} · {p.area} {p.unit} ·{' '}
-          {t('{facing} facing', {
-            facing: t(p.facing),
-          })}{' '}
-          ·{' '}
-          {t(
-            p.purpose === 'Rent'
-              ? 'For rent'
-              : 'For sale',
-          )}
+          {[t(p.type), `${p.area} ${p.unit}`, hasValue(p.facing) ? t('{facing} facing', { facing: t(p.facing as string) }) : '', t(p.purpose === 'Rent' ? 'For rent' : 'For sale')].filter(Boolean).join(' · ')}
         </Text>
 
         {/* Property facts */}

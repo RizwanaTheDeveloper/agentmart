@@ -56,7 +56,7 @@ export default function SellerLogin({ onSignedIn }: { onSignedIn: () => Promise<
   }
 
   if (resetting) return <form onSubmit={reset} className="form-grid">
-    <p className="muted">Reset your password with the mobile number on your Estanexa account.</p>
+    <p className="muted">Reset your password with the mobile number on your iSmart Realty account.</p>
     <label className="field">Mobile number<input aria-label="Mobile number" type="tel" inputMode="numeric" autoComplete="tel" required maxLength={14} value={phone} onChange={event => { setPhone(event.target.value); setCodeSent(false); }} disabled={busy} /></label>
     {codeSent && <>
       <label className="field">SMS code<input aria-label="SMS code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} disabled={busy} /></label>
@@ -76,7 +76,7 @@ export default function SellerLogin({ onSignedIn }: { onSignedIn: () => Promise<
     <button className="text-btn" type="button" onClick={toggleReset} disabled={busy} style={{ justifySelf: 'start' }}>Forgot password?</button>
     {notice && <p className="muted" role="status">{notice}</p>}
     {error && <p className="error" role="alert">{error}</p>}
-    <button className="btn signin-primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in with Estanexa'}</button>
-    <p className="muted">Use the seller account you created in the Estanexa app.</p>
+    <button className="btn signin-primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in with iSmart Realty'}</button>
+    <p className="muted">Use the seller account you created in the iSmart Realty app.</p>
   </form>;
 }

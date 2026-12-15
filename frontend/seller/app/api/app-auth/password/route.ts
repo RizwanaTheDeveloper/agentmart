@@ -7,9 +7,9 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 type Reply = { message?: unknown; user?: { id?: unknown }; accessToken?: unknown };
 const messageOf = (data: Reply, fallback: string) => Array.isArray(data.message) ? data.message.join('. ') : typeof data.message === 'string' ? data.message : fallback;
 
-// Settings → Change password. The signed-in seller's Estanexa account password is changed by the account service,
+// Settings → Change password. The signed-in seller's iSmart Realty account password is changed by the account service,
 // which also signs out the account's other devices.
-// Inside the Estanexa app, the app's own access token is used, so the app stays signed in.
+// Inside the iSmart Realty app, the app's own access token is used, so the app stays signed in.
 // In a plain browser, the current password is checked by signing in with the seller's email; that short session is
 // used for the change and then ended.
 export async function POST(request: Request) {

@@ -14,7 +14,7 @@ export const emptyFilters: PropertyFilters = {
   localityCategory: '', microMarket: '', rating: '', minArea: '', maxArea: '', booking: '', priceSegment: '',
 };
 
-export const typeOptions = ['Apartment / Flat', 'Independent House / Villa', 'Plot / Land', 'Builder Floor', 'Studio Apartment', 'Serviced Apartments'];
+export const typeOptions = ['Apartment / Flat', 'Independent House / Villa', 'Plot / Land', 'Builder Floor', 'Studio Apartment', 'Serviced Apartments', 'Commercial'];
 export const bhkOptions = ['1 RK', '1 BHK', '1.5 BHK', '2 BHK', '2.5 BHK', '3 BHK', '3.5 BHK', '4 BHK', '4+ BHK'];
 export const possessionOptions = ['Ready to Move', 'Under Construction'];
 export const timelineOptions = ['Ready to Move', 'Within 1 year', 'Within 2 years', 'Within 3 years', 'Within 5 years'];
@@ -53,6 +53,7 @@ function typeMatches(p: Rec, option: string): boolean {
     case 'Builder Floor': return /builder floor/.test(kind) || /builder floor/.test(sub);
     case 'Studio Apartment': return /studio/.test(kind) || /studio/.test(sub) || (kind === 'apartment' && bhkOf(p) === 0);
     case 'Serviced Apartments': return /serviced/.test(kind) || /serviced/.test(sub);
+    case 'Commercial': return /commercial|shop|office|warehouse/.test(kind);
     default: return true;
   }
 }
@@ -149,5 +150,7 @@ export function matchesFilters(p: Rec, f: PropertyFilters, ctx: FilterContext): 
 
 /** Distinct, sorted values of a seller-entered field across the listings, for suggestion lists. */
 export function distinct(all: Rec[], read: (p: Rec) => unknown): string[] {
-  return [...new Set(all.map(p => text(read(p))).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const seen = new Map<string, string>();
+  for (const p of all) { const v = text(read(p)); if (v && !seen.has(v.toLowerCase())) seen.set(v.toLowerCase(), v); }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }

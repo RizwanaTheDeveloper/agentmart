@@ -1,9 +1,9 @@
 // Request/Response handler shared by the Worker route and the HTTP integration tests.
 // Only the explicit public listing projection below may leave the seller workspace.
-import { propertyDetailLabels } from '../../../frontend/shared/property-fields';
+import { hasValue, propertyDetailLabels } from '../../../frontend/shared/property-fields';
 import { landmarkRadii } from '../../../frontend/shared/landmarks';
 import { fetchLandmarksWithGoogle as fetchLandmarks } from '../lib/landmarks-server';
-import { cloudinaryPhotoPattern, sizedPhoto } from '../lib/cloudinary';
+import { cloudinaryPhotoPattern, sizedPhoto, cloudinaryVideoPattern, sizedVideo, storedVideoPattern, videoKey, videoPoster, videoTypes } from '../lib/cloudinary';
 type Database = import('../types').Database;
 type User = { id: string; email: string; name: string };
 type UserRow = User & { password_hash: string; salt: string };
@@ -89,14 +89,17 @@ function coverOf(p: { photo?: unknown; photos?: unknown }, id: string, origin: s
 function listing(row: PropertyRow, origin: string) {
   const p = JSON.parse(row.payload);
   const string = (value: unknown, max = 250) => typeof value === 'string' ? value.slice(0, max) : '';
+  const opt = (value: unknown) => hasValue(value) ? string(value).trim() : undefined;
   const number = (value: unknown) => value !== null && value !== '' && value !== undefined && Number.isFinite(Number(value)) ? Number(value) : undefined;
-  const insights = Object.fromEntries(Object.keys(propertyDetailLabels).map(key => [key, typeof p.insights?.[key] === 'number' && Number.isFinite(p.insights[key]) ? p.insights[key] : string(p.insights?.[key])]));
+  // Only details the seller actually filled in are sent; empty or placeholder values are left out entirely.
+  const insights = Object.fromEntries(Object.keys(propertyDetailLabels).map(key => [key, typeof p.insights?.[key] === 'number' && Number.isFinite(p.insights[key]) ? p.insights[key] : string(p.insights?.[key]).trim()] as const).filter(([, value]) => hasValue(value)));
   const amenities = Array.isArray(p.insights?.amenities) ? p.insights.amenities : typeof p.amenities === 'string' ? p.amenities.split(',') : Array.isArray(p.amenities) ? p.amenities : [];
   const coordinates = p.geoConfirmed === true && number(p.lat) !== undefined && number(p.lon) !== undefined && Math.abs(Number(p.lat)) <= 85 && Math.abs(Number(p.lon)) <= 180;
   return { id: row.id, title: p.title, type: p.type, purpose: p.purpose, price: Number(p.price), area: Number(p.area), unit: p.unit,
-    city: p.city, locality: p.village, facing: p.facing || 'Not specified', bedrooms: number(p.bhk ?? p.bedrooms),
-    district: string(p.district), mandal: string(p.mandal), plotCode: string(p.plotCode), survey: string(p.survey), approval: string(p.approval), seller: string(p.seller), road: number(p.road), contact: maskPhone(p.phone),
+    city: p.city, locality: p.village, facing: hasValue(p.facing) ? string(p.facing) : undefined, bedrooms: number(p.bhk ?? p.bedrooms),
+    district: opt(p.district), mandal: opt(p.mandal), plotCode: opt(p.plotCode), survey: opt(p.survey), approval: opt(p.approval), seller: opt(p.seller), road: number(p.road), contact: maskPhone(p.phone),
     latitude: coordinates ? Number(p.lat) : undefined, longitude: coordinates ? Number(p.lon) : undefined,
+    video: typeof p.video === 'string' && cloudinaryVideoPattern.test(p.video) ? sizedVideo(p.video) : typeof p.video === 'string' && storedVideoPattern.test(p.video) ? `${origin}/api/buyer/video?token=${encodeURIComponent(p.video.slice(16))}` : undefined, videoPoster: typeof p.video === 'string' && cloudinaryVideoPattern.test(p.video) ? videoPoster(p.video) : undefined,
     photo: coverOf(p, row.id, origin), photos: cloudPhotos(p).map(url => sizedPhoto(url, 1200)),
     insights, amenities: amenities.filter((value: unknown) => typeof value === 'string').slice(0, 20).map((value: string) => value.trim().slice(0, 100)).filter(Boolean),
     description: typeof p.description === 'string' ? p.description : '',
@@ -212,6 +215,23 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         for (let n = 0; n < binary.length; n++) bytes[n] = binary.charCodeAt(n);
         return new Response(bytes, { headers: { ...headers, 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Resource-Policy': 'cross-origin' } });
       }
+      if (path === 'video' && req.method === 'GET') {
+        // Videos stored on the server are public by their unguessable address, like Cloudinary links. Range requests let phones seek and stream.
+        const token = /^([a-f0-9]{32})\.(mp4|webm|mov)$/.exec(url.searchParams.get('token') || '');
+        const bucket = options.documents?.bucket;
+        if (!token || !bucket) fail('Video not found.', 404);
+        const stored = await bucket!.get(videoKey(token![1], token![2]));
+        if (!stored) fail('Video not found.', 404);
+        const bytes = new Uint8Array(await stored!.arrayBuffer()), type = videoTypes[token![2]];
+        const media = { ...headers, 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Resource-Policy': 'cross-origin' };
+        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
+        if (range && (range[1] || range[2])) {
+          let start = range[1] ? Number(range[1]) : Math.max(0, bytes.length - Number(range[2])), end = range[1] && range[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1;
+          if (start >= bytes.length || start > end) return new Response(null, { status: 416, headers: { ...media, 'Content-Range': `bytes */${bytes.length}` } });
+          return new Response(bytes.slice(start, end + 1), { status: 206, headers: { ...media, 'Content-Range': `bytes ${start}-${end}/${bytes.length}`, 'Content-Length': String(end - start + 1) } });
+        }
+        return new Response(bytes, { headers: { ...media, 'Content-Length': String(bytes.length) } });
+      }
       if (path === 'landmarks' && req.method === 'GET') {
         // Public, like listings, but only for a published listing with a confirmed pin, so it cannot be used to search arbitrary places.
         const propertyId = url.searchParams.get('id') || '', radius = Number(url.searchParams.get('radius'));
@@ -237,16 +257,16 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         return json({ places: record.places, source: record.source, fetchedAt, cached: false });
       }
       if (path === 'auth/account' && req.method === 'POST') {
-        // Lets a signed-in Estanexa buyer account use enquiries without a second sign-in. The account service vouches for the token;
+        // Lets a signed-in iSmart Realty buyer account use enquiries without a second sign-in. The account service vouches for the token;
         // the buyer record is keyed by the account id (never by email), so nobody can claim another person's buyer data by registering their email.
         await limit(`auth-ip:${req.headers.get('cf-connecting-ip') || 'local'}`, 50);
         const b = await body(req), token = typeof b.accessToken === 'string' ? b.accessToken : '';
         if (!options.accountApi) fail('Account sign-in is not available on this server.', 503);
-        if (!token || token.length > 4000) fail('Sign in to your Estanexa account again.', 401);
+        if (!token || token.length > 4000) fail('Sign in to your iSmart Realty account again.', 401);
         let account: { id?: string; email?: string; name?: string; role?: string } | undefined;
         try {
           const response = await fetch(`${options.accountApi}/auth/me`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
-          if (response.status === 401) fail('Sign in to your Estanexa account again.', 401);
+          if (response.status === 401) fail('Sign in to your iSmart Realty account again.', 401);
           if (!response.ok) throw new Error('account service');
           account = ((await response.json()) as { user?: typeof account }).user;
         } catch (error) {

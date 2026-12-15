@@ -16,12 +16,12 @@ type Lists = { cities: string[]; microMarkets: string[] };
 const pick = (list: string[]) => [{ label: t('Any'), value: '' }, ...list.map(value => ({ label: t(value), value }))];
 
 // "Filters" button plus a full-screen sheet holding every search filter. Changes apply when "Show results" is pressed.
-export default function BuyerFilters({ value, onChange, lists }: { value: PropertyFilters; onChange: (next: PropertyFilters) => void; lists: Lists }) {
-  const [open, setOpen] = useState(false), [draft, setDraft] = useState(value);
-  useEffect(() => { if (!open) setDraft(value); }, [value, open]);
+export default function BuyerFilters({ value, onChange, lists, sort, onSort }: { value: PropertyFilters; onChange: (next: PropertyFilters) => void; lists: Lists; sort: string; onSort: (next: string) => void }) {
+  const [open, setOpen] = useState(false), [draft, setDraft] = useState(value), [draftSort, setDraftSort] = useState(sort);
+  useEffect(() => { if (!open) { setDraft(value); setDraftSort(sort); } }, [value, sort, open]);
   const set = <K extends keyof PropertyFilters>(key: K, next: PropertyFilters[K]) => setDraft(old => ({ ...old, [key]: next }));
   const toggle = (key: 'types' | 'bhk' | 'categories', item: string) => set(key, draft[key].includes(item) ? draft[key].filter(x => x !== item) : [...draft[key], item]);
-  const active = activeFilterCount(value);
+  const active = activeFilterCount(value) + (sort !== 'Recommended' ? 1 : 0);
   const input = (key: keyof PropertyFilters, placeholder: string, numeric?: boolean) => <TextInput accessibilityLabel={t(placeholder)} placeholder={t(placeholder)} placeholderTextColor={colors.muted} value={String(draft[key])} onChangeText={next => set(key, (numeric ? next.replace(/[^\d.]/g, '') : next) as never)} keyboardType={numeric ? 'numeric' : 'default'} style={st.input} />;
   const chips = (key: 'types' | 'bhk' | 'categories', list: string[]) => <View style={st.wrap}>{list.map(item => <Chip small key={item} label={t(item)} active={draft[key].includes(item)} onPress={() => toggle(key, item)} />)}</View>;
   const single = (key: keyof PropertyFilters, title: string, list: string[]) => <Dropdown title={t(title)} options={pick(list)} value={String(draft[key])} onChange={next => set(key, next as never)} />;
@@ -34,6 +34,7 @@ export default function BuyerFilters({ value, onChange, lists }: { value: Proper
       <View style={st.screen}>
         <View style={st.header}><Text accessibilityRole="header" style={st.headerText}>{t('Filters')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={() => setOpen(false)} style={{ padding: 8 }}><Ionicons name="close" size={26} color={colors.ink} /></Pressable></View>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 18 }} keyboardShouldPersistTaps="handled">
+          {section('Sort by', <Dropdown title={t('Sort by')} options={['Recommended', 'Price: low', 'Price: high'].map(v => ({ label: t(v), value: v }))} value={draftSort} onChange={setDraftSort} />)}
           {section('Location', <>{single('city', 'City', lists.cities)}{input('locality', 'Locality')}{input('project', 'Project')}{input('landmark', 'Landmark')}</>)}
           {section('Property type', chips('types', typeOptions))}
           {section('BHK configuration', chips('bhk', bhkOptions))}
@@ -41,13 +42,13 @@ export default function BuyerFilters({ value, onChange, lists }: { value: Proper
           {section('Possession', <>{single('possession', 'Possession status', possessionOptions)}{single('timeline', 'Possession timeline', timelineOptions)}</>)}
           {section('Builder / developer', <>{input('builder', 'Search builder name')}{single('builderGrade', 'Builder grade', builderGradeOptions)}</>)}
           {section('Property categories', chips('categories', categoryOptions))}
-          {section('Locality', <>{single('localityCategory', 'Locality category', localityCategoryOptions)}{single('microMarket', 'Micro market', lists.microMarkets)}{single('rating', 'Locality rating', ratingOptions)}{single('priceSegment', 'Price segment', priceSegmentOptions)}</>)}
+          {section('Locality', <>{single('localityCategory', 'Locality category', localityCategoryOptions)}{lists.microMarkets.length > 0 && single('microMarket', 'Micro market', lists.microMarkets)}{single('rating', 'Locality rating', ratingOptions)}{single('priceSegment', 'Price segment', priceSegmentOptions)}</>)}
           {section('Property size (sq ft)', <View style={st.pair}>{input('minArea', 'Minimum area', true)}{input('maxArea', 'Maximum area', true)}</View>)}
           {section('New booking / resale', single('booking', 'Listing type', bookingOptions))}
         </ScrollView>
         <View style={st.footer}>
-          <Pressable accessibilityRole="button" onPress={() => setDraft({ ...emptyFilters, search: value.search })} style={st.clear}><Text style={st.clearText}>{t('Clear all')}</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => { onChange(draft); setOpen(false); }} style={st.apply}><Text style={st.applyText}>{t('Show results')}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => { setDraft({ ...emptyFilters, search: value.search }); setDraftSort('Recommended'); }} style={st.clear}><Text style={st.clearText}>{t('Clear all')}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => { onChange(draft); onSort(draftSort); setOpen(false); }} style={st.apply}><Text style={st.applyText}>{t('Show results')}</Text></Pressable>
         </View>
       </View>
     </Modal>

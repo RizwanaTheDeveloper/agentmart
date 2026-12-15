@@ -30,7 +30,7 @@ function load(): FirebaseAuth {
   return firebase;
 }
 
-// The verified Firebase user's ID token proves the number to the Estanexa server. Estanexa keeps its own session,
+// The verified Firebase user's ID token proves the number to the iSmart Realty server. iSmart Realty keeps its own session,
 // so the Firebase sign-in is ended straight after.
 async function proofFrom(user: { getIdToken(force?: boolean): Promise<string> }) {
   const { getAuth, signOut } = load();

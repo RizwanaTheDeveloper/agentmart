@@ -3,7 +3,7 @@
 // (for example if analytics, device location or account deletion are added). Shown in English in every app language.
 
 // Fill these in before release. While `email` is empty, the contact sections say the details are not published yet.
-export const legalContact = { company: 'Estanexa', email: '', address: '' };
+export const legalContact = { company: 'iSmart Realty', email: '', address: '' };
 export const legalUpdated = '10 December 2026';
 
 export type LegalSection = { heading: string; body: string[] };
@@ -13,9 +13,9 @@ const contactLine = () => legalContact.email
   : 'Our contact email will be published here before the app is released.';
 
 export const terms = (): LegalSection[] => [
-  { heading: 'About these terms', body: [`These terms apply when you use the Estanexa Buyer app ("the app"), run by ${legalContact.company} ("we", "us"). By creating an account or using the app you agree to them. If you do not agree, please do not use the app.`] },
-  { heading: 'What Estanexa does', body: ['Estanexa lets you browse properties published by sellers, save and compare them, and contact sellers through chat or WhatsApp. It also offers research tools such as maps, CRDA plot references and links to official record portals.', 'We are not a party to any deal between you and a seller. We are not a broker or agent for either side, and we do not handle payments.'] },
-  { heading: 'Listings are published by sellers', body: ['Sellers write their own listings, prices and photographs. We do not check ownership, title, approvals, measurements or availability, and publication on Estanexa does not mean a property has been verified.', 'Map, CRDA and record information comes from public and third-party sources and may be out of date or incomplete. It does not prove ownership or that a plot is for sale.', 'Before you pay, sign or commit to anything, check the documents yourself and take independent legal and professional advice.'] },
+  { heading: 'About these terms', body: [`These terms apply when you use the iSmart Realty Buyer app ("the app"), run by ${legalContact.company} ("we", "us"). By creating an account or using the app you agree to them. If you do not agree, please do not use the app.`] },
+  { heading: 'What iSmart Realty does', body: ['iSmart Realty lets you browse properties published by sellers, save and compare them, and contact sellers through chat or WhatsApp. It also offers research tools such as maps, CRDA plot references and links to official record portals.', 'We are not a party to any deal between you and a seller. We are not a broker or agent for either side, and we do not handle payments.'] },
+  { heading: 'Listings are published by sellers', body: ['Sellers write their own listings, prices and photographs. We do not check ownership, title, approvals, measurements or availability, and publication on iSmart Realty does not mean a property has been verified.', 'Map, CRDA and record information comes from public and third-party sources and may be out of date or incomplete. It does not prove ownership or that a plot is for sale.', 'Before you pay, sign or commit to anything, check the documents yourself and take independent legal and professional advice.'] },
   { heading: 'Your account', body: ['You need an account to save enquiries, chat with sellers or message them on WhatsApp. Give accurate details, keep your password private and tell us if you think someone else is using your account.', 'You must be at least 18 years old to create an account.'] },
   { heading: 'Using the app fairly', body: ['Do not:', '• send false, misleading, abusive or unlawful messages to sellers;', '• use the app to spam sellers or collect their details for other purposes;', '• copy listings or data from the app in bulk, or try to get around its limits or security;', '• pretend to be someone else.', 'We may limit, suspend or close an account that breaks these rules.'] },
   { heading: 'Third-party services', body: ['Some features rely on other services, such as Google sign-in, Google and OpenStreetMap maps, WhatsApp, and external websites opened from adverts or links. Their own terms and privacy policies apply when you use them.'] },
@@ -27,7 +27,7 @@ export const terms = (): LegalSection[] => [
 ];
 
 export const privacy = (): LegalSection[] => [
-  { heading: 'Summary', body: [`This policy explains what personal data the Estanexa Buyer app collects, why, and who it is shared with. ${legalContact.company} is responsible for this data. We follow India's Digital Personal Data Protection Act, 2023.`] },
+  { heading: 'Summary', body: [`This policy explains what personal data the iSmart Realty Buyer app collects, why, and who it is shared with. ${legalContact.company} is responsible for this data. We follow India's Digital Personal Data Protection Act, 2023.`] },
   { heading: 'What we collect', body: ['• Account details: your name, email address, password (stored only in scrambled, hashed form) and, if you add it, your mobile number. If you sign in with Google, we receive your name and email address from Google.', '• What you do in the app: properties you save or compare, enquiry drafts, and the enquiries and chat messages you send to sellers.', '• Sign-in records: tokens that keep you signed in, and when they were created.', 'We do not use your device location, contacts, camera or photos, and the app does not contain analytics or advertising trackers.'] },
   { heading: 'Stored on your device', body: ['The app keeps your sign-in, your app preferences (language, theme, distance unit), your notification choices and a copy of recent listings on your device so it opens quickly. Logging out removes your sign-in from the device.'] },
   { heading: 'Why we use it', body: ['• To create and secure your account and keep you signed in.', '• To save your shortlist, comparisons and drafts.', '• To deliver your enquiries and messages to sellers and show you their replies.', '• To prevent misuse, for example by limiting how many enquiries can be sent in a short time.', 'We do not sell your personal data or use it for advertising.'] },

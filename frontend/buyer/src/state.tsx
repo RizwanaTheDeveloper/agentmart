@@ -65,15 +65,15 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, []);
 
-  // Links the signed-in Estanexa account using a fresh access token (the stored one may have expired in the background).
+  // Links the signed-in iSmart Realty account using a fresh access token (the stored one may have expired in the background).
   // If the server still says the token is bad, refresh once more and retry before giving up.
   async function linkWithAccount() {
-    const link = async () => { const token = await authClient.freshToken(); if (!token) throw new ApiError('Sign in to your Estanexa account again.', 401); return buyerApi<BuyerSession>('auth/account', { method: 'POST', body: { accessToken: token } }); };
+    const link = async () => { const token = await authClient.freshToken(); if (!token) throw new ApiError('Sign in to your iSmart Realty account again.', 401); return buyerApi<BuyerSession>('auth/account', { method: 'POST', body: { accessToken: token } }); };
     try { return await link(); }
     catch (error) { if (!(error instanceof ApiError) || error.status !== 401) throw error; await authClient.restore().catch(() => null); return link(); }
   }
   const account = useAuth(), linkedFor = useRef(''), viaAccount = useRef(false), [linkTry, setLinkTry] = useState(0);
-  // A signed-in Estanexa buyer account gets a buyer session automatically, so enquiries work without a second sign-in.
+  // A signed-in iSmart Realty buyer account gets a buyer session automatically, so enquiries work without a second sign-in.
   useEffect(() => {
     const acct = account.session;
     if (!hydrated || account.restoring || session || !acct || acct.user.role !== 'BUYER' || linkedFor.current === acct.user.id) return;

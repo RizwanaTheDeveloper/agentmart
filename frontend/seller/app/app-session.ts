@@ -1,4 +1,4 @@
-// Lets a seller who signed in with the Estanexa app (email + password) open Seller Studio
+// Lets a seller who signed in with the iSmart Realty app (email + password) open Seller Studio
 // without a second sign-in. The app's access token is verified against the account service,
 // then exchanged for a short signed cookie that Seller Studio's API accepts.
 export const APP_COOKIE = 'am_seller';

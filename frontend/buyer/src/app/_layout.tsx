@@ -49,10 +49,10 @@ export default function RootLayout() {
   // The animation sits outside the app (and outside its theme-change key) so it keeps playing without restarting.
   const app = loading ? null : <AuthProvider><BuyerProvider><View key={version} style={{ flex: 1, backgroundColor: colors.background }}><StatusBar style={isDarkTheme() ? 'light' : 'dark'} /><WorkspaceSwitch />
     <Stack screenOptions={{ headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.green, headerTitleStyle: { fontFamily: fonts.heading }, contentStyle: { backgroundColor: colors.background } }}>
-      <Stack.Screen name="index" options={{ headerShown: false, title: 'Estanexa' }} />
-      <Stack.Screen name="seller" options={{ headerShown: false, title: 'Estanexa Seller' }} />
-      <Stack.Screen name="account" options={{ headerShown: false, title: 'Estanexa account' }} />
-      <Stack.Screen name="login" options={{ headerShown: false, title: 'Estanexa login' }} />
+      <Stack.Screen name="index" options={{ headerShown: false, title: 'iSmart Realty' }} />
+      <Stack.Screen name="seller" options={{ headerShown: false, title: 'iSmart Realty Seller' }} />
+      <Stack.Screen name="account" options={{ headerShown: false, title: 'iSmart Realty account' }} />
+      <Stack.Screen name="login" options={{ headerShown: false, title: 'iSmart Realty login' }} />
       <Stack.Screen name="oauthredirect" options={{ headerShown: false, animation: 'none' }} />
       <Stack.Screen name="ec" options={{ headerShown: false, title: 'Encumbrance Certificate' }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

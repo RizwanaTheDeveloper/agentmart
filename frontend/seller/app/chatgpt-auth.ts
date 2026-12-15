@@ -28,7 +28,7 @@ export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
   const userId = requestHeaders.get(USER_ID_HEADER);
   const email = requestHeaders.get(USER_EMAIL_HEADER);
   if (!userId || !email) {
-    // Not signed in through the hosting platform: accept a seller who signed in with the Estanexa app.
+    // Not signed in through the hosting platform: accept a seller who signed in with the iSmart Realty app.
     return readSession(requestHeaders.get("cookie"), env as any, requestHeaders.get("host") || "");
   }
 

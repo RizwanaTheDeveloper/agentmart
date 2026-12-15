@@ -28,5 +28,5 @@ export default function SellerWebView({ demo = false }: { demo?: boolean }) {
     return () => window.removeEventListener('message', receive);
   }, [token, address.url, auth]);
   if (!address.url) return <SellerUnavailable />;
-  return <View style={s.screen}><View style={s.content}><iframe ref={frame} key={address.url} title="Estanexa Seller Studio" src={address.url} allow="geolocation; clipboard-write" style={{ width: '100%', height: '100%', border: 0, display: 'block' }} /></View></View>;
+  return <View style={s.screen}><View style={s.content}><iframe ref={frame} key={address.url} title="iSmart Realty Seller Studio" src={address.url} allow="geolocation; clipboard-write" style={{ width: '100%', height: '100%', border: 0, display: 'block' }} /></View></View>;
 }

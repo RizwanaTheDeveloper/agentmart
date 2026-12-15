@@ -1,4 +1,5 @@
 import { gradients } from './palette';
+import { BrandMark } from './BrandLogo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import { useEffect, useState, type PropsWithChildren } from 'react';
@@ -17,6 +18,7 @@ const destinations = [
   { path: '/tools?view=map', label: 'Map', icon: 'map-outline' },
   { path: '/tools?view=legal', label: 'Legal', icon: 'shield-checkmark-outline' },
   { path: '/master-plan', label: 'CRDA master plan', icon: 'layers-outline' },
+  { path: '/planner', label: 'Planner', icon: 'home-outline' },
   { path: '/saved', label: 'Saved', icon: 'heart-outline' },
   { path: '/compare', label: 'Compare', icon: 'git-compare-outline' },
   { path: '/calculators', label: 'Calculator', icon: 'calculator-outline' },
@@ -59,10 +61,10 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
     return <SafeAreaView edges={drawer ? ['top', 'left', 'bottom'] : ['left', 'bottom']} style={[s.sidebar, drawer && { width: Math.min(Math.round(width * 0.78), 340) }]}>
       <View style={s.profile}>
         <View style={s.profileTop}>
-          <View style={s.avatar}><Image source={require('../assets/icon.png')} accessibilityLabel="Estanexa logo" style={{ width: '100%', height: '100%' }} resizeMode="cover" /></View>
+          <View style={s.avatar}><BrandMark size={64} /></View>
           {drawer && <Pressable accessibilityRole="button" accessibilityLabel="Close buyer navigation" onPress={() => setOpen(false)} style={s.iconButton}><Ionicons name="close-outline" color={colors.ink} size={26} /></Pressable>}
         </View>
-        <Text numberOfLines={1} style={s.profileName}>{user?.name || t('Welcome to Estanexa')}</Text>
+        <Text numberOfLines={1} style={s.profileName}>{user?.name || t('Welcome to iSmart Realty')}</Text>
         {!!user?.email && <Text numberOfLines={1} style={s.profileEmail}>{user.email}</Text>}
         <Pressable accessibilityRole="button" accessibilityLabel={user ? t('Profile settings') : t('Sign in')} onPress={() => { setOpen(false); if (user) router.navigate('/profile'); else router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }); }}><Text style={s.profileLink}>{user ? t('Profile settings') : t('Sign in')}</Text></Pressable>
       </View>
@@ -86,7 +88,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
     <View style={s.main}>
       {!desktop && <SafeAreaView edges={['left', 'right']} style={s.mobileBar}><Pressable accessibilityRole="button" accessibilityLabel="Open buyer navigation" aria-expanded={open} onPress={() => setOpen(true)} style={s.menuButton}><Ionicons name="menu-outline" size={26} color={colors.green} /><Text style={s.menuText}>{t('Menu')}</Text></Pressable><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'} onPress={() => router.navigate('/notifications')} style={s.iconButton}><Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.green} />{unread > 0 && <View style={s.bellBadge}><Text style={s.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text></View>}</Pressable><Pressable accessibilityRole="button" accessibilityLabel="Buyer profile" onPress={() => router.navigate('/profile')} style={s.iconButton}><Ionicons name="person-circle-outline" size={29} color={colors.green} /></Pressable></SafeAreaView>}
       {children}
-      {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{[destinations[0], destinations[4], destinations[7], destinations[10]].map(item => {
+      {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{['/discover', '/saved', '/planner', '/chats', '/tools?view=home'].map(path => destinations.find(d => d.path === path)!).map(item => {
         const selected = item.path === activePath;
         return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomHalo, selected && { backgroundColor: colors.soft }]}><View style={[s.bottomIcon, selected && { backgroundColor: colors.green }]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
       })}</View></SafeAreaView>}

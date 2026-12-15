@@ -9,7 +9,7 @@ async function bootstrap(): Promise<void> {
   const host = config.getOrThrow<string>('app.host');
   const port = config.getOrThrow<number>('app.port');
   await app.listen(port, host);
-  Logger.log(`Estanexa API listening on ${host}:${port}/${config.getOrThrow<string>('app.prefix')}`, 'Bootstrap');
+  Logger.log(`iSmart Realty API listening on ${host}:${port}/${config.getOrThrow<string>('app.prefix')}`, 'Bootstrap');
 }
 
 bootstrap().catch((error: unknown) => {

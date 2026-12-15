@@ -2,7 +2,7 @@ import { planningRequest } from './master-plan/api';
 import { createReadCache } from './request-cache';
 import { landmarkPlaces, landmarkRadii, overpassQuery, overpassServers } from '../../shared/landmarks';
 
-// Landmarks around a property, taken from OpenStreetMap. The Estanexa server is asked first: it keeps a saved copy for each listing,
+// Landmarks around a property, taken from OpenStreetMap. The iSmart Realty server is asked first: it keeps a saved copy for each listing,
 // so the answer is small and fast. Only if that server cannot be reached are the public Overpass servers asked directly,
 // one at a time, with backups after a failure.
 const servers = overpassServers;
@@ -103,7 +103,7 @@ async function photonAround(lat: number, lon: number, radius: number, outer?: Ab
   } finally { clearTimeout(timer); outer?.removeEventListener('abort', abort); }
 }
 
-// The Estanexa server that keeps a saved copy of the landmarks for a published listing.
+// The iSmart Realty server that keeps a saved copy of the landmarks for a published listing.
 export type LandmarkServer = { base: string; propertyId: string };
 
 // "Pharmacies" -> "pharmacy", "Libraries" -> "library", "Places of worship" -> "place of worship", "Bus stops" -> "bus stop".
@@ -114,7 +114,7 @@ const sensible = (value: unknown): value is Place => {
     && [place.lat, place.lon, place.distanceM].every(number => typeof number === 'number' && Number.isFinite(number));
 };
 
-// Asks the Estanexa server. A few kilobytes come back, already filtered. The server can take a while the first time it sees a listing.
+// Asks the iSmart Realty server. A few kilobytes come back, already filtered. The server can take a while the first time it sees a listing.
 async function fromEstanexa(source: LandmarkServer, radius: number, outer?: AbortSignal): Promise<Place[]> {
   const controller = new AbortController(), abort = () => controller.abort();
   outer?.addEventListener('abort', abort, { once: true });

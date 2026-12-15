@@ -1,4 +1,5 @@
 import { gradients } from '../palette';
+import { BrandLockup } from '../BrandLogo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -113,21 +114,20 @@ export default function AuthScreen() {
   return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><ScrollView keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} scrollEnabled={contentH > viewH + 1} onLayout={e => setViewH(e.nativeEvent.layout.height)} onContentSizeChange={(_w, h) => setContentH(h)} contentContainerStyle={[s.content, { padding: pad }]}>
     <View style={[s.shell, { flexDirection: wide ? 'row' : 'column' }]}>
     {wide && <View style={s.story}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Ionicons name="layers-outline" size={28} color={colors.gold} /><Text style={s.storyBrand}>Estanexa</Text></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Ionicons name="layers-outline" size={28} color={colors.gold} /><Text style={s.storyBrand}>iSmart Realty</Text></View>
       <View style={{ gap: 24, paddingVertical: 54 }}><Text style={s.storyEyebrow}>{t('YOUR NEXT CHAPTER STARTS HERE')}</Text><Text style={s.storyTitle}>{t('A better place.')}{'\n'}{t('A brighter future.')}</Text><Text style={s.storyCopy}>{t('From finding your first home to growing your property portfolio. Bring every possibility together in one thoughtful workspace.')}</Text></View>
       <View style={s.storyFeatures}>{([{ icon: 'search-outline', title: 'Discover your space', copy: 'Homes, land and commercial properties.' }, { icon: 'git-compare-outline', title: 'Make informed choices', copy: 'Save favourites and compare the details.' }, { icon: 'business-outline', title: 'Manage with clarity', copy: 'A dedicated workspace for property owners.' }] as const).map(item => <View key={item.title} style={s.feature}><View style={s.featureIcon}><Ionicons name={item.icon} size={23} color={colors.gold} /></View><View style={{ flex: 1, gap: 5 }}><Text style={s.featureTitle}>{t(item.title)}</Text><Text style={s.featureCopy}>{t(item.copy)}</Text></View></View>)}</View>
     </View>}
     <View style={[s.formSide, { padding: wide ? 40 : 0 }]}>
     <View style={s.card}>
-      <Image source={require('../../assets/brand-mark.png')} accessibilityLabel="Estanexa logo" style={s.logo} />
-      <Text style={s.brand}>Estanexa</Text>
+      <View style={{ alignSelf: 'center' }}><BrandLockup width={260} /></View>
       <Text accessibilityRole="header" style={s.title}>{user ? t('Welcome back') : resetting ? t('Reset your password') : create ? t('Create your account') : t('Welcome home.')}</Text>
       {user ? <>
         <Text style={s.subtitle}>{user.name} · {user.email}</Text>
         <Pressable accessibilityRole="button" onPress={() => openWorkspace(user.role)} style={s.primary}><Text style={s.primaryText}>{user.role === 'SELLER' ? t('Open Seller workspace') : t('Browse properties')}</Text></Pressable>
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => void signOut()} style={s.outline}><Text style={s.outlineText}>{busy ? t('Signing out…') : t('Sign out')}</Text></Pressable>
       </> : <>
-        <Text style={s.subtitle}>{auth.restoring ? t('Checking your session…') : resetting ? t('Verify the mobile number on your account, then choose a new password.') : create ? t('Use a password of at least 10 characters.') : t('Sign in to your Estanexa workspace.')}</Text>
+        <Text style={s.subtitle}>{auth.restoring ? t('Checking your session…') : resetting ? t('Verify the mobile number on your account, then choose a new password.') : create ? t('Use a password of at least 10 characters.') : t('Sign in to your iSmart Realty workspace.')}</Text>
         {!resetting && <View style={s.segment}>{(['BUYER', 'SELLER'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: role === item }} aria-pressed={role === item} onPress={() => switchRole(item)} style={[s.segmentItem, role === item && s.segmentActive]}><Text style={[s.segmentText, role === item && s.segmentTextActive]}>{item === 'BUYER' ? t('Buyer') : t('Seller')}</Text></Pressable>)}</View>}
         {create && <TextInput accessibilityLabel={t('Your name')} placeholder={t('Your name')} placeholderTextColor={colors.muted} value={name} onChangeText={setName} autoComplete="name" maxLength={100} editable={!busy} style={s.field} />}
         {!resetting && <TextInput accessibilityLabel={create ? t('Email') : t('Email or mobile number')} placeholder={create ? t('Email') : t('Email or mobile number')} placeholderTextColor={colors.muted} value={email} onChangeText={setEmail} autoComplete={create ? 'email' : 'username'} autoCapitalize="none" autoCorrect={false} keyboardType={create ? 'email-address' : 'default'} maxLength={254} editable={!busy} style={s.field} />}
@@ -137,8 +137,8 @@ export default function AuthScreen() {
             ? <View accessibilityLabel={t('Mobile number verified')} style={s.phoneVerified}><Ionicons name="checkmark-circle" size={22} color={colors.green} /></View>
             : !otpSent && <Pressable accessibilityRole="button" accessibilityState={{ disabled: !phoneOtpAvailable || otpBusy || !phoneOk }} disabled={!phoneOtpAvailable || otpBusy || !phoneOk} onPress={() => void sendOtp()} style={[s.phoneVerify, (!phoneOtpAvailable || otpBusy || !phoneOk) && s.disabled]}><Text style={s.primaryText}>{otpBusy ? t('Sending…') : t('Verify')}</Text></Pressable>)}
         </View>}
-        {resetting && !phoneOtpAvailable && <Text accessibilityLiveRegion="polite" style={s.otpNote}>{t(Platform.OS === 'web' ? 'Password reset uses SMS verification, which is available in the installed Estanexa app. Open the app to reset your password.' : 'SMS verification is unavailable in this version. Install the latest Estanexa app to reset your password.')}</Text>}
-        {create && !phoneOtpAvailable && <Text accessibilityLiveRegion="polite" style={s.otpNote}>{t(Platform.OS === 'web' ? 'SMS verification is available in the latest installed Estanexa app. Open the app to verify your mobile number.' : 'SMS verification is unavailable in this version. Install the latest Estanexa app to verify your mobile number.')}</Text>}
+        {resetting && !phoneOtpAvailable && <Text accessibilityLiveRegion="polite" style={s.otpNote}>{t(Platform.OS === 'web' ? 'Password reset uses SMS verification, which is available in the installed iSmart Realty app. Open the app to reset your password.' : 'SMS verification is unavailable in this version. Install the latest iSmart Realty app to reset your password.')}</Text>}
+        {create && !phoneOtpAvailable && <Text accessibilityLiveRegion="polite" style={s.otpNote}>{t(Platform.OS === 'web' ? 'SMS verification is available in the latest installed iSmart Realty app. Open the app to verify your mobile number.' : 'SMS verification is unavailable in this version. Install the latest iSmart Realty app to verify your mobile number.')}</Text>}
         {needOtp && phoneOk && (proof
           ? <View style={s.verified}><Ionicons name="checkmark-circle" size={20} color={colors.green} /><Text style={s.verifiedText}>{t('Mobile number verified')}</Text></View>
           : otpSent && <View style={s.otpBox}>
@@ -162,7 +162,7 @@ export default function AuthScreen() {
         {!resetBlocked && <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={() => void submit()} style={[s.primary, disabled && s.disabled]}><Text style={s.primaryText}>{busy ? t('Please wait…') : resetting ? t('Reset password') : create ? t('Create account') : t('Sign In')}</Text></Pressable>}
         {resetting ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => toggleReset(false)} style={s.outline}><Text style={s.outlineText}>{t('Back to sign in')}</Text></Pressable> : <>
         <GoogleButton role={role} disabled={busy || auth.restoring} onError={setError} onDone={user => { setError(''); openWorkspace(user.role); }} />
-        <View style={s.dividerRow}><View style={s.line} /><Text style={s.dividerText}>{create ? t('Already registered?') : t('New to Estanexa?')}</Text><View style={s.line} /></View>
+        <View style={s.dividerRow}><View style={s.line} /><Text style={s.dividerText}>{create ? t('Already registered?') : t('New to iSmart Realty?')}</Text><View style={s.line} /></View>
         <Pressable accessibilityRole="button" disabled={busy} onPress={switchMode} style={s.outline}><Text style={s.outlineText}>{create ? t('Sign in instead') : t('Create an account')}</Text></Pressable>
         </>}
       </>}

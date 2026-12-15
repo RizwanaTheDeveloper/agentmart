@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
+import { BrandLockup } from './BrandLogo';
 import { themed } from './theme';
 
-// Opening animation: the Estanexa logo springs in with a soft glow and a light sweep, then the wordmark and tagline rise into place.
+// Opening animation: the iSmart Realty logo springs in with a soft glow and a light sweep, then the wordmark and tagline rise into place.
 // It covers the app while fonts and preferences load, so there is never a blank screen, and it plays once each time the app opens.
 // Everything runs on transforms and opacity (native driver), so it stays smooth. With "reduce motion" on, it is a plain fade.
 const native = Platform.OS !== 'web';
@@ -58,24 +59,17 @@ export default function AnimatedSplash({ ready, onDone }: { ready: boolean; onDo
     const timer = setTimeout(() => { setLeaving(true); Animated.timing(exit, { toValue: 1, duration: 420, easing: Easing.in(Easing.quad), useNativeDriver: native }).start(onDone); }, wait);
     return () => clearTimeout(timer);
   }, [played, ready, leaving, exit, onDone, started]);
-
-  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['-14deg', '0deg'] });
-  const flip = spin.interpolate({ inputRange: [0, 1], outputRange: ['70deg', '0deg'] });
-  const logoScale = logoIn.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] });
+  const logoScale = logoIn.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
   const slide = (v: Animated.Value) => v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] });
 
-  return <Animated.View pointerEvents="auto" accessibilityLabel="Estanexa" style={[s.root, {
+  return <Animated.View pointerEvents="auto" accessibilityLabel="iSmart Realty" style={[s.root, {
     paddingTop: insets.top, paddingBottom: insets.bottom, opacity: Animated.multiply(page, exit.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })),
     transform: [{ scale: exit.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] }) }],
   }]}>
     <View style={s.stage}>
-      <Animated.View style={[s.glow, { opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0, 1] }), transform: [{ scale: Animated.add(glow.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }), pulse.interpolate({ inputRange: [0, 1], outputRange: [0, 0.08] })) }] }]} />
-      <Animated.View style={[s.logo, { opacity: logoIn.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }), transform: [{ perspective: 900 }, { scale: logoScale }, { rotateY: flip }, { rotate }] }]}>
-        <Image source={require('../assets/icon.png')} accessibilityLabel="Estanexa logo" style={s.logoImage} resizeMode="cover" />
-        <Animated.View pointerEvents="none" style={[s.shine, { opacity: shine.interpolate({ inputRange: [0, 0.15, 0.85, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-SIZE, SIZE * 1.4] }) }, { rotate: '18deg' }] }]} />
+      <Animated.View style={[s.logo, { opacity: logoIn.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }), transform: [{ scale: logoScale }] }]}>
+        <BrandLockup width={340} />
       </Animated.View>
-      <Animated.View style={{ opacity: name, transform: [{ translateY: slide(name) }] }}><Image source={require('../assets/brand-wordmark.png')} accessibilityLabel="Estanexa" style={s.wordmark} resizeMode="contain" /></Animated.View>
-      <Animated.View style={{ opacity: tagline, transform: [{ translateY: slide(tagline) }] }}><View style={s.taglineRow}><View style={s.rule} /><Text style={s.tagline}>EVERY PROPERTY. EVERY POSSIBILITY.</Text><View style={s.rule} /></View></Animated.View>
     </View>
   </Animated.View>;
 }
@@ -84,8 +78,8 @@ const s = themed(() => StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, zIndex: 1000, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FDECF3', backgroundImage: LIGHT_PAGE },
   stage: { alignItems: 'center', justifyContent: 'center', gap: 6 },
   glow: { position: 'absolute', top: -34, width: SIZE + 68, height: SIZE + 68, borderRadius: (SIZE + 68) / 2, backgroundColor: 'rgba(101,52,220,0.16)', boxShadow: '0 0 70px rgba(201,35,195,0.4)' },
-  logo: { width: SIZE, height: SIZE, borderRadius: 32, overflow: 'hidden', marginBottom: 22, boxShadow: '0 14px 34px rgba(101,52,220,0.32)' },
-  logoImage: { width: '100%', height: '100%' },
+  logo: { width: 340, height: 137, alignItems: 'center', justifyContent: 'center' },
+  logoImage: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
   shine: { position: 'absolute', top: -30, bottom: -30, width: 34, backgroundColor: 'rgba(255,255,255,0.55)' },
   wordmark: { width: 250, height: 35 },
   taglineRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },

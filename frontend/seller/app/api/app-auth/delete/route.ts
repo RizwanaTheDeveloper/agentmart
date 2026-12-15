@@ -7,7 +7,7 @@ const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =
 type Reply = { message?: unknown; user?: { id?: unknown }; accessToken?: unknown };
 const messageOf = (data: Reply, fallback: string) => Array.isArray(data.message) ? data.message.join('. ') : typeof data.message === 'string' ? data.message : fallback;
 
-// Settings -> Delete account. The password is checked by signing in with the seller's email, the Estanexa account is
+// Settings -> Delete account. The password is checked by signing in with the seller's email, the iSmart Realty account is
 // deleted by the account service, and then the seller's Seller Studio data goes with it:
 //  - a workspace the seller owns is deleted completely (listings, enquiries, documents, team and invitations);
 //  - for a workspace the seller only belongs to, just their membership is removed.

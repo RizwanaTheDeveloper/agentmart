@@ -1,0 +1,110 @@
+/* Modern layer for the Add / Edit property dialog. Loaded last so it refines the earlier base styles. */
+dialog.modal { border: 0; border-radius: 28px; box-shadow: 0 40px 120px rgba(60, 30, 130, .35); overflow: hidden; background: #fbf8ff; }
+dialog.modal::backdrop { background: rgba(32, 20, 60, .55); backdrop-filter: blur(6px); }
+dialog.modal > header { background: var(--primary-gradient); color: #fff; border-bottom: 0; padding: 22px 28px; position: relative; overflow: hidden; }
+dialog.modal > header::after { content: ""; position: absolute; right: -50px; top: -70px; width: 190px; height: 190px; border-radius: 50%; background: rgba(255, 255, 255, .14); pointer-events: none; }
+dialog.modal > header h2 { color: #fff; font-size: 1.35rem; letter-spacing: -.3px; }
+dialog.modal > header small { color: rgba(255, 255, 255, .8); letter-spacing: 2px; }
+dialog.modal > header .icon-btn { background: rgba(255, 255, 255, .2); color: #fff; border: 0; border-radius: 12px; position: relative; z-index: 1; }
+dialog.modal > header .icon-btn:hover { background: rgba(255, 255, 255, .32); }
+dialog.modal .modal-body { padding: 22px 28px 0; }
+
+/* Step bar */
+.modal .editor-tabs { counter-reset: step; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 6px; border: 1px solid #ece3f6; border-radius: 20px; background: #fff; box-shadow: 0 10px 30px rgba(101, 52, 220, .08); margin-bottom: 8px; }
+.modal .editor-tabs button { counter-increment: step; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 8px; border-radius: 15px; background: transparent; color: #716B82; font-weight: 600; font-size: .85rem; transition: background .25s, color .25s, transform .15s; white-space: nowrap; }
+.modal .editor-tabs button::before { content: counter(step); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #efe7fb; color: #6534DC; font-size: .72rem; font-weight: 800; flex: none; }
+.modal .editor-tabs button:hover { background: #f6f0fd; }
+.modal .editor-tabs button.active { background: var(--primary-gradient); color: #fff; box-shadow: 0 8px 20px rgba(101, 52, 220, .3); }
+.modal .editor-tabs button.active::before { background: rgba(255, 255, 255, .28); color: #fff; }
+
+/* Section intro and headings */
+.modal form > section { animation: editor-in .28s ease; }
+@keyframes editor-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.modal .form-intro { margin: 22px 0 18px; padding-left: 14px; border-left: 4px solid transparent; border-image: linear-gradient(#6534DC, #C923C3) 1; }
+.modal .form-intro h3 { font-size: 1.3rem; letter-spacing: -.3px; color: #2E2945; }
+.modal .form-intro p { color: #716B82; margin-top: 5px; line-height: 1.6; }
+.modal form h4 { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; font-size: .78rem; letter-spacing: 1.4px; text-transform: uppercase; color: #6534DC; }
+.modal form h4::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, #e3d6f6, transparent); }
+
+/* Each group of type-specific details sits on its own card */
+.modal form > section > div:has(> h4) { background: #fff; border: 1px solid #efe6f8; border-radius: 22px; padding: 18px 20px 6px; margin-bottom: 16px; box-shadow: 0 8px 26px rgba(101, 52, 220, .06); }
+.modal .form-grid { column-gap: 16px; row-gap: 14px; }
+
+/* Fields */
+.modal .field > span { font-size: .78rem; font-weight: 700; color: #4c4562; letter-spacing: .2px; margin-bottom: 7px; display: block; }
+.modal .field .req { color: #C923C3; }
+.modal .field input, .modal .field select, .modal .field textarea { width: 100%; border: 1.5px solid #e9def5; background: #faf7fe; border-radius: 14px; padding: 12px 14px; font-size: .95rem; color: #2E2945; transition: border-color .2s, box-shadow .2s, background .2s; }
+.modal .field input::placeholder, .modal .field textarea::placeholder { color: #aaa2bd; }
+.modal .field input:hover, .modal .field select:hover, .modal .field textarea:hover { border-color: #cfbdee; }
+.modal .field input:focus, .modal .field select:focus, .modal .field textarea:focus { outline: 0; border-color: #6534DC; background: #fff; box-shadow: 0 0 0 4px rgba(101, 52, 220, .14); }
+.modal .field select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236534DC' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 38px; }
+
+/* Uploads and photos */
+.modal .upload { border: 2px dashed #d8c7f2; background: linear-gradient(135deg, #faf6ff, #fff2fa); border-radius: 22px; padding: 26px 18px; color: #716B82; transition: border-color .2s, transform .15s, box-shadow .2s; }
+.modal .upload:hover { border-color: #6534DC; transform: translateY(-1px); box-shadow: 0 12px 28px rgba(101, 52, 220, .12); }
+.modal .upload > svg { width: 50px; height: 50px; padding: 13px; border-radius: 16px; background: var(--primary-gradient); color: #fff; box-sizing: border-box; box-shadow: 0 8px 18px rgba(101, 52, 220, .3); }
+.modal .upload strong { color: #2E2945; font-size: .98rem; }
+.modal .photo-grid { gap: 12px; }
+.modal .photo-tile { border-radius: 18px; overflow: hidden; box-shadow: 0 8px 22px rgba(46, 41, 69, .16); }
+.modal .photo-main { background: var(--primary-gradient); color: #fff; border-radius: 10px; }
+.modal .photo-preview video { box-shadow: 0 12px 30px rgba(46, 41, 69, .22); }
+
+/* Footer and messages */
+.modal .form-footer { position: sticky; bottom: 0; margin: 22px -28px 0; padding: 16px 28px; background: rgba(255, 255, 255, .92); backdrop-filter: blur(10px); border-top: 1px solid #efe6f8; z-index: 5; }
+.modal .form-footer .btn { border-radius: 14px; padding: 12px 22px; font-weight: 700; background: var(--primary-gradient); color: #fff; border: 0; box-shadow: 0 10px 24px rgba(101, 52, 220, .32); transition: transform .15s, box-shadow .2s; }
+.modal .form-footer .btn:hover { transform: translateY(-1px); box-shadow: 0 14px 30px rgba(101, 52, 220, .38); }
+.modal .form-footer .btn.secondary { background: #fff; color: #4c4562; border: 1.5px solid #e3d6f6; box-shadow: none; }
+.modal p.error { background: #fdebf3; color: #a8294f; border: 1px solid #f6c9da; border-radius: 14px; }
+
+@media (max-width: 640px) {
+  dialog.modal { border-radius: 22px; }
+  dialog.modal .modal-body { padding: 16px 16px 0; }
+  .modal .editor-tabs { grid-template-columns: repeat(2, 1fr); }
+  .modal form > section > div:has(> h4) { padding: 14px 14px 2px; }
+  .modal .form-footer { margin: 18px -16px 0; padding: 14px 16px; }
+}
+
+/* Dark theme */
+html[data-theme="dark"] dialog.modal { background: #1d1626; }
+html[data-theme="dark"] .modal .editor-tabs, html[data-theme="dark"] .modal form > section > div:has(> h4), html[data-theme="dark"] .modal .form-footer { background: #251d2d; border-color: #46364f; }
+html[data-theme="dark"] .modal .form-intro h3, html[data-theme="dark"] .modal .upload strong { color: #f5effa; }
+html[data-theme="dark"] .modal .field > span { color: #d9cde6; }
+html[data-theme="dark"] .modal .field input, html[data-theme="dark"] .modal .field select, html[data-theme="dark"] .modal .field textarea { background: #1d1626; border-color: #46364f; color: #f5effa; }
+html[data-theme="dark"] .modal .upload { background: #251d2d; border-color: #5b4670; }
+html[data-theme="dark"] .modal .editor-tabs button::before { background: #37264b; color: #d7c1f2; }
+
+/* Larger type across Seller Studio. Nearly all sizes are in rem, so raising the root size lifts every label, hint and caption together. */
+html { font-size: 16.5px; }
+@media (max-width: 900px) { html { font-size: 17.5px; } }
+.modal .field > span { font-size: .88rem; }
+.modal .field input, .modal .field select, .modal .field textarea { font-size: 1.02rem; }
+.modal .editor-tabs button { font-size: .92rem; }
+.modal .form-intro p { font-size: .95rem; }
+.modal form h4 { font-size: .84rem; }
+
+/* ---------- Seller Studio pages: the Buyer app's pattern ---------- */
+/* Filter tabs are the same rounded chips as the Buyer app: white with a purple label, the active one filled with the brand gradient. */
+html body .workspace-page .tabs { display: flex; gap: 8px; border-bottom: 0; overflow-x: auto; scrollbar-width: none; }
+html body .workspace-page .tabs::-webkit-scrollbar { display: none; }
+html body .workspace-page .tabs > button { flex: none; min-height: 44px; padding: 10px 16px; border: 1px solid var(--line, #EDE3F1); border-radius: 13px; background: #fff; color: #6534DC; font-weight: 500; }
+html body .workspace-page .tabs > button::after { display: none; }
+html body .workspace-page .tabs > button.active { background: var(--primary-gradient); border-color: #6534DC; color: #fff; font-weight: 600; box-shadow: none; }
+html body .workspace-page .tabs > button.active * { color: #fff; }
+
+/* The exact iSmart Realty logo, uncoloured, on white. */
+.signin-logo { display: block; width: 230px; max-width: 100%; height: auto; margin: -6px auto 4px; }
+.sidebar .brand { display: block; }
+.sidebar .brand-lockup { display: block; background: #fff; border-radius: 18px; padding: 4px 6px; }
+.sidebar .brand-lockup img { display: block; width: 100%; height: auto; }
+.band-logo { display: inline-block; background: #fff; border-radius: 14px; line-height: 0; padding: 0 4px; }
+.band-logo img { display: block; width: 138px; height: auto; }
+html body .workspace-page .tabs > button .tab-count, html body .workspace-page .tabs > button small { margin-left: 6px; }
+
+/* Status / view selectors use the Buyer app's chips: white with a purple label; the selected one is filled with the brand gradient. */
+.segmented-selector { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; margin-bottom: 10px; }
+.segmented-selector::-webkit-scrollbar { display: none; }
+.segmented-selector-option { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 10px 16px; border: 1px solid var(--line, #EDE3F1); border-radius: 13px; background: #fff; color: #6534DC; font-size: .9rem; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.segmented-selector-option.active { background: var(--primary-gradient); border-color: #6534DC; color: #fff; font-weight: 600; }
+.segmented-selector-count { min-width: 22px; padding: 1px 7px; border-radius: 10px; background: #efe7fb; color: #6534DC; font-size: .75rem; font-weight: 700; text-align: center; }
+.segmented-selector-option.active .segmented-selector-count { background: rgba(255, 255, 255, .25); color: #fff; }
+html[data-theme="dark"] .segmented-selector-option:not(.active) { background: #251d2d; border-color: #46364f; color: #d7c1f2; }
