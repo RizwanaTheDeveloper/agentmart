@@ -119,7 +119,7 @@ export default function BuyerSettings() {
       {toggle('status', 'Enquiry updates', 'When an enquiry is accepted or declined', 'checkmark-done-outline')}
       {toggle('followUps', 'Site visit and follow-up reminders', 'When a seller plans a follow-up with you', 'calendar-outline')}
       <Row icon="trending-down-outline" label="Price drop alerts" soon />
-      <Row icon="sparkles-outline" label="New property recommendations" soon />
+      {toggle('listings', 'New property recommendations', 'New listings matching properties you viewed and your preferred location', 'sparkles-outline')}
       <Row icon="megaphone-outline" label="Promotional notifications" soon />
       {!noticeUserId ? <Note text="Sign in to choose which notifications you get." /> : notify.error ? <Note text={notify.error} error /> : null}
     </Section>

@@ -2,6 +2,7 @@ import { sellerAddress } from './seller/config';
 import { createReadCache } from './request-cache';
 import type { BuyerListing } from './data/listings';
 
+export type ListingAlert = { id: string; propertyId: string; title: string; body: string; at: string };
 export type BuyerUser = { id: string; name: string; email: string };
 export type BuyerSession = { token: string; user: BuyerUser; expires: number };
 export type EnquiryMessage = { from: 'buyer' | 'seller'; body: string; at: string };

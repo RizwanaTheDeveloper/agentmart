@@ -1,6 +1,6 @@
 import { planningRequest } from './master-plan/api';
 import { createReadCache } from './request-cache';
-import { landmarkPlaces, landmarkRadii, overpassQuery, overpassServers } from '../../shared/landmarks';
+import { isLandmarkCategory, landmarkPlaces, landmarkRadii, overpassQuery, overpassServers } from '../../shared/landmarks';
 
 // Landmarks around a property, taken from OpenStreetMap. The iSmart Realty server is asked first: it keeps a saved copy for each listing,
 // so the answer is small and fast. Only if that server cannot be reached are the public Overpass servers asked directly,
@@ -15,23 +15,14 @@ export type Place = { id: string; name: string; category: string; lat: number; l
 export const streetViewUrl = (place: Pick<Place, 'lat' | 'lon'>) => `https://www.google.com/maps/place/${place.lat},${place.lon}/@${place.lat},${place.lon},18z`;
 
 export const categories: Record<string, { label: string; icon: string }> = {
-  school: { label: 'Schools', icon: 'school-outline' }, college: { label: 'Colleges', icon: 'book-outline' }, university: { label: 'Universities', icon: 'ribbon-outline' },
-  kindergarten: { label: 'Schools', icon: 'happy-outline' },
-  hospital: { label: 'Hospitals', icon: 'medkit-outline' }, clinic: { label: 'Clinics', icon: 'fitness-outline' }, pharmacy: { label: 'Pharmacies', icon: 'medical-outline' },
-  bank: { label: 'Banks', icon: 'cash-outline' }, bus_station: { label: 'Bus stations', icon: 'bus-outline' }, bus_stop: { label: 'Bus stops', icon: 'bus-outline' },
-  railway_station: { label: 'Railway stations', icon: 'train-outline' }, place_of_worship: { label: 'Places of worship', icon: 'flower-outline' },
-  marketplace: { label: 'Markets', icon: 'basket-outline' }, supermarket: { label: 'Supermarkets', icon: 'cart-outline' }, mall: { label: 'Malls', icon: 'bag-outline' },
-  police: { label: 'Police stations', icon: 'shield-checkmark-outline' }, fuel: { label: 'Fuel stations', icon: 'car-outline' }, park: { label: 'Parks', icon: 'leaf-outline' },
-  library: { label: 'Libraries', icon: 'library-outline' }, cinema: { label: 'Cinemas', icon: 'film-outline' },
+  school: { label: 'Schools', icon: 'school-outline' },
+  college: { label: 'Colleges', icon: 'book-outline' },
+  hospital: { label: 'Hospitals', icon: 'medkit-outline' },
+  pharmacy: { label: 'Medical shops', icon: 'medical-outline' },
+  restaurant: { label: 'Restaurants', icon: 'restaurant-outline' },
+  cinema: { label: 'Theaters', icon: 'film-outline' },
 };
-
-// Anything else that has a name is listed too, under a general heading.
-const general: Record<string, { label: string; icon: string }> = {
-  'x:amenity': { label: 'Other amenities', icon: 'location-outline' }, 'x:tourism': { label: 'Hotels and tourism', icon: 'bed-outline' }, 'x:historic': { label: 'Historic places', icon: 'flag-outline' },
-  'x:shop': { label: 'Shops', icon: 'storefront-outline' }, 'x:leisure': { label: 'Sports and leisure', icon: 'football-outline' }, 'x:office': { label: 'Offices', icon: 'business-outline' },
-  'x:food': { label: 'Restaurants and cafes', icon: 'restaurant-outline' },
-};
-export const categoryInfo = (key: string) => categories[key] || general[key] || general['x:amenity'];
+export const categoryInfo = (key: string) => categories[key] || { label: 'Landmark', icon: 'location-outline' };
 
 export function distanceText(meters: number) { return meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`; }
 
@@ -76,10 +67,8 @@ async function firstAnswer(body: string, outer?: AbortSignal): Promise<Element[]
 
 // Backup provider: Photon (OpenStreetMap search by Komoot). It matches on names, so it finds fewer unnamed places than Overpass.
 const photonSearches: [string, string[]][] = [
-  ['school', ['amenity:school', 'amenity:kindergarten']], ['college', ['amenity:college', 'amenity:university']], ['hospital', ['amenity:hospital', 'amenity:clinic']],
-  ['pharmacy', ['amenity:pharmacy']], ['bank', ['amenity:bank']], ['bus', ['amenity:bus_station', 'highway:bus_stop']], ['railway station', ['railway:station']],
-  ['temple', ['amenity:place_of_worship']], ['market', ['amenity:marketplace', 'shop:supermarket', 'shop:mall']], ['police', ['amenity:police']],
-  ['petrol', ['amenity:fuel']], ['park', ['leisure:park']], ['library', ['amenity:library']], ['cinema', ['amenity:cinema']],
+  ['school', ['amenity:school']], ['college', ['amenity:college']], ['hospital', ['amenity:hospital']],
+  ['pharmacy', ['amenity:pharmacy']], ['restaurant', ['amenity:restaurant']], ['cinema', ['amenity:cinema', 'amenity:theatre']],
 ];
 async function photonAround(lat: number, lon: number, radius: number, outer?: AbortSignal): Promise<Element[]> {
   const dLat = radius / 111000, dLon = radius / (111000 * Math.cos((lat * Math.PI) / 180)), box = `${lon - dLon},${lat - dLat},${lon + dLon},${lat + dLat}`;
@@ -110,7 +99,7 @@ export type LandmarkServer = { base: string; propertyId: string };
 const unnamed = (category: string) => `Unnamed ${categoryInfo(category).label.toLowerCase().replace(/^places of /, 'place of ').replace(/ies$/, 'y').replace(/s$/, '')}`;
 const sensible = (value: unknown): value is Place => {
   const place = value as Place;
-  return !!place && typeof place.id === 'string' && place.id.length <= 60 && typeof place.name === 'string' && typeof place.category === 'string'
+  return !!place && typeof place.id === 'string' && place.id.length <= 60 && typeof place.name === 'string' && typeof place.category === 'string' && isLandmarkCategory(place.category)
     && [place.lat, place.lon, place.distanceM].every(number => typeof number === 'number' && Number.isFinite(number));
 };
 

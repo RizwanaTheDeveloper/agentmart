@@ -17,14 +17,14 @@ export default function Notifications() {
   if (before === null && ready) setBefore(lastSeen);
   useEffect(() => { if (ready && signedIn) { void store.refreshEnquiries(); const timer = setTimeout(markSeen, 1500); return () => clearTimeout(timer); } }, [ready, signedIn, notices.length]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Screen>
-    <Intro noEyebrow title={t('News from sellers.')} subtitle="" />
-    {!signedIn ? <Empty title={t('Sign in to see seller replies.')} message={t('Your notifications appear here once you have sent an enquiry.')} />
-      : !notices.length ? <Empty title={t('Nothing new yet.')} message={t('When a seller replies to your enquiry, you will see it here.')} />
+    <Intro noEyebrow title={t('Notifications')} subtitle="" />
+    {!signedIn ? <Empty title={t('Sign in to see notifications.')} message={t('New matching properties and seller updates appear here.')} />
+      : !notices.length ? <Empty title={t('Nothing new yet.')} message={t('New matching properties and seller updates will appear here.')} />
         : notices.map(n => {
           const fresh = Date.parse(n.at) > (before ?? lastSeen), property = store.listings.find(p => p.id === n.propertyId);
-          return <Pressable key={n.id} accessibilityRole="button" accessibilityLabel={`${n.title}. ${property?.title || 'Property'}`} onPress={() => router.push({ pathname: '/chats', params: { id: n.enquiryId } })} style={[s.panel, fresh && { borderColor: colors.green, borderWidth: 2 }]}>
-            <View style={s.between}><Text style={s.eyebrow}>{fresh ? `${t('NEW')} · ` : ''}{t(n.title).toUpperCase()}</Text><Ionicons name={n.title.includes('declined') ? 'close-circle-outline' : n.title.includes('accepted') ? 'checkmark-circle-outline' : 'chatbubble-ellipses-outline'} size={22} color={colors.green} /></View>
-            <Text style={s.heading}>{property?.title || t('Property enquiry')}</Text>
+          return <Pressable key={n.id} accessibilityRole="button" accessibilityLabel={`${n.title}. ${property?.title || 'Property'}`} onPress={() => n.kind === 'listings' ? router.push({ pathname: '/property/[id]', params: { id: n.propertyId } }) : router.push({ pathname: '/chats', params: { id: n.enquiryId || '' } })} style={[s.panel, fresh && { borderColor: colors.green, borderWidth: 2 }]}>
+            <View style={s.between}><Text style={s.eyebrow}>{fresh ? `${t('NEW')} · ` : ''}{t(n.title).toUpperCase()}</Text><Ionicons name={n.kind === 'listings' ? 'home-outline' : n.title.includes('declined') ? 'close-circle-outline' : n.title.includes('accepted') ? 'checkmark-circle-outline' : 'chatbubble-ellipses-outline'} size={22} color={colors.green} /></View>
+            <Text style={s.heading}>{property?.title || (n.kind === 'listings' ? n.title : t('Property enquiry'))}</Text>
             <Text style={s.subtitle}>{t(n.body)}</Text>
             <Text style={s.location}>{new Date(n.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</Text>
           </Pressable>;

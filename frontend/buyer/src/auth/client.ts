@@ -145,6 +145,12 @@ export const authClient = {
     const response = await authenticated<{ user: AccountUser }>('me');
     return current ? { ...current, user: response.user } : null;
   },
+  // One account serves both workspaces: this flips it between Buyer and Seller without signing in again.
+  async switchRole(role: AccountUser['role']) {
+    const response = await authenticated<{ user: AccountUser }>('switch-role', 'POST', { role });
+    if (current) current = { ...current, user: response.user };
+    return current;
+  },
   // Deletes the signed-in account on the server, then forgets it on this device.
   async deleteAccount() {
     await authenticated<{ ok: boolean }>('me', 'DELETE');

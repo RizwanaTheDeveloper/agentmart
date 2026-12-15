@@ -28,13 +28,26 @@ export default function BuyerProfile() {
     finally { setBusy(false); }
   }
 
+  async function switchToSeller() {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      // The same account serves both workspaces, so there is nothing to sign in to again.
+      await auth.switchRole('SELLER');
+      router.replace('/seller');
+    } catch (cause) { setError((cause as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  const switchButton = <Pressable accessibilityRole="button" accessibilityLabel={t('Switch to Seller account')} disabled={busy} onPress={switchToSeller} style={[s.switch, busy && s.disabled]}><Ionicons name="swap-horizontal-outline" size={22} color={colors.green} /><Text style={s.actionText}>{t('Switch to Seller account')}</Text></Pressable>;
+
   return <Screen><View style={s.card}>
     <Text accessibilityRole="header" style={s.title}>{t('Your profile')}</Text>
     {auth.restoring ? <ActivityIndicator color={colors.green} /> : user ? <>
       <View style={s.identity}><ProfileAvatar userId={user.id} name={user.name} size={72} /><View style={s.details}><Text style={s.name}>{user.name}</Text><Text style={s.email}>{user.email}</Text></View></View>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={() => setConfirmOut(true)} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Sign out')}</Text></Pressable>
+      {switchButton}<Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={() => setConfirmOut(true)} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Sign out')}</Text></Pressable>
     </> : <>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={() => setConfirmOut(true)} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Sign out')}</Text></Pressable>
+      {switchButton}<Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={() => setConfirmOut(true)} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Sign out')}</Text></Pressable>
     </>}
     {!!error && <Text accessibilityRole="alert" style={s.signOut}>{error}</Text>}
   </View>
@@ -65,6 +78,7 @@ const s = themed(() => StyleSheet.create({
   email: { fontSize: 14, color: colors.muted },
   caption: { fontSize: 14, lineHeight: 21, color: colors.muted },
   action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderWidth: 1, borderColor: colors.dangerSoft, borderRadius: 14, backgroundColor: colors.surface, paddingHorizontal: 14 },
+  switch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderWidth: 1, borderColor: colors.green, borderRadius: 14, backgroundColor: colors.surface, paddingHorizontal: 14 },
   actionText: { fontSize: 15, fontWeight: '700', color: colors.green },
   signOut: { color: colors.danger },
   disabled: { opacity: 0.5 },

@@ -21,6 +21,7 @@ export default function SellerWebView({ demo = false }: { demo?: boolean }) {
       if (event.source !== frame.current?.contentWindow || event.origin !== origin) return;
       if (event.data === 'agentmart:ready') send();
       // Signing out returns to the seller sign-in screen, not the buyer app.
+      if (event.data === 'agentmart:switch-buyer') void auth.switchRole('BUYER').catch(() => undefined).finally(() => router.replace('/discover'));
       // The Seller Studio assistant opens another seller's listing on the buyer property page.
       const listing = typeof event.data === 'string' ? openPropertyId(event.data) : undefined;
       if (listing) router.push({ pathname: '/property/[id]', params: { id: listing } });
