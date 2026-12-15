@@ -15,7 +15,7 @@ export type PlanInput = {
   levels: 1 | 2 | 3; bedrooms: number; bathrooms: number;
   parking: boolean; pooja: boolean; utility: boolean; style: Style;
   quality: Quality; rate: number; land: number; external: number; interiors: number; contingency: number; budget: number;
-  plotId?: string;
+  plotId?: string; checklist?: string[]; // keys of the "before you build" steps already done
 };
 
 export const QUALITY_RATES: Record<Quality, number> = { economy: 1800, standard: 2200, premium: 2800 };
@@ -185,6 +185,44 @@ export function estimate(i: PlanInput, plan: Plan, rate = i.rate): Estimate {
   };
 }
 
+// ---- Loan, timeline, materials and checklist (all illustrative planning aids) ----
+// Monthly instalment of a reducing-balance home loan.
+export function emi(principal: number, annualRate: number, years: number) {
+  const n = Math.max(1, Math.round(years * 12)), r = annualRate / 1200;
+  const monthly = principal <= 0 ? 0 : r === 0 ? principal / n : principal * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1);
+  return { monthly: Math.round(monthly), payable: Math.round(monthly * n), interest: Math.round(monthly * n - principal), months: n };
+}
+
+// Rough build time: about 7 months for 850 sq ft, longer for bigger or multi-level homes. Split across the work stages.
+const STAGE_TIME = [1, 2, 1.5, 1.5, 2];
+export function timeline(plan: Plan) {
+  const months = Math.min(30, Math.max(5, Math.round(4 + plan.grossBuiltUp / 280))), total = STAGE_TIME.reduce((a, b) => a + b, 0);
+  let start = 0;
+  const stages = STAGES.map((s, k) => { const length = months * STAGE_TIME[k] / total, item = { label: s.label, from: start, length }; start += length; return item; });
+  return { months, stages };
+}
+
+// Rule-of-thumb quantities per sq ft of built-up area for an RCC frame home. Confirm with a structural engineer.
+export const MATERIALS: { key: string; label: string; unit: string; perSqft: number }[] = [
+  { key: 'cement', label: 'Cement', unit: 'bags (50 kg)', perSqft: 0.4 },
+  { key: 'steel', label: 'Steel', unit: 'kg', perSqft: 4 },
+  { key: 'bricks', label: 'Bricks / blocks', unit: 'nos', perSqft: 50 },
+  { key: 'sand', label: 'Sand', unit: 'cu ft', perSqft: 1.2 },
+  { key: 'aggregate', label: 'Aggregate (jelly)', unit: 'cu ft', perSqft: 1.35 },
+];
+export const materials = (plan: Plan) => MATERIALS.map(m => ({ ...m, qty: Math.round(plan.grossBuiltUp * m.perSqft) }));
+
+export const CHECKLIST: { key: string; label: string; hint: string }[] = [
+  { key: 'title', label: 'Verify land title and encumbrance', hint: 'Check ownership papers and the Encumbrance Certificate' },
+  { key: 'zoning', label: 'Confirm the plot is in an approved layout / zone', hint: 'Check the master plan and layout approval' },
+  { key: 'soil', label: 'Get a soil test done', hint: 'Decides the foundation type and cost' },
+  { key: 'architect', label: 'Appoint an architect / structural engineer', hint: 'Turn this concept into working drawings' },
+  { key: 'permit', label: 'Apply for the building permit', hint: 'Submit the plan to the local authority' },
+  { key: 'quotes', label: 'Collect quotes from 2–3 contractors', hint: 'Compare rates, scope and timelines' },
+  { key: 'utilities', label: 'Apply for water and electricity connections', hint: 'Temporary connections help during construction' },
+  { key: 'loan', label: 'Get home loan pre-approval', hint: 'Know your limit before you commit' },
+];
+
 export const inr = (value: number) => '₹' + new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Math.round(value));
 export const lakh = (value: number) => value >= 10000000 ? `₹${(value / 10000000).toFixed(2)} Cr` : `₹${(value / 100000).toFixed(2)} L`;
 export const dim = (w: number, h: number) => `${r1(Math.max(w, h))} × ${r1(Math.min(w, h))} ft`;
@@ -195,5 +233,6 @@ export function summaryText(i: PlanInput, plan: Plan, e: Estimate) {
   return [`${i.name} — iSmart Realty Home Planner`, `${i.city ? i.city + ' · ' : ''}${i.width} × ${i.depth} ft, ${i.facing}-facing plot (${plan.plotArea} sq ft)`,
     `${i.levels} level${i.levels > 1 ? 's' : ''}, ${i.bedrooms} bedroom${i.bedrooms > 1 ? 's' : ''} and ${i.bathrooms} bathroom${i.bathrooms > 1 ? 's' : ''} per floor`,
     `Gross built-up: ${plan.grossBuiltUp} sq ft at ${inr(i.rate)}/sq ft`, `Indicative total: ${lakh(e.total)} (planning range ${lakh(e.range[0])} – ${lakh(e.range[1])})`,
+    `Estimated build time: about ${timeline(plan).months} months`,
     `Vastu placement review: ${passed} of ${total} selected checks passed`, 'Concept only. Not a construction drawing, approval or guarantee; an architect must review the design.'].join('\n');
 }

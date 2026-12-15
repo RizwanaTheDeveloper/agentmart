@@ -8,7 +8,7 @@ import { useBuyer } from '../../state';
 import { colors, gradients, themed } from '../../theme';
 import FloorPlan from '../../planner/FloorPlan';
 import { Donut, ScoreRing } from '../../planner/Charts';
-import { QUALITY_RATES, buildPlan, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, summaryText, toFeet, validate, type Facing, type PlanInput, type Quality } from '../../planner/engine';
+import { CHECKLIST, QUALITY_RATES, buildPlan, emi, materials, timeline, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, summaryText, toFeet, validate, type Facing, type PlanInput, type Quality } from '../../planner/engine';
 import { deleteProject, loadProjects, saveProject, type Project } from '../../planner/storage';
 import type { BuyerListing } from '../../data/listings';
 
@@ -31,10 +31,10 @@ export default function Planner() {
   useFocusEffect(refresh);
   if (view.name === 'wizard') return <Wizard key={view.id || 'new'} initial={view.input} step={view.step} onBack={() => setView({ name: 'home' })} onCreate={input => setView({ name: 'project', input, id: view.id, tab: 0 })} />;
   if (view.name === 'project') return <ProjectView input={view.input} id={view.id} tab={view.tab} onTab={tab => setView({ ...view, tab })} onEdit={() => setView({ name: 'wizard', step: 0, input: view.input, id: view.id })} onBack={() => { refresh(); setView({ name: 'home' }); }} onSaved={id => { setView({ ...view, id }); refresh(); }} />;
-  return <Home projects={projects} onNew={input => setView({ name: 'wizard', step: 0, input: input || defaultInput() })} onOpen={p => setView({ name: 'project', input: p.input, id: p.id, tab: 0 })} onDelete={async id => { await deleteProject(id); refresh(); }} />;
+  return <Home projects={projects} onNew={input => setView({ name: 'wizard', step: 0, input: input || defaultInput() })} onOpen={p => setView({ name: 'project', input: p.input, id: p.id, tab: 0 })} onDelete={async id => { await deleteProject(id); refresh(); }} onDuplicate={async p => { await saveProject({ ...p.input, name: `${p.input.name} (copy)` }); refresh(); }} />;
 }
 
-function Home({ projects, onNew, onOpen, onDelete }: { projects: Project[]; onNew: (input?: PlanInput) => void; onOpen: (p: Project) => void; onDelete: (id: string) => void }) {
+function Home({ projects, onNew, onOpen, onDelete, onDuplicate }: { projects: Project[]; onNew: (input?: PlanInput) => void; onOpen: (p: Project) => void; onDelete: (id: string) => void; onDuplicate: (p: Project) => void }) {
   const { listings } = useBuyer();
   const plots = useMemo(() => listings.filter(p => p.type === 'Plot' && p.purpose === 'Sale').slice(0, 6), [listings]);
   return <Screen>
@@ -58,6 +58,7 @@ function Home({ projects, onNew, onOpen, onDelete }: { projects: Project[]; onNe
       <SectionTitle icon="bookmark-outline" title="Saved projects" />
       {projects.length === 0 ? <View style={st.card}><Text style={st.sub}>No saved projects yet. Create a concept and press “Save project”.</Text></View> : projects.map(p => <Pressable key={p.id} accessibilityRole="button" onPress={() => onOpen(p)} style={st.card}>
         <View style={st.rowBetween}><View style={{ flex: 1 }}><Text style={st.cardTitle}>{p.input.name}</Text><Text style={st.sub}>{p.input.city ? p.input.city + ' · ' : ''}{p.input.width} × {p.input.depth} ft · {p.input.levels} level{p.input.levels > 1 ? 's' : ''}</Text></View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Duplicate ${p.input.name}`} hitSlop={10} onPress={() => onDuplicate(p)} style={{ marginRight: 14 }}><Ionicons name="copy-outline" size={20} color={colors.green} /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${p.input.name}`} hitSlop={10} onPress={() => Alert.alert('Delete project?', p.input.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => onDelete(p.id) }])}><Ionicons name="trash-outline" size={20} color={colors.danger} /></Pressable></View>
       </Pressable>)}
     </View>
@@ -156,7 +157,7 @@ function Wizard({ initial, step: start, onBack, onCreate }: { initial: PlanInput
 }
 
 function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }: { input: PlanInput; id?: string; tab: number; onTab: (t: number) => void; onEdit: () => void; onBack: () => void; onSaved: (id: string) => void }) {
-  const [input, setInput] = useState(initial), [floorIndex, setFloor] = useState(0), [saved, setSaved] = useState(!!id), [message, setMessage] = useState('');
+  const [input, setInput] = useState(initial), [floorIndex, setFloor] = useState(0), [saved, setSaved] = useState(!!id), [message, setMessage] = useState(''), [loan, setLoan] = useState({ pct: 70, rate: 9, years: 20 });
   const plan = useMemo(() => buildPlan(input), [input]);
   const est = useMemo(() => estimate(input, plan), [input, plan]);
   const passed = plan.checks.filter(c => c.status === 'pass').length, applicable = plan.checks.filter(c => c.status !== 'na').length, allPass = passed === applicable;
@@ -164,6 +165,9 @@ function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }
   async function save() { const p = await saveProject(input, id); setSaved(true); setMessage('Project saved on this device.'); onSaved(p.id); }
   async function share() { try { await Share.share({ message: summaryText(input, plan, est) }); } catch { setMessage('Sharing is not available on this device.'); } }
   const quality = (q: Quality) => setInput(old => ({ ...old, quality: q, rate: QUALITY_RATES[q] }));
+  const tl = useMemo(() => timeline(plan), [plan]), mats = useMemo(() => materials(plan), [plan]);
+  const loanAmount = Math.round(est.total * loan.pct / 100), pay = emi(loanAmount, loan.rate, loan.years);
+  const toggleStep = (key: string) => { setInput(old => { const done = old.checklist || []; return { ...old, checklist: done.includes(key) ? done.filter(k => k !== key) : [...done, key] }; }); setSaved(false); };
   const maxShare = Math.max(...est.shares.map(s => s.amount));
   return <View style={{ flex: 1 }}><Screen>
     <View style={st.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
@@ -196,6 +200,17 @@ function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }
       <View style={{ flexDirection: 'row', gap: 8 }}>{(['economy', 'standard', 'premium'] as Quality[]).map(q => { const e = estimate(input, plan, QUALITY_RATES[q]); return <Pressable key={q} accessibilityRole="button" accessibilityState={{ selected: input.quality === q }} onPress={() => quality(q)} style={[st.seg, { flex: 1, alignItems: 'center' }, input.quality === q && st.segOn]}><Text style={st.note}>{q[0].toUpperCase() + q.slice(1)}</Text><Text style={st.statValue}>{lakh(e.total)}</Text><Text style={st.note}>{inr(QUALITY_RATES[q])}/ft²</Text></Pressable>; })}</View>
       <Text style={st.note}>Illustrative rates • editable, not live quotations. Totals include land and the allowances you entered. Select an option to recalculate this draft.</Text>
       <View style={st.card}><SectionTitle icon="construct-outline" title="Indicative work stages" />{est.stages.map((s, k) => <View key={s.label} style={st.rowBetween}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}><View style={st.stageNo}><Text style={st.note}>{String(k + 1).padStart(2, '0')}</Text></View><Text style={[st.label, { flex: 1 }]}>{s.label}</Text></View><Text style={st.label}>{lakh(s.amount)}</Text></View>)}<Text style={st.note}>Illustrative planning allocation; the contract determines actual payments, tax and work scope.</Text></View>
+      <View style={st.card}><SectionTitle icon="calculator-outline" title="Home loan EMI" sub="Estimate your monthly instalment" />
+        <View style={{ flexDirection: 'row', gap: 10 }}><Num label="Loan (% of total)" value={loan.pct} suffix="%" onChange={n => setLoan(o => ({ ...o, pct: Math.min(100, n) }))} /><Num label="Interest / year" value={loan.rate} suffix="%" onChange={n => setLoan(o => ({ ...o, rate: Math.min(30, n) }))} /><Num label="Years" value={loan.years} onChange={n => setLoan(o => ({ ...o, years: Math.min(40, Math.max(1, n)) }))} /></View>
+        <View style={st.emiBox}><Text style={st.darkLabel}>MONTHLY EMI</Text><Text style={st.darkValue}>{inr(pay.monthly)}</Text><Text style={st.darkNote}>Loan {lakh(loanAmount)} · {loan.years} yr at {loan.rate}%</Text></View>
+        {([['Total interest', pay.interest], ['Total payable', pay.payable], ['Your own funds', est.total - loanAmount]] as [string, number][]).map(([l, v]) => <View key={l} style={st.rowBetween}><Text style={st.sub}>{l}</Text><Text style={st.label}>{inr(v)}</Text></View>)}
+        <Text style={st.note}>Reducing-balance estimate. Actual rate, fees and eligibility depend on your lender.</Text></View>
+      <View style={st.card}><View style={st.rowBetween}><SectionTitle icon="time-outline" title="Build timeline" /><View style={st.pill}><Text style={st.pillText}>About {tl.months} months</Text></View></View>
+        {tl.stages.map(s => <View key={s.label} style={{ gap: 5 }}><View style={st.rowBetween}><Text style={[st.label, { flex: 1 }]}>{s.label}</Text><Text style={st.note}>Month {Math.floor(s.from) + 1}–{Math.max(Math.floor(s.from) + 1, Math.ceil(s.from + s.length))}</Text></View><View style={st.bar}><View style={{ marginLeft: `${s.from / tl.months * 100}%`, width: `${s.length / tl.months * 100}%`, height: '100%', borderRadius: 4, backgroundColor: colors.green }} /></View></View>)}
+        <Text style={st.note}>Indicative only. Weather, approvals, labour and material supply change real timelines.</Text></View>
+      <View style={st.card}><SectionTitle icon="cube-outline" title="Material estimate" sub="Rule-of-thumb quantities for the structure" />
+        {mats.map(m => <View key={m.key} style={st.rowBetween}><Text style={st.sub}>{m.label}</Text><Text style={st.label}>{m.qty.toLocaleString('en-IN')} <Text style={st.note}>{m.unit}</Text></Text></View>)}
+        <Text style={st.note}>Approximate (±15%) for {plan.grossBuiltUp} sq ft of RCC construction. Your engineer’s bill of quantities is the final word.</Text></View>
     </>}
 
     {tab === 2 && <>
@@ -214,6 +229,9 @@ function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }
       <View style={st.card}><SectionTitle icon="document-text-outline" title="Project overview" />
         <Text style={st.sub}>{`A ${input.bedrooms}-bedroom concept per floor${input.city ? ' in ' + input.city : ''}, on a ${input.width} × ${input.depth} ft ${input.facing.toLowerCase()}-facing plot. ${input.levels} level${input.levels > 1 ? 's' : ''} with ${input.bathrooms} bathroom${input.bathrooms > 1 ? 's' : ''} per floor${input.pooja ? ', a north-east pooja space' : ''}${input.utility ? ' and utility space' : ''}.`}</Text>
         {([['Plot area', `${plan.plotArea.toLocaleString('en-IN')} sq ft / ${(plan.plotArea / 9).toFixed(1)} sq yd`], ['Gross footprint', `${plan.footprint} sq ft`], ['Gross built-up', `${plan.grossBuiltUp} sq ft`], ['Open plot area', `${plan.openArea} sq ft`], ['Setbacks (F / R / L / R)', `${Math.round(input.front * 10) / 10} / ${Math.round(input.rear * 10) / 10} / ${Math.round(input.left * 10) / 10} / ${Math.round(input.right * 10) / 10} ft`], ['Facing', input.facing], ['Vastu checks', allPass ? 'Selected rules passed' : 'Review needed'], ['Construction rate', `${inr(input.rate)} / sq ft`], ['Build budget', inr(est.subtotal)], ['Land', inr(est.land)], ['All-in estimate', inr(est.total)]] as [string, string][]).map(([l, v], k) => <View key={l} style={[st.rowBetween, { paddingVertical: 8 }, k > 0 && { borderTopWidth: 1, borderTopColor: colors.line }]}><Text style={st.sub}>{l}</Text><Text style={[st.label, { textAlign: 'right', flexShrink: 1 }]}>{v}</Text></View>)}</View>
+      <View style={st.card}><View style={st.rowBetween}><SectionTitle icon="checkbox-outline" title="Before you build" /><View style={st.pill}><Text style={st.pillText}>{(input.checklist || []).filter(k => CHECKLIST.some(c => c.key === k)).length} / {CHECKLIST.length}</Text></View></View>
+        {CHECKLIST.map(c => { const on = (input.checklist || []).includes(c.key); return <Pressable key={c.key} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggleStep(c.key)} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 6 }}><Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? colors.green : colors.muted} /><View style={{ flex: 1 }}><Text style={[st.label, on && { textDecorationLine: 'line-through', color: colors.muted }]}>{c.label}</Text><Text style={st.note}>{c.hint}</Text></View></Pressable>; })}
+        <Text style={st.note}>Press “Save project” to keep your progress on this device.</Text></View>
       <View style={st.infoBox}><Ionicons name="information-circle-outline" size={18} color={colors.muted} /><Text style={[st.note, { flex: 1 }]}>Gross concept dimensions include wall and circulation allowances. Final usable room sizes, structure, services, ventilation and local permission must be resolved in working drawings.</Text></View>
     </>}
 
@@ -253,6 +271,7 @@ const st = themed(() => StyleSheet.create({
   warn: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.dangerSoft, alignItems: 'center' },
   dark: { flexDirection: 'row', alignItems: 'center', padding: 20, borderRadius: 26, backgroundColor: colors.green, backgroundImage: gradients.primary, gap: 12 },
   darkLabel: { color: '#fff', opacity: 0.85, fontSize: 11, fontWeight: '700', letterSpacing: 1 }, darkValue: { color: '#fff', fontSize: 26, fontWeight: '800' }, darkNote: { color: '#fff', opacity: 0.9, fontSize: 12 },
+  emiBox: { borderRadius: 16, padding: 14, gap: 3, backgroundColor: colors.green, backgroundImage: gradients.primary },
   tabs: { flexDirection: 'row', padding: 5, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 8px 24px rgba(101,52,220,0.08)' }, tab: { flex: 1, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', paddingVertical: 11, borderRadius: 16 }, tabOn: { backgroundColor: colors.green, backgroundImage: gradients.primary }, tabText: { fontSize: 12.5, color: colors.muted, fontWeight: '600' },
   stat: { flex: 1, padding: 12, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, gap: 2 }, statValue: { fontSize: 16, fontWeight: '800', color: colors.ink },
   space: { width: '48%', padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, gap: 2 },
