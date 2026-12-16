@@ -14,7 +14,7 @@ const { chromium, expect } = require('@playwright/test');
   await assert.rejects(() => planningRequest({ action: 'plot', layer: 'plots', code: "x' OR 1=1" }), /plot code/);
   await assert.rejects(() => planningRequest({ action: 'identify', layer: 'plots', lat: NaN, lon: 80 }), /valid map coordinates/);
   await assert.rejects(() => planningRequest({ action: 'plot', layer: 'private', code: '123' }), /supported planning layer/);
-  const sampleUrl = 'https://gis.apcrda.org/server/rest/services/LSP19Aug2026/MapServer/0/query?' + new URLSearchParams({ f: 'json', where: 'plot_code IS NOT NULL', outFields: 'plot_code', returnGeometry: 'false', resultRecordCount: '1' });
+  const sampleUrl = 'https://gis.apcrda.org/server/rest/services/APCRDAGIS/LPS_Plot/MapServer/0/query?' + new URLSearchParams({ f: 'json', where: 'plot_code IS NOT NULL', outFields: 'plot_code', returnGeometry: 'false', resultRecordCount: '1' });
   const sample = await (await fetch(sampleUrl, { signal: AbortSignal.timeout(20000) })).json();
   const code = sample.features?.[0]?.attributes.plot_code;
   assert.ok(code, 'Live APCRDA must return a public plot for the integration check.');
@@ -77,7 +77,7 @@ const { chromium, expect } = require('@playwright/test');
     await page.screenshot({ path: path.join(outputs, 'desktop.png'), fullPage: true });
 
     // Exercise real browser HTTP error handling without relying on an outage.
-    const routePattern = '**/LSP19Aug2026/MapServer/0/query?**';
+    const routePattern = '**/APCRDAGIS/LPS_Plot/MapServer/0/query?**';
     await page.route(routePattern, route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ type: 'FeatureCollection', features: [] }) }));
     await clickPlotCenter();
     await expect(frame.locator('.leaflet-popup-content').last()).toContainText('No CRDA plot number is mapped at this location.', { timeout: 30000 });
