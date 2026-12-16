@@ -75,10 +75,13 @@ export async function botAiAnswer(input: { message: string; role: BotRole; lang?
   ];
   for (const service of botAiServices(options.keys ?? botAiKeys())) {
     try {
-      const response = await (options.fetcher || fetch)(service.url, {
+      const send = () => (options.fetcher || fetch)(service.url, {
         method: 'POST', headers: { Authorization: `Bearer ${service.key}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: service.model, messages, max_tokens: 600, temperature: 0.5, ...service.extra }), signal: AbortSignal.timeout(12000),
       });
+      let response = await send();
+      // 503 means the service is busy for a moment, which is common on Gemini's free tier, and a second try usually works.
+      if (response.status === 503) { await new Promise(resolve => setTimeout(resolve, 800)); response = await send(); }
       // 401 wrong key, 402 no credits, 429 limit reached: try the next service. Never log what the user wrote.
       if (!response.ok) { console.error(`Assistant AI: ${service.name} answered ${response.status}`); continue; }
       const choice = ((await response.json()) as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] })?.choices?.[0];
