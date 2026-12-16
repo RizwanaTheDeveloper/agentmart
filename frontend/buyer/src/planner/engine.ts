@@ -36,6 +36,7 @@ export type Plan = {
   setbacks: Record<'N' | 'E' | 'S' | 'W', number>;
   roadSide: 'N' | 'E' | 'S' | 'W';
   entrance: Zone;
+  door: { x: number; y: number }; // entry opening on the road-side wall, in plot feet
   floors: Floor[];
   checks: Check[];
   warnings: string[];
@@ -50,7 +51,7 @@ const SETBACK_SIDES: Record<Facing, { front: 'N' | 'E' | 'S' | 'W'; rear: 'N' | 
   South: { front: 'S', rear: 'N', left: 'E', right: 'W' },
   West: { front: 'W', rear: 'E', left: 'S', right: 'N' },
 };
-const ENTRANCE: Record<Facing, Zone> = { North: 'NE', East: 'NE', South: 'SE', West: 'NW' };
+const ENTRANCE: Record<Facing, Zone> = { North: 'NE', East: 'NE', South: 'S', West: 'NW' };
 
 export const toFeet = (value: number, unit: 'ft' | 'm') => unit === 'm' ? value * 3.28084 : value;
 export const fromFeet = (value: number, unit: 'ft' | 'm') => unit === 'm' ? value / 3.28084 : value;
@@ -101,28 +102,35 @@ export function buildPlan(i: PlanInput): Plan {
 
   const beds = Math.min(4, Math.max(1, Math.round(i.bedrooms))), baths = Math.min(4, Math.max(1, Math.round(i.bathrooms)));
   const bathParts = (): Part[] => Array.from({ length: baths }, (_, k) => ({ name: `Bath ${k + 1}`, kind: 'bath' as const }));
+  // The entry room must touch the road-side wall. Parts are listed first = entry room; this picks which end of the cell it sits at.
+  const entryEnd = (zone: Zone): 'start' | 'end' => {
+    const c = cellOf(zone), alongX = c.w >= c.h;
+    return (alongX && road === 'E') || (!alongX && road === 'S') ? 'end' : 'start';
+  };
+  const entrance = ENTRANCE[i.facing];
   const floors: Floor[] = [];
   for (let level = 0; level < i.levels; level++) {
-    const key = `f${level}`, label = level === 0 ? 'Ground' : `Floor ${level}`, rooms: Room[] = [];
+    const key = `f${level}`, label = level === 0 ? 'Ground' : `Floor ${level}`, rooms: Room[] = [], ground = level === 0;
     const stairs = i.levels > 1;
     rooms.push(...fill(key, 'SW', [{ name: 'Main bedroom', kind: 'bed' }]));
-    if (beds >= 2) rooms.push(...fill(key, 'NW', [{ name: 'Bedroom 2', kind: 'bed' }]));
-    else rooms.push(...fill(key, 'NW', [{ name: level === 0 ? 'Study / store' : 'Study', kind: 'room' }]));
+    // North-west: bedroom 2 (or study). On a west-facing plot the entry foyer sits here on the ground floor, a balcony above.
+    const nw: Part[] = beds >= 2 ? [{ name: 'Bedroom 2', kind: 'bed' }] : [{ name: ground ? 'Study / store' : 'Study', kind: 'room' }];
+    if (entrance === 'NW') rooms.push(...fill(key, 'NW', [{ name: ground ? 'Foyer' : 'Sit-out', kind: 'room', weight: 0.7 }, ...nw], entryEnd('NW')));
+    else rooms.push(...fill(key, 'NW', nw));
     rooms.push(...fill(key, 'W', bathParts()));
-    rooms.push(...fill(key, 'N', beds >= 4 ? [{ name: level === 0 ? 'Living room' : 'Family lounge', kind: 'living' }, { name: 'Bedroom 4', kind: 'bed', weight: 0.8 }] : [{ name: level === 0 ? 'Living room' : 'Family lounge', kind: 'living' }]));
-    const south: Part[] = [{ name: beds >= 3 ? 'Bedroom 3' : level === 0 ? 'Family room' : 'Lounge', kind: beds >= 3 ? 'bed' : 'room' }];
+    rooms.push(...fill(key, 'N', beds >= 4 ? [{ name: ground ? 'Living room' : 'Family lounge', kind: 'living' }, { name: 'Bedroom 4', kind: 'bed', weight: 0.8 }] : [{ name: ground ? 'Living room' : 'Family lounge', kind: 'living' }]));
+    // South: stairs and utility keep the same slot on every floor so the staircase stacks. A south-facing entry foyer sits at the south-east end.
+    const south: Part[] = [{ name: beds >= 3 ? 'Bedroom 3' : ground ? 'Family room' : 'Lounge', kind: beds >= 3 ? 'bed' : 'room' }];
     if (stairs) south.push({ name: 'Stairs', kind: 'stairs', weight: 0.5 });
-    if (i.utility && level === 0) south.push({ name: 'Utility', kind: 'room', weight: 0.5 });
+    if (i.utility) south.push({ name: ground ? 'Utility' : 'Linen store', kind: 'room', weight: 0.5 });
+    if (entrance === 'S') south.push({ name: ground ? 'Foyer' : 'Front balcony', kind: 'room', weight: 0.7 });
     rooms.push(...fill(key, 'S', south));
-    if (level === 0) {
-      rooms.push(...fill(key, 'SE', [{ name: 'Kitchen', kind: 'kitchen' }]));
-      rooms.push(...fill(key, 'E', [{ name: 'Dining / lounge', kind: 'living' }]));
-      rooms.push(...fill(key, 'NE', i.pooja ? [{ name: 'Foyer', kind: 'room', weight: 1.2 }, { name: 'Pooja', kind: 'pooja', weight: 0.8 }] : [{ name: 'Foyer / sit-out', kind: 'room' }]));
-    } else {
-      rooms.push(...fill(key, 'SE', [{ name: beds >= 4 ? 'Bedroom 4' : 'Store', kind: beds >= 4 ? 'bed' : 'room' }]));
-      rooms.push(...fill(key, 'E', [{ name: 'Lounge / study', kind: 'living' }]));
-      rooms.push(...fill(key, 'NE', [{ name: 'Balcony', kind: 'room' }]));
-    }
+    rooms.push(...fill(key, 'SE', [{ name: ground ? 'Kitchen' : 'Store', kind: ground ? 'kitchen' : 'room' }]));
+    rooms.push(...fill(key, 'E', [{ name: ground ? 'Dining / lounge' : 'Lounge / study', kind: 'living' }]));
+    if (ground) {
+      if (entrance === 'NE') rooms.push(...fill(key, 'NE', i.pooja ? [{ name: 'Foyer', kind: 'room', weight: 1.2 }, { name: 'Pooja', kind: 'pooja', weight: 0.8 }] : [{ name: 'Foyer / sit-out', kind: 'room' }], entryEnd('NE')));
+      else rooms.push(...fill(key, 'NE', i.pooja ? [{ name: 'Pooja', kind: 'pooja' }] : [{ name: 'Sit-out', kind: 'room' }]));
+    } else rooms.push(...fill(key, 'NE', [{ name: 'Balcony', kind: 'room' }]));
     rooms.push({ id: `${key}-C`, name: 'Open centre', zone: 'C', kind: 'open', ...cellOf('C') });
     floors.push({ label, rooms });
   }
@@ -140,17 +148,24 @@ export function buildPlan(i: PlanInput): Plan {
   checks.push({ id: 'bath', title: 'Bathrooms in west / northwest', tag: 'W / NW', status: bathrooms.every(r => zoneOf(r) === 'W' || zoneOf(r) === 'NW') ? 'pass' : 'fail', detail: `All ${baths * i.levels} bathroom${baths * i.levels === 1 ? ' is' : 's are'} in ${bathZones.join(', ')}; none occupy northeast, southwest or centre.` });
   const stairRooms = all.filter(r => r.kind === 'stairs');
   checks.push(stairRooms.length ? { id: 'stairs', title: 'Stairs in south / west', tag: 'S / W', status: stairRooms.every(r => ['S', 'W', 'SW'].includes(zoneOf(r))) ? 'pass' : 'fail', detail: `Staircase is in ${[...new Set(stairRooms.map(zoneOf))].join(', ')}.` } : { id: 'stairs', title: 'Stairs in south / west', tag: 'Not applicable', status: 'na', detail: 'One floor: no internal staircase is requested.' });
-  const entrance = ENTRANCE[i.facing];
-  checks.push({ id: 'entrance', title: 'Entrance in the selected facing zone', tag: `${entrance.length === 2 ? entrance : entrance} side`, status: 'pass', detail: `${i.facing} road entry is placed on the ${entrance === 'NE' ? 'northeast' : entrance === 'SE' ? 'southeast' : 'northwest'} side. Exact pada needs expert review.` });
+  const foyer = ground.find(r => r.name.startsWith('Foyer')), b = build, eps = 0.01;
+  const touches = !!foyer && (road === 'N' ? foyer.y <= b.y + eps : road === 'S' ? foyer.y + foyer.h >= b.y + b.h - eps : road === 'W' ? foyer.x <= b.x + eps : foyer.x + foyer.w >= b.x + b.w - eps);
+  const door = !foyer ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : road === 'N' ? { x: foyer.x + foyer.w / 2, y: b.y } : road === 'S' ? { x: foyer.x + foyer.w / 2, y: b.y + b.h } : road === 'W' ? { x: b.x, y: foyer.y + foyer.h / 2 } : { x: b.x + b.w, y: foyer.y + foyer.h / 2 };
+  const entranceName = { NE: 'north-east', NW: 'north-west', S: 'south' }[entrance as 'NE' | 'NW' | 'S'] || entrance;
+  checks.push({ id: 'entrance', title: 'Entrance in the selected facing zone', tag: `${entrance} side`, status: touches ? 'pass' : 'fail', detail: `${i.facing} road entry opens into the foyer on the ${entranceName} side, not into a kitchen, bathroom or bedroom. Exact pada needs expert review.` });
   checks.push({ id: 'centre', title: 'Central ninth kept open', tag: 'Centre', status: all.filter(r => r.kind === 'open').length === i.levels ? 'pass' : 'fail', detail: `The central ninth (${r1(cellOf('C').w)} × ${r1(cellOf('C').h)} ft) is reserved as an open circulation zone.` });
   checks.push({ id: 'road', title: 'Entry aligned with the selected road', tag: road === 'N' ? 'North' : road === 'E' ? 'East' : road === 'S' ? 'South' : 'West', status: 'pass', detail: `The actual entry opening and road are both on the ${i.facing.toLowerCase()} boundary.` });
 
   const warnings: string[] = [];
   if (i.parking && i.front < 15) warnings.push('Car parking needs a 15 ft front margin. Increase the front setback to fit a bay.');
-  for (const room of floors[0].rooms) if ((room.kind === 'bed' || room.kind === 'kitchen') && Math.min(room.w, room.h) < 7) { warnings.push(`${room.name} is under 7 ft wide in this concept. Consider fewer rooms or a larger plot.`); break; }
+  const seen = new Set<string>();
+  for (const f of floors) for (const room of f.rooms) {
+    const min = Math.min(room.w, room.h), need = room.kind === 'bed' || room.kind === 'kitchen' ? 7 : room.kind === 'bath' ? 4 : room.kind === 'stairs' ? 3 : 0;
+    if (need && min < need && !seen.has(room.name)) { seen.add(room.name); warnings.push(`${room.name} is under ${need} ft wide in this concept. Consider fewer rooms or a larger plot.`); }
+  }
 
   const footprint = Math.round(build.w * build.h), plotArea = Math.round(i.width * i.depth);
-  return { plotE, plotN, build, setbacks: sb, roadSide: road, entrance, floors, checks, warnings, footprint, grossBuiltUp: footprint * i.levels, plotArea, openArea: plotArea - footprint };
+  return { plotE, plotN, build, setbacks: sb, roadSide: road, entrance, door, floors, checks, warnings, footprint, grossBuiltUp: footprint * i.levels, plotArea, openArea: plotArea - footprint };
 }
 
 // ---- Budget ----
@@ -170,7 +185,7 @@ export const STAGES: { label: string; pct: number }[] = [
   { label: 'Electrical & plumbing', pct: 16 }, { label: 'Flooring, openings & finishes', pct: 33 },
 ];
 
-export type Estimate = { sqft: number; construction: number; external: number; interiors: number; contingency: number; subtotal: number; land: number; total: number; range: [number, number]; shares: { label: string; pct: number; amount: number; color: string }[]; stages: { label: string; amount: number }[]; vsBudget: number };
+export type Estimate = { sqft: number; construction: number; external: number; interiors: number; contingency: number; subtotal: number; land: number; total: number; range: [number, number]; buildRange: [number, number]; shares: { label: string; pct: number; amount: number; color: string }[]; stages: { label: string; amount: number }[]; vsBudget: number };
 
 export function estimate(i: PlanInput, plan: Plan, rate = i.rate): Estimate {
   const sqft = plan.grossBuiltUp, construction = Math.round(sqft * rate);
@@ -178,7 +193,7 @@ export function estimate(i: PlanInput, plan: Plan, rate = i.rate): Estimate {
   const subtotal = construction + i.external + i.interiors + contingency, total = subtotal + i.land;
   return {
     sqft, construction, external: i.external, interiors: i.interiors, contingency, subtotal, land: i.land, total,
-    range: [Math.round(total * 0.88), Math.round(total * 1.12)],
+    range: [Math.round(total * 0.88), Math.round(total * 1.12)], buildRange: [Math.round(subtotal * 0.88), Math.round(subtotal * 1.12)],
     shares: SHARES.map(s => ({ label: s.label, pct: s.pct, amount: Math.round(construction * s.pct / 100), color: s.color })),
     stages: STAGES.map(s => ({ label: s.label, amount: Math.round(construction * s.pct / 100) })),
     vsBudget: i.budget - total,

@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View, Alert } from 'react-native';
 import { AppText as Text } from '../../AppText';
 import { Screen } from '../../components';
 import { ProfileAvatar } from '../../ProfileAvatar';
 import { useAuth } from '../../auth/AuthProvider';
+import { beginRoleSwitch } from '../../role-switch';
 import { useBuyer } from '../../state';
 import { colors, themed } from '../../theme';
 import { t } from '../../i18n';
@@ -28,15 +29,17 @@ export default function BuyerProfile() {
     finally { setBusy(false); }
   }
 
-  async function switchToSeller() {
+  // The Seller screen opens at once (it shows "Opening Seller Studio…"); the account's role changes on the server in the background.
+  // If that fails, come back here and say why.
+  function switchToSeller() {
     if (busy) return;
-    setBusy(true); setError('');
-    try {
-      // The same account serves both workspaces, so there is nothing to sign in to again.
-      await auth.switchRole('SELLER');
-      router.replace('/seller');
-    } catch (cause) { setError((cause as Error).message); }
-    finally { setBusy(false); }
+    setError('');
+    router.replace('/seller');
+    void beginRoleSwitch('SELLER', () => auth.switchRole('SELLER')).then(message => {
+      if (!message) return;
+      router.replace('/profile');
+      Alert.alert(t('Could not switch accounts'), message);
+    });
   }
 
   const switchButton = <Pressable accessibilityRole="button" accessibilityLabel={t('Switch to Seller account')} disabled={busy} onPress={switchToSeller} style={[s.switch, busy && s.disabled]}><Ionicons name="swap-horizontal-outline" size={22} color={colors.green} /><Text style={s.actionText}>{t('Switch to Seller account')}</Text></Pressable>;

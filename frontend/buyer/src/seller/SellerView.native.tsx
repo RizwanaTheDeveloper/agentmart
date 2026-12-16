@@ -13,11 +13,15 @@ import { styles as s } from './theme';
 import { startVoice, voiceAvailable, voiceRequest, type VoiceSession } from '../voice-input';
 import { speakAvailable, speakRequest, startSpeaking, type SpeakSession } from '../speak';
 import SellerUnavailable from './SellerUnavailable';
+import { beginRoleSwitch, useRoleSwitch } from '../role-switch';
 
 export default function SellerView({ demo = false }: { demo?: boolean }) {
   const auth = useAuth();
+  const switching = useRoleSwitch();
   const insets = useSafeAreaInsets();
-  const stored = auth.session?.user.role === 'SELLER' ? auth.session.accessToken : '';
+  // While a switch to Seller is still finishing on the server, load Seller Studio at once with the same account token (it does not change
+  // with the role); the page waits for the role change, then is told to retry (see the effect below).
+  const stored = auth.session && (auth.session.user.role === 'SELLER' || switching === 'SELLER') ? auth.session.accessToken : '';
   // Login tokens last 15 minutes: hand Seller Studio a freshly renewed one, not the stored copy, which may have expired.
   const [fresh, setFresh] = useState({ stored: '', token: '' });
   useEffect(() => {
@@ -40,6 +44,14 @@ export default function SellerView({ demo = false }: { demo?: boolean }) {
   const leave = useRef(() => {});
   const exitAsked = useRef(0);
   useEffect(() => { leave.current = leaveBack; });
+  // The page may have tried to sign in a moment before the server finished the role change: when it has, hand over the token again and retry.
+  const wasSwitching = useRef(false);
+  useEffect(() => {
+    if (switching === 'SELLER') { wasSwitching.current = true; return; }
+    if (!wasSwitching.current || !stored) return;
+    wasSwitching.current = false;
+    browser.current?.injectJavaScript(`window.__AGENTMART_TOKEN__=${JSON.stringify(stored)};window.dispatchEvent(new Event('agentmart:token'));if(window.__am_retry)window.__am_retry();true;`);
+  }, [switching, stored]);
   useEffect(() => () => { if (backTimer.current) clearTimeout(backTimer.current); }, []);
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -73,9 +85,10 @@ export default function SellerView({ demo = false }: { demo?: boolean }) {
     router.replace({ pathname: '/login', params: { workspace: 'seller', mode: 'login' } });
   }
   // Switching workspace: the same account becomes a Buyer; no new sign-in.
-  async function switchToBuyer() {
-    await auth.switchRole('BUYER').catch(() => undefined);
+  // The buyer screen opens at once; the account's role changes on the server in the background.
+  function switchToBuyer() {
     router.replace('/discover');
+    void beginRoleSwitch('BUYER', () => auth.switchRole('BUYER'));
   }
   // Seller Studio asks for a fresh sign-in token before an account change (such as Change password), since tokens last 15 minutes.
   function sendFreshToken() {
@@ -133,5 +146,5 @@ export default function SellerView({ demo = false }: { demo?: boolean }) {
       if (/^https?:\/\//i.test(request.url) || request.url === 'about:blank') return true;
       if (/^(tel:|mailto:)/i.test(request.url)) void Linking.openURL(request.url).catch(() => setError('No application could open this link.'));
       return false;
-    }} />{loading && !error && <View style={s.loading}><ActivityIndicator color="#273749" size="large" /><Text style={s.text}>Opening Seller Studio…</Text></View>}{error && <View style={[s.loading, s.error]}><Text style={s.title}>Seller Studio couldn’t load</Text><Text style={s.text}>{error}</Text><Text style={s.text}>{address.local ? 'Keep your phone and computer on the same Wi-Fi.' : 'Check your internet connection and try again.'}</Text><Pressable accessibilityRole="button" onPress={reload} style={s.button}><Text style={s.buttonText}>Try again</Text></Pressable>{!!hostedSellerUrl && hostedSellerUrl !== address.url && <Pressable accessibilityRole="button" onPress={() => { setError(''); setLoading(true); setAddress({ url: hostedSellerUrl, local: false }); }} style={s.button}><Text style={s.buttonText}>Use hosted workspace</Text></Pressable>}</View>}</View></View>;
+    }} />{(loading || switching === 'SELLER') && !error && <View style={s.loading}><ActivityIndicator color="#273749" size="large" /><Text style={s.text}>Opening Seller Studio…</Text></View>}{error && switching !== 'SELLER' && <View style={[s.loading, s.error]}><Text style={s.title}>Seller Studio couldn’t load</Text><Text style={s.text}>{error}</Text><Text style={s.text}>{address.local ? 'Keep your phone and computer on the same Wi-Fi.' : 'Check your internet connection and try again.'}</Text><Pressable accessibilityRole="button" onPress={reload} style={s.button}><Text style={s.buttonText}>Try again</Text></Pressable>{!!hostedSellerUrl && hostedSellerUrl !== address.url && <Pressable accessibilityRole="button" onPress={() => { setError(''); setLoading(true); setAddress({ url: hostedSellerUrl, local: false }); }} style={s.button}><Text style={s.buttonText}>Use hosted workspace</Text></Pressable>}</View>}</View></View>;
 }

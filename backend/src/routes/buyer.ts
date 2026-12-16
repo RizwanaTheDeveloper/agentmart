@@ -196,15 +196,22 @@ function photoOf(p: { photo?: unknown }) {
     ? p.photo
     : undefined;
 }
-// Photos saved after the move to Cloudinary are https addresses, served by Cloudinary rather than from the database.
-function cloudPhotos(p: { photo?: unknown; photos?: unknown }) {
-  const list = Array.isArray(p.photos) ? p.photos : [p.photo];
-  return list
-    .filter(
-      (x): x is string =>
-        typeof x === "string" && cloudinaryPhotoPattern.test(x),
-    )
-    .slice(0, 8);
+// Every photo of a listing (up to 8): Cloudinary addresses as they are, and photos stored inside the listing served by /api/buyer/photo
+// with their position, so the buyer app can show them all, not only the cover.
+function galleryOf(
+  p: { photo?: unknown; photos?: unknown },
+  id: string,
+  origin: string,
+) {
+  const list = Array.isArray(p.photos) && p.photos.length ? p.photos : [p.photo];
+  const out: string[] = [];
+  list.slice(0, 8).forEach((item, index) => {
+    if (typeof item !== "string") return;
+    if (cloudinaryPhotoPattern.test(item)) out.push(sizedPhoto(item, 1200));
+    else if (photoPattern.test(item) && item.length <= 700000)
+      out.push(`${origin}/api/buyer/photo?id=${encodeURIComponent(id)}&i=${index}&v=${item.length}`);
+  });
+  return out;
 }
 function coverOf(
   p: { photo?: unknown; photos?: unknown },
@@ -293,7 +300,7 @@ function listing(row: PropertyRow, origin: string) {
         ? videoPoster(p.video)
         : undefined,
     photo: coverOf(p, row.id, origin),
-    photos: cloudPhotos(p).map((url) => sizedPhoto(url, 1200)),
+    photos: galleryOf(p, row.id, origin),
     insights,
     amenities: amenities
       .filter((value: unknown) => typeof value === "string")
@@ -662,19 +669,26 @@ export function createBuyerHandler(
           .bind(propertyId)
           .first<PropertyRow>();
         const payload = row ? JSON.parse(row.payload) : {};
-        if (
-          typeof payload.photo === "string" &&
-          cloudinaryPhotoPattern.test(payload.photo)
-        )
+        // ?i=N asks for the Nth photo of the listing (0 to 7); without it, the cover.
+        const position = Number(url.searchParams.get("i"));
+        const chosen =
+          Number.isInteger(position) &&
+          position >= 0 &&
+          position < 8 &&
+          Array.isArray(payload.photos) &&
+          typeof payload.photos[position] === "string"
+            ? payload.photos[position]
+            : payload.photo;
+        if (typeof chosen === "string" && cloudinaryPhotoPattern.test(chosen))
           return new Response(null, {
             status: 302,
             headers: {
               ...headers,
-              Location: sizedPhoto(payload.photo),
+              Location: sizedPhoto(chosen),
               "Cache-Control": "public, max-age=3600",
             },
           });
-        const photo = photoOf(payload);
+        const photo = photoOf({ photo: chosen });
         if (!photo) fail("Photo not found.", 404);
         const comma = photo!.indexOf(","),
           type = photo!.slice(5, photo!.indexOf(";"));

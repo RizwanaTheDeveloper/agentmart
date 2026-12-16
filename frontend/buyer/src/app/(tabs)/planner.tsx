@@ -12,7 +12,7 @@ import { CHECKLIST, QUALITY_RATES, buildPlan, emi, materials, timeline, defaultI
 import { deleteProject, loadProjects, saveProject, type Project } from '../../planner/storage';
 import type { BuyerListing } from '../../data/listings';
 
-type View_ = { name: 'home' } | { name: 'wizard'; step: number; input: PlanInput; id?: string } | { name: 'project'; input: PlanInput; id?: string; tab: number };
+type View_ = { name: 'home' } | { name: 'wizard'; step: number; input: PlanInput; id?: string; edit?: boolean } | { name: 'project'; input: PlanInput; id?: string; tab: number };
 const TABS = ['Plan', 'Estimate', 'Vastu', 'Overview'];
 const FACINGS: Facing[] = ['North', 'East', 'South', 'West'];
 
@@ -29,8 +29,8 @@ export default function Planner() {
   const [projects, setProjects] = useState<Project[]>([]);
   const refresh = useCallback(() => { void loadProjects().then(setProjects); }, []);
   useFocusEffect(refresh);
-  if (view.name === 'wizard') return <Wizard key={view.id || 'new'} initial={view.input} step={view.step} onBack={() => setView({ name: 'home' })} onCreate={input => setView({ name: 'project', input, id: view.id, tab: 0 })} />;
-  if (view.name === 'project') return <ProjectView input={view.input} id={view.id} tab={view.tab} onTab={tab => setView({ ...view, tab })} onEdit={() => setView({ name: 'wizard', step: 0, input: view.input, id: view.id })} onBack={() => { refresh(); setView({ name: 'home' }); }} onSaved={id => { setView({ ...view, id }); refresh(); }} />;
+  if (view.name === 'wizard') return <Wizard key={view.id || 'new'} editing={!!view.edit} initial={view.input} step={view.step} onBack={() => setView({ name: 'home' })} onCreate={input => setView({ name: 'project', input, id: view.id, tab: 0 })} />;
+  if (view.name === 'project') return <ProjectView input={view.input} id={view.id} tab={view.tab} onTab={tab => setView({ ...view, tab })} onEdit={current => setView({ name: 'wizard', step: 0, input: current, id: view.id, edit: true })} onBack={() => { refresh(); setView({ name: 'home' }); }} onSaved={id => { setView({ ...view, id }); refresh(); }} />;
   return <Home projects={projects} onNew={input => setView({ name: 'wizard', step: 0, input: input || defaultInput() })} onOpen={p => setView({ name: 'project', input: p.input, id: p.id, tab: 0 })} onDelete={async id => { await deleteProject(id); refresh(); }} onDuplicate={async p => { await saveProject({ ...p.input, name: `${p.input.name} (copy)` }); refresh(); }} />;
 }
 
@@ -83,7 +83,7 @@ function Segments<T extends string | number>({ value, options, onChange }: { val
   return <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{options.map(o => <Pressable key={String(o.value)} accessibilityRole="button" accessibilityState={{ selected: o.value === value }} onPress={() => onChange(o.value)} style={[st.seg, o.value === value && st.segOn]}><Text style={[st.segText, o.value === value && { color: colors.green }]}>{o.label}</Text>{o.sub ? <Text style={st.note}>{o.sub}</Text> : null}</Pressable>)}</View>;
 }
 
-function Wizard({ initial, step: start, onBack, onCreate }: { initial: PlanInput; step: number; onBack: () => void; onCreate: (input: PlanInput) => void }) {
+function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: PlanInput; editing: boolean; step: number; onBack: () => void; onCreate: (input: PlanInput) => void }) {
   const [i, setI] = useState<PlanInput>(initial), [step, setStep] = useState(start), [error, setError] = useState('');
   const set = <K extends keyof PlanInput>(key: K, v: PlanInput[K]) => setI(old => ({ ...old, [key]: v }));
   const unitSuffix = i.unit === 'ft' ? 'ft' : 'm', shown = (ft: number) => Math.round(fromFeet(ft, i.unit) * 10) / 10;
@@ -96,7 +96,7 @@ function Wizard({ initial, step: start, onBack, onCreate }: { initial: PlanInput
   const est = plan ? estimate(i, plan) : null;
   const pickQuality = (q: Quality) => setI(old => ({ ...old, quality: q, rate: QUALITY_RATES[q] }));
   return <Screen>
-    <View style={st.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={step === 0 ? onBack : () => setStep(step - 1)} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable><View><Text accessibilityRole="header" style={st.h1}>{start === 0 && initial.name !== defaultInput().name ? 'Edit project' : 'New home project'}</Text><Text style={st.sub}>A home, thoughtfully planned</Text></View></View>
+    <View style={st.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={step === 0 ? onBack : () => setStep(step - 1)} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable><View><Text accessibilityRole="header" style={st.h1}>{editing ? 'Edit project' : 'New home project'}</Text><Text style={st.sub}>A home, thoughtfully planned</Text></View></View>
     <View style={{ gap: 8 }}><View style={st.progressRow}>{['Plot', 'Spaces', 'Budget'].map((label, k) => <View key={label} style={{ flex: 1, gap: 6 }}><View style={[st.progress, k <= step && { backgroundColor: colors.green, backgroundImage: gradients.primary }]} /><Text style={[st.stepLabel, k === step && { color: colors.green, fontWeight: '800' }]}>{k + 1}. {label}</Text></View>)}</View></View>
     {step === 0 && <>
       <View style={st.card}>
@@ -154,7 +154,7 @@ function Wizard({ initial, step: start, onBack, onCreate }: { initial: PlanInput
   </Screen>;
 }
 
-function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }: { input: PlanInput; id?: string; tab: number; onTab: (t: number) => void; onEdit: () => void; onBack: () => void; onSaved: (id: string) => void }) {
+function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }: { input: PlanInput; id?: string; tab: number; onTab: (t: number) => void; onEdit: (input: PlanInput) => void; onBack: () => void; onSaved: (id: string) => void }) {
   const [input, setInput] = useState(initial), [floorIndex, setFloor] = useState(0), [saved, setSaved] = useState(!!id), [message, setMessage] = useState(''), [loan, setLoan] = useState({ pct: 70, rate: 9, years: 20 });
   const plan = useMemo(() => buildPlan(input), [input]);
   const est = useMemo(() => estimate(input, plan), [input, plan]);
@@ -162,7 +162,7 @@ function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }
   const floor = plan.floors[Math.min(floorIndex, plan.floors.length - 1)];
   async function save() { const p = await saveProject(input, id); setSaved(true); setMessage('Project saved on this device.'); onSaved(p.id); }
   async function share() { try { await Share.share({ message: summaryText(input, plan, est) }); } catch { setMessage('Sharing is not available on this device.'); } }
-  const quality = (q: Quality) => setInput(old => ({ ...old, quality: q, rate: QUALITY_RATES[q] }));
+  const quality = (q: Quality) => { setInput(old => ({ ...old, quality: q, rate: QUALITY_RATES[q] })); setSaved(false); };
   const tl = useMemo(() => timeline(plan), [plan]), mats = useMemo(() => materials(plan), [plan]);
   const loanAmount = Math.round(est.total * loan.pct / 100), pay = emi(loanAmount, loan.rate, loan.years);
   const toggleStep = (key: string) => { setInput(old => { const done = old.checklist || []; return { ...old, checklist: done.includes(key) ? done.filter(k => k !== key) : [...done, key] }; }); setSaved(false); };
@@ -170,7 +170,7 @@ function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }
   return <View style={{ flex: 1 }}><Screen>
     <View style={st.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
       <View style={{ flex: 1 }}><Text accessibilityRole="header" numberOfLines={1} style={st.h1}>{input.name}</Text><Text style={st.sub}>{input.city ? input.city + ' · ' : ''}{input.width} × {input.depth} ft</Text></View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Edit plot and rooms" onPress={onEdit} style={st.iconBtn}><Ionicons name="create-outline" size={20} color={colors.ink} /></Pressable></View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Edit plot and rooms" onPress={() => onEdit(input)} style={st.iconBtn}><Ionicons name="create-outline" size={20} color={colors.ink} /></Pressable></View>
     <View style={st.tabs}>{TABS.map((label, k) => <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => onTab(k)} style={[st.tab, tab === k && st.tabOn]}><Ionicons name={(['grid-outline', 'wallet-outline', 'compass-outline', 'document-text-outline'] as const)[k]} size={15} color={tab === k ? '#fff' : colors.muted} /><Text style={[st.tabText, tab === k && { color: '#fff', fontWeight: '800' }]}>{label}</Text></Pressable>)}</View>
 
     {tab === 0 && <>
@@ -178,7 +178,7 @@ function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }
       <View style={{ flexDirection: 'row', gap: 10 }}>{[[plan.plotArea.toLocaleString('en-IN'), 'Plot area', 'sq ft'], [plan.footprint.toLocaleString('en-IN'), 'Gross / level', 'sq ft'], [plan.grossBuiltUp.toLocaleString('en-IN'), 'All levels', 'sq ft']].map(([v, l, u]) => <View key={l} style={st.stat}><Text style={st.statValue}>{v}</Text><Text style={st.note}>{l}</Text><Text style={st.note}>{u}</Text></View>)}</View>
       {plan.floors.length > 1 && <View style={{ flexDirection: 'row', gap: 8 }}>{plan.floors.map((f, k) => <Pressable key={f.label} accessibilityRole="button" onPress={() => setFloor(k)} style={[st.seg, floorIndex === k && st.segOn]}><Text style={[st.segText, floorIndex === k && { color: colors.green }]}>{f.label}</Text></Pressable>)}</View>}
       <View style={st.card}><FloorPlan plan={plan} input={input} floor={floor} /><Text style={st.note}>Compass-aligned concept · not a construction drawing</Text></View>
-      <Segments value={input.style} options={[{ value: 'balanced', label: 'Balanced' }, { value: 'open', label: 'Open living' }]} onChange={v => setInput(old => ({ ...old, style: v }))} />
+      <Segments value={input.style} options={[{ value: 'balanced', label: 'Balanced' }, { value: 'open', label: 'Open living' }]} onChange={v => { setInput(old => ({ ...old, style: v })); setSaved(false); }} />
       {plan.warnings.map(w => <View key={w} style={st.warn}><Ionicons name="alert-circle-outline" size={18} color={colors.danger} /><Text style={[st.note, { flex: 1, color: colors.danger }]}>{w}</Text></View>)}
       <View style={st.card}><View style={st.rowBetween}><SectionTitle icon="apps-outline" title="Spaces in this plan" /><Text style={st.note}>Concept room dimensions</Text></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{floor.rooms.filter(r => r.kind !== 'open').map(r => <View key={r.id} style={st.space}><Text style={st.label}>{r.name}</Text><Text style={st.note}>{dim(r.w, r.h)} · {sqftOf(r.w, r.h)}</Text></View>)}</View></View>
@@ -186,7 +186,7 @@ function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }
     </>}
 
     {tab === 1 && <>
-      <View style={st.hero}><View style={st.orbA} /><View style={st.orbB} /><View style={{ gap: 4 }}><Text style={st.darkLabel}>HOME CONSTRUCTION BUDGET</Text><Text style={st.darkValue}>{lakh(est.subtotal)}</Text><Text style={st.darkNote}>Planning range {lakh(est.range[0] - input.land)} – {lakh(est.range[1] - input.land)}</Text><Text style={st.darkNote}>Illustrative ±12% range · land excluded</Text></View></View>
+      <View style={st.hero}><View style={st.orbA} /><View style={st.orbB} /><View style={{ gap: 4 }}><Text style={st.darkLabel}>HOME CONSTRUCTION BUDGET</Text><Text style={st.darkValue}>{lakh(est.subtotal)}</Text><Text style={st.darkNote}>Planning range {lakh(est.buildRange[0])} – {lakh(est.buildRange[1])}</Text><Text style={st.darkNote}>Illustrative ±12% range · land excluded</Text></View></View>
       <View style={{ flexDirection: 'row', gap: 10 }}>{[[String(est.sqft), 'Gross built-up ft²'], [inr(input.rate), 'Rate / sq ft'], [`${input.contingency}%`, 'Contingency']].map(([v, l]) => <View key={l} style={st.stat}><Text style={st.statValue}>{v}</Text><Text style={st.note}>{l}</Text></View>)}</View>
       <View style={st.card}><View style={st.rowBetween}><SectionTitle icon="pie-chart-outline" title="Where your money goes" /><View style={st.pill}><Text style={st.pillText}>Illustrative</Text></View></View><View style={{ alignItems: 'center' }}><Donut slices={est.shares} center={lakh(est.construction)} sub="construction" /></View>
         {est.shares.map(s => <View key={s.label} style={{ gap: 4 }}><View style={st.rowBetween}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}><View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: s.color }} /><Text style={st.label}>{s.label} <Text style={st.note}>{s.pct}%</Text></Text></View><Text style={st.label}>{inr(s.amount)}</Text></View><View style={st.bar}><View style={{ width: `${Math.max(4, s.amount / maxShare * 100)}%`, height: 4, borderRadius: 2, backgroundColor: s.color }} /></View></View>)}
@@ -220,7 +220,7 @@ function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }
         <Text style={st.note}>Checks cover the listed traditional placement rules. An architect must review the full design before construction.</Text></View>
       <View style={st.card}><SectionTitle icon="checkmark-done-outline" title="What the check includes" />{['Room positions are calculated in real compass directions, independently of road facing.', 'North-east pooja, south-east kitchen and south-west primary bedroom.', 'Concept entrance placement, bathroom/stair zones and an open central zone where supported.', 'Exact entrance padas, cooking and bed directions, water tanks, septic tank, site slope, structural design and municipal rules require professional review.'].map(line => <View key={line} style={{ flexDirection: 'row', gap: 10 }}><Ionicons name="ellipse" size={6} color={colors.green} style={{ marginTop: 7 }} /><Text style={[st.note, { flex: 1, fontSize: 13 }]}>{line}</Text></View>)}</View>
       <View style={st.infoBox}><Ionicons name="information-circle-outline" size={18} color={colors.muted} /><Text style={[st.note, { flex: 1 }]}>Vastu is a traditional design preference. These selected rules are not a government approval or a promise of health, wealth or other outcomes.</Text></View>
-      <Pressable accessibilityRole="button" onPress={onEdit} style={st.outline}><Ionicons name="create-outline" size={18} color={colors.ink} /><Text style={st.outlineText}>Adjust plot & rooms</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => onEdit(input)} style={st.outline}><Ionicons name="create-outline" size={18} color={colors.ink} /><Text style={st.outlineText}>Adjust plot & rooms</Text></Pressable>
     </>}
 
     {tab === 3 && <>
