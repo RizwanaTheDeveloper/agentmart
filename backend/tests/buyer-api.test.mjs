@@ -39,6 +39,7 @@ const outbound = async request => {
   }
   if (url.hostname === 'generativelanguage.googleapis.com' || url.hostname === 'openrouter.ai' || url.hostname === 'router.huggingface.co') {
     ai.calls.push({ host: url.hostname, key: request.headers.get('authorization'), body: await request.json() });
+    if (ai.busy > 0) { ai.busy--; return new Response('busy', { status: 503 }); }
     return ai.down.includes(url.hostname) ? new Response('limit', { status: 429 }) : Response.json({ choices: [{ finish_reason: 'stop', message: { content: ai.answer } }] });
   }
   if (url.hostname === 'indiapropertyregister.com') return registerAnswer(request, url);
@@ -48,7 +49,7 @@ const outbound = async request => {
   return Response.json(upstream.mode === 'empty' ? { elements: [] } : overpassAnswer);
 };
 // Stand-in for the two AI services behind the assistant's backup.
-const ai = { calls: [], down: [], answer: '' };
+const ai = { calls: [], down: [], busy: 0, answer: '' };
 // Stand-in for India Property Register (paid per call), answering with the field names its documentation shows.
 const register = { calls: [] };
 function registerAnswer(request, url) {
@@ -162,6 +163,11 @@ test('the AI backup answers only what the rules cannot, hides personal details, 
   assert.deepEqual(ai.calls.map(c => [c.host, c.key, c.body.model]), [['generativelanguage.googleapis.com', 'Bearer g-key', 'gemini-3.5-flash-lite']]);
   ai.calls.length = 0; ai.down = ['generativelanguage.googleapis.com'];
   assert.equal((await ask({ message: odd }, google)).data.ai, true); assert.deepEqual(ai.calls.map(c => c.host), ['generativelanguage.googleapis.com', 'openrouter.ai']);
+  // A busy service (503) is tried once more before the next one.
+  ai.calls.length = 0; ai.down = []; ai.busy = 1;
+  assert.equal((await ask({ message: odd }, google)).data.ai, true); assert.deepEqual(ai.calls.map(c => c.host), ['generativelanguage.googleapis.com', 'generativelanguage.googleapis.com']);
+  ai.calls.length = 0; ai.busy = 2;
+  assert.equal((await ask({ message: odd }, google)).data.ai, true); assert.deepEqual(ai.calls.map(c => c.host), ['generativelanguage.googleapis.com', 'generativelanguage.googleapis.com', 'openrouter.ai']);
   // One address gets 40 AI answers a day; after that the rules still reply.
   ai.down = []; ai.answer = 'Sure.';
   let answered = 0; for (let i = 0; i < 45; i++) if ((await ask({ message: odd }, { ...keys, 'cf-connecting-ip': '203.0.113.9' })).data.ai) answered++;
