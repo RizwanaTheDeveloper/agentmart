@@ -23,6 +23,7 @@ export type BuyerListing = {
   latitude?: number;
   longitude?: number;
   photo?: string;
+  photos?: string[];
   video?: string;
   videoPoster?: string;
   amenities?: string[];

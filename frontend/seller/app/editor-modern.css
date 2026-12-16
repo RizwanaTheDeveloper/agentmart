@@ -138,3 +138,33 @@ html body .property-card .cover-badge{font-size:.85rem}
   .sidebar nav button svg { width: 25px; height: 25px; flex-shrink: 0; }
   .sidebar nav button.active { background: rgba(255,255,255,.24); box-shadow: none; font-weight: 600; }
 }
+
+/* Property details: swipeable photos with the video as the last slide. */
+.detail-gallery { position: relative; border-radius: 12px; overflow: hidden; background: #1c1730; }
+.detail-slides { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.detail-slides::-webkit-scrollbar { display: none; }
+.detail-slide { flex: 0 0 100%; scroll-snap-align: center; height: 270px; background: #000; }
+.detail-slide img, .detail-slide video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.detail-slide video { object-fit: contain; }
+.detail-count { position: absolute; top: 12px; right: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; font-size: .75rem; font-weight: 600; }
+.detail-dots { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+.detail-dots button { pointer-events: auto; width: 8px; height: 8px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: rgba(255,255,255,.55); }
+.detail-dots button.on { width: 20px; border-radius: 4px; background: #fff; }
+/* The video is a card in the editor's photo grid, after the photos. */
+.photo-tile.video-tile { background: #000; }
+.photo-tile.video-tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-tile.video-tile .photo-main { background: #6534DC; }
+
+/* Property cards: photos (and the video, last) swipe sideways inside the card's cover. */
+.cover.cover-slider { position: relative; display: block; padding: 0; }
+.cover-track { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.cover-track::-webkit-scrollbar { display: none; }
+.cover-slide { position: relative; flex: 0 0 100%; height: 100%; scroll-snap-align: center; cursor: pointer; background: var(--rd-sage, #EFE6F7); }
+.cover-slide img, .cover-slide video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.cover-slide:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+.cover-play { position: absolute; inset: 0; margin: auto; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; pointer-events: none; }
+.cover-count { position: absolute; right: 8px; top: 8px; z-index: 2; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; font-size: .6875rem; font-weight: 600; pointer-events: none; }
+.cover-dots { position: absolute; left: 0; right: 0; bottom: 6px; z-index: 2; display: flex; justify-content: center; gap: 4px; pointer-events: none; }
+.cover-dots span { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.6); }
+.cover-dots span.on { width: 14px; border-radius: 3px; background: #fff; }
+.cover.cover-slider .cover-badge { z-index: 2; pointer-events: none; }

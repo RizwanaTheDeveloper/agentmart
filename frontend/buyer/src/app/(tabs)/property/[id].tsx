@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import {
-  Image,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -17,7 +16,7 @@ import {
 } from 'react-native';
 
 import { buyerApi } from '../../../api';
-import { WatchVideoButton } from '../../../PropertyVideos';
+import PropertyGallery from '../../../PropertyGallery';
 import { hasValue } from '../../../../../shared/property-fields';
 import { AppText as Text } from '../../../AppText';
 
@@ -195,22 +194,8 @@ export default function PropertyDetails() {
             overflow: 'hidden',
           }}
         >
-          {p.photo ? (
-            <Image
-              source={{ uri: p.photo }}
-              accessibilityLabel={p.title}
-              style={{
-                width: '100%',
-                height: '100%',
-              }}
-              resizeMode="cover"
-            />
-          ) : (
-            <PropertyArt property={p} />
-          )}
+          <PropertyGallery property={p} fallback={<PropertyArt property={p} />} onPress={() => undefined} playHere />
         </View>
-
-        <WatchVideoButton property={p} />
 
         {/* Property location */}
 
