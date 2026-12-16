@@ -1,6 +1,7 @@
 import { gradients } from './palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { Chip } from './components';
@@ -11,6 +12,12 @@ import {
   type PropertyFilters, emptyFilters, activeFilterCount, bhkOptions, bookingOptions, builderGradeOptions, categoryOptions, localityCategoryOptions,
   possessionOptions, priceSegmentOptions, ratingOptions, timelineOptions, typeOptions,
 } from '../../shared/property-filters';
+
+// Bottom bar of the filters sheet. It sits above the phone's navigation bar (the sheet is a separate window, so it reads its own inset).
+function FooterBar({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return <View style={[st.footer, { paddingBottom: 16 + insets.bottom }]}>{children}</View>;
+}
 
 type Lists = { locations: { state: string; district: string }[]; microMarkets: string[] };
 const pick = (list: string[]) => [{ label: t('Any'), value: '' }, ...list.map(value => ({ label: t(value), value }))];
@@ -32,7 +39,8 @@ export default function BuyerFilters({ value, onChange, lists, sort, onSort }: {
     <Pressable accessibilityRole="button" accessibilityLabel={t('More filters')} onPress={() => { setDraft(value); setDraftSort(sort); setOpen(true); }} style={st.button}>
       <Ionicons name="options-outline" size={18} color={colors.green} /><Text style={st.buttonText}>{t('More filters')}{active ? ` (${active})` : ''}</Text>
     </Pressable>
-    <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+    <Modal visible={open} animationType="slide" navigationBarTranslucent onRequestClose={() => setOpen(false)}>
+      <SafeAreaProvider>
       <View style={st.screen}>
         <View style={st.header}><Text accessibilityRole="header" style={st.headerText}>{t('Filters')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={() => setOpen(false)} style={{ padding: 8 }}><Ionicons name="close" size={26} color={colors.ink} /></Pressable></View>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
@@ -49,11 +57,12 @@ export default function BuyerFilters({ value, onChange, lists, sort, onSort }: {
           {section('Property size (sq ft)', <View style={st.pair}>{input('minArea', 'Minimum area', true)}{input('maxArea', 'Maximum area', true)}</View>)}
           {section('New booking / resale', single('booking', 'Listing type', bookingOptions))}
         </ScrollView>
-        <View style={st.footer}>
+        <FooterBar>
           <Pressable accessibilityRole="button" onPress={() => { setDraft({ ...emptyFilters, search: value.search }); setDraftSort('Recommended'); }} style={st.clear}><Text style={st.clearText}>{t('Clear all')}</Text></Pressable>
           <Pressable accessibilityRole="button" onPress={() => { onChange(draft); onSort(draftSort); setOpen(false); }} style={st.apply}><Text style={st.applyText}>{t('Show results')}</Text></Pressable>
-        </View>
+        </FooterBar>
       </View>
+      </SafeAreaProvider>
     </Modal>
   </>;
 }

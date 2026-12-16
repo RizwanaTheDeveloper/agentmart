@@ -2,6 +2,7 @@
 // server for messages the rules do not understand.
 // It opens full screen on every screen size with a back arrow; the Android back button also closes it.
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { type ComponentRef, type PropsWithChildren, useEffect, useRef, useState } from 'react';
 import { BrandMark } from './BrandLogo';
@@ -138,7 +139,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   return <View style={s.workspace}>
     <View style={s.content}>{children}
     {!open && !hideButton && <Pressable accessibilityRole="button" accessibilityLabel={t('Open iSmart Realty Assistant')} onPress={() => setOpen(true)} style={({ pressed }) => [s.fab, { bottom: bottomOffset }, pressed && { opacity: 0.85 }]}>
-      <Ionicons name="chatbubble-ellipses" size={26} color="white" />
+      <MaterialCommunityIcons name="creation" size={28} color="white" />
     </Pressable>}
     </View>
     <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>

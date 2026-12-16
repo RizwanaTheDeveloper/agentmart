@@ -2,7 +2,7 @@
 // iSmart Realty Assistant uses server-side rules through /api/buyer/chat, with an optional AI backup on the server for messages
 // the rules do not understand.
 import {useEffect,useRef,useState} from 'react';
-import {ArrowLeft,MessageCircle,Mic,Send,Square,Volume2} from 'lucide-react';
+import {ArrowLeft,Mic,Send,Sparkles,Square,Volume2} from 'lucide-react';
 import {useBackLayer} from '../lib/back-stack';
 import {useSellerLanguage} from '../lib/seller-preferences';
 import {startVoice,voiceAvailable,type VoiceError,type VoiceSession} from '../lib/voice-input';
@@ -85,7 +85,7 @@ export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:strin
     finally{setBusy(false);input.current?.focus()}
   }
   return <>
-    {!open&&<button type="button" className="sa-fab" aria-label={copy.open} onClick={()=>setOpen(true)}><MessageCircle size={26}/></button>}
+    {!open&&<button type="button" className="sa-fab" aria-label={copy.open} onClick={()=>setOpen(true)}><Sparkles size={26}/></button>}
     {open&&<section className="sa-panel" aria-label={copy.title}>
       <header className="sa-head"><button type="button" className="sa-back" aria-label={copy.back} onClick={()=>setOpen(false)}><ArrowLeft size={22}/></button><span className="sa-avatar"><img src="/app-icon.png" alt="iSmart Realty"/></span><div><strong>{copy.title}</strong><small>{copy.subtitle}</small></div></header>
       <div className="sa-messages" ref={list} aria-live="polite">
