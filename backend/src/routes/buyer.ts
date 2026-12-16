@@ -580,7 +580,7 @@ export function createBuyerHandler(
         });
       }
       if (path === "chat" && req.method === "POST") {
-        // iSmart Realty Assistant: free rule-based chatbot over the same public listing projection. No account.
+        // Aira, the iSmart Realty assistant: free rule-based chatbot over the same public listing projection. No account.
         // Only a message the rules do not understand goes to the AI backup (chatbot-ai.ts), and only when a key is set.
         const b = await body(req),
           message = text(b.message, "Message", 500);

@@ -1,4 +1,4 @@
-// General questions for the iSmart Realty Assistant (chatbot.ts): small talk, real-estate terms, a home-loan EMI
+// General questions for Aira, the iSmart Realty assistant (chatbot.ts): small talk, real-estate terms, a home-loan EMI
 // calculator and land-area conversions, in English, Telugu and Hindi. Still rule-based: no AI service, no API key.
 // Messages arrive already normalized to English words by botNormalize (chatbot-lang.ts).
 // Answers are general information, not legal or financial advice. Machine-assisted translation: have a native speaker review it.
@@ -116,7 +116,7 @@ export function botTopic(padded: string): { topic?: BotTopic; score: number } {
 
 const botGeneralCopy: Record<BotLang, { about: string; howAreYou: string; joke: string; time: (time: string, date: string) => string; offTopic: string; emiHelp: string; chips: string[] }> = {
   en: {
-    about: "I'm the iSmart Realty Assistant, a helper built into this app, not a person. I can find properties for you, compare prices, work out home-loan EMIs, convert land areas (acres, cents, gajam, sq ft), explain real-estate terms like EC, RERA or stamp duty, and show you how to use the app.",
+    about: "I'm Aira, your iSmart Realty assistant, a helper built into this app, not a person. I can find properties for you, compare prices, work out home-loan EMIs, convert land areas (acres, cents, gajam, sq ft), explain real-estate terms like EC, RERA or stamp duty, and show you how to use the app.",
     howAreYou: "I'm doing well, thanks for asking! How can I help you with property today?",
     joke: 'Why did the house go to the doctor? It had window pains! Now, shall I find you one without any pains?',
     time: (time, date) => `It's ${time} on ${date} (India time).`,
@@ -125,7 +125,7 @@ const botGeneralCopy: Record<BotLang, { about: string; howAreYou: string; joke: 
     chips: ['What is an EC?', 'EMI for 40 lakhs at 8.5% for 20 years', '1 acre in sq yards', 'What is RERA?'],
   },
   te: {
-    about: 'నేను iSmart Realty అసిస్టెంట్‌ని, ఈ యాప్‌లో ఉన్న సహాయకుడిని, మనిషిని కాదు. మీ కోసం ఆస్తులు వెతకగలను, ధరలు పోల్చగలను, గృహ రుణ EMI లెక్కించగలను, భూమి కొలతలు (ఎకరాలు, సెంట్లు, గజాలు, చదరపు అడుగులు) మార్చగలను, ఈసీ, రెరా, స్టాంప్ డ్యూటీ వంటి రియల్ ఎస్టేట్ పదాలు వివరించగలను, యాప్ ఎలా వాడాలో చెప్పగలను.',
+    about: 'నేను Aira, మీ iSmart Realty అసిస్టెంట్‌ని, ఈ యాప్‌లో ఉన్న సహాయకుడిని, మనిషిని కాదు. మీ కోసం ఆస్తులు వెతకగలను, ధరలు పోల్చగలను, గృహ రుణ EMI లెక్కించగలను, భూమి కొలతలు (ఎకరాలు, సెంట్లు, గజాలు, చదరపు అడుగులు) మార్చగలను, ఈసీ, రెరా, స్టాంప్ డ్యూటీ వంటి రియల్ ఎస్టేట్ పదాలు వివరించగలను, యాప్ ఎలా వాడాలో చెప్పగలను.',
     howAreYou: 'బాగున్నాను, అడిగినందుకు ధన్యవాదాలు! ఈరోజు ఆస్తి విషయంలో మీకు ఎలా సహాయం చేయగలను?',
     joke: 'ఇల్లు డాక్టర్ దగ్గరకు ఎందుకు వెళ్లింది? దానికి కిటికీ నొప్పులు వచ్చాయి! ఇప్పుడు ఏ నొప్పులూ లేని ఇల్లు మీకు వెతకమంటారా?',
     time: (time, date) => `ఇప్పుడు సమయం ${time}, తేదీ ${date} (భారత కాలమానం).`,
@@ -134,7 +134,7 @@ const botGeneralCopy: Record<BotLang, { about: string; howAreYou: string; joke: 
     chips: ['ఈసీ అంటే ఏమిటి?', '40 లక్షలకు 8.5% వడ్డీతో 20 ఏళ్ల EMI', '1 ఎకరం ఎన్ని గజాలు?', 'రెరా అంటే ఏమిటి?'],
   },
   hi: {
-    about: 'मैं iSmart Realty असिस्टेंट हूँ, इस ऐप में बना एक सहायक, कोई इंसान नहीं। मैं आपके लिए प्रॉपर्टी ढूंढ सकता हूँ, कीमतों की तुलना कर सकता हूँ, होम लोन की EMI निकाल सकता हूँ, ज़मीन की माप (एकड़, सेंट, गज, वर्ग फुट) बदल सकता हूँ, ईसी, रेरा या स्टांप ड्यूटी जैसे रियल एस्टेट शब्द समझा सकता हूँ, और बता सकता हूँ कि ऐप कैसे इस्तेमाल करें।',
+    about: 'मैं Aira हूँ, आपका iSmart Realty असिस्टेंट, इस ऐप में बना एक सहायक, कोई इंसान नहीं। मैं आपके लिए प्रॉपर्टी ढूंढ सकता हूँ, कीमतों की तुलना कर सकता हूँ, होम लोन की EMI निकाल सकता हूँ, ज़मीन की माप (एकड़, सेंट, गज, वर्ग फुट) बदल सकता हूँ, ईसी, रेरा या स्टांप ड्यूटी जैसे रियल एस्टेट शब्द समझा सकता हूँ, और बता सकता हूँ कि ऐप कैसे इस्तेमाल करें।',
     howAreYou: 'मैं ठीक हूँ, पूछने के लिए धन्यवाद! आज प्रॉपर्टी में आपकी क्या मदद करूँ?',
     joke: 'घर डॉक्टर के पास क्यों गया? उसकी खिड़कियों में दर्द था! अब क्या मैं आपके लिए बिना दर्द वाला घर ढूंढूँ?',
     time: (time, date) => `अभी ${date} को ${time} बजे हैं (भारतीय समय)।`,
@@ -149,7 +149,7 @@ export const botOffTopic = (lang: BotLang) => botGeneralCopy[lang].offTopic;
 // A greeting gets a short, friendly hello (the chat already shows the longer welcome when it opens).
 // "good morning" is answered in kind; "hi there", "hello bot", "hlo" and "hi sir" count as greetings too.
 export function botGreeting(lower: string, lang: BotLang, role: 'buyer' | 'seller'): string | undefined {
-  const m = lower.match(/^(?:(hi+|hii+|hello+|helo+|hlo+|hey+|heyy+|hai+|hiya|yo|namaste|namaskar(?:am)?|greetings)|good (morning|afternoon|evening|night))(?:[\s,!.]+(?:there|bot|assistant|sir|madam|mam|maam|team|all|everyone|friend|buddy|bro|anna|akka|ji|ismart|realty))*[\s!.,]*$/);
+  const m = lower.match(/^(?:(hi+|hii+|hello+|helo+|hlo+|hey+|heyy+|hai+|hiya|yo|namaste|namaskar(?:am)?|greetings)|good (morning|afternoon|evening|night))(?:[\s,!.]+(?:there|aira|bot|assistant|sir|madam|mam|maam|team|all|everyone|friend|buddy|bro|anna|akka|ji|ismart|realty))*[\s!.,]*$/);
   if (!m) return undefined;
   const part = m[2] as 'morning' | 'afternoon' | 'evening' | 'night' | undefined;
   const hello = {
@@ -168,6 +168,7 @@ export function botGreeting(lower: string, lang: BotLang, role: 'buyer' | 'selle
 // Small talk: who are you, how are you, the time and date, a joke. `lower` is the normalized message.
 export function botSmallTalk(lower: string, lang: BotLang, now = new Date()): string | undefined {
   const copy = botGeneralCopy[lang];
+  if (/^aira[\s?.!]*$|\b(?:who|what) is aira\b|\babout aira\b|\baira\s+(?:y?evar[ua]|ka?un|koun|ఎవరు|कौन)/.test(lower)) return copy.about;
   if (/\b(who are you|what are you|your name|what can you do|what do you do|who made you|who created you|who built you|are you (a |an )?(bot|robot|human|person|ai|real))\b/.test(lower)) return copy.about;
   if (/\b(how are you|how r u|how do you do)\b/.test(lower)) return copy.howAreYou;
   if (/\b(joke|funny)\b/.test(lower)) return copy.joke;

@@ -1,4 +1,4 @@
-// AI backup for the iSmart Realty Assistant. The rules in chatbot.ts always answer first; only a message they do not understand
+// AI backup for Aira, the iSmart Realty assistant. The rules in chatbot.ts always answer first; only a message they do not understand
 // comes here. The services below are tried in this order, and each is used only when its key is set on the server that runs
 // /api/buyer (Seller Studio). With no key, or if every service fails, the assistant gives its usual rule-based reply.
 //   GEMINI_API_KEY      Google Gemini, with a free tier (Google may use free-tier messages to improve its products).
@@ -47,7 +47,7 @@ export function botCleanHistory(value: unknown): BotTurn[] {
 export function botAiPrompt(role: BotRole, lang: BotLang, cities: string[]) {
   const language = { en: 'English', te: 'Telugu', hi: 'Hindi' }[lang];
   return [
-    `You are the iSmart Realty Assistant, an AI helper inside a property app for Andhra Pradesh and Telangana, India. You are talking to a ${role === 'seller' ? 'property seller using Seller Studio' : 'home or land buyer'}.`,
+    `Your name is Aira. You are the AI assistant inside iSmart Realty, a property app for Andhra Pradesh and Telangana, India. You are talking to a ${role === 'seller' ? 'property seller using Seller Studio' : 'home or land buyer'}.`,
     `Reply in simple, friendly ${language}, in at most 4 short sentences of plain text. No markdown, lists or links. If the user writes Telugu or Hindi in English letters, reply the same way.`,
     'Normal friendly conversation is welcome. Say so honestly if asked whether you are an AI.',
     `If the user wants to find, list or compare the prices of properties, reply with only one line in English: SEARCH: <what they want>, for example "SEARCH: 2 BHK flat in Guntur under 50 lakhs" or "SEARCH: average price of plots in Guntur". ${cities.length ? `Places with listings: ${cities.slice(0, 30).join(', ')}.` : ''}`,

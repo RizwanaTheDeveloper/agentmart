@@ -1,4 +1,4 @@
-// iSmart Realty Assistant searches published listings and answers app FAQs using server-side rules, with an optional AI backup on the
+// Aira, the iSmart Realty assistant, searches published listings and answers app FAQs using server-side rules, with an optional AI backup on the
 // server for messages the rules do not understand.
 // It opens full screen on every screen size with a back arrow; the Android back button also closes it.
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -21,7 +21,7 @@ type BotListing = { id: string; title: string; type: string; purpose: string; pr
 type BotAnswer = { reply: string; listings: BotListing[]; total: number; suggestions: string[]; query?: Record<string, unknown>; ai?: boolean };
 type Message = { id: number; from: 'user' | 'bot'; text: string; ai?: boolean; listings?: BotListing[] };
 
-const welcome = "Hi! I'm the iSmart Realty Assistant. Tell me what you're looking for, like \"2 BHK flat in Guntur under 60 lakhs\", or ask how something in the app works.";
+const welcome = "Hi! I'm Aira, your iSmart Realty assistant. Tell me what you're looking for, like \"2 BHK flat in Guntur under 60 lakhs\", or ask how something in the app works.";
 const starters = ['2 BHK flats under 60 lakhs', 'Plots for sale', 'How do I contact a seller?', 'How do I check the EC?'];
 
 // The mic listens in the app's language until another one is picked with the small button beside it.
@@ -138,7 +138,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
 
   return <View style={s.workspace}>
     <View style={s.content}>{children}
-    {!open && !hideButton && <Pressable accessibilityRole="button" accessibilityLabel={t('Open iSmart Realty Assistant')} onPress={() => setOpen(true)} style={({ pressed }) => [s.fab, { bottom: bottomOffset }, pressed && { opacity: 0.85 }]}>
+    {!open && !hideButton && <Pressable accessibilityRole="button" accessibilityLabel={t('Open Aira')} onPress={() => setOpen(true)} style={({ pressed }) => [s.fab, { bottom: bottomOffset }, pressed && { opacity: 0.85 }]}>
       <MaterialCommunityIcons name="creation" size={28} color="white" />
     </Pressable>}
     </View>
@@ -154,7 +154,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
               <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => setOpen(false)}><Ionicons name="arrow-back" size={24} color={colors.green} /></Pressable>
               <View style={s.avatar}><BrandMark size={40} /></View>
               <View style={{ flex: 1 }}>
-                <Text accessibilityRole="header" style={s.title}>{t('iSmart Realty Assistant')}</Text>
+                <Text accessibilityRole="header" style={s.title}>{t('Aira')}</Text>
                 <Text style={s.subtitle}>{t('Find properties and get help')}</Text>
               </View>
             </View>
@@ -182,7 +182,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
             </ScrollView>
             {!!voiceNote && <Text accessibilityRole="alert" style={s.voiceNote}>{voiceNote}</Text>}
             <View style={s.inputRow}>
-              <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} editable={!listening} placeholder={t(listening ? 'Listening…' : 'Ask about properties or the app')} placeholderTextColor={colors.muted} accessibilityLabel={t('Message to the assistant')} maxLength={500} returnKeyType="send" submitBehavior="submit" style={s.input} />
+              <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} editable={!listening} placeholder={t(listening ? 'Listening…' : 'Ask about properties or the app')} placeholderTextColor={colors.muted} accessibilityLabel={t('Message to Aira')} maxLength={500} returnKeyType="send" submitBehavior="submit" style={s.input} />
               {canSpeak && <>
                 <Pressable accessibilityRole="button" accessibilityLabel={`${t('Voice language')}: ${voiceLang.name}`} disabled={listening} hitSlop={6} onPress={() => { setVoiceNote(''); setPickedLang(voiceLangs[(voiceLangs.indexOf(voiceLang) + 1) % voiceLangs.length].value); }} style={[s.voiceLang, listening && { opacity: 0.5 }]}><Text style={s.voiceLangText}>{voiceLang.short}</Text></Pressable>
                 <Pressable accessibilityRole="button" accessibilityLabel={t(listening ? 'Stop listening' : 'Ask by voice')} accessibilityState={{ selected: listening }} disabled={busy} onPress={toggleVoice} style={[s.mic, listening && s.micOn, busy && { opacity: 0.5 }]}><Ionicons name={listening ? 'stop' : 'mic'} size={22} color={listening ? 'white' : colors.green} /></Pressable>

@@ -1,4 +1,4 @@
-/* iSmart Realty Assistant (seller-assistant.tsx). */
+/* Aira, the iSmart Realty assistant (seller-assistant.tsx). */
 .sa-fab { position: fixed; right: 20px; bottom: 20px; z-index: 60; width: 58px; height: 58px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--primary, #6534DC); color: #fff; box-shadow: 0 6px 18px rgba(48, 38, 66, .3); cursor: pointer; }
 .sa-fab:hover { filter: brightness(1.08); }
 /* The assistant covers the whole screen on every screen size, with a back arrow. */

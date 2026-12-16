@@ -22,8 +22,8 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "iSmart Realty uses the microphone so you can ask the assistant by voice.",
-          "speechRecognitionPermission": "iSmart Realty turns what you say into text for the assistant."
+          "microphonePermission": "iSmart Realty uses the microphone so you can ask Aira by voice.",
+          "speechRecognitionPermission": "iSmart Realty turns what you say into text for Aira."
         }
       ]
     ],

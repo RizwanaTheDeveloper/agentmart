@@ -10,7 +10,7 @@ No key values are stored in this file. Keys live in `backend/.env` and `frontend
 
 No third-party API and no key. It calls the AgentMart server at `/api/buyer/listings`, which reads the seller-published properties from the local database. The address is `EXPO_PUBLIC_API_URL`, or the seller server on port 5173 in development.
 
-## AgentMart Assistant (chatbot)
+## Aira (chatbot)
 
 The buyer app and Seller Studio call `POST /api/buyer/chat`. The code-based engine in [chatbot.ts](backend/src/lib/chatbot.ts) matches keywords, searches published listings and answers app questions from its buyer and seller FAQ lists. These rules use no AI model or API key. Add or change answers in `botBuyerFaqs` and `botSellerFaqs`.
 
