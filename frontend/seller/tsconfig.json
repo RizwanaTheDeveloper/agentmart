@@ -48,6 +48,5 @@
     "work",
     "mobile",
     "expo"
-  ],
-  "extends": "expo/tsconfig.base"
+  ]
 }
