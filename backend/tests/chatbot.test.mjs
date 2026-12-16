@@ -130,6 +130,14 @@ test('understands everyday Telugu and Hindi phrases typed in English letters, ho
   for (const m of ['who are you', '2 bhk flats in Vijayawada under 50 lakhs', 'how do I save a property?']) assert.equal(bot.botNormalize(m).text, m);
 });
 
+test('tells "emi" (what, in Telugu) from a loan EMI', () => {
+  const reply = message => bot.botReply({ message, listings });
+  for (const m of ['naku illu konalante bhayam ga undi, emi cheyali?', 'Emi cheyali', 'emi cheyyali ippudu', 'nenu emi cheyanu', 'loan raledu, emi cheyali', 'neeku emi kavali', 'emi ledu', 'inka emi undi', 'emi jarigindi', 'idi emi?', 'emi anukuntunnav']) assert.notEqual(reply(m).topic, 'emi', m);
+  for (const m of ['naku illu konalante bhayam ga undi, emi cheyali?', 'emi cheyali', 'emi jarigindi', 'idi emi?']) assert.equal(reply(m).unknown, true, m);
+  for (const m of ['emi', 'EMI', 'EMI kavali', 'home loan emi entha', 'loan emi kavali', 'emi entha avutundi', '40 lakhs emi entha', 'emi ela calculate cheyali', 'emi calculator', 'nela emi entha kattali', 'EMI ante enti', 'what is emi', 'emi kitna hoga', 'bank emi istundi']) assert.equal(reply(m).topic, 'emi', m);
+  assert.match(reply('40 lakhs loan emi 8.5% 20 years').reply, /₹34,713/);
+});
+
 test('marks ordinary conversation for the AI backup, even when it mentions a property word', () => {
   const unknown = message => !!bot.botReply({ message, listings }).unknown;
   for (const m of ['I feel nervous about my first home', 'మా నాన్నగారు అపార్ట్‌మెంట్ వద్దంటున్నారు, నేనేం చేయాలి', 'मकान खरीदने से मुझे डर लग रहा है', 'I need some advice from a friend', 'should I buy a house now or wait']) assert.equal(unknown(m), true, m);

@@ -21,8 +21,9 @@ export function botAiDailyLimit() { const n = Number(botAiEnv('CHAT_AI_DAILY_LIM
 
 function botAiServices(keys: BotAiKeys): BotAiService[] {
   const services: BotAiService[] = [];
-  // Gemini 4 always thinks before it answers, so it gets the lowest setting and room for both the thinking and the answer.
-  if (keys.gemini) services.push({ name: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: keys.gemini, model: botAiEnv('GEMINI_MODEL') || 'gemini-4-hydrogen', extra: { reasoning_effort: 'low', max_tokens: 2000 } });
+  // Flash-Lite answers in a few seconds; the larger Gemini models often took longer than the 12 second limit on the free tier.
+  // Gemini may think before it answers, so it gets a low setting and room for both the thinking and the answer.
+  if (keys.gemini) services.push({ name: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: keys.gemini, model: botAiEnv('GEMINI_MODEL') || 'gemini-3.5-flash-lite', extra: { reasoning_effort: 'low', max_tokens: 2000 } });
   if (keys.openrouter) services.push({ name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: keys.openrouter, model: botAiEnv('OPENROUTER_MODEL') || 'google/gemma-4-31b-it:free', extra: { reasoning: { enabled: false } } });
   if (keys.huggingface) services.push({ name: 'Hugging Face', url: 'https://router.huggingface.co/v1/chat/completions', key: keys.huggingface, model: botAiEnv('HF_MODEL') || 'google/gemma-4-31B-it', extra: {} });
   return services;

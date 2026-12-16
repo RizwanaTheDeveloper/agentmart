@@ -123,6 +123,10 @@ const botRoman: [string, string][] = [
   ['kaise', 'how'], ['elaa', 'how'], ['ela', 'how'], ['ausat', 'average'], ['sagatu', 'average'], ['dhara', 'price'], ['keemat', 'price'], ['kimat', 'price'],
 ];
 
+// Words that show "emi" is a loan payment, and the Telugu words that follow "emi" when it means "what".
+const botLoanWords = '(?:[Ll]oan|LOAN|[Bb]ank|[Vv]add[iy]|[Ii]nterest|[Mm]onth|\\b[Nn]ela|\\b[Kk]att|[Cc]alculat|[Ll]akh|[Ll]aksh|[Cc]rore|\\b[Kk]oti|%|\\d{5})';
+const botAfterWhat = 'ka+[vw]a+li|undh?i|unn[a-z]*|le+du|ka+du|chepp(?:a|ina)[a-z]*|av[ut][a-z]*|ayy?[a-z]*|jar[iu]g[a-z]*|kon[a-z]*|tin[a-z]*|anta[rv][a-z]*|antun[a-z]*|anuk[a-z]*|adag[a-z]*|ma+tla+d[a-z]*|ist[a-z]*|vast[a-z]*|teli[a-z]*|telus[a-z]*|chu+[ds][a-z]*|choo[ds][a-z]*|te+su[a-z]*|ivv[a-z]*';
+
 // Everyday phrases typed in English letters, where people spell the same word in several ways ("evaru nuvvu", "nuvu yevaru").
 // These run before the single words above, and whole phrases come before their parts.
 const botRomanPhrases: [RegExp, string][] = [
@@ -139,6 +143,11 @@ const botRomanPhrases: [RegExp, string][] = [
   [/\b(?:(?:nuv+u|me+ru|miru)\s+)?e+la+\s+un+(?:a+vu?|a+ru)\b|\bba+gun+a+(?:ra+|va+)\b/gi, ' how are you '],
   [/\b(?:(?:tum|aap|ap)\s+)?kaise\s+(?:ho|hai|hain)\b|\b(?:kya|kia)\s+ha+l\s+(?:hai|he|h)\b/gi, ' how are you '],
   [/\bante\s+(?:y?enti|y?emiti|y?e+mi)\b|\b(?:kya|kia)\s+(?:hota\s+|hoti\s+)?(?:hai|hain)\b|\bka\s+matlab\b/gi, ' _whatis_ '],
+  // "emi" is "what" in Telugu and also a loan EMI. "emi cheyali" is always "what to do"; before the other Telugu words it is "what"
+  // unless the message is about loan money or EMI is typed in capitals.
+  [/\bemi(?=\s+che(?:y|s|dd?a)[a-z]*\b)/gi, ' emiti '],
+  [new RegExp(`(?<!${botLoanWords}[\\s\\S]*)\\b[Ee]mi(?=\\s+(?:${botAfterWhat})\\b)(?![\\s\\S]*${botLoanWords})`, 'g'), ' emiti '],
+  [new RegExp(`(?<!${botLoanWords}[\\s\\S]*)(?<=\\b(?:[Ii]di|[Aa]di|[Ii]nka|[Aa]salu|[Ii]pp?udu|[Mm]ari)\\s+)[Ee]mi(?=(?:\\s+(?:andi|ra))?[\\s?.!]*$)`, 'g'), ' emiti '],
   [/\bnamasth?e\b|\bnamaskar(?:am)?\b/gi, ' hello '], [/\bdhanyava+d(?:a+lu|a+l)?\b|\bshukriya+\b/gi, ' thanks '],
   [/\bcho+pinch(?:u|andi)\b|\bchup(?:u|andi)\b/gi, ' show '], [/\bka+[vw]a+li\b/gi, ' want '], [/\bkona+li\b|\bkharidna+\b/gi, ' buy '],
   [/\bekkada\b|\bkaha+n?\b/gi, ' where '],

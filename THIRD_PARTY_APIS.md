@@ -27,7 +27,7 @@ Telugu and Hindi live in [chatbot-lang.ts](backend/src/lib/chatbot-lang.ts): wor
 
 | Key | Service | Cost |
 |---|---|---|
-| `GEMINI_API_KEY` (tried first) | Google Gemini, `gemini-4-hydrogen` | Free tier with Google's own limits; on it Google may use and review messages to improve its products. The paid tier does not |
+| `GEMINI_API_KEY` (tried first) | Google Gemini, `gemini-3.5-flash-lite` | Free tier with Google's own limits; on it Google may use and review messages to improve its products. The paid tier does not |
 | `OPENROUTER_API_KEY` (second) | OpenRouter, `google/gemma-4-31b-it:free` | Free: 50 requests a day, or 1,000 once 10 credits have been bought |
 | `HF_TOKEN` (third) | Hugging Face Inference Providers, `google/gemma-4-31B-it` | Paid from Hugging Face credits |
 

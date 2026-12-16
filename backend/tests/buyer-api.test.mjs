@@ -138,7 +138,7 @@ test('the AI backup answers only what the rules cannot, hides personal details, 
   const google = { 'x-test-ai': JSON.stringify({ gemini: 'g-key', openrouter: 'or-key' }) };
   ai.calls.length = 0; ai.down = []; ai.answer = 'Sure.';
   assert.equal((await ask({ message: odd }, google)).data.ai, true);
-  assert.deepEqual(ai.calls.map(c => [c.host, c.key, c.body.model]), [['generativelanguage.googleapis.com', 'Bearer g-key', 'gemini-4-hydrogen']]);
+  assert.deepEqual(ai.calls.map(c => [c.host, c.key, c.body.model]), [['generativelanguage.googleapis.com', 'Bearer g-key', 'gemini-3.5-flash-lite']]);
   ai.calls.length = 0; ai.down = ['generativelanguage.googleapis.com'];
   assert.equal((await ask({ message: odd }, google)).data.ai, true); assert.deepEqual(ai.calls.map(c => c.host), ['generativelanguage.googleapis.com', 'openrouter.ai']);
   // One address gets 40 AI answers a day; after that the rules still reply.
