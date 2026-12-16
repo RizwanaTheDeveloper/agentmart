@@ -8,10 +8,11 @@ import { useBackLayer } from '../lib/back-stack';
 import { sellerLegalUpdated, sellerTerms } from '../lib/seller-legal';
 import { freshAppToken } from '../lib/app-token';
 import { dateLocale, sellerLanguages, sellerDistances, sellerThemes, useSellerDistance, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
+import { currencies, symbolOf, useSellerCurrency } from '../lib/seller-currency';
 import { EditableAvatar } from './profile-photo';
 
 type Icon = ComponentType<{ size?: number }>;
-type Sheet = '' | 'profile' | 'business' | 'account' | 'notifications' | 'language' | 'theme' | 'distance' | 'help' | 'terms' | 'about' | 'password' | 'delete';
+type Sheet = '' | 'profile' | 'business' | 'account' | 'notifications' | 'language' | 'theme' | 'distance' | 'currency' | 'help' | 'terms' | 'about' | 'password' | 'delete';
 type Props = {
   data: WorkspaceData;
   t: (text: string) => string;
@@ -66,6 +67,9 @@ export default function SellerSettings(p: Props) {
   const [themeError, setThemeError] = useState('');
   const [distance, setDistance] = useSellerDistance();
   const [distanceError, setDistanceError] = useState('');
+  const [currency, setCurrency] = useSellerCurrency();
+  const [currencyError, setCurrencyError] = useState('');
+  const currencyLabel = symbolOf(currency).trim() && symbolOf(currency).trim() !== currency ? `${currency} (${symbolOf(currency).trim()})` : currency;
   const distanceLabel = sellerDistances.find(item => item.value === distance)?.label || 'Kilometres';
   const themeLabel = sellerThemes.find(item => item.value === theme)?.label || 'Light';
 
@@ -124,7 +128,7 @@ export default function SellerSettings(p: Props) {
     <Section t={t} title="App preferences">
       <Row t={t} icon={Globe} label="Language" value={language.native} onClick={() => { setLangError(''); setSheet('language'); }} />
       <Row t={t} icon={Contrast} label="Theme" value={t(themeLabel)} onClick={() => { setThemeError(''); setSheet('theme'); }} />
-      <Row t={t} icon={IndianRupee} label="Currency" value="INR (₹)" />
+      <Row t={t} icon={IndianRupee} label="Currency" value={currencyLabel} onClick={() => { setCurrencyError(''); setSheet('currency'); }} />
       <Row t={t} icon={Gauge} label="Distance unit" value={t(distanceLabel)} onClick={() => { setDistanceError(''); setSheet('distance'); }} />
     </Section>
 
@@ -225,6 +229,21 @@ export default function SellerSettings(p: Props) {
         </button>;
       })}</div>
       {!!distanceError && <p className="ss-error" role="alert">{distanceError}</p>}
+    </Page>}
+
+    {sheet === 'currency' && <Page t={t} title="Currency" onClose={() => setSheet('')}>
+      <div className="ss-card" role="radiogroup" aria-label={t('Currency')}>{currencies.map(item => {
+        const selected = item.code === currency;
+        return <button type="button" key={item.code} role="radio" aria-checked={selected} className={'ss-row ss-press' + (selected ? ' selected' : '')} onClick={() => {
+          if (!setCurrency(item.code)) { setCurrencyError(t('Could not save this setting on your device. It applies until Seller Studio is reloaded.')); return; }
+          setSheet('');
+        }}>
+          <span className="ss-row-body"><b>{item.symbol ? `${item.code} (${item.symbol})` : item.code}</b><small>{item.name}</small></span>
+          <span className={'ss-radio' + (selected ? ' on' : '')} aria-hidden />
+        </button>;
+      })}</div>
+      <p className="ss-note">{t('Prices are stored in rupees and shown converted at daily exchange rates.')}</p>
+      {!!currencyError && <p className="ss-error" role="alert">{currencyError}</p>}
     </Page>}
 
     {sheet === 'help' && <Page t={t} title="Help centre & FAQs" onClose={() => setSheet('')}>
