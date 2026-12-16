@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { t } from '../i18n';
-import { computeYield, formatInr, formatPercent, type YieldResult } from './math';
+import { computeYield, formatInr, formatPercent, type YieldResult } from '../../../shared/calculators-math';
 import { Actions, Field, read, Results } from './ui';
 
 // Rental yield: rent against what the property cost to acquire. Excludes loan interest, income tax and appreciation.

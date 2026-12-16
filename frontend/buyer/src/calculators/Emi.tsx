@@ -4,7 +4,7 @@ import { AppText as Text } from '../AppText';
 import { Chip } from '../components';
 import { t } from '../i18n';
 import { colors, themed } from '../theme';
-import { computeEmi, formatInr, formatNumber, formatPercent, splitDownPayment, type EmiResult } from './math';
+import { computeEmi, formatInr, formatNumber, formatPercent, splitDownPayment, type EmiResult } from '../../../shared/calculators-math';
 import { Actions, Field, read, Results, Segment } from './ui';
 
 // Loan EMI: from a loan amount, or from the property price minus a down payment. Nothing is assumed: every figure is typed in.

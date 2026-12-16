@@ -1,8 +1,8 @@
-// Checks the property calculators (buyer/src/calculators/math.ts). Run from frontend/: npm run test:calculators
+// Checks the property calculators (shared/calculators-math.ts). Run from frontend/: npm run test:calculators
 // Expected values are worked out by hand, not copied from the code's output.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const load = () => import('../buyer/src/calculators/math.ts');
+const load = () => import('../shared/calculators-math.ts');
 const near = (actual, expected, tolerance = 1e-9) => assert.ok(Math.abs(actual - expected) <= tolerance * Math.max(1, Math.abs(expected)), `${actual} is not close to ${expected}`);
 
 test('parseNumber accepts typed numbers and rejects bad ones', async () => {
@@ -162,4 +162,53 @@ test('money rounding and display', async () => {
   assert.equal(Object.is(roundMoney(-0.001), 0), true);
   assert.equal(formatInr(1250000), '₹12,50,000'); assert.equal(formatInr(1234.5), '₹1,234.50');
   assert.equal(formatNumber(43560), '43,560'); assert.equal(formatPercent(6), '6%'); assert.equal(formatPercent(4.6), '4.6%');
+});
+
+test('selling cost: net proceeds, percentages of the sale price, unknown costs, outstanding loan', async () => {
+  const { computeSelling } = await load();
+  const r = computeSelling(6250000, [{ label: 'Brokerage', mode: 'percent', value: 1 }, { label: 'Legal', mode: 'amount', value: 25000 }, { label: 'Other', mode: 'amount', value: 0 }], 1000000);
+  assert.equal(r.lines[0].amount, 62500); assert.equal(r.costs, 87500); assert.equal(r.netProceeds, 6162500); assert.equal(r.cashInHand, 5162500); assert.equal(r.partial, false);
+  const partial = computeSelling(1000000, [{ label: 'Legal', mode: 'amount', value: null }], null);
+  assert.equal(partial.partial, true); assert.equal(partial.costs, 0); assert.equal(partial.netProceeds, 1000000); assert.equal(partial.loanEntered, false);
+  assert.equal(computeSelling(1000000, [], 1200000).cashInHand, -200000);
+  assert.ok('error' in computeSelling(0, [], null)); assert.ok('error' in computeSelling(-1, [], null));
+  assert.ok('error' in computeSelling(1000, [{ label: 'x', mode: 'amount', value: -5 }], null));
+  assert.ok('error' in computeSelling(1000, [], -1));
+});
+
+test('profit: bought at 5,000,000 plus 300,000 costs and 200,000 improvements, sold at 6,500,000 less 100,000', async () => {
+  const { computeProfit } = await load();
+  const r = computeProfit({ purchasePrice: 5000000, purchaseCosts: 300000, improvements: 200000, sellingPrice: 6500000, sellingCosts: 100000, years: null });
+  assert.equal(r.invested, 5500000); assert.equal(r.netSale, 6400000); assert.equal(r.profit, 900000);
+  near(r.returnPct, (900000 / 5500000) * 100); assert.equal(r.annualPct, null);
+  near(computeProfit({ purchasePrice: 100, purchaseCosts: 0, improvements: 0, sellingPrice: 121, sellingCosts: 0, years: 2 }).annualPct, 10); // 100 -> 121 over 2 years is 10 % a year
+  const loss = computeProfit({ purchasePrice: 1000000, purchaseCosts: 0, improvements: 0, sellingPrice: 800000, sellingCosts: 20000, years: 4 });
+  assert.equal(loss.profit, -220000); assert.ok(loss.returnPct < 0); assert.ok(loss.annualPct < 0);
+  assert.equal(computeProfit({ purchasePrice: 1000, purchaseCosts: 0, improvements: 0, sellingPrice: 0, sellingCosts: 0, years: 3 }).annualPct, null);
+  for (const bad of [{ purchasePrice: 0 }, { purchasePrice: -1 }, { years: 0 }, { years: 101 }, { sellingCosts: -2 }]) assert.ok('error' in computeProfit({ purchasePrice: 1000, purchaseCosts: 0, improvements: 0, sellingPrice: 1000, sellingCosts: 0, years: null, ...bad }), JSON.stringify(bad));
+});
+
+test('commission: 2 % of 5,000,000 is 100,000 and the seller keeps 4,900,000', async () => {
+  const { computeCommission } = await load();
+  const r = computeCommission(5000000, 2);
+  assert.equal(r.commission, 100000); assert.equal(r.afterCommission, 4900000);
+  assert.equal(computeCommission(1234567, 1.5).commission, 18518.51);
+  assert.equal(computeCommission(1000, 0).commission, 0); assert.equal(computeCommission(1000, 100).afterCommission, 0);
+  for (const args of [[0, 1], [-5, 1], [1000, -1], [1000, 101], [1000, NaN], [2e12, 1]]) assert.ok('error' in computeCommission(...args), args.join());
+});
+
+test('price appreciation: 5,000,000 to 6,050,000 over 2 years is 21 % in total and 10 % a year', async () => {
+  const { computeAppreciation, computeFutureValue } = await load();
+  const r = computeAppreciation(5000000, 6050000, 2);
+  assert.equal(r.gain, 1050000); near(r.totalPct, 21); near(r.annualPct, 10);
+  const down = computeAppreciation(1000000, 900000, 1);
+  assert.equal(down.gain, -100000); near(down.totalPct, -10); near(down.annualPct, -10);
+  assert.equal(computeAppreciation(1000, 0, 3).annualPct, null);
+  for (const args of [[0, 1, 1], [-1, 1, 1], [1000, -1, 1], [1000, 1000, 0], [1000, 1000, 101]]) assert.ok('error' in computeAppreciation(...args), args.join());
+  // Future value at an assumed rate: 1,000,000 at 10 % for 2 years is 1,210,000.
+  const f = computeFutureValue(1000000, 10, 2);
+  assert.equal(f.future, 1210000); assert.equal(f.gain, 210000);
+  assert.equal(computeFutureValue(1000000, 0, 5).future, 1000000);
+  assert.equal(computeFutureValue(1000000, -10, 1).future, 900000);
+  for (const args of [[0, 5, 1], [1000, 101, 1], [1000, -51, 1], [1000, 5, 0], [1000, 5, 101], [1e12, 100, 100]]) assert.ok('error' in computeFutureValue(...args), args.join());
 });

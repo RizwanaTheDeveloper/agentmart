@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { currencies, formatMoney as formatWith, type Rates } from './currency-math';
+import { currencies, formatMoney as formatWith, type Rates } from '../../shared/currency-math';
 
 // Exchange rates for the currency setting and converter. Free daily rates (open.er-api.com, no key), kept on the device for 12 hours
-// so the app opens at once and still works offline with the last rates it saw. The arithmetic is in currency-math.ts.
-export { convert, currencies, rateSource, rateStatus, symbolOf, type Currency, type RateStatus, type Rates } from './currency-math';
+// so the app opens at once and still works offline with the last rates it saw. The arithmetic is in shared/currency-math.ts.
+export { convert, currencies, rateSource, rateStatus, symbolOf, type Currency, type RateStatus, type Rates } from '../../shared/currency-math';
 
 const storageKey = 'currency-rates-v1', freshFor = 12 * 3600 * 1000;
 let inFlight: Promise<Rates> | null = null, latest: Rates | null = null;
@@ -44,5 +44,5 @@ export function getRates(): Promise<Rates> {
 }
 
 
-// The price in the chosen currency using the rates seen this session (see currency-math.ts).
+// The price in the chosen currency using the rates seen this session (see shared/currency-math.ts).
 export const formatMoney = (valueInr: number, code: string) => formatWith(valueInr, code, latest);

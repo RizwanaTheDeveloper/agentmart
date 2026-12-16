@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { getRates } from './currency';
-import { convert, currencies, type Rates } from './currency-math';
+import { convert, currencies, type Rates } from '../../shared/currency-math';
 import Dropdown from './Dropdown';
 import { t } from './i18n';
 import { colors, themed } from './theme';

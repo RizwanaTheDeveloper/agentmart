@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../AppText';
 import { t } from '../i18n';
 import { colors, themed } from '../theme';
-import { computePurchase, formatInr, type Charge, type PurchaseResult } from './math';
+import { computePurchase, formatInr, type Charge, type PurchaseResult } from '../../../shared/calculators-math';
 import { Actions, Field, read, Results, Segment } from './ui';
 
 type Row = { label: string; mode: 'amount' | 'percent'; value: string; base: 'price' | 'loan' };

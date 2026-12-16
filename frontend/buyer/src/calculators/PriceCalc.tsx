@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { t } from '../i18n';
-import { areaUnits, formatInr, formatNumber, rateFromTotal, totalFromRate, type AreaUnitId } from './math';
+import { areaUnits, formatInr, formatNumber, rateFromTotal, totalFromRate, type AreaUnitId } from '../../../shared/calculators-math';
 import { Actions, Field, read, Results, Segment, UnitChips } from './ui';
 
 type Out = { total: number; rate: number; areaInRateUnit: number; mode: 'total' | 'rate' };

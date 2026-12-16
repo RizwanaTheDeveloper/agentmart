@@ -6,7 +6,7 @@ import { gradients } from '../../palette';
 import { AppText as Text } from '../../AppText';
 import Area from '../../calculators/Area';
 import Emi from '../../calculators/Emi';
-import { areaUnitFromListing } from '../../calculators/math';
+import { areaUnitFromListing } from '../../../../shared/calculators-math';
 import PriceCalc from '../../calculators/PriceCalc';
 import Purchase from '../../calculators/Purchase';
 import Yield from '../../calculators/Yield';

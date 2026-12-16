@@ -1,8 +1,8 @@
-// Checks the currency arithmetic (buyer/src/currency-math.ts). Run from frontend/: npm run test:currency
+// Checks the currency arithmetic (shared/currency-math.ts). Run from frontend/: npm run test:currency
 // The rates below are SYNTHETIC FIXTURES chosen to make the sums easy to check by hand. They are not market rates.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const load = () => import('../buyer/src/currency-math.ts');
+const load = () => import('../shared/currency-math.ts');
 const fixture = (extra = {}) => ({ rates: { INR: 1, USD: 0.0125, EUR: 0.01, JPY: 2, AED: 0.05 }, updated: Date.UTC(2026, 0, 1), ...extra });
 
 test('the converter offers exactly these 19 currencies', async () => {

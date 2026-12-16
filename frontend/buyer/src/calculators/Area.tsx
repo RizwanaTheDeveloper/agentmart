@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { areaUnits, convertArea, formatNumber, type AreaUnitId } from './math';
+import { areaUnits, convertArea, formatNumber, type AreaUnitId } from '../../../shared/calculators-math';
 import { Actions, Field, read, Results, UnitChips } from './ui';
 
 // Land area converter between square feet, square yards, square metres, acres and hectares. Shows the answer as you type.

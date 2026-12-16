@@ -5,7 +5,7 @@ import { AppText as Text } from '../AppText';
 import { Chip, Primary } from '../components';
 import { t } from '../i18n';
 import { colors, themed } from '../theme';
-import { areaUnits, parseNumber, type AreaUnitId } from './math';
+import { areaUnits, parseNumber, type AreaUnitId } from '../../../shared/calculators-math';
 
 // Shared pieces for the property calculators. Nothing here is saved: inputs live only while the screen is open.
 
