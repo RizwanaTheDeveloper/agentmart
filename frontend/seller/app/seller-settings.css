@@ -52,7 +52,9 @@
 .ss-page-head h2 { margin: 0; font: 700 1.1875rem system-ui; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-back { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; }
 .ss-back:hover { background: rgba(255,255,255,.2); }
-.ss-page-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 720px; margin: 0 auto; padding: 16px 16px calc(32px + env(safe-area-inset-bottom)); }
+.ss-page-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 720px; margin: 0 auto; padding: 16px 16px calc(96px + env(safe-area-inset-bottom)); }
+/* Cards must keep their full height: in this column they would otherwise shrink (overflow: hidden) and cut off long lists such as Currency. */
+.ss-page-body > * { flex-shrink: 0; }
 .ss-meta { font-size: .8125rem; line-height: 1.5; color: var(--rd-muted, #716B82); }
 .ss-body { font-size: .9375rem; line-height: 1.55; color: var(--rd-ink, #2E2945); }
 .ss-error { margin: 0; font-size: .8125rem; color: var(--ss-danger); }
