@@ -23,3 +23,10 @@ services:
         generateValue: true
       - key: DOCUMENT_KEY
         generateValue: true
+      # Optional AI backup for the assistant (see THIRD_PARTY_APIS.md).
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: HF_TOKEN
+        sync: false

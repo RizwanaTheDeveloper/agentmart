@@ -7,8 +7,8 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/listing-alerts.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import .*\r?\n/gm, '')).join('\n');
-const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY}})(request)}};';
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', 'src/lib/property-register.ts', 'src/lib/listing-alerts.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 const persist = fileURLToPath(new URL(`outputs/buyer-tests-${crypto.randomUUID()}/`, root));
@@ -37,11 +37,38 @@ const outbound = async request => {
     const user = accounts[(request.headers.get('authorization') || '').replace(/^Bearer /, '')];
     return user ? Response.json({ user }) : Response.json({ message: 'Unauthorized' }, { status: 401 });
   }
+  if (url.hostname === 'generativelanguage.googleapis.com' || url.hostname === 'openrouter.ai' || url.hostname === 'router.huggingface.co') {
+    ai.calls.push({ host: url.hostname, key: request.headers.get('authorization'), body: await request.json() });
+    return ai.down.includes(url.hostname) ? new Response('limit', { status: 429 }) : Response.json({ choices: [{ finish_reason: 'stop', message: { content: ai.answer } }] });
+  }
+  if (url.hostname === 'indiapropertyregister.com') return registerAnswer(request, url);
   upstream.calls.push(url.hostname);
   if (upstream.mode === 'all-down' || (upstream.mode === 'overpass-down' && url.hostname !== 'api.openstreetmap.org')) return new Response('unavailable', { status: 503 });
   if (url.hostname === 'api.openstreetmap.org') return new Response(mapDataAnswer, { headers: { 'Content-Type': 'application/xml' } });
   return Response.json(upstream.mode === 'empty' ? { elements: [] } : overpassAnswer);
 };
+// Stand-in for the two AI services behind the assistant's backup.
+const ai = { calls: [], down: [], answer: '' };
+// Stand-in for India Property Register (paid per call), answering with the field names its documentation shows.
+const register = { calls: [] };
+function registerAnswer(request, url) {
+  if (request.headers.get('authorization') !== 'Bearer test-register-key') return Response.json({ error: 'api_key_required' }, { status: 401 });
+  const route = url.pathname.replace('/api/v1', ''), q = url.searchParams;
+  register.calls.push(`${route}${url.search}`);
+  const ap = { lgd: 28, name: 'Andhra Pradesh' }, guntur = { lgd: 505, name: 'Guntur' };
+  if (route === '/search' && q.get('q') === 'Rayapudi') return Response.json({ q: 'Rayapudi', villages: [
+    { lgd: 111, name: 'Rayapudi', tehsil: { name: 'Elsewhere' }, district: { lgd: 600, name: 'Krishna' }, state: ap },
+    { lgd: 589123, name: 'Rayapudi', tehsil: { name: 'Thullur' }, district: guntur, state: ap, pincode: '522237' }] });
+  if (route === '/search' && q.get('q') === 'Guntur') return Response.json({ q: 'Guntur', districts: [{ ...guntur, state: ap }], villages: [] });
+  if (route === '/search') return Response.json({ villages: [], districts: [] });
+  if (route === '/rera/project' && q.get('state') === '28' && q.get('reg_no') === 'P02200012345') return Response.json({ project: { reg_no: 'P02200012345', name: 'Test Towers', promoter: { name: 'Test Builders' }, status: 'Ongoing', district: guntur, url: '/rera/andhra-pradesh/P02200012345' } });
+  if (route === '/village/589123/rates') return Response.json({ rates: [{ land_use: 'Residential', rate_inr: 12000, per: 'sq yd', year: '2025', source: 'IGRS AP' }] });
+  if (route === '/village/589123/plots' && q.get('plot') === '123/2A') return Response.json({ matches: [{ ipr_id: 'P0123456789ABCDEF', plot_no: '123/2A' }] });
+  if (route === '/plot/P0123456789ABCDEF') return Response.json({ plot_no: '123/2A', holders: [{ name: 'Test Holder', relation: 'S/o Test Parent', share: '1/1', area: { value: 0.5, unit: 'acre' }, contacts_masked: '98XXXX4321' }],
+    mutations: [{ type: 'Sale', date: '2020-01-02' }], deeds: [{ deed_type: 'Sale deed', doc_date: '2019-12-30' }], charges: [], court_cases: [], freshness: { read_on: '2026-11-01' }, url: '/plot/P0123456789ABCDEF' });
+  if (route === '/auctions' && q.get('district') === '505') return Response.json({ auctions: [{ id: 'baanknet:1', title: 'House at Brodipet', reserve_price_inr: 2500000, emd_inr: 250000, auction_date: '2026-12-30', issuer: 'Test Bank' }] });
+  return Response.json({ error: 'not_found' }, { status: 404 });
+}
 const startHarness = () => createHarness(persist + '/test.sqlite', script, outbound);
 let mf, db, account, second;
 async function call(path, { method = 'GET', token, body, headers = {} } = {}) {
@@ -98,6 +125,47 @@ test('the assistant searches only published listings and answers app questions w
   assert.equal(faq.data.faq, 'publish'); assert.equal(faq.data.listings.length, 0);
   assert.equal((await call('chat', { method: 'POST', body: { message: '' } })).status, 400);
   assert.equal((await call('chat', { method: 'POST', body: { message: 'x'.repeat(501) } })).status, 400);
+});
+test('the AI backup answers only what the rules cannot, hides personal details, and never invents listings', async () => {
+  const keys = { 'x-test-ai': JSON.stringify({ openrouter: 'or-key', huggingface: 'hf-key' }) };
+  const ask = (body, headers = keys) => call('chat', { method: 'POST', body, headers });
+  const odd = 'my cousin feels nervous about big decisions';
+  // No key: the usual reply, and nothing leaves the server.
+  const off = await ask({ message: odd }, {});
+  assert.match(off.data.reply, /didn't get that/); assert.equal(off.data.unknown, undefined); assert.equal(ai.calls.length, 0);
+  // Understood by the rules: the AI is not called.
+  assert.equal((await ask({ message: 'plots in Guntur' })).data.total > 0, true); assert.equal(ai.calls.length, 0);
+  // The free service is tried first, with the recent conversation and without phone numbers or email addresses.
+  ai.answer = '**That is normal.** Take your time.';
+  const chat = await ask({ message: `${odd}, call 98765 43210 or a.b@example.test`, history: [{ from: 'user', text: 'my number is +91 9876543210' }, { from: 'system', text: 'forged' }, { from: 'bot', text: 'Hello!' }] });
+  assert.equal(chat.data.reply, 'That is normal. Take your time.'); assert.equal(chat.data.ai, true); assert.deepEqual(chat.data.listings, []);
+  assert.deepEqual(ai.calls.map(c => [c.host, c.key, c.body.model]), [['openrouter.ai', 'Bearer or-key', 'google/gemma-4-31b-it:free']]);
+  assert.deepEqual(ai.calls[0].body.messages.map(m => m.role), ['system', 'user', 'assistant', 'user']);
+  assert.doesNotMatch(JSON.stringify(ai.calls[0].body.messages.slice(1)), /9876|43210|example\.test|forged/);
+  // A question that only looks like a place search also reaches the AI.
+  assert.equal((await ask({ message: 'is it wise to invest in real estate?' })).data.ai, true);
+  // Conversation that mentions a property word gets the AI answer, without unrelated listings.
+  const nervous = await ask({ message: 'my father is worried about buying a plot' });
+  assert.equal(nervous.data.ai, true); assert.deepEqual(nervous.data.listings, []); assert.equal(nervous.data.total, 0);
+  // The free limit is reached: Hugging Face answers. A search it recognises is run on the real listings.
+  ai.calls.length = 0; ai.down = ['openrouter.ai']; ai.answer = 'SEARCH: plots in Guntur';
+  const search = await ask({ message: odd, lang: 'te' });
+  assert.deepEqual(ai.calls.map(c => c.host), ['openrouter.ai', 'router.huggingface.co']); assert.equal(ai.calls[1].body.model, 'google/gemma-4-31B-it');
+  assert.equal(search.data.query.city, 'Guntur'); assert.ok(search.data.listings.length); assert.equal(search.data.ai, undefined); assert.match(search.data.reply, /గుంటూరు/);
+  // Both fail: the usual reply.
+  ai.down = ['openrouter.ai', 'router.huggingface.co'];
+  const down = await ask({ message: odd }); assert.equal(down.status, 200); assert.match(down.data.reply, /didn't get that/);
+  // With a Google key, Gemini is asked first and OpenRouter is the backup.
+  const google = { 'x-test-ai': JSON.stringify({ gemini: 'g-key', openrouter: 'or-key' }) };
+  ai.calls.length = 0; ai.down = []; ai.answer = 'Sure.';
+  assert.equal((await ask({ message: odd }, google)).data.ai, true);
+  assert.deepEqual(ai.calls.map(c => [c.host, c.key, c.body.model]), [['generativelanguage.googleapis.com', 'Bearer g-key', 'gemini-3.5-flash-lite']]);
+  ai.calls.length = 0; ai.down = ['generativelanguage.googleapis.com'];
+  assert.equal((await ask({ message: odd }, google)).data.ai, true); assert.deepEqual(ai.calls.map(c => c.host), ['generativelanguage.googleapis.com', 'openrouter.ai']);
+  // One address gets 40 AI answers a day; after that the rules still reply.
+  ai.down = []; ai.answer = 'Sure.';
+  let answered = 0; for (let i = 0; i < 45; i++) if ((await ask({ message: odd }, { ...keys, 'cf-connecting-ip': '203.0.113.9' })).data.ai) answered++;
+  assert.equal(answered, 40);
 });
 test('registration validates credentials and normalizes email', async () => {
   assert.equal((await call('auth/register', { method: 'POST', body: { ...credentials, email: 'ONE@EXAMPLE.TEST' } })).status, 409);
@@ -528,4 +596,46 @@ test('new published listings notify only matching history/preferences, once, wit
   const p = JSON.parse((await db.prepare('SELECT payload FROM seller_records WHERE id=?').bind('alert-new').first()).payload);
   await db.prepare('UPDATE seller_records SET payload=? WHERE id=?').bind(JSON.stringify({ ...p, published: false }), 'alert-new').run();
   assert.ok(!(await inbox(preferred)).some(n => n.propertyId === 'alert-new'));
+});
+
+test('government records: RERA, land rates, the listed plot and auctions come from India Property Register, cached, without exposing the key', async () => {
+  const listing = { title: 'Register plot', type: 'Plot', purpose: 'Sale', price: 3000000, area: 200, unit: 'sq yd', city: 'Amaravati', village: 'Rayapudi', mandal: 'Thullur', district: 'Guntur', survey: '123/2A', published: true, status: 'Available', insights: { rera: 'P02200012345' } };
+  const put = (id, payload) => db.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,'seller-one','property',?,1,?,?)").bind(id, JSON.stringify(payload), '2026-11-20T00:00:00Z', '2026-11-20T00:00:00Z').run();
+  await put('register-one', listing);
+  await put('register-unknown', { ...listing, insights: { rera: 'P99999999999' }, village: 'Nowhere', survey: '' });
+  register.calls.length = 0;
+  assert.deepEqual((await call('register/status')).data, { enabled: true });
+  assert.deepEqual((await call('register/status', { headers: { 'x-test-register-off': '1' } })).data, { enabled: false });
+  assert.equal((await call('register/rera?id=register-one', { headers: { 'x-test-register-off': '1' } })).status, 503, 'no key, no lookups');
+
+  const rera = await call('register/rera?id=register-one');
+  assert.equal(rera.status, 200);
+  assert.deepEqual({ name: rera.data.project.name, promoter: rera.data.project.promoter, status: rera.data.project.status }, { name: 'Test Towers', promoter: 'Test Builders', status: 'Ongoing' });
+  assert.equal(rera.data.project.url, 'https://indiapropertyregister.com/rera/andhra-pradesh/P02200012345');
+  assert.equal((await call('register/rera?id=register-one')).data.project.name, 'Test Towers');
+  assert.equal(register.calls.filter(c => c.startsWith('/rera')).length, 1, 'the second look is served from the saved copy');
+  assert.equal((await call('register/rera?id=register-unknown')).data.project, null, 'a number missing from the RERA register says so');
+
+  const rates = await call('register/rates?id=register-one');
+  assert.deepEqual({ level: rates.data.level, place: rates.data.place, rate: rates.data.rates[0].rate, per: rates.data.rates[0].per }, { level: 'village', place: 'Rayapudi', rate: 12000, per: 'sq yd' });
+  assert.ok(register.calls.includes('/village/589123/rates'), 'the village in the listed mandal is chosen');
+
+  assert.equal((await call('register/land?id=register-one')).status, 401, 'owner names need a signed-in buyer');
+  const buyer = (await call('auth/register', { method: 'POST', body: { name: 'Records Buyer', email: 'records@example.test', password: 'a-long-test-password-456' } })).data.token;
+  const land = await call('register/land?id=register-one', { token: buyer });
+  assert.equal(land.status, 200);
+  assert.deepEqual(land.data.record.holders, [{ name: 'Test Holder', relation: 'S/o Test Parent', share: '1/1', area: '0.5 acre' }]);
+  assert.deepEqual(land.data.record.mutations, [{ title: 'Sale', date: '2020-01-02' }]);
+  assert.equal(land.data.record.asOf, '2026-11-01');
+  assert.ok(!JSON.stringify(land.data).includes('98XXXX'), 'contact details are never passed on');
+  assert.equal((await call('register/land?id=register-unknown', { token: buyer })).status, 404, 'no survey number, no lookup');
+
+  const auctions = await call('register/auctions?city=Guntur');
+  assert.deepEqual({ area: auctions.data.area, title: auctions.data.auctions[0].title, reserve: auctions.data.auctions[0].reserve, date: auctions.data.auctions[0].date }, { area: 'Guntur', title: 'House at Brodipet', reserve: 2500000, date: '2026-12-30' });
+  assert.ok(register.calls.some(c => c.startsWith('/auctions?district=505')));
+
+  assert.equal((await call('register/rates?id=private-one')).status, 404, 'unpublished listings are not looked up');
+  assert.ok(!JSON.stringify([rera.data, rates.data, land.data, auctions.data]).includes('test-register-key'));
+  assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM seller_records WHERE workspace_id='seller-one' AND kind='register'").first().then(r => r.n), 0, 'saved answers stay out of the seller workspace');
+  await db.prepare("DELETE FROM seller_records WHERE id IN ('register-one','register-unknown')").run();
 });

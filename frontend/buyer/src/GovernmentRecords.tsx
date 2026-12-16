@@ -1,0 +1,125 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { AppText as Text } from './AppText';
+import type { BuyerListing } from './data/listings';
+import { t } from './i18n';
+import { registerEnabled, registerLand, registerRates, registerRera, type RegisterEvent, type RegisterLand, type RegisterRates, type RegisterRera } from './register';
+import { colors, themed } from './theme';
+
+const rupees = (value?: number) => value === undefined ? '' : `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value)}`;
+const day = (value?: string) => value ? value.slice(0, 10) : '';
+type Load<T> = { data?: T; error?: string; loading?: boolean };
+const errorText = (error: unknown) => error instanceof Error ? error.message : t('Could not load this record. Try again later.');
+
+// Official-record checks for a listing, from India Property Register: the RERA registration, the government land rate,
+// and (for signed-in buyers) the land record of the listed survey number. Hidden when the server has no register key.
+export default function GovernmentRecords({ property, token }: { property: BuyerListing; token?: string }) {
+  const [enabled, setEnabled] = useState(false);
+  const [rera, setRera] = useState<Load<RegisterRera>>({}), [rates, setRates] = useState<Load<RegisterRates>>({}), [land, setLand] = useState<Load<RegisterLand>>({});
+  const reraNo = String(property.insights?.rera ?? '').trim();
+  useEffect(() => {
+    let active = true;
+    registerEnabled().then(on => {
+      if (!active) return;
+      setEnabled(on);
+      if (!on) return;
+      // RERA and rates are cheap for everyone after the first viewer: the server keeps each answer for days.
+      if (reraNo) { setRera({ loading: true }); registerRera(property.id).then(data => active && setRera({ data }), error => active && setRera({ error: errorText(error) })); }
+      setRates({ loading: true }); registerRates(property.id).then(data => active && setRates({ data }), error => active && setRates({ error: errorText(error) }));
+    });
+    return () => { active = false; };
+  }, [property.id, reraNo]);
+  if (!enabled) return null;
+  const openLand = () => {
+    if (!token) return;
+    setLand({ loading: true });
+    registerLand(property.id, token).then(data => setLand({ data }), error => setLand({ error: errorText(error) }));
+  };
+  const project = rera.data?.project, rateList = rates.data?.rates || [], record = land.data?.record;
+  const checked = day(land.data?.fetchedAt || rera.data?.fetchedAt || rates.data?.fetchedAt);
+  return <View style={st.box}>
+    <Text accessibilityRole="header" style={st.title}>{t('Government records')}</Text>
+
+    {!!reraNo && <View style={st.section}>
+      <Text style={st.label}>{t('RERA registration')} · {reraNo}</Text>
+      {rera.loading ? <ActivityIndicator color={colors.green} style={st.spinner} /> : rera.error ? <Text style={st.muted}>{rera.error}</Text>
+        : project ? <View style={st.okBox}>
+          <View style={st.row}><Ionicons name="checkmark-circle" size={18} color={colors.green} /><Text style={st.ok}>{t('Found in the {state} RERA register', { state: t(rera.data!.state) })}</Text></View>
+          {[[t('Project'), project.name], [t('Promoter'), project.promoter], [t('Status'), project.status], [t('Location'), project.place], [t('Registered'), day(project.registered)], [t('Completion'), day(project.completion)]].filter(([, v]) => v).map(([k, v]) => <Text key={k} style={st.fact}><Text style={st.factKey}>{k}: </Text>{v}</Text>)}
+          {!!project.url && <Link url={project.url} />}
+        </View>
+        : rera.data && <View style={st.warnBox}><View style={st.row}><Ionicons name="alert-circle" size={18} color="#9a5b00" /><Text style={st.warn}>{t('This number was not found in the {state} RERA register. Ask the seller to confirm it.', { state: t(rera.data.state) })}</Text></View></View>}
+    </View>}
+
+    <View style={st.section}>
+      <Text style={st.label}>{t('Government land rate')}{rates.data?.place ? ` · ${rates.data.place}${rates.data.level === 'district' ? ` (${t('district')})` : ''}` : ''}</Text>
+      {rates.loading ? <ActivityIndicator color={colors.green} style={st.spinner} /> : rates.error ? <Text style={st.muted}>{rates.error}</Text>
+        : rateList.length ? rateList.slice(0, 8).map((r, i) => <View key={i} style={st.rateRow}>
+            <Text style={st.rateUse}>{r.use}{r.zone ? ` · ${r.zone}` : ''}{r.locality ? ` · ${r.locality}` : ''}</Text>
+            <Text style={st.rateValue}>{r.rate !== undefined ? rupees(r.rate) : `${rupees(r.low)} – ${rupees(r.high)}`}{r.per ? ` / ${r.per}` : ''}</Text>
+            {(r.median !== undefined || r.year || r.source) && <Text style={st.small}>{[r.median !== undefined && r.rate === undefined ? `${t('median')} ${rupees(r.median)}` : '', r.year, r.source].filter(Boolean).join(' · ')}</Text>}
+          </View>)
+        : rates.data && <Text style={st.muted}>{t('No government rate was found for this area.')}</Text>}
+      {rateList.length > 0 && <Text style={st.small}>{t('The government (circle or market) value is used for stamp duty. It is not the selling price.')}</Text>}
+    </View>
+
+    {!!property.survey && <View style={st.section}>
+      <Text style={st.label}>{t('Land record')} · {t('Survey no.')} {property.survey}</Text>
+      {!land.data && !land.loading && (token
+        ? <Pressable accessibilityRole="button" onPress={openLand} style={st.button}><Ionicons name="document-text-outline" size={18} color="white" /><Text style={st.buttonText}>{t('View land record')}</Text></Pressable>
+        : <Text style={st.muted}>{t('Sign in to view the land record of this plot.')}</Text>)}
+      {land.loading && <ActivityIndicator color={colors.green} style={st.spinner} />}
+      {!!land.error && <Text style={st.muted}>{land.error}</Text>}
+      {land.data && !record && <Text style={st.muted}>{t('No land record was found for survey no. {survey} in {village}.', { survey: land.data.survey, village: land.data.village })}</Text>}
+      {record && <View style={{ gap: 8 }}>
+        <Text style={st.fact}><Text style={st.factKey}>{t('Village')}: </Text>{record.village}{record.area ? ` · ${record.area}` : ''}</Text>
+        <Text style={st.factKey}>{t('Recorded holders')}</Text>
+        {record.holders.length ? record.holders.map((h, i) => <Text key={i} style={st.fact}>• {h.name}{h.relation ? `, ${h.relation}` : ''}{h.share ? ` · ${t('share')} ${h.share}` : ''}{h.area ? ` · ${h.area}` : ''}</Text>) : <Text style={st.muted}>{t('No holders are listed.')}</Text>}
+        <Events title={t('Mutations')} list={record.mutations} />
+        <Events title={t('Registered deeds')} list={record.deeds} />
+        <Events title={t('Loans and charges')} list={record.charges} />
+        <Events title={t('Court cases')} list={record.courtCases} />
+        {!!record.note && <Text style={st.small}>{record.note}</Text>}
+        {!!record.url && <Link url={record.url} />}
+      </View>}
+    </View>}
+
+    <Text style={st.small}>{t('Source: India Property Register (an independent service, not a government website){date}. These records are not proof of title: check the original documents and the EC before you pay.', { date: checked ? `, ${t('checked')} ${checked}` : '' })}</Text>
+  </View>;
+}
+
+function Events({ title, list }: { title: string; list: RegisterEvent[] }) {
+  return <View style={{ gap: 2 }}>
+    <Text style={st.factKey}>{title}{list.length ? ` (${list.length})` : ''}</Text>
+    {list.length ? list.slice(0, 5).map((e, i) => <Text key={i} style={st.fact}>• {[e.title, day(e.date), e.status].filter(Boolean).join(' · ')}</Text>) : <Text style={st.muted}>{t('None listed')}</Text>}
+  </View>;
+}
+
+function Link({ url }: { url: string }) {
+  return <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(url)} style={st.link}><Text style={st.linkText}>{t('View on India Property Register')}</Text><Ionicons name="open-outline" size={14} color={colors.green} /></Pressable>;
+}
+
+const st = themed(() => StyleSheet.create({
+  box: { gap: 14, backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 18, boxShadow: '0 1px 2px rgba(11,31,92,0.05), 0 8px 24px rgba(11,31,92,0.07)' },
+  title: { fontSize: 18, fontWeight: '700', color: colors.ink },
+  section: { gap: 8, paddingTop: 12, borderTopWidth: 1, borderColor: colors.line },
+  label: { fontSize: 13, fontWeight: '700', color: colors.muted },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  okBox: { gap: 4, backgroundColor: colors.soft, borderRadius: 12, padding: 12 },
+  ok: { flex: 1, fontWeight: '700', color: colors.green },
+  warnBox: { backgroundColor: '#fff4e0', borderRadius: 12, padding: 12 },
+  warn: { flex: 1, color: '#7a4a00', fontSize: 14, lineHeight: 20 },
+  fact: { fontSize: 14, lineHeight: 20, color: colors.ink },
+  factKey: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  muted: { fontSize: 14, lineHeight: 20, color: colors.muted },
+  small: { fontSize: 11, lineHeight: 16, color: colors.muted },
+  rateRow: { gap: 1 },
+  rateUse: { fontSize: 13, color: colors.muted },
+  rateValue: { fontSize: 17, fontWeight: '800', color: colors.green },
+  spinner: { alignSelf: 'flex-start', marginVertical: 4 },
+  button: { flexDirection: 'row', gap: 8, minHeight: 46, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  buttonText: { color: 'white', fontWeight: '700', fontSize: 15 },
+  link: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36 },
+  linkText: { color: colors.green, fontWeight: '700', fontSize: 13 },
+}));

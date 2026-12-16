@@ -18,7 +18,6 @@ import { validateEnvironment } from './config/env.validation.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
-import { EcModule } from './modules/ec/ec.module.js';
 
 // Nixtla price prediction module
 import { PricePredictionModule } from './price-prediction/price-prediction.module.js';
@@ -49,7 +48,6 @@ import { PricePredictionModule } from './price-prediction/price-prediction.modul
     PrismaModule,
     HealthModule,
     AuthModule,
-    EcModule,
     PricePredictionModule,
   ],
 

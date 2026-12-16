@@ -55,6 +55,9 @@ const botTelugu: [string, string][] = [
   ['ప్రచురించ', 'publish'], ['పబ్లిష్', 'publish'], ['పాస్వర్డ్ మర్చిపో', 'forgot password'], ['పాస్వర్డ్', 'password'],
   ['నివేదిక', 'reports'], ['రిపోర్ట్', 'reports'], ['టీమ్', 'team'], ['బృంద', 'team'], ['సందర్శన', 'visit'], ['విజిట్', 'visit'],
   ['మ్యాప్', 'map'], ['మొబైల్ నంబర్', 'mobile number'], ['డ్రాఫ్ట్', 'draft'], ['చాట్', 'chats'], ['సమాధాన', 'reply'], ['విచారణ', 'enquiry'], ['జోడించ', 'add'],
+  // Voice typing writes spoken English words in Telugu letters. "కరెంట్" and "ల్యాండ్‌మార్క్" contain shorter words, so they come first.
+  ['కరెంట్', 'electricity'], ['ల్యాండ్మార్క్', 'landmark'], ['బి హెచ్ కే', 'bhk'], ['బీ హెచ్ కే', 'bhk'], ['బి హెచ్ కె', 'bhk'],
+  ['హౌస్', 'house'], ['ఇళ్ళు', 'house'], ['ల్యాండ్', 'land'], ['రెంట్', 'rent'], ['సేల్', 'sale'], ['అండర్', 'under'], ['లాక్స్', 'lakhs'], ['లాక్', 'lakhs'], ['క్రోర్స్', 'crore'], ['క్రోర్', 'crore'], ['చూపించండి', 'show'],
 ];
 
 // Hindi separates words with spaces, so these match from the start of a word; `true` also needs the word to end there
@@ -93,7 +96,19 @@ const botHindi: [string, string, boolean?][] = [
   ['प्रकाशित', 'publish'], ['पब्लिश', 'publish'], ['पासवर्ड भूल', 'forgot password'], ['पासवर्ड', 'password'],
   ['रिपोर्ट', 'reports'], ['टीम', 'team'], ['विज़िट', 'visit'], ['विजिट', 'visit'], ['नक्शा', 'map'], ['मैप', 'map'],
   ['मोबाइल नंबर', 'mobile number'], ['ड्राफ़्ट', 'draft'], ['ड्राफ्ट', 'draft'], ['चैट', 'chats'], ['जवाब', 'reply'], ['पूछताछ', 'enquiry'], ['जोड़', 'add'], ['जोड', 'add'],
+  // Voice typing writes spoken English words in Hindi letters.
+  ['बी एच के', 'bhk'], ['हाउस', 'house'], ['लैंड', 'land', true], ['रेंट', 'rent', true], ['सेल', 'sale', true], ['अंडर', 'under', true], ['क्रोर', 'crore', true],
 ];
+
+// Numbers as they are spoken: "యాభై ఐదు లక్షలు", "पचास लाख", "త్రీ బీహెచ్‌కే". They count only right before a money word or BHK,
+// because the same letters also occur inside other words.
+const botTens: Record<string, number> = { పది: 10, ఇరవై: 20, ముప్పై: 30, నలభై: 40, యాభై: 50, అరవై: 60, డెబ్బై: 70, ఎనభై: 80, తొంభై: 90 };
+const botOnes: Record<string, number> = { ఒకటి: 1, ఒక: 1, రెండు: 2, మూడు: 3, నాలుగు: 4, ఐదు: 5, ఆరు: 6, ఏడు: 7, ఎనిమిది: 8, తొమ్మిది: 9 };
+const botAmounts: Record<string, number> = {
+  పదిహేను: 15, ఒకటిన్నర: 1.5, రెండున్నర: 2.5, ఆరు: 6, ఏడు: 7, ఎనిమిది: 8, తొమ్మిది: 9,
+  डेढ़: 1.5, ढाई: 2.5, छह: 6, सात: 7, आठ: 8, नौ: 9, दस: 10, पंद्रह: 15, बीस: 20, पच्चीस: 25, तीस: 30, पैंतीस: 35, चालीस: 40, पैंतालीस: 45, पचास: 50, पचपन: 55, साठ: 60, पैंसठ: 65, सत्तर: 70, पचहत्तर: 75, अस्सी: 80, नब्बे: 90,
+};
+const botRooms: Record<string, number> = { సింగిల్: 1, వన్: 1, డబుల్: 2, టూ: 2, త్రిబుల్: 3, ట్రిపుల్: 3, త్రీ: 3, ఫోర్: 4, सिंगल: 1, वन: 1, डबल: 2, टू: 2, ट्रिपल: 3, थ्री: 3, फोर: 4, फ़ोर: 4 };
 
 // Telugu and Hindi typed in English letters ("50 lakh se kam ghar", "guntur lo illu kavali").
 const botRoman: [string, string][] = [
@@ -108,12 +123,48 @@ const botRoman: [string, string][] = [
   ['kaise', 'how'], ['elaa', 'how'], ['ela', 'how'], ['ausat', 'average'], ['sagatu', 'average'], ['dhara', 'price'], ['keemat', 'price'], ['kimat', 'price'],
 ];
 
+// Words that show "emi" is a loan payment, and the Telugu words that follow "emi" when it means "what".
+const botLoanWords = '(?:[Ll]oan|LOAN|[Bb]ank|[Vv]add[iy]|[Ii]nterest|[Mm]onth|\\b[Nn]ela|\\b[Kk]att|[Cc]alculat|[Ll]akh|[Ll]aksh|[Cc]rore|\\b[Kk]oti|%|\\d{5})';
+const botAfterWhat = 'ka+[vw]a+li|undh?i|unn[a-z]*|le+du|ka+du|chepp(?:a|ina)[a-z]*|av[ut][a-z]*|ayy?[a-z]*|jar[iu]g[a-z]*|kon[a-z]*|tin[a-z]*|anta[rv][a-z]*|antun[a-z]*|anuk[a-z]*|adag[a-z]*|ma+tla+d[a-z]*|ist[a-z]*|vast[a-z]*|teli[a-z]*|telus[a-z]*|chu+[ds][a-z]*|choo[ds][a-z]*|te+su[a-z]*|ivv[a-z]*';
+
+// Everyday phrases typed in English letters, where people spell the same word in several ways ("evaru nuvvu", "nuvu yevaru").
+// These run before the single words above, and whole phrases come before their parts.
+const botRomanPhrases: [RegExp, string][] = [
+  // A question of one word, sent on its own: "evaru" (who), "peru" (name), "enti" (what). In a longer message these words mean other things.
+  [/^\s*(?:y?evar[ua](?:\s+(?:andi|ra|idi))?|kaun|koun|who|ఎవరు(?:\s+(?:మీరు|నువ్వు))?|कौन)[\s?.!]*$/i, ' who are you '],
+  [/^\s*(?:peru|na+m|పేరు|नाम)[\s?.!]*$/i, ' your name '],
+  [/^\s*(?:y?enti|y?emiti|kya|ఏంటి|ఏమిటి|क्या)[\s?.!]*$/i, ' help '],
+  [/\b(?:nuv+u|me+ru|miru)\s+y?evar[ua]\b|\by?evar[ua]\s+(?:nuv+u|me+ru|miru)\b/gi, ' who are you '],
+  [/\b(?:tum|tu|aap|ap)\s+(?:kaun|koun|kon)\s+(?:ho|hai|hain|h)\b|\b(?:kaun|koun|kon)\s+(?:ho|hai|hain)\s+(?:tum|tu|aap|ap)\b/gi, ' who are you '],
+  [/\b(?:ne+|ni|me+|mi)\s+(?:peru|pe+ru)\s+(?:y?enti|y?emiti|y?e+mi|y?e+m)\b/gi, ' your name '],
+  [/\b(?:tumhara|tera|aapka|apka)\s+na+m\s+(?:kya|kia)\b(?:\s+(?:hai|he|h)\b)?/gi, ' your name '],
+  [/\b(?:nuv+u|me+ru|miru)\s+y?e+mi?\s+(?:chesta+v?u?|chesta+ru|cheyagala+v?u?|cheyagala+ru)\b/gi, ' what can you do '],
+  [/\b(?:tum|aap|ap)\s+(?:kya|kia)\s+(?:kya\s+)?(?:kar\s+sakte|karte)\s+(?:ho|hai|hain)\b/gi, ' what can you do '],
+  [/\b(?:(?:nuv+u|me+ru|miru)\s+)?e+la+\s+un+(?:a+vu?|a+ru)\b|\bba+gun+a+(?:ra+|va+)\b/gi, ' how are you '],
+  [/\b(?:(?:tum|aap|ap)\s+)?kaise\s+(?:ho|hai|hain)\b|\b(?:kya|kia)\s+ha+l\s+(?:hai|he|h)\b/gi, ' how are you '],
+  [/\bante\s+(?:y?enti|y?emiti|y?e+mi)\b|\b(?:kya|kia)\s+(?:hota\s+|hoti\s+)?(?:hai|hain)\b|\bka\s+matlab\b/gi, ' _whatis_ '],
+  // "emi" is "what" in Telugu and also a loan EMI. "emi cheyali" is always "what to do"; before the other Telugu words it is "what"
+  // unless the message is about loan money or EMI is typed in capitals.
+  [/\bemi(?=\s+che(?:y|s|dd?a)[a-z]*\b)/gi, ' emiti '],
+  [new RegExp(`(?<!${botLoanWords}[\\s\\S]*)\\b[Ee]mi(?=\\s+(?:${botAfterWhat})\\b)(?![\\s\\S]*${botLoanWords})`, 'g'), ' emiti '],
+  [new RegExp(`(?<!${botLoanWords}[\\s\\S]*)(?<=\\b(?:[Ii]di|[Aa]di|[Ii]nka|[Aa]salu|[Ii]pp?udu|[Mm]ari)\\s+)[Ee]mi(?=(?:\\s+(?:andi|ra))?[\\s?.!]*$)`, 'g'), ' emiti '],
+  [/\bnamasth?e\b|\bnamaskar(?:am)?\b/gi, ' hello '], [/\bdhanyava+d(?:a+lu|a+l)?\b|\bshukriya+\b/gi, ' thanks '],
+  [/\bcho+pinch(?:u|andi)\b|\bchup(?:u|andi)\b/gi, ' show '], [/\bka+[vw]a+li\b/gi, ' want '], [/\bkona+li\b|\bkharidna+\b/gi, ' buy '],
+  [/\bekkada\b|\bkaha+n?\b/gi, ' where '],
+];
+
 const botZeroWidth = new RegExp('[\\u200B-\\u200D\\uFEFF]', 'g');
 const botPrep = (text: string) => text.normalize('NFC').replace(botZeroWidth, '');
 const botEscape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const botTeluguRules = botTelugu.map(([from, to]) => [new RegExp(botEscape(botPrep(from)), 'gu'), ` ${to} `] as const);
 const botHindiRules = botHindi.map(([from, to, whole]) => [new RegExp(`(?<![\\p{L}\\p{M}])${botEscape(botPrep(from))}${whole ? '(?![\\p{L}\\p{M}])' : ''}`, 'gu'), ` ${to} `] as const);
 const botRomanRules = botRoman.map(([from, to]) => [new RegExp(`\\b${botEscape(from)}\\b`, 'gi'), ` ${to} `] as const);
+const botAnyOf = (words: Record<string, number>) => Object.keys(words).map(word => botEscape(botPrep(word))).sort((a, b) => b.length - a.length).join('|');
+const botValues = new Map(Object.entries({ ...botTens, ...botOnes, ...botAmounts, ...botRooms }).map(([word, value]) => [botPrep(word), value]));
+const botMoneyNext = botPrep('(?=\\s*(?:లక్ష|కోటి|కోట్ల|వేల|లాక్|క్రోర్|लाख|करोड़|करोड|हज़ार|हजार))');
+const botTensRule = new RegExp(`(?<![\\p{L}\\p{M}])(${botAnyOf(botTens)})(?:\\s*(${botAnyOf(botOnes)}))?${botMoneyNext}`, 'gu');
+const botAmountRule = new RegExp(`(?<![\\p{L}\\p{M}])(${botAnyOf(botAmounts)})${botMoneyNext}`, 'gu');
+const botRoomRule = new RegExp(`(?<![\\p{L}\\p{M}])(${botAnyOf(botRooms)})${botPrep('(?=\\s*(?:బి|బీ|బెడ్|बी|बेड|bhk|bed))')}`, 'giu');
 const botPlaceRules = botPlaceNames.flatMap(([en, te, hi]) => [te, hi].map(name => [new RegExp(botEscape(botPrep(name)), 'gu'), en] as const));
 
 // The script a message is written in, if it is not English letters.
@@ -132,11 +183,13 @@ export function botNormalize(message: string): { text: string; places: string[] 
   const places: string[] = [];
   for (const [pattern, en] of botPlaceRules) text = text.replace(pattern, () => { places.push(en); return ` ${en} `; });
   if (botDetectLang(text)) {
+    text = text.replace(botAmountRule, (_, word) => ` ${botValues.get(word)} `).replace(botTensRule, (_, tens, ones) => ` ${botValues.get(tens)! + (ones ? botValues.get(ones)! : 0)} `).replace(botRoomRule, (_, word) => ` ${botValues.get(word)} `);
     // Keep English letters and digits apart from Telugu or Hindi letters: "50లక్షల" → "50 లక్షల".
     text = text.replace(/([\p{Script=Latin}\d])(?=[\p{Script=Telugu}\p{Script=Devanagari}])/gu, '$1 ').replace(/([\p{Script=Telugu}\p{Script=Devanagari}])(?=[\p{Script=Latin}\d])/gu, '$1 ');
     for (const [pattern, to] of botTeluguRules) text = text.replace(pattern, to);
     for (const [pattern, to] of botHindiRules) text = text.replace(pattern, to);
   }
+  for (const [pattern, to] of botRomanPhrases) text = text.replace(pattern, to);
   for (const [pattern, to] of botRomanRules) text = text.replace(pattern, to);
   // Telugu and Hindi put "under" after the amount ("50 లక్షల లోపు", "50 लाख तक"); English puts it before.
   text = text.replace(/(\d[\d,]*(?:\.\d+)?\s*(?:lakhs|lakh|crore|thousand|cr|l|k)?)\s*_(under|above)_/gi, ' $2 $1 ').replace(/_(under|above)_/g, ' $1 ');
@@ -301,7 +354,7 @@ export const botFaqAnswers: Record<'te' | 'hi', Record<string, string>> = {
     'buyer.contact': 'మీ నంబర్ పంచుకోకుండానే iSmart Realtyలో చాట్ చేయడానికి ఆస్తిని తెరిచి "అమ్మకందారుతో చాట్ ప్రారంభించండి" నొక్కండి. అమ్మకందారు మొబైల్ నంబర్ ఇచ్చి ఉంటే "WhatsApp లో సందేశం పంపండి" కూడా నొక్కవచ్చు. ముందుగా సైన్ ఇన్ చేయాలి.',
     'buyer.replies': 'అమ్మకందారుల సమాధానాలు "చాట్‌లు"లో కనిపిస్తాయి. మీకు నోటిఫికేషన్ కూడా వస్తుంది; దాన్ని సెట్టింగ్‌లు → నోటిఫికేషన్‌లులో ఆన్ లేదా ఆఫ్ చేయవచ్చు.',
     'buyer.drafts': 'ఆస్తిపై మీ ప్రశ్నలను పంపకుండానే ప్రైవేట్ డ్రాఫ్ట్‌గా సేవ్ చేయవచ్చు. డ్రాఫ్ట్‌లు, మీరు పంపిన విచారణలు మెనూలో "డ్రాఫ్ట్‌లు"లో ఉంటాయి.',
-    'buyer.ec': 'ఆస్తిని తెరిచి ఎన్‌కంబ్రెన్స్ సర్టిఫికేట్ (ఈసీ) బటన్ నొక్కి దాని ఈసీ వెతకండి. రోజుకు ఒక్కో కొనుగోలుదారుకు ఈసీ శోధనలపై పరిమితి ఉంది. ఈసీ ఉపయోగపడుతుంది, కానీ డబ్బు చెల్లించే లేదా సంతకం చేసే ముందు అసలు పత్రాలను తప్పక పరిశీలించండి.',
+    'buyer.ec': 'ఆస్తిని తెరిచి ఎన్‌కంబ్రెన్స్ సర్టిఫికేట్ (ఈసీ) బటన్ నొక్కండి. ఏ వివరాలు కావాలో అది చెబుతుంది, అధికారిక రాష్ట్ర రిజిస్ట్రేషన్ వెబ్‌సైట్ (IGRS ఆంధ్రప్రదేశ్ లేదా తెలంగాణ) తెరుస్తుంది; అక్కడ ఈసీని ఉచితంగా వెతకవచ్చు. ఈసీ ఉపయోగపడుతుంది, కానీ డబ్బు చెల్లించే లేదా సంతకం చేసే ముందు అసలు పత్రాలను తప్పక పరిశీలించండి.',
     'buyer.documents': 'ఆస్తిపై అసలు పత్రాలు చూడటానికి అమ్మకందారును అనుమతి అడగవచ్చు. అమ్మకందారు 24 గంటలు, 3 రోజులు లేదా 7 రోజులు అనుమతి ఇవ్వవచ్చు; ఆమోదించిన తర్వాత అది ఆస్తిపై కనిపిస్తుంది.',
     'buyer.tools': 'మ్యాప్ ఆస్తుల స్థానాలను, CRDA పార్సెల్ సరిహద్దులను చూపిస్తుంది. లీగల్ అధికారిక రికార్డు పోర్టల్‌లకు లింకులు ఇస్తుంది, ప్రైవేట్ పత్రాల చెక్‌లిస్ట్‌లను ఉంచుతుంది. CRDA మాస్టర్ ప్లాన్‌లో CRDA ప్లాట్ వివరాలు చూడవచ్చు. ఇవి యాజమాన్యాన్ని గానీ ప్లాట్ అమ్మకానికి ఉందని గానీ నిరూపించవు.',
     'buyer.prediction': 'ఆస్తిని తెరిచి ధర అంచనా చార్ట్ వరకు స్క్రోల్ చేయండి. రాబోయే సంవత్సరాల్లో ఆ ఆస్తి చుట్టూ ధరలు ఎలా మారవచ్చో అది అంచనా వేస్తుంది. ఇది అంచనా మాత్రమే, హామీ కాదు.',
@@ -329,7 +382,7 @@ export const botFaqAnswers: Record<'te' | 'hi', Record<string, string>> = {
     'buyer.contact': 'अपना नंबर बताए बिना iSmart Realty में चैट करने के लिए प्रॉपर्टी खोलें और "विक्रेता से चैट शुरू करें" दबाएँ। अगर विक्रेता ने मोबाइल नंबर दिया है तो "WhatsApp पर संदेश भेजें" भी दबा सकते हैं। पहले साइन इन करना होगा।',
     'buyer.replies': 'विक्रेताओं के जवाब "चैट" में दिखते हैं। आपको सूचना भी मिलती है, जिसे सेटिंग → सूचनाएँ में चालू या बंद कर सकते हैं।',
     'buyer.drafts': 'प्रॉपर्टी पर अपने सवाल भेजे बिना निजी ड्राफ़्ट के रूप में सहेज सकते हैं। ड्राफ़्ट और भेजी गई पूछताछ मेनू में "ड्राफ़्ट" में हैं।',
-    'buyer.ec': 'प्रॉपर्टी खोलें और एन्कम्ब्रेंस सर्टिफिकेट (ईसी) बटन दबाकर उसका ईसी खोजें। हर खरीदार के लिए रोज़ ईसी खोज की सीमा है। ईसी मददगार है, पर पैसे देने या हस्ताक्षर करने से पहले मूल दस्तावेज़ ज़रूर जाँचें।',
+    'buyer.ec': 'प्रॉपर्टी खोलें और एन्कम्ब्रेंस सर्टिफिकेट (ईसी) बटन दबाएँ। यह बताता है कि कौन-सी जानकारी चाहिए और राज्य की आधिकारिक रजिस्ट्रेशन वेबसाइट (IGRS आंध्र प्रदेश या तेलंगाना) खोलता है, जहाँ आप ईसी मुफ़्त में खोज सकते हैं। ईसी मददगार है, पर पैसे देने या हस्ताक्षर करने से पहले मूल दस्तावेज़ ज़रूर जाँचें।',
     'buyer.documents': 'प्रॉपर्टी पर आप विक्रेता से मूल दस्तावेज़ देखने की अनुमति माँग सकते हैं। विक्रेता 24 घंटे, 3 दिन या 7 दिन की अनुमति दे सकता है; मंज़ूरी के बाद यह प्रॉपर्टी पर दिखेगा।',
     'buyer.tools': 'मैप प्रॉपर्टी की जगहें और CRDA पार्सल की सीमाएँ दिखाता है। लीगल आधिकारिक रिकॉर्ड पोर्टल के लिंक देता है और निजी दस्तावेज़ चेकलिस्ट रखता है। CRDA मास्टर प्लान में CRDA प्लॉट संदर्भ देख सकते हैं। ये स्वामित्व या प्लॉट के बिकाऊ होने का प्रमाण नहीं हैं।',
     'buyer.prediction': 'प्रॉपर्टी खोलें और कीमत अनुमान चार्ट तक स्क्रॉल करें। यह बताता है कि आने वाले वर्षों में उस प्रॉपर्टी के आसपास कीमतें कैसे बदल सकती हैं। यह सिर्फ़ अनुमान है, गारंटी नहीं।',

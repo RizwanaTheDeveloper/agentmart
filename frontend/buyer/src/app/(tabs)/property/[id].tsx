@@ -34,6 +34,7 @@ import PropertyFacts from '../../../PropertyFacts';
 import CurrencyConverter from '../../../CurrencyConverter';
 import PricePrediction from '../../../PricePrediction';
 import NearbyLandmarks from '../../../NearbyLandmarks';
+import GovernmentRecords from '../../../GovernmentRecords';
 import { colors, styles as s, themed } from '../../../theme';
 import { t } from '../../../i18n';
 import OriginalDocuments from '../../../OriginalDocuments';
@@ -271,6 +272,9 @@ export default function PropertyDetails() {
             />
           </View>
         )}
+
+        {/* RERA check, government land rate and land record (India Property Register; hidden when the server has no key) */}
+        <GovernmentRecords key={`records-${p.id}`} property={p} token={store.session?.token} />
 
         {/* Currency converter: the price in other currencies, for buyers paying from abroad */}
         <CurrencyConverter key={`currency-${p.id}`} amountInr={p.price} />
