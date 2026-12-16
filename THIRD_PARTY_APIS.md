@@ -19,9 +19,23 @@ No third-party API and no key. It calls the AgentMart server at `/api/buyer/list
 
 ## AgentMart Assistant (chatbot)
 
-The buyer app and Seller Studio call `POST /api/buyer/chat`. The code-based engine in [chatbot.ts](backend/src/lib/chatbot.ts) matches keywords, searches published listings and answers app questions from its buyer and seller FAQ lists. It uses no AI model, external AI service or API key. Add or change answers in `botBuyerFaqs` and `botSellerFaqs`.
+The buyer app and Seller Studio call `POST /api/buyer/chat`. The code-based engine in [chatbot.ts](backend/src/lib/chatbot.ts) matches keywords, searches published listings and answers app questions from its buyer and seller FAQ lists. These rules use no AI model or API key. Add or change answers in `botBuyerFaqs` and `botSellerFaqs`.
 
 Telugu and Hindi live in [chatbot-lang.ts](backend/src/lib/chatbot-lang.ts): word lists that turn Telugu or Hindi (native script or typed in English letters, such as "50 lakh se kam ghar") into the words the parser understands, place names in both scripts (add a city to `botPlaceNames`), every reply, and the FAQ answers in `botFaqAnswers`. A message in Telugu or Hindi script is answered in that language; English text is answered in the language the app sends as `lang`. The translations are machine-assisted and should be reviewed by a native speaker.
+
+**AI backup (optional).** A message the rules do not understand can be answered by an AI model ([chatbot-ai.ts](backend/src/lib/chatbot-ai.ts)). It is off until a key is set in `frontend/seller/.env.local`, or in the environment of the `agentmart-seller` service on Render, because that server runs `/api/buyer`:
+
+| Key | Service | Cost |
+|---|---|---|
+| `GEMINI_API_KEY` (tried first) | Google Gemini, `gemini-4-hydrogen` | Free tier with Google's own limits; on it Google may use and review messages to improve its products. The paid tier does not |
+| `OPENROUTER_API_KEY` (second) | OpenRouter, `google/gemma-4-31b-it:free` | Free: 50 requests a day, or 1,000 once 10 credits have been bought |
+| `HF_TOKEN` (third) | Hugging Face Inference Providers, `google/gemma-4-31B-it` | Paid from Hugging Face credits |
+
+Each address gets 40 AI answers a day and all users together get `CHAT_AI_DAILY_LIMIT` (default 500). `GEMINI_MODEL`, `OPENROUTER_MODEL` and `HF_MODEL` change the model. The service receives the message, up to six earlier messages, the cities with listings and the app's FAQ answers; mobile numbers, Aadhaar numbers, PANs and email addresses are removed first. When someone wants properties the AI only names the search and the rules run it, so listings and prices stay real. AI answers are labelled in the chat. If the limit is reached or the service fails, the usual rule-based reply is shown.
+
+Both assistants have a mic button for voice typing in English, Telugu and Hindi, with no API key. It uses the speech recognition built into the phone (`expo-speech-recognition`) or browser, which may send the audio to its provider, usually Google or Apple. AgentMart never receives the audio, only the text, and only once the user presses send. The small EN / తె / हि button picks the spoken language. The button is hidden where speech recognition is unavailable, such as Firefox and app builds made before it was added. Inside the phone app, Seller Studio asks the app to listen with `agentmart:voice:` messages ([voice-input.ts](frontend/buyer/src/voice-input.ts) and [its Seller Studio side](frontend/seller/lib/voice-input.ts)).
+
+Each reply has a speaker button that reads it aloud with the phone's (`expo-speech`) or browser's own voices, with no API key. Some browser voices work online, so the browser may send the text to its provider. If the device has no voice for the language, a note says so. Inside the phone app, Seller Studio asks the app to read with `agentmart:speak:` messages ([speak.ts](frontend/buyer/src/speak.ts) and [its Seller Studio side](frontend/seller/lib/speak.ts)).
 
 In Seller Studio, tapping a listing card opens the seller's own listing in Properties. Another seller's listing opens on the buyer property page: inside the AgentMart app, Seller Studio sends `agentmart:open-property:<id>` to the app, which opens `/property/<id>`. When Seller Studio is opened directly in a browser, set `NEXT_PUBLIC_BUYER_APP_URL` (the buyer web app address) to open the page in a new tab; without it those cards cannot be tapped.
 

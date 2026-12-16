@@ -100,6 +100,43 @@ test('understands Hindi, in Devanagari and in English letters', () => {
   assert.match(bot.botReply({ message: 'पासवर्ड भूल गया', role: 'seller', listings }).reply, /SMS कोड/);
 });
 
+test('understands voice typing: spoken numbers, and English words written in Telugu or Hindi letters', () => {
+  const parse = message => bot.botParse(bot.botNormalize(message).text, places);
+  assert.deepEqual(parse('గుంటూరులో త్రీ బీహెచ్‌కే హౌస్ కావాలి'), { bedrooms: 3, type: 'House', city: 'Guntur' });
+  assert.deepEqual(parse('విజయవాడలో టూ బిహెచ్‌కే ఫ్లాట్ 60 లాక్స్ లోపు'), { bedrooms: 2, type: 'Apartment', maxPrice: 6000000, city: 'Vijayawada' });
+  assert.deepEqual(parse('డబుల్ బెడ్‌రూమ్ ఇల్లు రెంట్‌కి కావాలి'), { bedrooms: 2, type: 'House', purpose: 'Rent' });
+  assert.deepEqual(parse('గుంటూరులో ఇళ్ళు చూపించండి'), { type: 'House', city: 'Guntur' });
+  assert.deepEqual(parse('అండర్ 50 లాక్స్ ప్లాట్స్'), { type: 'Plot', maxPrice: 5000000 });
+  assert.equal(parse('యాభై లక్షల లోపు ఇల్లు').maxPrice, 5000000);
+  assert.equal(parse('యాభై ఐదు లక్షల లోపు ఇల్లు').maxPrice, 5500000);
+  assert.equal(parse('పదిహేను లక్షల లోపు ప్లాట్').maxPrice, 1500000);
+  assert.deepEqual(parse('गुंटूर में थ्री बीएचके हाउस दिखाओ'), { bedrooms: 3, type: 'House', city: 'Guntur' });
+  assert.deepEqual(parse('टू बीएचके फ्लैट रेंट पर'), { bedrooms: 2, type: 'Apartment', purpose: 'Rent' });
+  assert.equal(parse('पचास लाख से कम घर').maxPrice, 5000000);
+  assert.equal(parse('डेढ़ करोड़ से कम मकान').maxPrice, 15000000);
+  assert.equal(parse('కరెంట్ బిల్లు').purpose, undefined, 'electricity is not rent');
+});
+
+test('understands everyday Telugu and Hindi phrases typed in English letters, however they are spelled', () => {
+  const ask = message => bot.botReply({ message, listings }).reply;
+  const about = ask('who are you'), fine = ask('how are you');
+  for (const m of ['evaru nuvvu', 'nuvvu evaru', 'Nuvu yevaru?', 'meeru evaru', 'nee peru enti', 'mee peru emiti', 'nuvvu em chestav', 'tum kaun ho', 'aap kaun hain', 'tumhara naam kya hai', 'aap kya kar sakte ho']) assert.equal(ask(m), about, m);
+  for (const m of ['ela unnav', 'ela unnavu', 'meeru ela unnaru', 'bagunnara', 'kaise ho', 'aap kaise hain', 'kya haal hai']) assert.equal(ask(m), fine, m);
+  for (const m of ['EC ante enti', 'ec ante emiti', 'ec kya hai', 'ec kya hota hai']) assert.equal(bot.botReply({ message: m, listings }).topic, bot.botReply({ message: 'what is ec', listings }).topic, m);
+  assert.deepEqual(bot.botReply({ message: 'guntur lo plots chupandi', listings }).listings.map(l => l.id), ['c', 'd']);
+  for (const m of ['evaru', 'Evaru?', 'yevaru', 'evaru andi', 'kaun', 'who', 'peru', 'ఎవరు', 'कौन']) assert.equal(bot.botReply({ message: m, listings, lang: 'en' }).reply, bot.botReply({ message: 'who are you', listings, lang: /[ఎ]/.test(m) ? 'te' : /[क]/.test(m) ? 'hi' : 'en' }).reply, m);
+  assert.equal(ask('enti'), ask('help'));
+  // English is left alone.
+  for (const m of ['who are you', '2 bhk flats in Vijayawada under 50 lakhs', 'how do I save a property?']) assert.equal(bot.botNormalize(m).text, m);
+});
+
+test('marks ordinary conversation for the AI backup, even when it mentions a property word', () => {
+  const unknown = message => !!bot.botReply({ message, listings }).unknown;
+  for (const m of ['I feel nervous about my first home', 'మా నాన్నగారు అపార్ట్‌మెంట్ వద్దంటున్నారు, నేనేం చేయాలి', 'मकान खरीदने से मुझे डर लग रहा है', 'I need some advice from a friend', 'should I buy a house now or wait']) assert.equal(unknown(m), true, m);
+  for (const m of ['flats', 'ఇళ్లు', 'मकान', 'independent house please', 'I want a big house with a garden', 'show me all the houses you have', 'ప్లాట్లు చూపించండి', 'my family needs a house in Guntur', 'a nice flat for my parents under 50 lakhs', 'average price of plots these days', 'any good flats for rent right now']) assert.equal(unknown(m), false, m);
+  assert.equal(bot.botReply({ message: 'I feel nervous about my first home', listings }).listings.length, 1, 'without the AI the search still answers');
+});
+
 test('answers in the app language for English text, and every starter and chip is understood', () => {
   assert.match(bot.botReply({ message: 'plots in Guntur', lang: 'hi', listings }).reply, /गुंटूर में प्लॉट/);
   for (const lang of ['en', 'te', 'hi']) {

@@ -55,6 +55,9 @@ const botTelugu: [string, string][] = [
   ['ప్రచురించ', 'publish'], ['పబ్లిష్', 'publish'], ['పాస్వర్డ్ మర్చిపో', 'forgot password'], ['పాస్వర్డ్', 'password'],
   ['నివేదిక', 'reports'], ['రిపోర్ట్', 'reports'], ['టీమ్', 'team'], ['బృంద', 'team'], ['సందర్శన', 'visit'], ['విజిట్', 'visit'],
   ['మ్యాప్', 'map'], ['మొబైల్ నంబర్', 'mobile number'], ['డ్రాఫ్ట్', 'draft'], ['చాట్', 'chats'], ['సమాధాన', 'reply'], ['విచారణ', 'enquiry'], ['జోడించ', 'add'],
+  // Voice typing writes spoken English words in Telugu letters. "కరెంట్" and "ల్యాండ్‌మార్క్" contain shorter words, so they come first.
+  ['కరెంట్', 'electricity'], ['ల్యాండ్మార్క్', 'landmark'], ['బి హెచ్ కే', 'bhk'], ['బీ హెచ్ కే', 'bhk'], ['బి హెచ్ కె', 'bhk'],
+  ['హౌస్', 'house'], ['ఇళ్ళు', 'house'], ['ల్యాండ్', 'land'], ['రెంట్', 'rent'], ['సేల్', 'sale'], ['అండర్', 'under'], ['లాక్స్', 'lakhs'], ['లాక్', 'lakhs'], ['క్రోర్స్', 'crore'], ['క్రోర్', 'crore'], ['చూపించండి', 'show'],
 ];
 
 // Hindi separates words with spaces, so these match from the start of a word; `true` also needs the word to end there
@@ -93,7 +96,19 @@ const botHindi: [string, string, boolean?][] = [
   ['प्रकाशित', 'publish'], ['पब्लिश', 'publish'], ['पासवर्ड भूल', 'forgot password'], ['पासवर्ड', 'password'],
   ['रिपोर्ट', 'reports'], ['टीम', 'team'], ['विज़िट', 'visit'], ['विजिट', 'visit'], ['नक्शा', 'map'], ['मैप', 'map'],
   ['मोबाइल नंबर', 'mobile number'], ['ड्राफ़्ट', 'draft'], ['ड्राफ्ट', 'draft'], ['चैट', 'chats'], ['जवाब', 'reply'], ['पूछताछ', 'enquiry'], ['जोड़', 'add'], ['जोड', 'add'],
+  // Voice typing writes spoken English words in Hindi letters.
+  ['बी एच के', 'bhk'], ['हाउस', 'house'], ['लैंड', 'land', true], ['रेंट', 'rent', true], ['सेल', 'sale', true], ['अंडर', 'under', true], ['क्रोर', 'crore', true],
 ];
+
+// Numbers as they are spoken: "యాభై ఐదు లక్షలు", "पचास लाख", "త్రీ బీహెచ్‌కే". They count only right before a money word or BHK,
+// because the same letters also occur inside other words.
+const botTens: Record<string, number> = { పది: 10, ఇరవై: 20, ముప్పై: 30, నలభై: 40, యాభై: 50, అరవై: 60, డెబ్బై: 70, ఎనభై: 80, తొంభై: 90 };
+const botOnes: Record<string, number> = { ఒకటి: 1, ఒక: 1, రెండు: 2, మూడు: 3, నాలుగు: 4, ఐదు: 5, ఆరు: 6, ఏడు: 7, ఎనిమిది: 8, తొమ్మిది: 9 };
+const botAmounts: Record<string, number> = {
+  పదిహేను: 15, ఒకటిన్నర: 1.5, రెండున్నర: 2.5, ఆరు: 6, ఏడు: 7, ఎనిమిది: 8, తొమ్మిది: 9,
+  डेढ़: 1.5, ढाई: 2.5, छह: 6, सात: 7, आठ: 8, नौ: 9, दस: 10, पंद्रह: 15, बीस: 20, पच्चीस: 25, तीस: 30, पैंतीस: 35, चालीस: 40, पैंतालीस: 45, पचास: 50, पचपन: 55, साठ: 60, पैंसठ: 65, सत्तर: 70, पचहत्तर: 75, अस्सी: 80, नब्बे: 90,
+};
+const botRooms: Record<string, number> = { సింగిల్: 1, వన్: 1, డబుల్: 2, టూ: 2, త్రిబుల్: 3, ట్రిపుల్: 3, త్రీ: 3, ఫోర్: 4, सिंगल: 1, वन: 1, डबल: 2, टू: 2, ट्रिपल: 3, थ्री: 3, फोर: 4, फ़ोर: 4 };
 
 // Telugu and Hindi typed in English letters ("50 lakh se kam ghar", "guntur lo illu kavali").
 const botRoman: [string, string][] = [
@@ -108,12 +123,39 @@ const botRoman: [string, string][] = [
   ['kaise', 'how'], ['elaa', 'how'], ['ela', 'how'], ['ausat', 'average'], ['sagatu', 'average'], ['dhara', 'price'], ['keemat', 'price'], ['kimat', 'price'],
 ];
 
+// Everyday phrases typed in English letters, where people spell the same word in several ways ("evaru nuvvu", "nuvu yevaru").
+// These run before the single words above, and whole phrases come before their parts.
+const botRomanPhrases: [RegExp, string][] = [
+  // A question of one word, sent on its own: "evaru" (who), "peru" (name), "enti" (what). In a longer message these words mean other things.
+  [/^\s*(?:y?evar[ua](?:\s+(?:andi|ra|idi))?|kaun|koun|who|ఎవరు(?:\s+(?:మీరు|నువ్వు))?|कौन)[\s?.!]*$/i, ' who are you '],
+  [/^\s*(?:peru|na+m|పేరు|नाम)[\s?.!]*$/i, ' your name '],
+  [/^\s*(?:y?enti|y?emiti|kya|ఏంటి|ఏమిటి|क्या)[\s?.!]*$/i, ' help '],
+  [/\b(?:nuv+u|me+ru|miru)\s+y?evar[ua]\b|\by?evar[ua]\s+(?:nuv+u|me+ru|miru)\b/gi, ' who are you '],
+  [/\b(?:tum|tu|aap|ap)\s+(?:kaun|koun|kon)\s+(?:ho|hai|hain|h)\b|\b(?:kaun|koun|kon)\s+(?:ho|hai|hain)\s+(?:tum|tu|aap|ap)\b/gi, ' who are you '],
+  [/\b(?:ne+|ni|me+|mi)\s+(?:peru|pe+ru)\s+(?:y?enti|y?emiti|y?e+mi|y?e+m)\b/gi, ' your name '],
+  [/\b(?:tumhara|tera|aapka|apka)\s+na+m\s+(?:kya|kia)\b(?:\s+(?:hai|he|h)\b)?/gi, ' your name '],
+  [/\b(?:nuv+u|me+ru|miru)\s+y?e+mi?\s+(?:chesta+v?u?|chesta+ru|cheyagala+v?u?|cheyagala+ru)\b/gi, ' what can you do '],
+  [/\b(?:tum|aap|ap)\s+(?:kya|kia)\s+(?:kya\s+)?(?:kar\s+sakte|karte)\s+(?:ho|hai|hain)\b/gi, ' what can you do '],
+  [/\b(?:(?:nuv+u|me+ru|miru)\s+)?e+la+\s+un+(?:a+vu?|a+ru)\b|\bba+gun+a+(?:ra+|va+)\b/gi, ' how are you '],
+  [/\b(?:(?:tum|aap|ap)\s+)?kaise\s+(?:ho|hai|hain)\b|\b(?:kya|kia)\s+ha+l\s+(?:hai|he|h)\b/gi, ' how are you '],
+  [/\bante\s+(?:y?enti|y?emiti|y?e+mi)\b|\b(?:kya|kia)\s+(?:hota\s+|hoti\s+)?(?:hai|hain)\b|\bka\s+matlab\b/gi, ' _whatis_ '],
+  [/\bnamasth?e\b|\bnamaskar(?:am)?\b/gi, ' hello '], [/\bdhanyava+d(?:a+lu|a+l)?\b|\bshukriya+\b/gi, ' thanks '],
+  [/\bcho+pinch(?:u|andi)\b|\bchup(?:u|andi)\b/gi, ' show '], [/\bka+[vw]a+li\b/gi, ' want '], [/\bkona+li\b|\bkharidna+\b/gi, ' buy '],
+  [/\bekkada\b|\bkaha+n?\b/gi, ' where '],
+];
+
 const botZeroWidth = new RegExp('[\\u200B-\\u200D\\uFEFF]', 'g');
 const botPrep = (text: string) => text.normalize('NFC').replace(botZeroWidth, '');
 const botEscape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const botTeluguRules = botTelugu.map(([from, to]) => [new RegExp(botEscape(botPrep(from)), 'gu'), ` ${to} `] as const);
 const botHindiRules = botHindi.map(([from, to, whole]) => [new RegExp(`(?<![\\p{L}\\p{M}])${botEscape(botPrep(from))}${whole ? '(?![\\p{L}\\p{M}])' : ''}`, 'gu'), ` ${to} `] as const);
 const botRomanRules = botRoman.map(([from, to]) => [new RegExp(`\\b${botEscape(from)}\\b`, 'gi'), ` ${to} `] as const);
+const botAnyOf = (words: Record<string, number>) => Object.keys(words).map(word => botEscape(botPrep(word))).sort((a, b) => b.length - a.length).join('|');
+const botValues = new Map(Object.entries({ ...botTens, ...botOnes, ...botAmounts, ...botRooms }).map(([word, value]) => [botPrep(word), value]));
+const botMoneyNext = botPrep('(?=\\s*(?:లక్ష|కోటి|కోట్ల|వేల|లాక్|క్రోర్|लाख|करोड़|करोड|हज़ार|हजार))');
+const botTensRule = new RegExp(`(?<![\\p{L}\\p{M}])(${botAnyOf(botTens)})(?:\\s*(${botAnyOf(botOnes)}))?${botMoneyNext}`, 'gu');
+const botAmountRule = new RegExp(`(?<![\\p{L}\\p{M}])(${botAnyOf(botAmounts)})${botMoneyNext}`, 'gu');
+const botRoomRule = new RegExp(`(?<![\\p{L}\\p{M}])(${botAnyOf(botRooms)})${botPrep('(?=\\s*(?:బి|బీ|బెడ్|बी|बेड|bhk|bed))')}`, 'giu');
 const botPlaceRules = botPlaceNames.flatMap(([en, te, hi]) => [te, hi].map(name => [new RegExp(botEscape(botPrep(name)), 'gu'), en] as const));
 
 // The script a message is written in, if it is not English letters.
@@ -132,11 +174,13 @@ export function botNormalize(message: string): { text: string; places: string[] 
   const places: string[] = [];
   for (const [pattern, en] of botPlaceRules) text = text.replace(pattern, () => { places.push(en); return ` ${en} `; });
   if (botDetectLang(text)) {
+    text = text.replace(botAmountRule, (_, word) => ` ${botValues.get(word)} `).replace(botTensRule, (_, tens, ones) => ` ${botValues.get(tens)! + (ones ? botValues.get(ones)! : 0)} `).replace(botRoomRule, (_, word) => ` ${botValues.get(word)} `);
     // Keep English letters and digits apart from Telugu or Hindi letters: "50లక్షల" → "50 లక్షల".
     text = text.replace(/([\p{Script=Latin}\d])(?=[\p{Script=Telugu}\p{Script=Devanagari}])/gu, '$1 ').replace(/([\p{Script=Telugu}\p{Script=Devanagari}])(?=[\p{Script=Latin}\d])/gu, '$1 ');
     for (const [pattern, to] of botTeluguRules) text = text.replace(pattern, to);
     for (const [pattern, to] of botHindiRules) text = text.replace(pattern, to);
   }
+  for (const [pattern, to] of botRomanPhrases) text = text.replace(pattern, to);
   for (const [pattern, to] of botRomanRules) text = text.replace(pattern, to);
   // Telugu and Hindi put "under" after the amount ("50 లక్షల లోపు", "50 लाख तक"); English puts it before.
   text = text.replace(/(\d[\d,]*(?:\.\d+)?\s*(?:lakhs|lakh|crore|thousand|cr|l|k)?)\s*_(under|above)_/gi, ' $2 $1 ').replace(/_(under|above)_/g, ' $1 ');

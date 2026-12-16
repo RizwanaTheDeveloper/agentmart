@@ -6,6 +6,8 @@ import { landmarkRadii } from '../../../frontend/shared/landmarks';
 import { fetchLandmarksWithGoogle as fetchLandmarks } from '../lib/landmarks-server';
 import { cloudinaryPhotoPattern, sizedPhoto, cloudinaryVideoPattern, sizedVideo, storedVideoPattern, videoKey, videoPoster, videoTypes } from '../lib/cloudinary';
 import { botReply, botCleanQuery } from '../lib/chatbot';
+import { botDetectLang } from '../lib/chatbot-lang';
+import { botAiAnswer, botAiDailyLimit, botAiKeys, botCleanHistory, type BotAiFetch, type BotAiKeys } from '../lib/chatbot-ai';
 type Database = import('../types').Database;
 type User = { id: string; email: string; name: string };
 type UserRow = User & { password_hash: string; salt: string };
@@ -108,7 +110,7 @@ function listing(row: PropertyRow, origin: string) {
     highlights: Array.isArray(p.highlights) ? p.highlights.filter((x: unknown) => typeof x === 'string').slice(0, 20) : [] };
 }
 
-export function createBuyerHandler(db: Database | undefined, options: { origins?: string[]; accountApi?: string; documents?: { bucket?: import('../types').DocumentStore; key?: string } } = {}) {
+export function createBuyerHandler(db: Database | undefined, options: { origins?: string[]; accountApi?: string; documents?: { bucket?: import('../types').DocumentStore; key?: string }; ai?: { keys?: BotAiKeys; fetcher?: BotAiFetch } } = {}) {
   return async (req: Request): Promise<Response> => {
     const url = new URL(req.url), origin = req.headers.get('origin');
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname);
@@ -124,21 +126,21 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
       const database = db!;
       const path = url.pathname.replace(/^\/api\/buyer\//, '').replace(/\/$/, '');
       const now = Date.now();
-      async function limit(key: string, maximum: number) {
+      async function limit(key: string, maximum: number, windowMs = 900000) {
         const hashed = await digest(key);
         let attempts = 0;
         try {
-          const row = await database.prepare('INSERT INTO buyer_rate_limits(key,attempts,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN buyer_rate_limits.expires<=? THEN 1 ELSE buyer_rate_limits.attempts+1 END, expires=CASE WHEN buyer_rate_limits.expires<=? THEN excluded.expires ELSE buyer_rate_limits.expires END RETURNING attempts').bind(hashed, now + 900000, now, now).first<{ attempts: number }>()
+          const row = await database.prepare('INSERT INTO buyer_rate_limits(key,attempts,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN buyer_rate_limits.expires<=? THEN 1 ELSE buyer_rate_limits.attempts+1 END, expires=CASE WHEN buyer_rate_limits.expires<=? THEN excluded.expires ELSE buyer_rate_limits.expires END RETURNING attempts').bind(hashed, now + windowMs, now, now).first<{ attempts: number }>()
           attempts = Number(row?.attempts || 0);
         } catch (error) {
           // The shared limiter table is unavailable. Keep the service working by counting in this server's memory instead.
           console.error('Rate limit table failed:', error);
           const kept = memoryLimits.get(hashed);
-          const entry = kept && kept.expires > now ? kept : { attempts: 0, expires: now + 900000 };
+          const entry = kept && kept.expires > now ? kept : { attempts: 0, expires: now + windowMs };
           entry.attempts++; memoryLimits.set(hashed, entry); attempts = entry.attempts;
           if (memoryLimits.size > 5000) for (const [k, v] of memoryLimits) if (v.expires <= now) memoryLimits.delete(k);
         }
-        if (attempts > maximum) { headers['Retry-After'] = '900'; fail('Too many attempts. Try again in 15 minutes.', 429); }
+        if (attempts > maximum) { headers['Retry-After'] = String(Math.round(windowMs / 1000)); fail(windowMs > 900000 ? "You have reached today's limit. Try again tomorrow." : 'Too many attempts. Try again in 15 minutes.', 429); }
       }
       async function session() {
         const token = req.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
@@ -208,10 +210,30 @@ export function createBuyerHandler(db: Database | undefined, options: { origins?
         return json({ listings: page.map(row => listing(row, url.origin)), nextOffset: combined.length > offset + limitValue ? offset + limitValue : null });
       }
       if (path === 'chat' && req.method === 'POST') {
-        // iSmart Realty Assistant: free rule-based chatbot over the same public listing projection. No account and no AI service.
+        // iSmart Realty Assistant: free rule-based chatbot over the same public listing projection. No account.
+        // Only a message the rules do not understand goes to the AI backup (chatbot-ai.ts), and only when a key is set.
         const b = await body(req), message = text(b.message, 'Message', 500);
         const listings = (await publishedRows(2000)).map(row => listing(row, url.origin)).map(p => ({ id: p.id, title: p.title, type: p.type, purpose: p.purpose, price: p.price, area: p.area, unit: p.unit, city: p.city, locality: p.locality, facing: p.facing, bedrooms: p.bedrooms, photo: p.photo }));
-        return json(botReply({ message, role: b.role === 'seller' ? 'seller' : 'buyer', lang: b.lang === 'te' || b.lang === 'hi' ? b.lang : 'en', listings, context: botCleanQuery(b.context) }));
+        const role = b.role === 'seller' ? 'seller' as const : 'buyer' as const, lang = b.lang === 'te' || b.lang === 'hi' ? b.lang : 'en' as const, context = botCleanQuery(b.context);
+        const { unknown, ...answer } = botReply({ message, role, lang, listings, context });
+        const keys = options.ai?.keys ?? botAiKeys();
+        if (!unknown || !Object.values(keys).some(Boolean)) return json(answer);
+        try {
+          await limit(`chat-ai-ip:${req.headers.get('cf-connecting-ip') || 'local'}`, 40, 86400000);
+          await limit('chat-ai-all', botAiDailyLimit(), 86400000);
+        } catch {
+          // Over the daily AI limit: the rule-based reply still answers.
+          delete headers['Retry-After'];
+          return json(answer);
+        }
+        const ai = await botAiAnswer({ message, role, lang, cities: [...new Set(listings.map(p => p.city).filter(Boolean))], history: botCleanHistory(b.history) }, { keys, fetcher: options.ai?.fetcher });
+        if (ai?.reply) return json({ ...answer, reply: ai.reply, listings: [], total: 0, query: context, ai: true });
+        if (ai?.search) {
+          // The AI understood a property search: the rules run it, so listings and prices are always real.
+          const { unknown: missed, ...found } = botReply({ message: ai.search, role, lang: botDetectLang(message) || lang, listings, context });
+          if (!missed || found.listings.length) return json(found);
+        }
+        return json(answer);
       }
       if (path === 'photo' && req.method === 'GET') {
         // Public, like listings: only the picture of a published, available listing.

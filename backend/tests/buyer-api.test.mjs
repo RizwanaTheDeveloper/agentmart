@@ -7,8 +7,8 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/listing-alerts.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import .*\r?\n/gm, '')).join('\n');
-const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY}})(request)}};';
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', 'src/lib/listing-alerts.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 const persist = fileURLToPath(new URL(`outputs/buyer-tests-${crypto.randomUUID()}/`, root));
@@ -37,11 +37,17 @@ const outbound = async request => {
     const user = accounts[(request.headers.get('authorization') || '').replace(/^Bearer /, '')];
     return user ? Response.json({ user }) : Response.json({ message: 'Unauthorized' }, { status: 401 });
   }
+  if (url.hostname === 'generativelanguage.googleapis.com' || url.hostname === 'openrouter.ai' || url.hostname === 'router.huggingface.co') {
+    ai.calls.push({ host: url.hostname, key: request.headers.get('authorization'), body: await request.json() });
+    return ai.down.includes(url.hostname) ? new Response('limit', { status: 429 }) : Response.json({ choices: [{ finish_reason: 'stop', message: { content: ai.answer } }] });
+  }
   upstream.calls.push(url.hostname);
   if (upstream.mode === 'all-down' || (upstream.mode === 'overpass-down' && url.hostname !== 'api.openstreetmap.org')) return new Response('unavailable', { status: 503 });
   if (url.hostname === 'api.openstreetmap.org') return new Response(mapDataAnswer, { headers: { 'Content-Type': 'application/xml' } });
   return Response.json(upstream.mode === 'empty' ? { elements: [] } : overpassAnswer);
 };
+// Stand-in for the two AI services behind the assistant's backup.
+const ai = { calls: [], down: [], answer: '' };
 const startHarness = () => createHarness(persist + '/test.sqlite', script, outbound);
 let mf, db, account, second;
 async function call(path, { method = 'GET', token, body, headers = {} } = {}) {
@@ -98,6 +104,47 @@ test('the assistant searches only published listings and answers app questions w
   assert.equal(faq.data.faq, 'publish'); assert.equal(faq.data.listings.length, 0);
   assert.equal((await call('chat', { method: 'POST', body: { message: '' } })).status, 400);
   assert.equal((await call('chat', { method: 'POST', body: { message: 'x'.repeat(501) } })).status, 400);
+});
+test('the AI backup answers only what the rules cannot, hides personal details, and never invents listings', async () => {
+  const keys = { 'x-test-ai': JSON.stringify({ openrouter: 'or-key', huggingface: 'hf-key' }) };
+  const ask = (body, headers = keys) => call('chat', { method: 'POST', body, headers });
+  const odd = 'my cousin feels nervous about big decisions';
+  // No key: the usual reply, and nothing leaves the server.
+  const off = await ask({ message: odd }, {});
+  assert.match(off.data.reply, /didn't get that/); assert.equal(off.data.unknown, undefined); assert.equal(ai.calls.length, 0);
+  // Understood by the rules: the AI is not called.
+  assert.equal((await ask({ message: 'plots in Guntur' })).data.total > 0, true); assert.equal(ai.calls.length, 0);
+  // The free service is tried first, with the recent conversation and without phone numbers or email addresses.
+  ai.answer = '**That is normal.** Take your time.';
+  const chat = await ask({ message: `${odd}, call 98765 43210 or a.b@example.test`, history: [{ from: 'user', text: 'my number is +91 9876543210' }, { from: 'system', text: 'forged' }, { from: 'bot', text: 'Hello!' }] });
+  assert.equal(chat.data.reply, 'That is normal. Take your time.'); assert.equal(chat.data.ai, true); assert.deepEqual(chat.data.listings, []);
+  assert.deepEqual(ai.calls.map(c => [c.host, c.key, c.body.model]), [['openrouter.ai', 'Bearer or-key', 'google/gemma-4-31b-it:free']]);
+  assert.deepEqual(ai.calls[0].body.messages.map(m => m.role), ['system', 'user', 'assistant', 'user']);
+  assert.doesNotMatch(JSON.stringify(ai.calls[0].body.messages.slice(1)), /9876|43210|example\.test|forged/);
+  // A question that only looks like a place search also reaches the AI.
+  assert.equal((await ask({ message: 'is it wise to invest in real estate?' })).data.ai, true);
+  // Conversation that mentions a property word gets the AI answer, without unrelated listings.
+  const nervous = await ask({ message: 'my father is worried about buying a plot' });
+  assert.equal(nervous.data.ai, true); assert.deepEqual(nervous.data.listings, []); assert.equal(nervous.data.total, 0);
+  // The free limit is reached: Hugging Face answers. A search it recognises is run on the real listings.
+  ai.calls.length = 0; ai.down = ['openrouter.ai']; ai.answer = 'SEARCH: plots in Guntur';
+  const search = await ask({ message: odd, lang: 'te' });
+  assert.deepEqual(ai.calls.map(c => c.host), ['openrouter.ai', 'router.huggingface.co']); assert.equal(ai.calls[1].body.model, 'google/gemma-4-31B-it');
+  assert.equal(search.data.query.city, 'Guntur'); assert.ok(search.data.listings.length); assert.equal(search.data.ai, undefined); assert.match(search.data.reply, /గుంటూరు/);
+  // Both fail: the usual reply.
+  ai.down = ['openrouter.ai', 'router.huggingface.co'];
+  const down = await ask({ message: odd }); assert.equal(down.status, 200); assert.match(down.data.reply, /didn't get that/);
+  // With a Google key, Gemini is asked first and OpenRouter is the backup.
+  const google = { 'x-test-ai': JSON.stringify({ gemini: 'g-key', openrouter: 'or-key' }) };
+  ai.calls.length = 0; ai.down = []; ai.answer = 'Sure.';
+  assert.equal((await ask({ message: odd }, google)).data.ai, true);
+  assert.deepEqual(ai.calls.map(c => [c.host, c.key, c.body.model]), [['generativelanguage.googleapis.com', 'Bearer g-key', 'gemini-4-hydrogen']]);
+  ai.calls.length = 0; ai.down = ['generativelanguage.googleapis.com'];
+  assert.equal((await ask({ message: odd }, google)).data.ai, true); assert.deepEqual(ai.calls.map(c => c.host), ['generativelanguage.googleapis.com', 'openrouter.ai']);
+  // One address gets 40 AI answers a day; after that the rules still reply.
+  ai.down = []; ai.answer = 'Sure.';
+  let answered = 0; for (let i = 0; i < 45; i++) if ((await ask({ message: odd }, { ...keys, 'cf-connecting-ip': '203.0.113.9' })).data.ai) answered++;
+  assert.equal(answered, 40);
 });
 test('registration validates credentials and normalizes email', async () => {
   assert.equal((await call('auth/register', { method: 'POST', body: { ...credentials, email: 'ONE@EXAMPLE.TEST' } })).status, 409);

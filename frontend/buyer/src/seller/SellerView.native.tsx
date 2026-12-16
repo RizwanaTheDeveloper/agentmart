@@ -10,6 +10,8 @@ import { useAuth } from '../auth/AuthProvider';
 import { authClient } from '../auth/client';
 import { hostedSellerUrl, openPropertyId, sellerPreviewAddress } from './config';
 import { styles as s } from './theme';
+import { startVoice, voiceAvailable, voiceRequest, type VoiceSession } from '../voice-input';
+import { speakAvailable, speakRequest, startSpeaking, type SpeakSession } from '../speak';
 import SellerUnavailable from './SellerUnavailable';
 
 export default function SellerView({ demo = false }: { demo?: boolean }) {
@@ -82,11 +84,47 @@ export default function SellerView({ demo = false }: { demo?: boolean }) {
       if (next) browser.current?.injectJavaScript(`window.__AGENTMART_TOKEN__=${JSON.stringify(next)};window.dispatchEvent(new Event('agentmart:token'));true;`);
     }).catch(() => undefined);
   }
+  // Voice typing in the Seller Studio assistant: the page asks, the app listens and sends the words back.
+  const voice = useRef<{ id: number; session: VoiceSession } | null>(null);
+  function cancelVoice() { voice.current?.session.cancel(); voice.current = null; }
+  useEffect(() => () => { voice.current?.session.cancel(); voice.current = null; }, []);
+  // Returns true when the message was about voice. Only Seller Studio's own pages may turn the microphone on.
+  function voiceMessage(message: string, from: string) {
+    const request = voiceRequest(message);
+    if (!request) return false;
+    const { id, action, lang } = request;
+    if (action === 'start' && lang) {
+      try { if (new URL(from).origin !== new URL(address.url).origin) return true; } catch { return true; }
+      cancelVoice();
+      const reply = (detail: { text?: string; end?: boolean; error?: string }) => browser.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('agentmart:voice',{detail:${JSON.stringify({ id, ...detail })}}));true;`);
+      voice.current = { id, session: startVoice(lang, { onText: text => reply({ text }), onEnd: error => { if (voice.current?.id === id) voice.current = null; reply({ end: true, error }); } }) };
+    } else if (voice.current?.id === id) {
+      if (action === 'stop') voice.current.session.stop(); else cancelVoice();
+    }
+    return true;
+  }
+  // The speaker buttons in the Seller Studio assistant: the page sends the text and the app reads it aloud.
+  const speaker = useRef<{ id: number; session: SpeakSession } | null>(null);
+  function stopSpeaking() { speaker.current?.session.cancel(); speaker.current = null; }
+  useEffect(() => () => { speaker.current?.session.cancel(); speaker.current = null; }, []);
+  function speakMessage(message: string) {
+    const request = speakRequest(message);
+    if (!request) return false;
+    const { id, text } = request;
+    if (text) {
+      stopSpeaking();
+      speaker.current = { id, session: startSpeaking(text, error => {
+        if (speaker.current?.id === id) speaker.current = null;
+        browser.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('agentmart:speak',{detail:${JSON.stringify({ id, error })}}));true;`);
+      }) };
+    } else if (speaker.current?.id === id) stopSpeaking();
+    return true;
+  }
   function reload() { setError(''); setLoading(true); browser.current?.reload(); }
   if (!address.url) return <SellerUnavailable />;
   if (stored && !token) return <View style={[s.screen, s.loading]}><ActivityIndicator color="#273749" size="large" /><Text style={s.text}>Opening Seller Studio…</Text></View>;
   // The status bar area is iSmart Realty green, above Seller Studio's green iSmart Realty band, as on the Buyer screens.
-  return <View style={[s.screen, { paddingTop: insets.top, backgroundColor: colors.green }]}><StatusBar style="light" />{canGoBack && <View style={s.toolbar}><Pressable accessibilityRole="button" onPress={() => browser.current?.goBack()} style={s.button}><Text style={s.buttonText}>Back</Text></Pressable></View>}<View style={s.content}><WebView<object> key={token || 'guest'} ref={browser} source={{ uri: address.url }} injectedJavaScriptBeforeContentLoaded={token ? `window.__AGENTMART_TOKEN__=${JSON.stringify(token)};true;` : undefined} style={{ flex: 1 }} originWhitelist={['http://*', 'https://*']} sharedCookiesEnabled geolocationEnabled onMessage={event => { const listing = openPropertyId(event.nativeEvent.data); if (listing) router.push({ pathname: '/property/[id]', params: { id: listing } }); else if (event.nativeEvent.data === 'agentmart:signout') void signedOut(); else if (event.nativeEvent.data === 'agentmart:switch-buyer') void switchToBuyer(); else if (event.nativeEvent.data === 'agentmart:back') backAnswered(false); else if (event.nativeEvent.data === 'agentmart:back-handled') backAnswered(true); else if (event.nativeEvent.data === 'agentmart:token-request') sendFreshToken(); }} cacheEnabled cacheMode="LOAD_DEFAULT" domStorageEnabled javaScriptEnabled androidLayerType="hardware" setSupportMultipleWindows={false} textZoom={100} setBuiltInZoomControls={false} setDisplayZoomControls={false} scalesPageToFit={false} overScrollMode="never" onNavigationStateChange={state => setCanGoBack(state.canGoBack)} onLoadStart={event => { if (!event.nativeEvent.loading) return; setLoading(true); setError(''); }} onLoadEnd={() => setLoading(false)} onError={event => { setLoading(false); setError(event.nativeEvent.description || 'Could not load Seller Studio.'); }} onHttpError={event => { if (event.nativeEvent.statusCode >= 400) { setLoading(false); setError(`Seller Studio returned HTTP ${event.nativeEvent.statusCode}. Check the connection or sign-in.`); } }} onShouldStartLoadWithRequest={request => {
+  return <View style={[s.screen, { paddingTop: insets.top, backgroundColor: colors.green }]}><StatusBar style="light" />{canGoBack && <View style={s.toolbar}><Pressable accessibilityRole="button" onPress={() => browser.current?.goBack()} style={s.button}><Text style={s.buttonText}>Back</Text></Pressable></View>}<View style={s.content}><WebView<object> key={token || 'guest'} ref={browser} source={{ uri: address.url }} injectedJavaScriptBeforeContentLoaded={`window.__AGENTMART_VOICE__=${voiceAvailable()};window.__AGENTMART_SPEAK__=${speakAvailable()};${token ? `window.__AGENTMART_TOKEN__=${JSON.stringify(token)};` : ''}true;`} style={{ flex: 1 }} originWhitelist={['http://*', 'https://*']} sharedCookiesEnabled geolocationEnabled onMessage={event => { if (voiceMessage(event.nativeEvent.data, event.nativeEvent.url) || speakMessage(event.nativeEvent.data)) return; const listing = openPropertyId(event.nativeEvent.data); if (listing) router.push({ pathname: '/property/[id]', params: { id: listing } }); else if (event.nativeEvent.data === 'agentmart:signout') void signedOut(); else if (event.nativeEvent.data === 'agentmart:switch-buyer') void switchToBuyer(); else if (event.nativeEvent.data === 'agentmart:back') backAnswered(false); else if (event.nativeEvent.data === 'agentmart:back-handled') backAnswered(true); else if (event.nativeEvent.data === 'agentmart:token-request') sendFreshToken(); }} cacheEnabled cacheMode="LOAD_DEFAULT" domStorageEnabled javaScriptEnabled androidLayerType="hardware" setSupportMultipleWindows={false} textZoom={100} setBuiltInZoomControls={false} setDisplayZoomControls={false} scalesPageToFit={false} overScrollMode="never" onNavigationStateChange={state => setCanGoBack(state.canGoBack)} onLoadStart={event => { if (!event.nativeEvent.loading) return; cancelVoice(); stopSpeaking(); setLoading(true); setError(''); }} onLoadEnd={() => setLoading(false)} onError={event => { setLoading(false); setError(event.nativeEvent.description || 'Could not load Seller Studio.'); }} onHttpError={event => { if (event.nativeEvent.statusCode >= 400) { setLoading(false); setError(`Seller Studio returned HTTP ${event.nativeEvent.statusCode}. Check the connection or sign-in.`); } }} onShouldStartLoadWithRequest={request => {
       // Google Maps links leave the app: the phone's Maps app (or browser) opens them, not this embedded page.
       if (/^https?:\/\/((www|maps)\.)?google\.[a-z.]+\/maps|^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(request.url)) {
         void Linking.openURL(request.url).catch(() => setError('No application could open this map link.'));

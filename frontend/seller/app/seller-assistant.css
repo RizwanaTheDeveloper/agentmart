@@ -36,6 +36,21 @@
 .sa-input input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border-radius: 21px; border: 1px solid var(--border, #EDE3F1); background: var(--background, #FDF7FB); color: inherit; font-size: 14px; }
 .sa-input button { width: 42px; height: 42px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--primary, #6534DC); color: #fff; cursor: pointer; }
 .sa-input button:disabled { opacity: .5; cursor: default; }
+/* The speaker button beside each reply. */
+.sa-line { display: flex; align-items: center; gap: 8px; width: 100%; }
+.sa-row.user .sa-line { justify-content: flex-end; }
+.sa-line .sa-bubble { min-width: 0; }
+.sa-speaker { width: 36px; height: 36px; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--secondary, #EFE7FB); color: var(--primary, #6534DC); cursor: pointer; }
+.sa-speaker.on { background: var(--primary, #6534DC); color: #fff; }
+html[data-theme="dark"] .sa-speaker { background: var(--rd-sage); color: var(--rd-navy); }
+html[data-theme="dark"] .sa-speaker.on { background: var(--rd-navy); color: #19131F; }
+.sa-ai-note { max-width: 85%; font-size: 11px; color: var(--muted-foreground, #716B82); }
+html[data-theme="dark"] .sa-ai-note { color: var(--rd-muted); }
+/* Voice typing: the language button, the mic, and the note shown when it cannot listen. */
+.sa-input .sa-voice-lang { width: 34px; height: 34px; align-self: center; border: 1px solid var(--border, #EDE3F1); background: none; color: var(--primary, #6534DC); font-size: 13px; font-weight: 700; }
+.sa-input .sa-mic { background: var(--secondary, #EFE7FB); color: var(--primary, #6534DC); }
+.sa-input .sa-mic.on { background: #C62828; color: #fff; }
+.sa-voice-note { flex-shrink: 0; margin: 0; padding: 6px 14px; font-size: 13px; color: var(--muted-foreground, #716B82); }
 @media (max-width: 640px) {
   .sa-fab { bottom: 84px; }
   .sa-panel { inset: auto; top: var(--sa-top, 0px); left: 0; width: 100%; height: var(--sa-h, 100dvh); z-index: 1000; border: 0; padding-top: env(safe-area-inset-top); }
@@ -54,6 +69,10 @@ html[data-theme="dark"] .sa-head small, html[data-theme="dark"] .sa-card-copy sm
 html[data-theme="dark"] .sa-chips button { background: var(--rd-sage); border-color: var(--rd-line); color: var(--rd-navy); }
 html[data-theme="dark"] .sa-input input { background: var(--rd-page); border-color: var(--rd-line); color: var(--rd-ink); }
 html[data-theme="dark"] .sa-fab, html[data-theme="dark"] .sa-bubble.user, html[data-theme="dark"] .sa-input button { background: var(--rd-navy); color: #19131F; }
+html[data-theme="dark"] .sa-input .sa-voice-lang { background: none; border-color: var(--rd-line); color: var(--rd-navy); }
+html[data-theme="dark"] .sa-input .sa-mic { background: var(--rd-sage); color: var(--rd-navy); }
+html[data-theme="dark"] .sa-input .sa-mic.on { background: #C62828; color: #fff; }
+html[data-theme="dark"] .sa-voice-note { color: var(--rd-muted); }
 html[data-theme="dark"] .sa-card > strong, html[data-theme="dark"] .sa-back { color: var(--rd-navy); }
 .sa-card-link { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .sa-card-link:hover { border-color: var(--primary, #6534DC); }

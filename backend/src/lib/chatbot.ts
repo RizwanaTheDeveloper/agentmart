@@ -1,4 +1,5 @@
-// iSmart Realty Assistant: a free, rule-based chatbot. No AI service and no API key.
+// iSmart Realty Assistant: a free, rule-based chatbot. No AI service and no API key here; a message these rules do not understand
+// is marked `unknown`, and chatbot-ai.ts may then answer it if the server has an AI key.
 // It reads a message, picks out what the person is looking for (city, BHK, budget, type, rent or sale, facing),
 // searches the published listings it is given, and answers app questions from the FAQ lists below.
 // Everything here is plain functions so it can be tested without a server. Names start with "bot" because the
@@ -9,7 +10,7 @@ import { botConvert, botEmi, botGreeting, botGeneralChips, botOffTopic, botQuest
 export type BotRole = 'buyer' | 'seller';
 export type BotQuery = { city?: string; locality?: string; type?: string; purpose?: 'Sale' | 'Rent'; bedrooms?: number; minPrice?: number; maxPrice?: number; facing?: string };
 export type BotListing = { id: string; title: string; type: string; purpose: string; price: number; area: number; unit: string; city: string; locality: string; facing?: string; bedrooms?: number; photo?: string };
-export type BotReply = { reply: string; listings: BotListing[]; total: number; suggestions: string[]; query?: BotQuery; faq?: string; topic?: string };
+export type BotReply = { reply: string; listings: BotListing[]; total: number; suggestions: string[]; query?: BotQuery; faq?: string; topic?: string; unknown?: boolean; ai?: boolean };
 
 // A key matches whole words; a two-word key counts double and a key starting with "~" counts half (a weak hint).
 type BotFaq = { id: string; keys: string[]; answer: string };
@@ -114,6 +115,9 @@ export function botParse(message: string, places: { cities: string[]; localities
   return query;
 }
 
+// The FAQ answers as facts for the AI backup.
+export function botFaqFacts(role: BotRole) { return (role === 'seller' ? botSellerFaqs : botBuyerFaqs).map(faq => `- ${faq.answer}`).join('\n'); }
+
 function botFaq(message: string, role: BotRole) {
   const padded = botWords(message);
   let best: BotFaq | undefined, bestScore = 0;
@@ -164,7 +168,8 @@ export function botReply(input: { message: string; role?: BotRole; lang?: BotLan
   const { text: message, places: namedPlaces } = botNormalize(original);
   const lower = message.toLowerCase();
   const suggestions = copy.starters[role];
-  const done = (reply: string, extra: Partial<BotReply> = {}): BotReply => ({ reply, listings: [], total: 0, suggestions, ...extra });
+  let conversation = false;
+  const done = (reply: string, extra: Partial<BotReply> = {}): BotReply => ({ reply, listings: [], total: 0, suggestions, ...(conversation ? { unknown: true } : {}), ...extra });
   if (!message || /^(start|help|menu)\b[\s!.]*$/i.test(message)) return done(copy.welcome[role]);
   const hello = botGreeting(lower, lang, role);
   if (hello) return done(hello);
@@ -201,7 +206,7 @@ export function botReply(input: { message: string; role?: BotRole; lang?: BotLan
 
   // A how-to question is answered from the FAQ, even if it mentions a property word like "plot".
   if (faq && (howTo || (!hasCriteria && !wantsStats && !wantsSearch))) return done(lang === 'en' ? faq.answer : botFaqAnswers[lang][`${role}.${faq.id}`] || faq.answer, { faq: faq.id });
-  if (!hasCriteria && !wantsStats && !wantsSearch && !unknownPlace) return botQuestionLike(lower) ? general(botOffTopic(lang)) : done(copy.unknown[role]);
+  if (!hasCriteria && !wantsStats && !wantsSearch && !unknownPlace) return botQuestionLike(lower) ? general(botOffTopic(lang), { unknown: true }) : done(copy.unknown[role], { unknown: true });
 
   // A short follow-up such as "under 40 lakhs" refines the previous search; "new search" starts over.
   const fresh = /\b(new search|start over|reset|clear|instead)\b/.test(lower);
@@ -209,8 +214,16 @@ export function botReply(input: { message: string; role?: BotRole; lang?: BotLan
   if (found.city && !found.locality) delete query.locality;
   if (unknownPlace && !found.city && !found.locality) {
     const shown = cities.slice(0, 8).map(c => botPlaceName(c, lang));
-    return done(copy.noPlace(botPlaceName(unknownPlace, lang), shown), { suggestions: shown.slice(0, 4).map(copy.placeChip), query: input.context });
+    // "Is it wise to invest in real estate?" is a question, not a search for a place called "real estate".
+    const notSearch = !hasCriteria && !wantsStats && !wantsSearch && botQuestionLike(lower);
+    return done(copy.noPlace(botPlaceName(unknownPlace, lang), shown), { suggestions: shown.slice(0, 4).map(copy.placeChip), query: input.context, ...(notSearch ? { unknown: true } : {}) });
   }
+
+  // "I feel nervous about my first home" mentions a house but is not a search. A longer message with no place, budget, BHK, facing or
+  // search word is marked `unknown` so the AI backup can answer it; without the AI, the search result below is still shown.
+  const precise = found.city || found.locality || found.bedrooms || found.minPrice || found.maxPrice || found.facing;
+  const asksSearch = /\b(show|find|search|list|looking|look for|available|options?|properties|listings?|sale|rent)\b/.test(lower) || (!!found.type && /\b(want|need)\b/.test(lower));
+  conversation = !precise && !wantsStats && !asksSearch && original.split(/\s+/).length > 4;
 
   const all = input.listings.filter(l => botMatches(l, query));
   if (wantsStats) {
