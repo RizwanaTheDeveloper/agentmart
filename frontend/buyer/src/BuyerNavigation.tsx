@@ -63,7 +63,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
       <View style={s.profile}>
         <View style={s.profileTop}>
           <View style={s.logoPlate}><BrandLockup width={170} /></View>
-          {drawer && <Pressable accessibilityRole="button" accessibilityLabel="Close buyer navigation" onPress={() => setOpen(false)} style={s.iconButton}><Ionicons name="close-outline" color={colors.ink} size={26} /></Pressable>}
+          {drawer && <Pressable accessibilityRole="button" accessibilityLabel="Close buyer navigation" onPress={() => setOpen(false)} style={s.iconButton}><Ionicons name="close-outline" color="#FFFFFF" size={26} /></Pressable>}
         </View>
         <Text numberOfLines={1} style={s.profileName}>{user?.name || t('Welcome to iSmart Realty')}</Text>
         {!!user?.email && <Text numberOfLines={1} style={s.profileEmail}>{user.email}</Text>}
@@ -74,7 +74,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
           const selected = item.path === activePath || (item.path === '/discover' && pathname.startsWith('/property/'));
           const count = item.path === '/saved' ? store.saved.length : item.path === '/compare' ? store.compared.length : item.path === '/drafts' ? store.drafts.length : item.path === '/notifications' ? unread : 0;
           return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Buyer ${item.label}`} accessibilityState={{ selected }} aria-pressed={selected} onPress={() => { setOpen(false); router.navigate(item.path); }} style={({ pressed }) => [s.item, selected && s.selected, pressed && s.pressed]}>
-            <Ionicons name={item.icon} size={22} color={selected ? colors.green : colors.muted} />
+            <Ionicons name={item.icon} size={22} color={selected ? '#FFFFFF' : 'rgba(255,255,255,0.88)'} />
             <Text style={[s.itemText, selected && s.selectedText]}>{t(item.label)}</Text>
             {count > 0 && <View style={s.badge}><Text style={s.badgeText}>{count}</Text></View>}
             {item.path === '/chats' && unreadChats > 0 && <View accessibilityLabel={`${unreadChats} new messages`} style={s.unreadBadge}><Text style={s.unreadBadgeText}>{unreadChats > 99 ? '99+' : unreadChats}</Text></View>}
@@ -114,14 +114,14 @@ const s = themed(() => StyleSheet.create({
   bottomLabel: { fontSize: 11, color: colors.muted },
   layout: { flex: 1, flexDirection: 'row', backgroundColor: colors.background, backgroundImage: gradients.page },
   main: { flex: 1, minWidth: 0 },
-  sidebar: { width: 260, backgroundColor: colors.surface, flexShrink: 0, height: '100%' },
-  profile: { backgroundColor: colors.sage, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 18, gap: 4, marginBottom: 8 },
+  sidebar: { width: 260, backgroundColor: colors.green, backgroundImage: gradients.primary, flexShrink: 0, height: '100%' },
+  profile: { backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 18, gap: 4, marginBottom: 8 },
   profileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 },
   logoPlate: { backgroundColor: '#FFFFFF', borderRadius: 18, paddingHorizontal: 6, overflow: 'hidden' },
   avatar: { width: 64, height: 64, borderRadius: 18, backgroundColor: '#E1F0FA', overflow: 'hidden' },
-  profileName: { color: colors.ink, fontSize: 18, fontWeight: '700' },
-  profileEmail: { color: colors.muted, fontSize: 13 },
-  profileLink: { color: colors.green, fontSize: 13, fontWeight: '600', marginTop: 4 },
+  profileName: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
+  profileEmail: { color: 'rgba(255,255,255,0.82)', fontSize: 13 },
+  profileLink: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', marginTop: 4 },
   sidebarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, gap: 10 },
   brand: { color: colors.ink, fontSize: 19, fontWeight: '800', letterSpacing: -1 },
   eyebrow: { color: '#c6cdd5', fontSize: 8, letterSpacing: 1.5, marginTop: 4 },
@@ -129,14 +129,14 @@ const s = themed(() => StyleSheet.create({
   sidebarScroll: { ...({ scrollbarWidth: 'none' } as object) },
   section: { color: '#a8b2be', fontSize: 9, fontWeight: '600', letterSpacing: 1, padding: 6, marginTop: 6, marginBottom: 2 },
   item: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 18, paddingVertical: 12, paddingHorizontal: 20 },
-  selected: { backgroundColor: colors.soft },
+  selected: { backgroundColor: 'rgba(255,255,255,0.24)' },
   pressed: { opacity: 0.75 },
-  itemText: { color: colors.muted, fontSize: 15, flex: 1 },
-  selectedText: { color: colors.green, fontWeight: '600' },
+  itemText: { color: 'rgba(255,255,255,0.88)', fontSize: 15, flex: 1 },
+  selectedText: { color: '#FFFFFF', fontWeight: '600' },
   unreadBadge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center', marginLeft: 'auto' },
   unreadBadgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  badge: { borderRadius: 8, borderWidth: 1.5, borderColor: colors.line, minWidth: 28, paddingHorizontal: 8, paddingVertical: 2, alignItems: 'center' },
-  badgeText: { color: colors.green, fontWeight: '700', fontSize: 12 },
+  badge: { borderRadius: 8, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.7)', minWidth: 28, paddingHorizontal: 8, paddingVertical: 2, alignItems: 'center' },
+  badgeText: { color: '#FFFFFF', fontWeight: '700', fontSize: 12 },
   bellBadgeText: { color: colors.deep, fontWeight: '700', fontSize: 12 },
   sidebarFooter: { padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' },
   footerText: { color: '#bac2cc', fontSize: 11, lineHeight: 16, flex: 1 },

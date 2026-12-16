@@ -120,3 +120,21 @@ html[data-theme="dark"] .segmented-selector-option:not(.active) { background: #2
 }
 html body .property-card .eyebrow,html body .property-card .location,html body .property-card .property-facts span{font-size:.92rem}
 html body .property-card .cover-badge{font-size:.85rem}
+
+/* Menu drawer in the Buyer app's style: account header with a close button, larger text and roomier rows.
+   Colours are unchanged (the purple gradient). Desktop keeps its fixed sidebar; the header extras show on phones only. */
+.drawer-close, .drawer-user { display: none; }
+@media (max-width: 760px) {
+  .sidebar { width: min(78vw, 340px); padding: 0 0 24px; position: fixed; }
+  .sidebar .brand, .sidebar.show .brand { margin: 0; padding: 22px 20px 0; position: relative; }
+  .sidebar .brand-lockup { max-width: calc(100% - 56px); }
+  .drawer-close { display: grid; place-items: center; position: absolute; top: 24px; right: 14px; width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: #fff; }
+  .drawer-user { display: grid; gap: 2px; margin: 18px 0 8px; padding: 16px 20px; background: rgba(255,255,255,.14); }
+  .drawer-user strong { font-size: 1.1875rem; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drawer-user small { font-size: .9375rem; color: rgba(255,255,255,.82); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sidebar .nav-label { display: none; }
+  .sidebar nav { gap: 0; }
+  .sidebar nav button, .sidebar.show nav button { font-size: 1.125rem; font-weight: 500; min-height: 58px; gap: 20px; padding: 0 20px; border-radius: 0; box-shadow: none; }
+  .sidebar nav button svg { width: 25px; height: 25px; flex-shrink: 0; }
+  .sidebar nav button.active { background: rgba(255,255,255,.24); box-shadow: none; font-weight: 600; }
+}
