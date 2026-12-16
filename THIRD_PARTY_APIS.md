@@ -4,14 +4,7 @@ No key values are stored in this file. Keys live in `backend/.env` and `frontend
 
 ## EC (e-Encumbrance) page
 
-| | |
-|---|---|
-| Page | `/ec` ([ec.tsx](frontend/buyer/src/app/ec.tsx)) |
-| API | **LegiScore**, `https://legiscore.in/api/v1` |
-| Flow | App calls its own backend at `/ec/...`. The backend calls LegiScore. |
-| Key | `LEGISCORE_API_KEY` in `backend/.env`. It stays on the server. |
-| Limit | `EC_DAILY_LIMIT` searches per buyer per day (default 10). Each search costs a LegiScore credit. |
-| Code | [ec.controller.ts](backend/src/modules/ec/ec.controller.ts), [legiscore.ts](backend/src/lib/legiscore.ts) |
+`/ec` ([ec.tsx](frontend/buyer/src/app/ec.tsx)) is a free guide: what details to have ready, then buttons that open the official EC search of IGRS Andhra Pradesh (`registration.ec.ap.gov.in`) and Telangana (`registration.telangana.gov.in`). No API and no key. The paid LegiScore EC API was removed; `LEGISCORE_API_KEY` in `backend/.env` is no longer read and can be deleted.
 
 ## Discover tab
 
@@ -58,7 +51,6 @@ In Seller Studio, tapping a listing card opens the seller's own listing in Prope
 
 | Service | Setting | Used for |
 |---|---|---|
-| LegiScore | `LEGISCORE_API_KEY` | EC lookups |
 | Google sign-in | `GOOGLE_CLIENT_IDS`, `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Google login |
 | Render | `DATABASE_URL`, `JWT_*_SECRET` | Hosted Postgres and the account API |
 
@@ -68,6 +60,16 @@ In Seller Studio, tapping a listing card opens the seller's own listing in Prope
 |---|---|---|
 | Google Map Tiles API | `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` (`frontend/.env`) | Google map background on the landmarks map |
 | Google Places API | `GOOGLE_PLACES_API_KEY` (`backend/.env`) | Extra landmarks on the server |
+| India Property Register API (paid, ₹0.40 a call) | `INDIAPROPERTYREGISTER_API_KEY` (`frontend/seller/.env.local`, the server that runs `/api/buyer`) | "Government records" on a property (RERA check, government land rate, land record of the listed survey number) and the Bank auctions screen |
+
+### India Property Register
+
+- Sign up at indiapropertyregister.com (₹50 free credit), create a key under Account → API keys, put it in `frontend/seller/.env.local` as `INDIAPROPERTYREGISTER_API_KEY=...` and restart Seller Studio. Without a key, the property card and the Bank auctions menu item stay hidden.
+- Prepaid wallet: ₹0.40 per successful call, top-ups from ₹500 + GST. When the wallet is empty, the app shows "Government records are unavailable" and the server log says why.
+- Calls go only from the server (`backend/src/lib/property-register.ts`, routes `register/*` in `backend/src/routes/buyer.ts`). Each answer is kept in `seller_records` (kind `register`, workspace `register-cache`): places and rates 30 days, RERA 7 days, land records 1 day, auctions 12 hours. One property viewed by many buyers costs a few calls a week.
+- Land records show owner names, so they need a signed-in buyer, only cover the listing's own survey number (from the seller's listing), and are limited to 20 a day per buyer. Contact details are never passed on.
+- Licence: showing individual records to our users is allowed; reselling or bulk-copying the data is not. Records are not proof of title, and the app says so next to them.
+- The API publishes no response formats, so the readers accept the field names in its documentation and close variants. After adding the key, open a property with a RERA number and a survey number to check the card fills in.
 
 ## Links only (no data pulled)
 

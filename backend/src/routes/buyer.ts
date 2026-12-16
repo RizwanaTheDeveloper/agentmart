@@ -1,577 +1,1940 @@
-import { ensureListingAlerts, recordListingInterest, saveListingAlertPreferences } from '../lib/listing-alerts';
+import {
+  ensureListingAlerts,
+  recordListingInterest,
+  saveListingAlertPreferences,
+} from "../lib/listing-alerts";
 // Request/Response handler shared by the Worker route and the HTTP integration tests.
 // Only the explicit public listing projection below may leave the seller workspace.
-import { hasValue, propertyDetailLabels } from '../../../frontend/shared/property-fields';
-import { landmarkRadii } from '../../../frontend/shared/landmarks';
-import { fetchLandmarksWithGoogle as fetchLandmarks } from '../lib/landmarks-server';
-import { cloudinaryPhotoPattern, sizedPhoto, cloudinaryVideoPattern, sizedVideo, storedVideoPattern, videoKey, videoPoster, videoTypes } from '../lib/cloudinary';
-import { botReply, botCleanQuery } from '../lib/chatbot';
-import { botDetectLang } from '../lib/chatbot-lang';
-import { botAiAnswer, botAiDailyLimit, botAiKeys, botCleanHistory, type BotAiFetch, type BotAiKeys } from '../lib/chatbot-ai';
-type Database = import('../types').Database;
+import {
+  hasValue,
+  propertyDetailLabels,
+} from "../../../frontend/shared/property-fields";
+import { landmarkRadii } from "../../../frontend/shared/landmarks";
+import { fetchLandmarksWithGoogle as fetchLandmarks } from "../lib/landmarks-server";
+import {
+  cloudinaryPhotoPattern,
+  sizedPhoto,
+  cloudinaryVideoPattern,
+  sizedVideo,
+  storedVideoPattern,
+  videoKey,
+  videoPoster,
+  videoTypes,
+} from "../lib/cloudinary";
+import { botReply, botCleanQuery } from "../lib/chatbot";
+import { botDetectLang } from "../lib/chatbot-lang";
+import { botAiAnswer, botAiDailyLimit, botAiKeys, botCleanHistory, type BotAiFetch, type BotAiKeys } from "../lib/chatbot-ai";
+import {
+  iprAuctions,
+  iprCall,
+  iprKey,
+  iprLand,
+  iprPickDistrict,
+  iprPickPlot,
+  iprPickVillage,
+  iprRates,
+  iprRera,
+  iprStateOf,
+  iprVillages,
+  type IprFetch,
+  type IprVillage,
+} from "../lib/property-register";
+type Database = import("../types").Database;
 type User = { id: string; email: string; name: string };
 type UserRow = User & { password_hash: string; salt: string };
-type PropertyRow = { id: string; workspace_id: string; payload: string; updated?: string };
-type State = { saved: string[]; compared: string[]; drafts: { id: string; propertyId: string; message: string; created: string }[] };
+type PropertyRow = {
+  id: string;
+  workspace_id: string;
+  payload: string;
+  updated?: string;
+};
+type State = {
+  saved: string[];
+  compared: string[];
+  drafts: {
+    id: string;
+    propertyId: string;
+    message: string;
+    created: string;
+  }[];
+};
 const emptyState = (): State => ({ saved: [], compared: [], drafts: [] });
 const encoder = new TextEncoder();
-const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+const hex = (bytes: ArrayBuffer) =>
+  Array.from(new Uint8Array(bytes), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
 const memoryLimits = new Map<string, { attempts: number; expires: number }>();
-const digest = async (text: string) => hex(await crypto.subtle.digest('SHA-256', encoder.encode(text)));
+const digest = async (text: string) =>
+  hex(await crypto.subtle.digest("SHA-256", encoder.encode(text)));
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)).buffer);
-const fail = (message: string, status = 400): never => { throw Object.assign(new Error(message), { status }); };
+const fail = (message: string, status = 400): never => {
+  throw Object.assign(new Error(message), { status });
+};
 // Visit rules: no changes within 2 hours of the visit, and at most two reschedules.
-const visitLockMs = 2 * 3600000, maxReschedules = 2;
-const publicWhere = "kind='property' AND json_extract(payload,'$.published')=1 AND json_extract(payload,'$.status')='Available'";
+const visitLockMs = 2 * 3600000,
+  maxReschedules = 2;
+const publicWhere =
+  "kind='property' AND json_extract(payload,'$.published')=1 AND json_extract(payload,'$.status')='Available'";
 // Landmarks around a listing are fetched once and kept for a week. A failed search is not retried for two minutes.
-const landmarkMaxAge = 7 * 86400000, landmarkFailures = new Map<string, number>();
+const landmarkMaxAge = 7 * 86400000,
+  landmarkFailures = new Map<string, number>();
+// India Property Register answers are paid per call, so each is kept: places and rates for 30 days, RERA for 7, land records for 1, auctions for 12 hours.
+const registerDay = 86400000,
+  registerSource = "India Property Register (indiapropertyregister.com)";
 
 async function passwordHash(password: string, salt: string) {
-  const key = await crypto.subtle.importKey('raw', encoder.encode(password), 'PBKDF2', false, ['deriveBits']);
-  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: encoder.encode(salt), iterations: 100000 }, key, 256));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  return hex(
+    await crypto.subtle.deriveBits(
+      {
+        name: "PBKDF2",
+        hash: "SHA-256",
+        salt: encoder.encode(salt),
+        iterations: 100000,
+      },
+      key,
+      256,
+    ),
+  );
 }
 function equal(a: string, b: string) {
   let difference = a.length ^ b.length;
-  for (let i = 0; i < Math.max(a.length, b.length); i++) difference |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i++)
+    difference |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   return difference === 0;
 }
 function text(value: unknown, label: string, max: number, min = 1) {
-  if (typeof value !== 'string' || value.trim().length < min || value.length > max) fail(`${label} must contain ${min}–${max} characters.`);
+  if (
+    typeof value !== "string" ||
+    value.trim().length < min ||
+    value.length > max
+  )
+    fail(`${label} must contain ${min}–${max} characters.`);
   return (value as string).trim();
 }
 async function body(req: Request): Promise<Record<string, unknown>> {
-  if (!req.headers.get('content-type')?.startsWith('application/json')) fail('Use application/json.', 415);
+  if (!req.headers.get("content-type")?.startsWith("application/json"))
+    fail("Use application/json.", 415);
   const reader = req.body?.getReader();
-  if (!reader) fail('A JSON body is required.');
+  if (!reader) fail("A JSON body is required.");
   const chunks: Uint8Array[] = [];
   let length = 0;
   while (true) {
     const { value, done } = await reader!.read();
     if (done) break;
     length += value.length;
-    if (length > 65536) { await reader!.cancel(); fail('Request exceeds 64 KiB.', 413); }
+    if (length > 65536) {
+      await reader!.cancel();
+      fail("Request exceeds 64 KiB.", 413);
+    }
     chunks.push(value);
   }
   const bytes = new Uint8Array(length);
   let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
   let result;
-  try { result = JSON.parse(new TextDecoder().decode(bytes)); } catch { fail('Invalid JSON.'); }
-  if (!result || typeof result !== 'object' || Array.isArray(result)) fail('Expected a JSON object.');
+  try {
+    result = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    fail("Invalid JSON.");
+  }
+  if (!result || typeof result !== "object" || Array.isArray(result))
+    fail("Expected a JSON object.");
   return result;
 }
 function validateState(value: Record<string, unknown>): State {
   function ids(input: unknown, max: number): string[] {
-    if (!Array.isArray(input) || input.length > max || input.some(id => typeof id !== 'string' || !id || id.length > 100)) fail(`Expected up to ${max} property IDs.`);
+    if (
+      !Array.isArray(input) ||
+      input.length > max ||
+      input.some((id) => typeof id !== "string" || !id || id.length > 100)
+    )
+      fail(`Expected up to ${max} property IDs.`);
     return [...new Set(input as string[])];
   }
-  if (!Array.isArray(value.drafts) || value.drafts.length > 100) fail('Expected up to 100 drafts.');
-  const drafts = (value.drafts as Record<string, unknown>[]).map(d => {
-    if (!d || typeof d !== 'object') fail('Invalid draft.');
-    const created = text(d.created, 'Draft date', 40);
-    if (!Number.isFinite(Date.parse(created))) fail('Invalid draft date.');
-    return { id: text(d.id, 'Draft ID', 100), propertyId: text(d.propertyId, 'Property ID', 100), message: text(d.message, 'Message', 2000), created };
+  if (!Array.isArray(value.drafts) || value.drafts.length > 100)
+    fail("Expected up to 100 drafts.");
+  const drafts = (value.drafts as Record<string, unknown>[]).map((d) => {
+    if (!d || typeof d !== "object") fail("Invalid draft.");
+    const created = text(d.created, "Draft date", 40);
+    if (!Number.isFinite(Date.parse(created))) fail("Invalid draft date.");
+    return {
+      id: text(d.id, "Draft ID", 100),
+      propertyId: text(d.propertyId, "Property ID", 100),
+      message: text(d.message, "Message", 2000),
+      created,
+    };
   });
-  if (new Set(drafts.map(d => d.id)).size !== drafts.length) fail('Draft IDs must be unique.');
-  return { saved: ids(value.saved, 200), compared: ids(value.compared, 3), drafts };
+  if (new Set(drafts.map((d) => d.id)).size !== drafts.length)
+    fail("Draft IDs must be unique.");
+  return {
+    saved: ids(value.saved, 200),
+    compared: ids(value.compared, 3),
+    drafts,
+  };
 }
 // Buyers only ever receive the last 4 digits of the seller mobile number; the full number stays in the seller workspace.
-function maskPhone(value: unknown) { const digits = typeof value === "string" ? value.replace(/\D/g, "") : ""; return digits.length >= 10 ? `XXXXXX${digits.slice(-4)}` : undefined; }
+function maskPhone(value: unknown) {
+  const digits = typeof value === "string" ? value.replace(/\D/g, "") : "";
+  return digits.length >= 10 ? `XXXXXX${digits.slice(-4)}` : undefined;
+}
 const photoPattern = /^data:image\/(jpeg|png|webp);base64,[a-z\d+/=]+$/i;
-function photoOf(p: { photo?: unknown }) { return typeof p.photo === 'string' && photoPattern.test(p.photo) && p.photo.length <= 700000 ? p.photo : undefined; }
+function photoOf(p: { photo?: unknown }) {
+  return typeof p.photo === "string" &&
+    photoPattern.test(p.photo) &&
+    p.photo.length <= 700000
+    ? p.photo
+    : undefined;
+}
 // Photos saved after the move to Cloudinary are https addresses, served by Cloudinary rather than from the database.
 function cloudPhotos(p: { photo?: unknown; photos?: unknown }) {
   const list = Array.isArray(p.photos) ? p.photos : [p.photo];
-  return list.filter((x): x is string => typeof x === 'string' && cloudinaryPhotoPattern.test(x)).slice(0, 8);
+  return list
+    .filter(
+      (x): x is string =>
+        typeof x === "string" && cloudinaryPhotoPattern.test(x),
+    )
+    .slice(0, 8);
 }
-function coverOf(p: { photo?: unknown; photos?: unknown }, id: string, origin: string) {
-  if (typeof p.photo === 'string' && cloudinaryPhotoPattern.test(p.photo)) return sizedPhoto(p.photo);
+function coverOf(
+  p: { photo?: unknown; photos?: unknown },
+  id: string,
+  origin: string,
+) {
+  if (typeof p.photo === "string" && cloudinaryPhotoPattern.test(p.photo))
+    return sizedPhoto(p.photo);
   const embedded = photoOf(p);
-  return embedded ? `${origin}/api/buyer/photo?id=${encodeURIComponent(id)}&v=${embedded.length}` : undefined;
+  return embedded
+    ? `${origin}/api/buyer/photo?id=${encodeURIComponent(id)}&v=${embedded.length}`
+    : undefined;
 }
 // The list sends a small web address for each photo instead of the whole picture, so it loads fast and the phone fetches and caches each image on demand.
 function listing(row: PropertyRow, origin: string) {
   const p = JSON.parse(row.payload);
-  const string = (value: unknown, max = 250) => typeof value === 'string' ? value.slice(0, max) : '';
-  const opt = (value: unknown) => hasValue(value) ? string(value).trim() : undefined;
-  const number = (value: unknown) => value !== null && value !== '' && value !== undefined && Number.isFinite(Number(value)) ? Number(value) : undefined;
+  const string = (value: unknown, max = 250) =>
+    typeof value === "string" ? value.slice(0, max) : "";
+  const opt = (value: unknown) =>
+    hasValue(value) ? string(value).trim() : undefined;
+  const number = (value: unknown) =>
+    value !== null &&
+    value !== "" &&
+    value !== undefined &&
+    Number.isFinite(Number(value))
+      ? Number(value)
+      : undefined;
   // Only details the seller actually filled in are sent; empty or placeholder values are left out entirely.
-  const insights = Object.fromEntries(Object.keys(propertyDetailLabels).map(key => [key, typeof p.insights?.[key] === 'number' && Number.isFinite(p.insights[key]) ? p.insights[key] : string(p.insights?.[key]).trim()] as const).filter(([, value]) => hasValue(value)));
-  const amenities = Array.isArray(p.insights?.amenities) ? p.insights.amenities : typeof p.amenities === 'string' ? p.amenities.split(',') : Array.isArray(p.amenities) ? p.amenities : [];
-  const coordinates = p.geoConfirmed === true && number(p.lat) !== undefined && number(p.lon) !== undefined && Math.abs(Number(p.lat)) <= 85 && Math.abs(Number(p.lon)) <= 180;
-  return { id: row.id, title: p.title, type: p.type, purpose: p.purpose, price: Number(p.price), area: Number(p.area), unit: p.unit,
-    city: p.city, locality: p.village, facing: hasValue(p.facing) ? string(p.facing) : undefined, bedrooms: number(p.bhk ?? p.bedrooms),
-    district: opt(p.district), mandal: opt(p.mandal), plotCode: opt(p.plotCode), survey: opt(p.survey), approval: opt(p.approval), seller: opt(p.seller), road: number(p.road), contact: maskPhone(p.phone),
-    latitude: coordinates ? Number(p.lat) : undefined, longitude: coordinates ? Number(p.lon) : undefined,
-    video: typeof p.video === 'string' && cloudinaryVideoPattern.test(p.video) ? sizedVideo(p.video) : typeof p.video === 'string' && storedVideoPattern.test(p.video) ? `${origin}/api/buyer/video?token=${encodeURIComponent(p.video.slice(16))}` : undefined, videoPoster: typeof p.video === 'string' && cloudinaryVideoPattern.test(p.video) ? videoPoster(p.video) : undefined,
-    photo: coverOf(p, row.id, origin), photos: cloudPhotos(p).map(url => sizedPhoto(url, 1200)),
-    insights, amenities: amenities.filter((value: unknown) => typeof value === 'string').slice(0, 20).map((value: string) => value.trim().slice(0, 100)).filter(Boolean),
-    description: typeof p.description === 'string' ? p.description : '',
-    highlights: Array.isArray(p.highlights) ? p.highlights.filter((x: unknown) => typeof x === 'string').slice(0, 20) : [] };
+  const insights = Object.fromEntries(
+    Object.keys(propertyDetailLabels)
+      .map(
+        (key) =>
+          [
+            key,
+            typeof p.insights?.[key] === "number" &&
+            Number.isFinite(p.insights[key])
+              ? p.insights[key]
+              : string(p.insights?.[key]).trim(),
+          ] as const,
+      )
+      .filter(([, value]) => hasValue(value)),
+  );
+  const amenities = Array.isArray(p.insights?.amenities)
+    ? p.insights.amenities
+    : typeof p.amenities === "string"
+      ? p.amenities.split(",")
+      : Array.isArray(p.amenities)
+        ? p.amenities
+        : [];
+  const coordinates =
+    p.geoConfirmed === true &&
+    number(p.lat) !== undefined &&
+    number(p.lon) !== undefined &&
+    Math.abs(Number(p.lat)) <= 85 &&
+    Math.abs(Number(p.lon)) <= 180;
+  return {
+    id: row.id,
+    title: p.title,
+    type: p.type,
+    purpose: p.purpose,
+    price: Number(p.price),
+    area: Number(p.area),
+    unit: p.unit,
+    city: p.city,
+    locality: p.village,
+    facing: hasValue(p.facing) ? string(p.facing) : undefined,
+    bedrooms: number(p.bhk ?? p.bedrooms),
+    district: opt(p.district),
+    mandal: opt(p.mandal),
+    plotCode: opt(p.plotCode),
+    survey: opt(p.survey),
+    approval: opt(p.approval),
+    seller: opt(p.seller),
+    road: number(p.road),
+    contact: maskPhone(p.phone),
+    latitude: coordinates ? Number(p.lat) : undefined,
+    longitude: coordinates ? Number(p.lon) : undefined,
+    video:
+      typeof p.video === "string" && cloudinaryVideoPattern.test(p.video)
+        ? sizedVideo(p.video)
+        : typeof p.video === "string" && storedVideoPattern.test(p.video)
+          ? `${origin}/api/buyer/video?token=${encodeURIComponent(p.video.slice(16))}`
+          : undefined,
+    videoPoster:
+      typeof p.video === "string" && cloudinaryVideoPattern.test(p.video)
+        ? videoPoster(p.video)
+        : undefined,
+    photo: coverOf(p, row.id, origin),
+    photos: cloudPhotos(p).map((url) => sizedPhoto(url, 1200)),
+    insights,
+    amenities: amenities
+      .filter((value: unknown) => typeof value === "string")
+      .slice(0, 20)
+      .map((value: string) => value.trim().slice(0, 100))
+      .filter(Boolean),
+    description: typeof p.description === "string" ? p.description : "",
+    highlights: Array.isArray(p.highlights)
+      ? p.highlights.filter((x: unknown) => typeof x === "string").slice(0, 20)
+      : [],
+  };
 }
 
-export function createBuyerHandler(db: Database | undefined, options: { origins?: string[]; accountApi?: string; documents?: { bucket?: import('../types').DocumentStore; key?: string }; ai?: { keys?: BotAiKeys; fetcher?: BotAiFetch } } = {}) {
+export function createBuyerHandler(
+  db: Database | undefined,
+  options: {
+    origins?: string[];
+    accountApi?: string;
+    documents?: { bucket?: import("../types").DocumentStore; key?: string };
+    register?: { key?: string; fetcher?: IprFetch };
+    ai?: { keys?: BotAiKeys; fetcher?: BotAiFetch };
+  } = {},
+) {
   return async (req: Request): Promise<Response> => {
-    const url = new URL(req.url), origin = req.headers.get('origin');
-    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname);
-    let allowed = !origin || origin === url.origin || (options.origins || []).includes(origin);
-    try { if (local && url.protocol === 'http:' && origin && new URL(origin).hostname === url.hostname && new URL(origin).protocol === 'http:') allowed = true; } catch { /* Invalid origin is rejected. */ }
-    const headers: Record<string, string> = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Origin' };
-    if (allowed && origin) headers['Access-Control-Allow-Origin'] = origin;
-    const json = (data: unknown, status = 200) => Response.json(data, { status, headers });
+    const url = new URL(req.url),
+      origin = req.headers.get("origin");
+    const local =
+      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) ||
+      /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname);
+    let allowed =
+      !origin ||
+      origin === url.origin ||
+      (options.origins || []).includes(origin);
     try {
-      if (!allowed) fail('Origin is not allowed.', 403);
-      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' } });
-      if (!db) fail('Database is not configured.', 503);
+      if (
+        local &&
+        url.protocol === "http:" &&
+        origin &&
+        new URL(origin).hostname === url.hostname &&
+        new URL(origin).protocol === "http:"
+      )
+        allowed = true;
+    } catch {
+      /* Invalid origin is rejected. */
+    }
+    const headers: Record<string, string> = {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      Vary: "Origin",
+    };
+    if (allowed && origin) headers["Access-Control-Allow-Origin"] = origin;
+    const json = (data: unknown, status = 200) =>
+      Response.json(data, { status, headers });
+    try {
+      if (!allowed) fail("Origin is not allowed.", 403);
+      if (req.method === "OPTIONS")
+        return new Response(null, {
+          status: 204,
+          headers: {
+            ...headers,
+            "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+            "Access-Control-Allow-Headers": "Authorization, Content-Type",
+            "Access-Control-Max-Age": "600",
+          },
+        });
+      if (!db) fail("Database is not configured.", 503);
       const database = db!;
-      const path = url.pathname.replace(/^\/api\/buyer\//, '').replace(/\/$/, '');
+      const path = url.pathname
+        .replace(/^\/api\/buyer\//, "")
+        .replace(/\/$/, "");
       const now = Date.now();
       async function limit(key: string, maximum: number, windowMs = 900000) {
         const hashed = await digest(key);
         let attempts = 0;
         try {
-          const row = await database.prepare('INSERT INTO buyer_rate_limits(key,attempts,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN buyer_rate_limits.expires<=? THEN 1 ELSE buyer_rate_limits.attempts+1 END, expires=CASE WHEN buyer_rate_limits.expires<=? THEN excluded.expires ELSE buyer_rate_limits.expires END RETURNING attempts').bind(hashed, now + windowMs, now, now).first<{ attempts: number }>()
+          const row = await database
+            .prepare(
+              "INSERT INTO buyer_rate_limits(key,attempts,expires) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN buyer_rate_limits.expires<=? THEN 1 ELSE buyer_rate_limits.attempts+1 END, expires=CASE WHEN buyer_rate_limits.expires<=? THEN excluded.expires ELSE buyer_rate_limits.expires END RETURNING attempts",
+            )
+            .bind(hashed, now + windowMs, now, now)
+            .first<{ attempts: number }>();
           attempts = Number(row?.attempts || 0);
         } catch (error) {
           // The shared limiter table is unavailable. Keep the service working by counting in this server's memory instead.
-          console.error('Rate limit table failed:', error);
+          console.error("Rate limit table failed:", error);
           const kept = memoryLimits.get(hashed);
-          const entry = kept && kept.expires > now ? kept : { attempts: 0, expires: now + windowMs };
-          entry.attempts++; memoryLimits.set(hashed, entry); attempts = entry.attempts;
-          if (memoryLimits.size > 5000) for (const [k, v] of memoryLimits) if (v.expires <= now) memoryLimits.delete(k);
+          const entry =
+            kept && kept.expires > now
+              ? kept
+              : { attempts: 0, expires: now + windowMs };
+          entry.attempts++;
+          memoryLimits.set(hashed, entry);
+          attempts = entry.attempts;
+          if (memoryLimits.size > 5000)
+            for (const [k, v] of memoryLimits)
+              if (v.expires <= now) memoryLimits.delete(k);
         }
-        if (attempts > maximum) { headers['Retry-After'] = String(Math.round(windowMs / 1000)); fail(windowMs > 900000 ? "You have reached today's limit. Try again tomorrow." : 'Too many attempts. Try again in 15 minutes.', 429); }
+        if (attempts > maximum) {
+          headers["Retry-After"] = String(Math.round(windowMs / 1000));
+          fail(
+            windowMs > 900000
+              ? "You have reached today's limit. Try again tomorrow."
+              : "Too many attempts. Try again in 15 minutes.",
+            429,
+          );
+        }
       }
       async function session() {
-        const token = req.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
-        if (!token) fail('Sign in to your Buyer account.', 401);
+        const token = req.headers
+          .get("authorization")
+          ?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+        if (!token) fail("Sign in to your Buyer account.", 401);
         const hash = await digest(token!);
-        const user = await database.prepare('SELECT u.id,u.email,u.name FROM buyer_sessions s JOIN buyer_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?').bind(hash, now).first<User>();
-        if (!user) fail('Your session expired. Sign in again.', 401);
+        const user = await database
+          .prepare(
+            "SELECT u.id,u.email,u.name FROM buyer_sessions s JOIN buyer_users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?",
+          )
+          .bind(hash, now)
+          .first<User>();
+        if (!user) fail("Your session expired. Sign in again.", 401);
         return { user: user!, hash };
       }
       async function issue(user: User) {
-        const token = random(), expires = now + 7 * 86400000;
+        const token = random(),
+          expires = now + 7 * 86400000;
         await database.batch([
-          database.prepare('DELETE FROM buyer_sessions WHERE expires<=?').bind(now),
-          database.prepare('DELETE FROM buyer_rate_limits WHERE expires<=?').bind(now),
-          database.prepare('INSERT INTO buyer_sessions(token_hash,user_id,expires) VALUES(?,?,?)').bind(await digest(token), user.id, expires),
-          database.prepare('INSERT OR IGNORE INTO buyer_state(user_id,payload,version) VALUES(?,?,0)').bind(user.id, JSON.stringify(emptyState())),
+          database
+            .prepare("DELETE FROM buyer_sessions WHERE expires<=?")
+            .bind(now),
+          database
+            .prepare("DELETE FROM buyer_rate_limits WHERE expires<=?")
+            .bind(now),
+          database
+            .prepare(
+              "INSERT INTO buyer_sessions(token_hash,user_id,expires) VALUES(?,?,?)",
+            )
+            .bind(await digest(token), user.id, expires),
+          database
+            .prepare(
+              "INSERT OR IGNORE INTO buyer_state(user_id,payload,version) VALUES(?,?,0)",
+            )
+            .bind(user.id, JSON.stringify(emptyState())),
         ]);
-        return { token, expires, user: { id: user.id, email: user.email, name: user.name } };
+        return {
+          token,
+          expires,
+          user: { id: user.id, email: user.email, name: user.name },
+        };
       }
-      if (path === 'health' && req.method === 'GET') {
-        await database.prepare('SELECT id FROM buyer_users LIMIT 1').first();
+      if (path === "health" && req.method === "GET") {
+        await database.prepare("SELECT id FROM buyer_users LIMIT 1").first();
         return json({ ok: true });
       }
-      if (['auth/register', 'auth/login'].includes(path) && req.method === 'POST') {
+      if (
+        ["auth/register", "auth/login"].includes(path) &&
+        req.method === "POST"
+      ) {
         // CF supplies this header in production; no caller-controlled X-Forwarded-For.
-        await limit(`auth-ip:${req.headers.get('cf-connecting-ip') || 'local'}`, 50);
-        const b = await body(req), email = text(b.email, 'Email', 254).toLowerCase();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('Enter a valid email.');
-        if (typeof b.password !== 'string' || b.password.length < 10 || b.password.length > 128) fail('Password must contain 10–128 characters.');
+        await limit(
+          `auth-ip:${req.headers.get("cf-connecting-ip") || "local"}`,
+          50,
+        );
+        const b = await body(req),
+          email = text(b.email, "Email", 254).toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+          fail("Enter a valid email.");
+        if (
+          typeof b.password !== "string" ||
+          b.password.length < 10 ||
+          b.password.length > 128
+        )
+          fail("Password must contain 10–128 characters.");
         await limit(`auth-email:${email}`, 10);
-        if (path === 'auth/register') {
-          const name = text(b.name, 'Name', 100), id = crypto.randomUUID(), salt = random();
+        if (path === "auth/register") {
+          const name = text(b.name, "Name", 100),
+            id = crypto.randomUUID(),
+            salt = random();
           const password = await passwordHash(b.password as string, salt);
-          const result = await database.prepare('INSERT OR IGNORE INTO buyer_users(id,email,name,password_hash,salt,created) VALUES(?,?,?,?,?,?)').bind(id, email, name, password, salt, new Date(now).toISOString()).run();
-          if (!result.meta.changes) fail('An account with this email already exists.', 409);
+          const result = await database
+            .prepare(
+              "INSERT OR IGNORE INTO buyer_users(id,email,name,password_hash,salt,created) VALUES(?,?,?,?,?,?)",
+            )
+            .bind(id, email, name, password, salt, new Date(now).toISOString())
+            .run();
+          if (!result.meta.changes)
+            fail("An account with this email already exists.", 409);
           return json(await issue({ id, name, email }), 201);
         }
-        const user = await database.prepare('SELECT * FROM buyer_users WHERE email=?').bind(email).first<UserRow>();
-        const candidate = await passwordHash(b.password as string, user?.salt || 'unknown-user-fixed-salt');
-        if (!user || !equal(candidate, user.password_hash)) fail('Email or password is incorrect.', 401);
+        const user = await database
+          .prepare("SELECT * FROM buyer_users WHERE email=?")
+          .bind(email)
+          .first<UserRow>();
+        const candidate = await passwordHash(
+          b.password as string,
+          user?.salt || "unknown-user-fixed-salt",
+        );
+        if (!user || !equal(candidate, user.password_hash))
+          fail("Email or password is incorrect.", 401);
         return json(await issue(user!));
       }
       // Published, available listings, newest first: the current workspace listings plus the legacy table.
       async function publishedRows(max: number) {
-        const rows = await database.prepare(`SELECT id,workspace_id,payload,updated FROM seller_records WHERE ${publicWhere} ORDER BY updated DESC,id LIMIT ?`).bind(max).all<PropertyRow>();
+        const rows = await database
+          .prepare(
+            `SELECT id,workspace_id,payload,updated FROM seller_records WHERE ${publicWhere} ORDER BY updated DESC,id LIMIT ?`,
+          )
+          .bind(max)
+          .all<PropertyRow>();
         // The supplied database also has the original published properties in public."Property".
         // Read them for Buyer discovery without copying or changing the legacy records.
-        const pg = (database as any).pool as { query: (sql: string) => Promise<{ rows: any[] }> } | undefined;
+        const pg = (database as any).pool as
+          | { query: (sql: string) => Promise<{ rows: any[] }> }
+          | undefined;
         let legacy: PropertyRow[] = [];
         if (pg?.query) {
-          const tables = await pg.query("SELECT to_regclass('public.\"Property\"') IS NOT NULL AS has_property, to_regclass('public.\"User\"') IS NOT NULL AS has_user");
+          const tables = await pg.query(
+            "SELECT to_regclass('public.\"Property\"') IS NOT NULL AS has_property, to_regclass('public.\"User\"') IS NOT NULL AS has_user",
+          );
           if (tables.rows[0]?.has_property) {
-            const people = tables.rows[0].has_user ? 'LEFT JOIN public."User" u ON u.id=p."ownerId"' : 'LEFT JOIN (SELECT NULL::text AS id, NULL::text AS name) u ON false';
-            const old = await pg.query(`SELECT p.id,p.title,p.type,p.purpose,p.city,p.village,p.price,p.area,p.unit,p.facing,p.road,p.bhk,p.description,p.published,p."createdAt",u.name AS seller_name FROM public."Property" p ${people} WHERE p.published=true ORDER BY p."createdAt" DESC,p.id`);
-            legacy = old.rows.map(p => ({ id: p.id, workspace_id: '', updated: new Date(p.createdAt).toISOString(), payload: JSON.stringify({ title: p.title, type: p.type, purpose: p.purpose, city: p.city, village: p.village, price: p.price, area: p.area, unit: p.unit, facing: p.facing, road: p.road, bhk: p.bhk, published: p.published, status: 'Available', description: p.description, seller: p.seller_name || '', createdAt: p.createdAt }) }));
+            const people = tables.rows[0].has_user
+              ? 'LEFT JOIN public."User" u ON u.id=p."ownerId"'
+              : "LEFT JOIN (SELECT NULL::text AS id, NULL::text AS name) u ON false";
+            const old = await pg.query(
+              `SELECT p.id,p.title,p.type,p.purpose,p.city,p.village,p.price,p.area,p.unit,p.facing,p.road,p.bhk,p.description,p.published,p."createdAt",u.name AS seller_name FROM public."Property" p ${people} WHERE p.published=true ORDER BY p."createdAt" DESC,p.id`,
+            );
+            legacy = old.rows.map((p) => ({
+              id: p.id,
+              workspace_id: "",
+              updated: new Date(p.createdAt).toISOString(),
+              payload: JSON.stringify({
+                title: p.title,
+                type: p.type,
+                purpose: p.purpose,
+                city: p.city,
+                village: p.village,
+                price: p.price,
+                area: p.area,
+                unit: p.unit,
+                facing: p.facing,
+                road: p.road,
+                bhk: p.bhk,
+                published: p.published,
+                status: "Available",
+                description: p.description,
+                seller: p.seller_name || "",
+                createdAt: p.createdAt,
+              }),
+            }));
           }
         }
         const byId = new Map<string, PropertyRow>();
         for (const row of [...legacy, ...rows.results]) byId.set(row.id, row); // Current workspace listings win ID collisions.
-        return [...byId.values()].sort((a, b) => (Date.parse(b.updated || '') || 0) - (Date.parse(a.updated || '') || 0) || a.id.localeCompare(b.id));
+        return [...byId.values()].sort(
+          (a, b) =>
+            (Date.parse(b.updated || "") || 0) -
+              (Date.parse(a.updated || "") || 0) || a.id.localeCompare(b.id),
+        );
       }
-      if (path === 'listings' && req.method === 'GET') {
-        const limitValue = Number(url.searchParams.get('limit') || 50), offset = Number(url.searchParams.get('offset') || 0);
-        if (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 100 || !Number.isInteger(offset) || offset < 0 || offset > 100000) fail('Invalid pagination.');
+      if (path === "listings" && req.method === "GET") {
+        const limitValue = Number(url.searchParams.get("limit") || 50),
+          offset = Number(url.searchParams.get("offset") || 0);
+        if (
+          !Number.isInteger(limitValue) ||
+          limitValue < 1 ||
+          limitValue > 100 ||
+          !Number.isInteger(offset) ||
+          offset < 0 ||
+          offset > 100000
+        )
+          fail("Invalid pagination.");
         const combined = await publishedRows(limitValue + offset + 1);
         const page = combined.slice(offset, offset + limitValue);
-        return json({ listings: page.map(row => listing(row, url.origin)), nextOffset: combined.length > offset + limitValue ? offset + limitValue : null });
+        return json({
+          listings: page.map((row) => listing(row, url.origin)),
+          nextOffset:
+            combined.length > offset + limitValue ? offset + limitValue : null,
+        });
       }
-      if (path === 'chat' && req.method === 'POST') {
+      if (path === "chat" && req.method === "POST") {
         // iSmart Realty Assistant: free rule-based chatbot over the same public listing projection. No account.
         // Only a message the rules do not understand goes to the AI backup (chatbot-ai.ts), and only when a key is set.
-        const b = await body(req), message = text(b.message, 'Message', 500);
-        const listings = (await publishedRows(2000)).map(row => listing(row, url.origin)).map(p => ({ id: p.id, title: p.title, type: p.type, purpose: p.purpose, price: p.price, area: p.area, unit: p.unit, city: p.city, locality: p.locality, facing: p.facing, bedrooms: p.bedrooms, photo: p.photo }));
-        const role = b.role === 'seller' ? 'seller' as const : 'buyer' as const, lang = b.lang === 'te' || b.lang === 'hi' ? b.lang : 'en' as const, context = botCleanQuery(b.context);
-        const { unknown, ...answer } = botReply({ message, role, lang, listings, context });
+        const b = await body(req),
+          message = text(b.message, "Message", 500);
+        const listings = (await publishedRows(2000))
+          .map((row) => listing(row, url.origin))
+          .map((p) => ({
+            id: p.id,
+            title: p.title,
+            type: p.type,
+            purpose: p.purpose,
+            price: p.price,
+            area: p.area,
+            unit: p.unit,
+            city: p.city,
+            locality: p.locality,
+            facing: p.facing,
+            bedrooms: p.bedrooms,
+            photo: p.photo,
+          }));
+        const role = b.role === "seller" ? ("seller" as const) : ("buyer" as const),
+          lang = b.lang === "te" || b.lang === "hi" ? b.lang : ("en" as const),
+          context = botCleanQuery(b.context);
+        const { unknown, ...answer } = botReply({
+          message,
+          role,
+          lang,
+          listings,
+          context,
+        });
         const keys = options.ai?.keys ?? botAiKeys();
-        if (!unknown || !Object.values(keys).some(Boolean)) return json(answer);
+        if (!unknown || !Object.values(keys).some(Boolean))
+          return json(answer);
         try {
-          await limit(`chat-ai-ip:${req.headers.get('cf-connecting-ip') || 'local'}`, 40, 86400000);
-          await limit('chat-ai-all', botAiDailyLimit(), 86400000);
+          await limit(
+            `chat-ai-ip:${req.headers.get("cf-connecting-ip") || "local"}`,
+            40,
+            86400000,
+          );
+          await limit("chat-ai-all", botAiDailyLimit(), 86400000);
         } catch {
           // Over the daily AI limit: the rule-based reply still answers.
-          delete headers['Retry-After'];
+          delete headers["Retry-After"];
           return json(answer);
         }
-        const ai = await botAiAnswer({ message, role, lang, cities: [...new Set(listings.map(p => p.city).filter(Boolean))], history: botCleanHistory(b.history) }, { keys, fetcher: options.ai?.fetcher });
-        if (ai?.reply) return json({ ...answer, reply: ai.reply, listings: [], total: 0, query: context, ai: true });
+        const ai = await botAiAnswer(
+          {
+            message,
+            role,
+            lang,
+            cities: [...new Set(listings.map((p) => p.city).filter(Boolean))],
+            history: botCleanHistory(b.history),
+          },
+          { keys, fetcher: options.ai?.fetcher },
+        );
+        if (ai?.reply)
+          return json({
+            ...answer,
+            reply: ai.reply,
+            listings: [],
+            total: 0,
+            query: context,
+            ai: true,
+          });
         if (ai?.search) {
           // The AI understood a property search: the rules run it, so listings and prices are always real.
-          const { unknown: missed, ...found } = botReply({ message: ai.search, role, lang: botDetectLang(message) || lang, listings, context });
+          const { unknown: missed, ...found } = botReply({
+            message: ai.search,
+            role,
+            lang: botDetectLang(message) || lang,
+            listings,
+            context,
+          });
           if (!missed || found.listings.length) return json(found);
         }
         return json(answer);
       }
-      if (path === 'photo' && req.method === 'GET') {
+      if (path === "photo" && req.method === "GET") {
         // Public, like listings: only the picture of a published, available listing.
-        const propertyId = url.searchParams.get('id') || '';
-        if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId)) fail('Property not found.', 404);
-        const row = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`).bind(propertyId).first<PropertyRow>();
+        const propertyId = url.searchParams.get("id") || "";
+        if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId))
+          fail("Property not found.", 404);
+        const row = await database
+          .prepare(
+            `SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`,
+          )
+          .bind(propertyId)
+          .first<PropertyRow>();
         const payload = row ? JSON.parse(row.payload) : {};
-        if (typeof payload.photo === 'string' && cloudinaryPhotoPattern.test(payload.photo)) return new Response(null, { status: 302, headers: { ...headers, Location: sizedPhoto(payload.photo), 'Cache-Control': 'public, max-age=3600' } });
+        if (
+          typeof payload.photo === "string" &&
+          cloudinaryPhotoPattern.test(payload.photo)
+        )
+          return new Response(null, {
+            status: 302,
+            headers: {
+              ...headers,
+              Location: sizedPhoto(payload.photo),
+              "Cache-Control": "public, max-age=3600",
+            },
+          });
         const photo = photoOf(payload);
-        if (!photo) fail('Photo not found.', 404);
-        const comma = photo!.indexOf(','), type = photo!.slice(5, photo!.indexOf(';'));
-        const binary = atob(photo!.slice(comma + 1)), bytes = new Uint8Array(binary.length);
+        if (!photo) fail("Photo not found.", 404);
+        const comma = photo!.indexOf(","),
+          type = photo!.slice(5, photo!.indexOf(";"));
+        const binary = atob(photo!.slice(comma + 1)),
+          bytes = new Uint8Array(binary.length);
         for (let n = 0; n < binary.length; n++) bytes[n] = binary.charCodeAt(n);
-        return new Response(bytes, { headers: { ...headers, 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Resource-Policy': 'cross-origin' } });
+        return new Response(bytes, {
+          headers: {
+            ...headers,
+            "Content-Type": type,
+            "Cache-Control": "public, max-age=86400",
+            "Cross-Origin-Resource-Policy": "cross-origin",
+          },
+        });
       }
-      if (path === 'video' && req.method === 'GET') {
+      if (path === "video" && req.method === "GET") {
         // Videos stored on the server are public by their unguessable address, like Cloudinary links. Range requests let phones seek and stream.
-        const token = /^([a-f0-9]{32})\.(mp4|webm|mov)$/.exec(url.searchParams.get('token') || '');
+        const token = /^([a-f0-9]{32})\.(mp4|webm|mov)$/.exec(
+          url.searchParams.get("token") || "",
+        );
         const bucket = options.documents?.bucket;
-        if (!token || !bucket) fail('Video not found.', 404);
+        if (!token || !bucket) fail("Video not found.", 404);
         const stored = await bucket!.get(videoKey(token![1], token![2]));
-        if (!stored) fail('Video not found.', 404);
-        const bytes = new Uint8Array(await stored!.arrayBuffer()), type = videoTypes[token![2]];
-        const media = { ...headers, 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400', 'Cross-Origin-Resource-Policy': 'cross-origin' };
-        const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
+        if (!stored) fail("Video not found.", 404);
+        const bytes = new Uint8Array(await stored!.arrayBuffer()),
+          type = videoTypes[token![2]];
+        const media = {
+          ...headers,
+          "Content-Type": type,
+          "Accept-Ranges": "bytes",
+          "Cache-Control": "public, max-age=86400",
+          "Cross-Origin-Resource-Policy": "cross-origin",
+        };
+        const range = /^bytes=(\d*)-(\d*)$/.exec(
+          req.headers.get("range") || "",
+        );
         if (range && (range[1] || range[2])) {
-          let start = range[1] ? Number(range[1]) : Math.max(0, bytes.length - Number(range[2])), end = range[1] && range[2] ? Math.min(Number(range[2]), bytes.length - 1) : bytes.length - 1;
-          if (start >= bytes.length || start > end) return new Response(null, { status: 416, headers: { ...media, 'Content-Range': `bytes */${bytes.length}` } });
-          return new Response(bytes.slice(start, end + 1), { status: 206, headers: { ...media, 'Content-Range': `bytes ${start}-${end}/${bytes.length}`, 'Content-Length': String(end - start + 1) } });
+          let start = range[1]
+              ? Number(range[1])
+              : Math.max(0, bytes.length - Number(range[2])),
+            end =
+              range[1] && range[2]
+                ? Math.min(Number(range[2]), bytes.length - 1)
+                : bytes.length - 1;
+          if (start >= bytes.length || start > end)
+            return new Response(null, {
+              status: 416,
+              headers: { ...media, "Content-Range": `bytes */${bytes.length}` },
+            });
+          return new Response(bytes.slice(start, end + 1), {
+            status: 206,
+            headers: {
+              ...media,
+              "Content-Range": `bytes ${start}-${end}/${bytes.length}`,
+              "Content-Length": String(end - start + 1),
+            },
+          });
         }
-        return new Response(bytes, { headers: { ...media, 'Content-Length': String(bytes.length) } });
+        return new Response(bytes, {
+          headers: { ...media, "Content-Length": String(bytes.length) },
+        });
       }
-      if (path === 'landmarks' && req.method === 'GET') {
+      if (path === "landmarks" && req.method === "GET") {
         // Public, like listings, but only for a published listing with a confirmed pin, so it cannot be used to search arbitrary places.
-        const propertyId = url.searchParams.get('id') || '', radius = Number(url.searchParams.get('radius'));
-        if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId) || !(landmarkRadii as readonly number[]).includes(radius)) fail('Choose a listing and a distance of 1000, 3000 or 5000 metres.');
-        const property = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`).bind(propertyId).first<PropertyRow>();
-        if (!property) fail('Property not found.', 404);
-        const p = JSON.parse(property!.payload), lat = Number(p.lat), lon = Number(p.lon);
-        if (p.geoConfirmed !== true || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) fail('This listing has no confirmed location.', 404);
+        const propertyId = url.searchParams.get("id") || "",
+          radius = Number(url.searchParams.get("radius"));
+        if (
+          !/^[A-Za-z0-9_-]{1,100}$/.test(propertyId) ||
+          !(landmarkRadii as readonly number[]).includes(radius)
+        )
+          fail("Choose a listing and a distance of 1000, 3000 or 5000 metres.");
+        const property = await database
+          .prepare(
+            `SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`,
+          )
+          .bind(propertyId)
+          .first<PropertyRow>();
+        if (!property) fail("Property not found.", 404);
+        const p = JSON.parse(property!.payload),
+          lat = Number(p.lat),
+          lon = Number(p.lon);
+        if (
+          p.geoConfirmed !== true ||
+          !Number.isFinite(lat) ||
+          !Number.isFinite(lon) ||
+          Math.abs(lat) > 85 ||
+          Math.abs(lon) > 180
+        )
+          fail("This listing has no confirmed location.", 404);
         const cacheId = `lm_${propertyId}_${radius}`;
-        const stored = await database.prepare("SELECT payload FROM seller_records WHERE id=? AND kind='landmarks'").bind(cacheId).first<{ payload: string }>();
+        const stored = await database
+          .prepare(
+            "SELECT payload FROM seller_records WHERE id=? AND kind='landmarks'",
+          )
+          .bind(cacheId)
+          .first<{ payload: string }>();
         if (stored) {
           const saved = JSON.parse(stored.payload);
           // A moved pin or an old copy is fetched again.
-          if (saved.lat === lat && saved.lon === lon && now - Date.parse(saved.fetchedAt) < landmarkMaxAge) return json({ places: saved.places, source: saved.source, fetchedAt: saved.fetchedAt, cached: true });
+          if (
+            saved.lat === lat &&
+            saved.lon === lon &&
+            now - Date.parse(saved.fetchedAt) < landmarkMaxAge
+          )
+            return json({
+              places: saved.places,
+              source: saved.source,
+              fetchedAt: saved.fetchedAt,
+              cached: true,
+            });
         }
-        if ((landmarkFailures.get(cacheId) || 0) > now) fail('The free map data services are busy. Try again in a minute.', 503);
+        if ((landmarkFailures.get(cacheId) || 0) > now)
+          fail(
+            "The free map data services are busy. Try again in a minute.",
+            503,
+          );
         let result;
-        try { result = await fetchLandmarks(lat, lon, radius); }
-        catch (error) { landmarkFailures.set(cacheId, now + 120000); throw error; }
+        try {
+          result = await fetchLandmarks(lat, lon, radius);
+        } catch (error) {
+          landmarkFailures.set(cacheId, now + 120000);
+          throw error;
+        }
         landmarkFailures.delete(cacheId);
-        const fetchedAt = new Date(now).toISOString(), record = { lat, lon, radius, fetchedAt, source: result.source, places: result.places.slice(0, 400) };
-        await database.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,'landmarks',?,1,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated").bind(cacheId, property!.workspace_id, JSON.stringify(record), fetchedAt, fetchedAt).run();
-        return json({ places: record.places, source: record.source, fetchedAt, cached: false });
+        const fetchedAt = new Date(now).toISOString(),
+          record = {
+            lat,
+            lon,
+            radius,
+            fetchedAt,
+            source: result.source,
+            places: result.places.slice(0, 400),
+          };
+        await database
+          .prepare(
+            "INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,'landmarks',?,1,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated",
+          )
+          .bind(
+            cacheId,
+            property!.workspace_id,
+            JSON.stringify(record),
+            fetchedAt,
+            fetchedAt,
+          )
+          .run();
+        return json({
+          places: record.places,
+          source: record.source,
+          fetchedAt,
+          cached: false,
+        });
       }
-      if (path === 'auth/account' && req.method === 'POST') {
+      if (path.startsWith("register/") && req.method === "GET") {
+        // Government records from India Property Register. The key never leaves the server; buyers only get trimmed, cached answers.
+        const register = {
+          key: options.register?.key ?? iprKey(),
+          fetcher: options.register?.fetcher,
+        };
+        if (path === "register/status")
+          return json({ enabled: !!register.key });
+        if (!register.key)
+          fail("Government records are not set up on this server.", 503);
+        await limit(
+          `register-ip:${req.headers.get("cf-connecting-ip") || "local"}`,
+          120,
+        );
+        const call = (
+          route: string,
+          params: Record<string, string | number | undefined> = {},
+        ) => iprCall(route, params, register);
+        // A kept answer is reused until it is older than maxAge. "Nothing found" (null) is kept too, since that call was paid for.
+        async function cached<T>(
+          key: string,
+          maxAge: number,
+          load: () => Promise<T>,
+        ) {
+          const id = `ipr_${(await digest(key)).slice(0, 40)}`;
+          const stored = await database
+            .prepare(
+              "SELECT payload FROM seller_records WHERE id=? AND kind='register'",
+            )
+            .bind(id)
+            .first<{ payload: string }>();
+          if (stored) {
+            const saved = JSON.parse(stored.payload);
+            if (now - Date.parse(saved.fetchedAt) < maxAge)
+              return {
+                data: saved.data as T,
+                fetchedAt: saved.fetchedAt as string,
+              };
+          }
+          const data = await load(),
+            fetchedAt = new Date(now).toISOString();
+          await database
+            .prepare(
+              "INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,'register-cache','register',?,1,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated",
+            )
+            .bind(
+              id,
+              JSON.stringify({ key, fetchedAt, data }),
+              fetchedAt,
+              fetchedAt,
+            )
+            .run();
+          return { data, fetchedAt };
+        }
+        const missing = <T>(load: () => Promise<T>) =>
+          load().catch((error: { status?: number }) => {
+            if (error?.status === 404) return null;
+            throw error;
+          });
+        async function district(name: string, state: number) {
+          return (
+            await cached(
+              `district:${state}:${name.toLowerCase()}`,
+              30 * registerDay,
+              async () =>
+                name.length >= 3
+                  ? iprPickDistrict(
+                      await call("/search", { q: name, limit: 50 }),
+                      name,
+                      state,
+                    ) || null
+                  : null,
+            )
+          ).data;
+        }
+        if (path === "register/auctions") {
+          // Upcoming bank and government auctions in the district of a city (or the whole state when the city is not a district).
+          const city = text(url.searchParams.get("city") ?? "", "City", 80, 3),
+            state = iprStateOf({ city }),
+            area = await district(city, state);
+          const result = await cached(
+            `auctions:${area ? `d${area.lgd}` : `s${state}`}`,
+            registerDay / 2,
+            async () =>
+              iprAuctions(
+                await call("/auctions", {
+                  ...(area ? { district: area.lgd } : { state }),
+                  upcoming: 1,
+                  sort: "auction_date",
+                }),
+              ),
+          );
+          return json({
+            auctions: result.data,
+            area: area?.name || (state === 36 ? "Telangana" : "Andhra Pradesh"),
+            fetchedAt: result.fetchedAt,
+            source: registerSource,
+          });
+        }
+        // The other records belong to one published listing, so they cannot be used to look up arbitrary land.
+        const propertyId = url.searchParams.get("id") || "";
+        if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId))
+          fail("Property not found.", 404);
+        const row =
+          (await database
+            .prepare(
+              `SELECT id,workspace_id,payload,updated FROM seller_records WHERE id=? AND ${publicWhere}`,
+            )
+            .bind(propertyId)
+            .first<PropertyRow>()) ||
+          (await publishedRows(5000)).find((r) => r.id === propertyId);
+        if (!row) fail("Property not found.", 404);
+        const p = listing(row!, url.origin),
+          raw = JSON.parse(row!.payload);
+        const state = iprStateOf({
+          state: raw.state,
+          city: p.city,
+          district: p.district,
+          locality: p.locality,
+        });
+        async function village(): Promise<IprVillage | null> {
+          const q = String(p.locality || p.city || "").trim();
+          return (
+            await cached(
+              `village:${state}:${q}:${p.mandal || ""}:${p.district || ""}`.toLowerCase(),
+              30 * registerDay,
+              async () =>
+                q.length >= 3
+                  ? iprPickVillage(
+                      iprVillages(await call("/search", { q, limit: 50 })),
+                      {
+                        locality: p.locality,
+                        mandal: p.mandal,
+                        district: p.district,
+                        city: p.city,
+                      },
+                      state,
+                    ) || null
+                  : null,
+            )
+          ).data;
+        }
+        if (path === "register/rera") {
+          const regNo = String(p.insights?.rera ?? "").trim();
+          if (!/^[A-Za-z0-9][A-Za-z0-9/\-. ]{3,59}$/.test(regNo))
+            fail("This listing has no RERA number.", 404);
+          const result = await cached(
+            `rera:${state}:${regNo.toUpperCase()}`,
+            7 * registerDay,
+            () =>
+              missing(async () =>
+                iprRera(
+                  await call("/rera/project", { state, reg_no: regNo }),
+                  regNo,
+                ),
+              ),
+          );
+          // project null: the number was not found in the state's RERA register.
+          return json({
+            regNo,
+            project: result.data,
+            state: state === 36 ? "Telangana" : "Andhra Pradesh",
+            fetchedAt: result.fetchedAt,
+            source: registerSource,
+          });
+        }
+        if (path === "register/rates") {
+          const place = await village();
+          if (place) {
+            const rates = await cached(
+              `rates:v${place.lgd}`,
+              30 * registerDay,
+              () =>
+                missing(async () =>
+                  iprRates(await call(`/village/${place.lgd}/rates`)),
+                ),
+            );
+            if (rates.data?.length)
+              return json({
+                level: "village",
+                place: place.name,
+                rates: rates.data,
+                fetchedAt: rates.fetchedAt,
+                source: registerSource,
+              });
+          }
+          const area = place?.districtLgd
+            ? { lgd: place.districtLgd, name: place.district || "" }
+            : await district(String(p.district || p.city || ""), state);
+          if (!area)
+            return json({
+              level: null,
+              place: null,
+              rates: [],
+              source: registerSource,
+            });
+          const rates = await cached(
+            `rates:d${area.lgd}`,
+            30 * registerDay,
+            () =>
+              missing(async () =>
+                iprRates(await call(`/district/${area.lgd}/rates`)),
+              ),
+          );
+          return json({
+            level: "district",
+            place: area.name,
+            rates: rates.data || [],
+            fetchedAt: rates.fetchedAt,
+            source: registerSource,
+          });
+        }
+        if (path === "register/land") {
+          // Owner names are personal data: only signed-in buyers, only for this listing's own survey number, at most 20 a day.
+          const { user } = await session();
+          const survey = String(p.survey || "").trim();
+          if (!/^[A-Za-z0-9][A-Za-z0-9/\-. ]{0,39}$/.test(survey))
+            fail(
+              "The seller has not given a survey number for this listing.",
+              404,
+            );
+          const place = await village();
+          if (!place)
+            fail(
+              "This listing's village could not be matched in the land records.",
+              404,
+            );
+          await limit(`register-land:${user.id}`, 20, registerDay);
+          const result = await cached(
+            `land:${place!.lgd}:${survey.toUpperCase()}`,
+            registerDay,
+            () =>
+              missing(async () => {
+                const plotId = iprPickPlot(
+                  await call(`/village/${place!.lgd}/plots`, { plot: survey }),
+                  survey,
+                );
+                return plotId
+                  ? iprLand(await call(`/plot/${plotId}`), survey, place!.name)
+                  : null;
+              }),
+          );
+          return json({
+            survey,
+            village: place!.name,
+            record: result.data,
+            fetchedAt: result.fetchedAt,
+            source: registerSource,
+          });
+        }
+        fail("Not found.", 404);
+      }
+      if (path === "auth/account" && req.method === "POST") {
         // Lets a signed-in iSmart Realty buyer account use enquiries without a second sign-in. The account service vouches for the token;
         // the buyer record is keyed by the account id (never by email), so nobody can claim another person's buyer data by registering their email.
-        await limit(`auth-ip:${req.headers.get('cf-connecting-ip') || 'local'}`, 50);
-        const b = await body(req), token = typeof b.accessToken === 'string' ? b.accessToken : '';
-        if (!options.accountApi) fail('Account sign-in is not available on this server.', 503);
-        if (!token || token.length > 4000) fail('Sign in to your iSmart Realty account again.', 401);
-        let account: { id?: string; email?: string; name?: string; role?: string } | undefined;
+        await limit(
+          `auth-ip:${req.headers.get("cf-connecting-ip") || "local"}`,
+          50,
+        );
+        const b = await body(req),
+          token = typeof b.accessToken === "string" ? b.accessToken : "";
+        if (!options.accountApi)
+          fail("Account sign-in is not available on this server.", 503);
+        if (!token || token.length > 4000)
+          fail("Sign in to your iSmart Realty account again.", 401);
+        let account:
+          | { id?: string; email?: string; name?: string; role?: string }
+          | undefined;
         try {
-          const response = await fetch(`${options.accountApi}/auth/me`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
-          if (response.status === 401) fail('Sign in to your iSmart Realty account again.', 401);
-          if (!response.ok) throw new Error('account service');
+          const response = await fetch(`${options.accountApi}/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(8000),
+          });
+          if (response.status === 401)
+            fail("Sign in to your iSmart Realty account again.", 401);
+          if (!response.ok) throw new Error("account service");
           account = ((await response.json()) as { user?: typeof account }).user;
         } catch (error) {
           if ((error as { status?: number }).status) throw error;
-          fail('The account service did not answer. Try again.', 502);
+          fail("The account service did not answer. Try again.", 502);
         }
-        if (!account?.id || !account.email) fail('Invalid account.', 401);
-        if (account!.role !== 'BUYER') fail('Seller accounts use Seller Studio.', 403);
-        const accountId = account!.id as string, email = (account!.email as string).toLowerCase().slice(0, 254), name = String(account!.name || email.split('@')[0]).slice(0, 100);
-        let linked = await database.prepare('SELECT id,email,name FROM buyer_users WHERE id=?').bind(accountId).first<User>();
+        if (!account?.id || !account.email) fail("Invalid account.", 401);
+        if (account!.role !== "BUYER")
+          fail("Seller accounts use Seller Studio.", 403);
+        const accountId = account!.id as string,
+          email = (account!.email as string).toLowerCase().slice(0, 254),
+          name = String(account!.name || email.split("@")[0]).slice(0, 100);
+        let linked = await database
+          .prepare("SELECT id,email,name FROM buyer_users WHERE id=?")
+          .bind(accountId)
+          .first<User>();
         if (!linked) {
-          const salt = random(), unusable = await passwordHash(random(), salt), created = new Date(now).toISOString();
-          const insert = (address: string) => database.prepare('INSERT OR IGNORE INTO buyer_users(id,email,name,password_hash,salt,created) VALUES(?,?,?,?,?,?)').bind(accountId, address, name, unusable, salt, created).run();
+          const salt = random(),
+            unusable = await passwordHash(random(), salt),
+            created = new Date(now).toISOString();
+          const insert = (address: string) =>
+            database
+              .prepare(
+                "INSERT OR IGNORE INTO buyer_users(id,email,name,password_hash,salt,created) VALUES(?,?,?,?,?,?)",
+              )
+              .bind(accountId, address, name, unusable, salt, created)
+              .run();
           // If an older Buyer workspace account already uses this email, keep it separate and use a placeholder address.
-          if (!(await insert(email)).meta.changes) await insert(`${accountId}@accounts.agentmart.invalid`);
-          linked = await database.prepare('SELECT id,email,name FROM buyer_users WHERE id=?').bind(accountId).first<User>();
+          if (!(await insert(email)).meta.changes)
+            await insert(`${accountId}@accounts.agentmart.invalid`);
+          linked = await database
+            .prepare("SELECT id,email,name FROM buyer_users WHERE id=?")
+            .bind(accountId)
+            .first<User>();
         }
-        if (!linked) fail('Could not link your account.', 500);
+        if (!linked) fail("Could not link your account.", 500);
         return json(await issue(linked!));
       }
       const { user, hash } = await session();
-      if (path === 'property-interest' && req.method === 'POST') {
-        const input = await body(req), propertyId = text(input.propertyId, 'Property ID', 100);
-        const property = await database.prepare("SELECT payload FROM seller_records WHERE id=? AND " + publicWhere).bind(propertyId).first<{ payload: string }>();
-        if (!property) fail('Property is not published.', 404);
-        await recordListingInterest(database, user.id, JSON.parse(property!.payload));
+      if (path === "property-interest" && req.method === "POST") {
+        const input = await body(req),
+          propertyId = text(input.propertyId, "Property ID", 100);
+        const property = await database
+          .prepare(
+            "SELECT payload FROM seller_records WHERE id=? AND " + publicWhere,
+          )
+          .bind(propertyId)
+          .first<{ payload: string }>();
+        if (!property) fail("Property is not published.", 404);
+        await recordListingInterest(
+          database,
+          user.id,
+          JSON.parse(property!.payload),
+        );
         return json({ ok: true });
       }
-      if (path === 'listing-alert-preferences' && req.method === 'PUT') {
+      if (path === "listing-alert-preferences" && req.method === "PUT") {
         await saveListingAlertPreferences(database, user.id, await body(req));
         return json({ ok: true });
       }
-      if (path === 'push-device' && req.method === 'POST') {
-        const input = await body(req), token = text(input.token, 'Push token', 200);
-        if (!/^(Expo|Exponent)PushToken\[[A-Za-z0-9_-]+\]$/.test(token)) fail('Invalid Expo push token.');
+      if (path === "push-device" && req.method === "POST") {
+        const input = await body(req),
+          token = text(input.token, "Push token", 200);
+        if (!/^(Expo|Exponent)PushToken\[[A-Za-z0-9_-]+\]$/.test(token))
+          fail("Invalid Expo push token.");
         await ensureListingAlerts(database);
         if (input.remove === true) {
-          await database.batch([database.prepare('DELETE FROM buyer_push_jobs WHERE token=? AND alert_id IN (SELECT id FROM buyer_listing_alerts WHERE user_id=?)').bind(token, user.id), database.prepare('DELETE FROM buyer_push_devices WHERE token=? AND user_id=?').bind(token, user.id)]);
+          await database.batch([
+            database
+              .prepare(
+                "DELETE FROM buyer_push_jobs WHERE token=? AND alert_id IN (SELECT id FROM buyer_listing_alerts WHERE user_id=?)",
+              )
+              .bind(token, user.id),
+            database
+              .prepare(
+                "DELETE FROM buyer_push_devices WHERE token=? AND user_id=?",
+              )
+              .bind(token, user.id),
+          ]);
         } else {
           // A phone belongs to only its currently signed-in buyer.
-          await database.batch([database.prepare('DELETE FROM buyer_push_jobs WHERE token=? AND alert_id IN (SELECT id FROM buyer_listing_alerts WHERE user_id<>?)').bind(token, user.id),
-            database.prepare('INSERT INTO buyer_push_devices(token,user_id,session_hash) VALUES(?,?,?) ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id,session_hash=excluded.session_hash').bind(token, user.id, hash)]);
+          await database.batch([
+            database
+              .prepare(
+                "DELETE FROM buyer_push_jobs WHERE token=? AND alert_id IN (SELECT id FROM buyer_listing_alerts WHERE user_id<>?)",
+              )
+              .bind(token, user.id),
+            database
+              .prepare(
+                "INSERT INTO buyer_push_devices(token,user_id,session_hash) VALUES(?,?,?) ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id,session_hash=excluded.session_hash",
+              )
+              .bind(token, user.id, hash),
+          ]);
         }
         return json({ ok: true });
       }
-      if (path === 'listing-alerts' && req.method === 'GET') {
+      if (path === "listing-alerts" && req.method === "GET") {
         await ensureListingAlerts(database);
-        const alerts = await database.prepare("SELECT a.id,a.property_id,a.title,a.body,a.created FROM buyer_listing_alerts a JOIN seller_records p ON p.id=a.property_id WHERE a.user_id=? AND p.kind='property' AND json_extract(payload,'$.published')=1 AND json_extract(payload,'$.status')='Available' ORDER BY a.created DESC LIMIT 100").bind(user.id).all<{ id: string; property_id: string; title: string; body: string; created: string }>();
-        return json({ alerts: alerts.results.map(a => ({ id: a.id, propertyId: a.property_id, title: a.title, body: a.body, at: a.created })) });
+        const alerts = await database
+          .prepare(
+            "SELECT a.id,a.property_id,a.title,a.body,a.created FROM buyer_listing_alerts a JOIN seller_records p ON p.id=a.property_id WHERE a.user_id=? AND p.kind='property' AND json_extract(payload,'$.published')=1 AND json_extract(payload,'$.status')='Available' ORDER BY a.created DESC LIMIT 100",
+          )
+          .bind(user.id)
+          .all<{
+            id: string;
+            property_id: string;
+            title: string;
+            body: string;
+            created: string;
+          }>();
+        return json({
+          alerts: alerts.results.map((a) => ({
+            id: a.id,
+            propertyId: a.property_id,
+            title: a.title,
+            body: a.body,
+            at: a.created,
+          })),
+        });
       }
-      if (path === 'auth/me' && req.method === 'GET') return json({ user });
-      if (path === 'contact' && req.method === 'GET') {
+      if (path === "auth/me" && req.method === "GET") return json({ user });
+      if (path === "contact" && req.method === "GET") {
         // The full seller mobile number is only given to a signed-in buyer, for a published listing, when they choose to contact the seller.
-        const propertyId = url.searchParams.get('id') || '';
-        if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId)) fail('Choose a listing.');
-        const row = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`).bind(propertyId).first<PropertyRow>();
-        if (!row) fail('Property not found.', 404);
-        const p = JSON.parse(row!.payload), digits = typeof p.phone === 'string' ? p.phone.replace(/\D/g, '') : '';
-        if (!/^[6-9]\d{9}$/.test(digits)) fail('The seller has not added a mobile number.', 404);
-        return json({ seller: typeof p.seller === 'string' ? p.seller.slice(0, 120) : '', phone: digits });
+        const propertyId = url.searchParams.get("id") || "";
+        if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId))
+          fail("Choose a listing.");
+        const row = await database
+          .prepare(
+            `SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`,
+          )
+          .bind(propertyId)
+          .first<PropertyRow>();
+        if (!row) fail("Property not found.", 404);
+        const p = JSON.parse(row!.payload),
+          digits =
+            typeof p.phone === "string" ? p.phone.replace(/\D/g, "") : "";
+        if (!/^[6-9]\d{9}$/.test(digits))
+          fail("The seller has not added a mobile number.", 404);
+        return json({
+          seller: typeof p.seller === "string" ? p.seller.slice(0, 120) : "",
+          phone: digits,
+        });
       }
-      if (path === 'auth/delete' && req.method === 'POST') {
+      if (path === "auth/delete" && req.method === "POST") {
         // Deletes this buyer and everything kept for them here. Enquiries they sent stay with the seller, without their name, email or number.
-        const docRows = await database.prepare("SELECT id,kind,payload FROM seller_records WHERE kind IN ('docaccess','docview') AND json_extract(payload,'$.buyerId')=?").bind(user.id).all<{ id: string; kind: string; payload: string }>();
-        const sent = await database.prepare("SELECT r.id,r.payload FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=?").bind(user.id).all<{ id: string; payload: string }>();
+        const docRows = await database
+          .prepare(
+            "SELECT id,kind,payload FROM seller_records WHERE kind IN ('docaccess','docview') AND json_extract(payload,'$.buyerId')=?",
+          )
+          .bind(user.id)
+          .all<{ id: string; kind: string; payload: string }>();
+        const sent = await database
+          .prepare(
+            "SELECT r.id,r.payload FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=?",
+          )
+          .bind(user.id)
+          .all<{ id: string; payload: string }>();
         const updated = new Date(now).toISOString();
         await database.batch([
           // Document requests and view logs stay in the seller's records without the buyer's name or email, and any open access ends.
-          ...docRows.results.map(row => database.prepare('UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=?').bind(JSON.stringify({ ...JSON.parse(row.payload), buyerName: 'Deleted user', buyerEmail: '', ...(row.kind === 'docaccess' ? { status: 'Revoked', expiresAt: '' } : {}) }), updated, row.id)),
-          ...sent.results.map(row => {
+          ...docRows.results.map((row) =>
+            database
+              .prepare(
+                "UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=?",
+              )
+              .bind(
+                JSON.stringify({
+                  ...JSON.parse(row.payload),
+                  buyerName: "Deleted user",
+                  buyerEmail: "",
+                  ...(row.kind === "docaccess"
+                    ? { status: "Revoked", expiresAt: "" }
+                    : {}),
+                }),
+                updated,
+                row.id,
+              ),
+          ),
+          ...sent.results.map((row) => {
             const p = JSON.parse(row.payload);
-            return database.prepare("UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND kind='enquiry'").bind(JSON.stringify({ ...p, name: 'Deleted user', email: '', phone: '' }), updated, row.id);
+            return database
+              .prepare(
+                "UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND kind='enquiry'",
+              )
+              .bind(
+                JSON.stringify({
+                  ...p,
+                  name: "Deleted user",
+                  email: "",
+                  phone: "",
+                }),
+                updated,
+                row.id,
+              );
           }),
-          database.prepare('DELETE FROM buyer_enquiries WHERE buyer_id=?').bind(user.id),
-          database.prepare('DELETE FROM buyer_state WHERE user_id=?').bind(user.id),
-          database.prepare('DELETE FROM buyer_sessions WHERE user_id=?').bind(user.id),
-          database.prepare('DELETE FROM buyer_users WHERE id=?').bind(user.id),
+          database
+            .prepare("DELETE FROM buyer_enquiries WHERE buyer_id=?")
+            .bind(user.id),
+          database
+            .prepare("DELETE FROM buyer_state WHERE user_id=?")
+            .bind(user.id),
+          database
+            .prepare("DELETE FROM buyer_sessions WHERE user_id=?")
+            .bind(user.id),
+          database.prepare("DELETE FROM buyer_users WHERE id=?").bind(user.id),
         ]);
         return json({ ok: true });
       }
-      if (path === 'auth/logout' && req.method === 'POST') {
-        await database.prepare('DELETE FROM buyer_sessions WHERE token_hash=?').bind(hash).run();
+      if (path === "auth/logout" && req.method === "POST") {
+        await database
+          .prepare("DELETE FROM buyer_sessions WHERE token_hash=?")
+          .bind(hash)
+          .run();
         return json({ ok: true });
       }
-      if (path === 'state' && req.method === 'GET') {
-        const row = await database.prepare('SELECT payload,version FROM buyer_state WHERE user_id=?').bind(user.id).first<{ payload: string; version: number }>();
-        return json({ ...JSON.parse(row?.payload || JSON.stringify(emptyState())), version: row?.version || 0 });
+      if (path === "state" && req.method === "GET") {
+        const row = await database
+          .prepare("SELECT payload,version FROM buyer_state WHERE user_id=?")
+          .bind(user.id)
+          .first<{ payload: string; version: number }>();
+        return json({
+          ...JSON.parse(row?.payload || JSON.stringify(emptyState())),
+          version: row?.version || 0,
+        });
       }
-      if (path === 'state' && req.method === 'PUT') {
-        const b = await body(req), state = validateState(b);
-        if (!Number.isInteger(b.version) || Number(b.version) < 0) fail('State version is required.');
-        const result = await database.prepare('UPDATE buyer_state SET payload=?,version=version+1 WHERE user_id=? AND version=?').bind(JSON.stringify(state), user.id, b.version).run();
-        if (!result.meta.changes) fail('Your account changed on another device. Refresh before saving.', 409);
+      if (path === "state" && req.method === "PUT") {
+        const b = await body(req),
+          state = validateState(b);
+        if (!Number.isInteger(b.version) || Number(b.version) < 0)
+          fail("State version is required.");
+        const result = await database
+          .prepare(
+            "UPDATE buyer_state SET payload=?,version=version+1 WHERE user_id=? AND version=?",
+          )
+          .bind(JSON.stringify(state), user.id, b.version)
+          .run();
+        if (!result.meta.changes)
+          fail(
+            "Your account changed on another device. Refresh before saving.",
+            409,
+          );
         return json({ ...state, version: Number(b.version) + 1 });
       }
       // ---- Original documents: a buyer asks the seller team, and can only view while an approval is active. ----
       // Requests and views are seller_records rows (kind 'docaccess' / 'docview') so the seller sees who asked and who looked.
-      const docStatus = (p: { status?: string; expiresAt?: string }) => p.status === 'Approved' && !(Date.parse(p.expiresAt || '') > now) ? 'Expired' : String(p.status || 'Pending');
-      const accessFor = (propertyId: string) => database.prepare("SELECT id,payload FROM seller_records WHERE kind='docaccess' AND json_extract(payload,'$.propertyId')=? AND json_extract(payload,'$.buyerId')=? ORDER BY updated DESC LIMIT 1").bind(propertyId, user.id).first<{ id: string; payload: string }>();
-      const docList = (propertyId: string) => database.prepare("SELECT id,payload FROM seller_records WHERE kind='document' AND json_extract(payload,'$.propertyId')=? ORDER BY created LIMIT 30").bind(propertyId).all<{ id: string; payload: string }>();
+      const docStatus = (p: { status?: string; expiresAt?: string }) =>
+        p.status === "Approved" && !(Date.parse(p.expiresAt || "") > now)
+          ? "Expired"
+          : String(p.status || "Pending");
+      const accessFor = (propertyId: string) =>
+        database
+          .prepare(
+            "SELECT id,payload FROM seller_records WHERE kind='docaccess' AND json_extract(payload,'$.propertyId')=? AND json_extract(payload,'$.buyerId')=? ORDER BY updated DESC LIMIT 1",
+          )
+          .bind(propertyId, user.id)
+          .first<{ id: string; payload: string }>();
+      const docList = (propertyId: string) =>
+        database
+          .prepare(
+            "SELECT id,payload FROM seller_records WHERE kind='document' AND json_extract(payload,'$.propertyId')=? ORDER BY created LIMIT 30",
+          )
+          .bind(propertyId)
+          .all<{ id: string; payload: string }>();
       const docsRoute = path.match(/^properties\/([^/]+)\/documents$/);
-      if (docsRoute && req.method === 'GET') {
-        const property = await database.prepare(`SELECT id FROM seller_records WHERE id=? AND ${publicWhere}`).bind(docsRoute[1]).first();
-        if (!property) fail('This property is no longer available.', 404);
-        const [access, docs] = await Promise.all([accessFor(docsRoute[1]), docList(docsRoute[1])]);
-        const p = access ? JSON.parse(access.payload) : null, status = p ? docStatus(p) : 'none';
-        const view = (row: { id: string; payload: string }) => { const d = JSON.parse(row.payload); return { id: row.id, label: String(d.label || d.filename || 'Document'), mime: String(d.mime || ''), size: Number(d.size) || 0 }; };
-        return json({ status, expiresAt: status === 'Approved' ? p.expiresAt : '', count: docs.results.length, documents: status === 'Approved' ? docs.results.map(view) : [] });
+      if (docsRoute && req.method === "GET") {
+        const property = await database
+          .prepare(
+            `SELECT id FROM seller_records WHERE id=? AND ${publicWhere}`,
+          )
+          .bind(docsRoute[1])
+          .first();
+        if (!property) fail("This property is no longer available.", 404);
+        const [access, docs] = await Promise.all([
+          accessFor(docsRoute[1]),
+          docList(docsRoute[1]),
+        ]);
+        const p = access ? JSON.parse(access.payload) : null,
+          status = p ? docStatus(p) : "none";
+        const view = (row: { id: string; payload: string }) => {
+          const d = JSON.parse(row.payload);
+          return {
+            id: row.id,
+            label: String(d.label || d.filename || "Document"),
+            mime: String(d.mime || ""),
+            size: Number(d.size) || 0,
+          };
+        };
+        return json({
+          status,
+          expiresAt: status === "Approved" ? p.expiresAt : "",
+          count: docs.results.length,
+          documents: status === "Approved" ? docs.results.map(view) : [],
+        });
       }
-      const docsRequest = path.match(/^properties\/([^/]+)\/document-requests$/);
-      if (docsRequest && req.method === 'POST') {
+      const docsRequest = path.match(
+        /^properties\/([^/]+)\/document-requests$/,
+      );
+      if (docsRequest && req.method === "POST") {
         await limit(`docreq:${user.id}`, 10);
-        const property = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`).bind(docsRequest[1]).first<PropertyRow>();
-        if (!property) fail('This property is no longer available.', 404);
+        const property = await database
+          .prepare(
+            `SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`,
+          )
+          .bind(docsRequest[1])
+          .first<PropertyRow>();
+        if (!property) fail("This property is no longer available.", 404);
         const have = await accessFor(docsRequest[1]);
-        if (have) { const status = docStatus(JSON.parse(have.payload)); if (status === 'Pending' || status === 'Approved') return json({ status }); }
-        const docs = await docList(docsRequest[1]);
-        if (!docs.results.length) fail('The seller has not added original documents yet.', 409);
-        const at = new Date(now).toISOString(), listing = JSON.parse(property!.payload);
-        const payload = { propertyId: docsRequest[1], buyerId: user.id, buyerName: user.name, buyerEmail: user.email, status: 'Pending', requestedAt: at, decidedAt: '', expiresAt: '', assignedTo: listing.assignedTo || '', title: String(listing.title || '') };
         if (have) {
-          const row = await database.prepare('SELECT version FROM seller_records WHERE id=?').bind(have.id).first<{ version: number }>();
-          const result = await database.prepare('UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND version=?').bind(JSON.stringify(payload), at, have.id, row?.version).run();
-          if (!result.meta.changes) fail('Try again.', 409);
-        } else await database.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,'docaccess',?,1,?,?)").bind(crypto.randomUUID(), property!.workspace_id, JSON.stringify(payload), at, at).run();
-        return json({ status: 'Pending' }, 201);
+          const status = docStatus(JSON.parse(have.payload));
+          if (status === "Pending" || status === "Approved")
+            return json({ status });
+        }
+        const docs = await docList(docsRequest[1]);
+        if (!docs.results.length)
+          fail("The seller has not added original documents yet.", 409);
+        const at = new Date(now).toISOString(),
+          listing = JSON.parse(property!.payload);
+        const payload = {
+          propertyId: docsRequest[1],
+          buyerId: user.id,
+          buyerName: user.name,
+          buyerEmail: user.email,
+          status: "Pending",
+          requestedAt: at,
+          decidedAt: "",
+          expiresAt: "",
+          assignedTo: listing.assignedTo || "",
+          title: String(listing.title || ""),
+        };
+        if (have) {
+          const row = await database
+            .prepare("SELECT version FROM seller_records WHERE id=?")
+            .bind(have.id)
+            .first<{ version: number }>();
+          const result = await database
+            .prepare(
+              "UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND version=?",
+            )
+            .bind(JSON.stringify(payload), at, have.id, row?.version)
+            .run();
+          if (!result.meta.changes) fail("Try again.", 409);
+        } else
+          await database
+            .prepare(
+              "INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,'docaccess',?,1,?,?)",
+            )
+            .bind(
+              crypto.randomUUID(),
+              property!.workspace_id,
+              JSON.stringify(payload),
+              at,
+              at,
+            )
+            .run();
+        return json({ status: "Pending" }, 201);
       }
       const docFile = path.match(/^documents\/([^/]+)\/file$/);
-      if (docFile && req.method === 'GET') {
+      if (docFile && req.method === "GET") {
         await limit(`docview:${user.id}`, 60);
-        const doc = await database.prepare("SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND kind='document'").bind(docFile[1]).first<PropertyRow>();
-        if (!doc) fail('Document not found.', 404);
-        const d = JSON.parse(doc!.payload), access = await accessFor(String(d.propertyId));
+        const doc = await database
+          .prepare(
+            "SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND kind='document'",
+          )
+          .bind(docFile[1])
+          .first<PropertyRow>();
+        if (!doc) fail("Document not found.", 404);
+        const d = JSON.parse(doc!.payload),
+          access = await accessFor(String(d.propertyId));
         const ap = access ? JSON.parse(access.payload) : null;
-        if (!ap || docStatus(ap) !== 'Approved') fail('The seller has not approved your access, or it has expired.', 403);
-        const bucket = options.documents?.bucket, secret = options.documents?.key;
-        if (!bucket || !secret) fail('Document viewing is not set up on the server.', 503);
+        if (!ap || docStatus(ap) !== "Approved")
+          fail(
+            "The seller has not approved your access, or it has expired.",
+            403,
+          );
+        const bucket = options.documents?.bucket,
+          secret = options.documents?.key;
+        if (!bucket || !secret)
+          fail("Document viewing is not set up on the server.", 503);
         const stored = await bucket!.get(String(d.objectKey));
-        if (!stored) fail('File not found.', 404);
-        const raw = Uint8Array.from(atob(secret!), c => c.charCodeAt(0));
-        if (raw.length !== 32) fail('Document viewing is not set up on the server.', 503);
-        const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
-        const plain = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: Uint8Array.from(atob(String(d.iv)), c => c.charCodeAt(0)) }, key, await stored!.arrayBuffer()));
-        let binary = '';
-        for (let i = 0; i < plain.length; i += 8192) binary += String.fromCharCode(...plain.subarray(i, i + 8192));
+        if (!stored) fail("File not found.", 404);
+        const raw = Uint8Array.from(atob(secret!), (c) => c.charCodeAt(0));
+        if (raw.length !== 32)
+          fail("Document viewing is not set up on the server.", 503);
+        const key = await crypto.subtle.importKey(
+          "raw",
+          raw,
+          "AES-GCM",
+          false,
+          ["decrypt"],
+        );
+        const plain = new Uint8Array(
+          await crypto.subtle.decrypt(
+            {
+              name: "AES-GCM",
+              iv: Uint8Array.from(atob(String(d.iv)), (c) => c.charCodeAt(0)),
+            },
+            key,
+            await stored!.arrayBuffer(),
+          ),
+        );
+        let binary = "";
+        for (let i = 0; i < plain.length; i += 8192)
+          binary += String.fromCharCode(...plain.subarray(i, i + 8192));
         const at = new Date(now).toISOString();
-        await database.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,'docview',?,1,?,?)").bind(crypto.randomUUID(), doc!.workspace_id, JSON.stringify({ propertyId: d.propertyId, docId: doc!.id, label: String(d.label || d.filename || 'Document'), buyerId: user.id, buyerName: user.name, at, assignedTo: ap.assignedTo || '' }), at, at).run();
-        return json({ id: doc!.id, label: String(d.label || d.filename || 'Document'), mime: String(d.mime), data: btoa(binary), expiresAt: ap.expiresAt, viewer: user.name });
+        await database
+          .prepare(
+            "INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,'docview',?,1,?,?)",
+          )
+          .bind(
+            crypto.randomUUID(),
+            doc!.workspace_id,
+            JSON.stringify({
+              propertyId: d.propertyId,
+              docId: doc!.id,
+              label: String(d.label || d.filename || "Document"),
+              buyerId: user.id,
+              buyerName: user.name,
+              at,
+              assignedTo: ap.assignedTo || "",
+            }),
+            at,
+            at,
+          )
+          .run();
+        return json({
+          id: doc!.id,
+          label: String(d.label || d.filename || "Document"),
+          mime: String(d.mime),
+          data: btoa(binary),
+          expiresAt: ap.expiresAt,
+          viewer: user.name,
+        });
       }
-      if (path === 'enquiries' && req.method === 'GET') {
-        const rows = await database.prepare("SELECT b.id,b.property_id,b.created,r.updated,r.payload FROM buyer_enquiries b LEFT JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=? ORDER BY b.created DESC LIMIT 100").bind(user.id).all<{ id: string; property_id: string; created: string; updated: string | null; payload: string | null }>();
-        return json({ enquiries: rows.results.map(row => { const p = JSON.parse(row.payload || '{}'); // What the seller team wrote to this buyer is shared; their private notes and history are not.
-        const messages = (Array.isArray(p.messages) ? p.messages : []).filter((m: { body?: unknown; at?: unknown }) => typeof m?.body === 'string' && typeof m?.at === 'string').slice(-50).map((m: { body: string; at: string; sender?: string }) => ({ from: m.sender === p.buyerId ? 'buyer' : 'seller', body: m.body.slice(0, 2000), at: m.at }));
-        return { id: row.id, propertyId: row.property_id, created: row.created, updated: row.updated || row.created, messages, followUp: typeof p.nextAt === 'string' ? p.nextAt : '', message: p.buyerMessage || '', sellerSeenAt: typeof p.sellerSeenAt === 'string' ? p.sellerSeenAt : '', buyerSeenAt: typeof p.buyerSeenAt === 'string' ? p.buyerSeenAt : '', status: p.status || 'Closed', stage: p.stage || '' }; }) });
+      if (path === "enquiries" && req.method === "GET") {
+        const rows = await database
+          .prepare(
+            "SELECT b.id,b.property_id,b.created,r.updated,r.payload FROM buyer_enquiries b LEFT JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.buyer_id=? ORDER BY b.created DESC LIMIT 100",
+          )
+          .bind(user.id)
+          .all<{
+            id: string;
+            property_id: string;
+            created: string;
+            updated: string | null;
+            payload: string | null;
+          }>();
+        return json({
+          enquiries: rows.results.map((row) => {
+            const p = JSON.parse(row.payload || "{}"); // What the seller team wrote to this buyer is shared; their private notes and history are not.
+            const messages = (Array.isArray(p.messages) ? p.messages : [])
+              .filter(
+                (m: { body?: unknown; at?: unknown }) =>
+                  typeof m?.body === "string" && typeof m?.at === "string",
+              )
+              .slice(-50)
+              .map((m: { body: string; at: string; sender?: string }) => ({
+                from: m.sender === p.buyerId ? "buyer" : "seller",
+                body: m.body.slice(0, 2000),
+                at: m.at,
+              }));
+            return {
+              id: row.id,
+              propertyId: row.property_id,
+              created: row.created,
+              updated: row.updated || row.created,
+              messages,
+              followUp: typeof p.nextAt === "string" ? p.nextAt : "",
+              message: p.buyerMessage || "",
+              sellerSeenAt:
+                typeof p.sellerSeenAt === "string" ? p.sellerSeenAt : "",
+              buyerSeenAt:
+                typeof p.buyerSeenAt === "string" ? p.buyerSeenAt : "",
+              status: p.status || "Closed",
+              stage: p.stage || "",
+            };
+          }),
+        });
       }
       // Read receipt: records when the buyer last opened this chat, so the seller sees their messages were read. Only written when there is something new to mark.
       const seenRoute = path.match(/^enquiries\/([^/]+)\/seen$/);
-      if (seenRoute && req.method === 'POST') {
-        const row = await database.prepare("SELECT r.id,r.payload,r.version FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.id=? AND b.buyer_id=?").bind(seenRoute[1], user.id).first<{ id: string; payload: string; version: number }>();
-        if (!row) fail('Conversation not found.', 404);
+      if (seenRoute && req.method === "POST") {
+        const row = await database
+          .prepare(
+            "SELECT r.id,r.payload,r.version FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.id=? AND b.buyer_id=?",
+          )
+          .bind(seenRoute[1], user.id)
+          .first<{ id: string; payload: string; version: number }>();
+        if (!row) fail("Conversation not found.", 404);
         await limit(`seen:${user.id}`, 600);
-        const p = JSON.parse(row!.payload), messages = Array.isArray(p.messages) ? p.messages : [];
-        const newest = messages.reduce((latest: number, m: { sender?: string; at?: string }) => m.sender !== user.id ? Math.max(latest, Date.parse(m.at || '') || 0) : latest, 0);
-        if (!newest || newest <= (Date.parse(p.buyerSeenAt || '') || 0)) return json({ ok: true });
+        const p = JSON.parse(row!.payload),
+          messages = Array.isArray(p.messages) ? p.messages : [];
+        const newest = messages.reduce(
+          (latest: number, m: { sender?: string; at?: string }) =>
+            m.sender !== user.id
+              ? Math.max(latest, Date.parse(m.at || "") || 0)
+              : latest,
+          0,
+        );
+        if (!newest || newest <= (Date.parse(p.buyerSeenAt || "") || 0))
+          return json({ ok: true });
         p.buyerSeenAt = new Date(now).toISOString();
-        const result = await database.prepare('UPDATE seller_records SET payload=?,version=version+1 WHERE id=? AND version=?').bind(JSON.stringify(p), row!.id, row!.version).run();
-        if (!result.meta.changes) fail('The chat just changed. Try again.', 409);
+        const result = await database
+          .prepare(
+            "UPDATE seller_records SET payload=?,version=version+1 WHERE id=? AND version=?",
+          )
+          .bind(JSON.stringify(p), row!.id, row!.version)
+          .run();
+        if (!result.meta.changes)
+          fail("The chat just changed. Try again.", 409);
         return json({ ok: true });
       }
       const conversation = path.match(/^enquiries\/([^/]+)\/messages$/);
-      if (conversation && req.method === 'POST') {
-        const b = await body(req), message = text(b.message, 'Message', 2000), requestId = text(b.requestId, 'Request ID', 100);
-        const row = await database.prepare("SELECT r.id,r.payload,r.version FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.id=? AND b.buyer_id=?").bind(conversation[1], user.id).first<{ id: string; payload: string; version: number }>();
-        if (!row) fail('Conversation not found.', 404);
-        const p = JSON.parse(row!.payload), messages = Array.isArray(p.messages) ? p.messages : [];
-        const previous = messages.find((m: { sender?: string; requestId?: string }) => m.sender === user.id && m.requestId === requestId);
+      if (conversation && req.method === "POST") {
+        const b = await body(req),
+          message = text(b.message, "Message", 2000),
+          requestId = text(b.requestId, "Request ID", 100);
+        const row = await database
+          .prepare(
+            "SELECT r.id,r.payload,r.version FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.id=? AND b.buyer_id=?",
+          )
+          .bind(conversation[1], user.id)
+          .first<{ id: string; payload: string; version: number }>();
+        if (!row) fail("Conversation not found.", 404);
+        const p = JSON.parse(row!.payload),
+          messages = Array.isArray(p.messages) ? p.messages : [];
+        const previous = messages.find(
+          (m: { sender?: string; requestId?: string }) =>
+            m.sender === user.id && m.requestId === requestId,
+        );
         if (previous) {
-          if (previous.body !== message) fail('Request ID already used for another message.', 409);
+          if (previous.body !== message)
+            fail("Request ID already used for another message.", 409);
           return json({ ok: true });
         }
-        if (!['Pending', 'Accepted'].includes(p.status)) fail('This conversation is closed.', 409);
+        if (!["Pending", "Accepted"].includes(p.status))
+          fail("This conversation is closed.", 409);
         await limit(`chat:${user.id}`, 100);
-        p.messages = [...messages, { body: message, sender: user.id, at: new Date(now).toISOString(), requestId }];
-        if (JSON.stringify(p).length > 650000) fail('This conversation has reached its message limit.', 409);
-        const result = await database.prepare('UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND version=?').bind(JSON.stringify(p), new Date(now).toISOString(), row!.id, row!.version).run();
-        if (!result.meta.changes) fail('A new message arrived. Refresh and try again.', 409);
+        p.messages = [
+          ...messages,
+          {
+            body: message,
+            sender: user.id,
+            at: new Date(now).toISOString(),
+            requestId,
+          },
+        ];
+        if (JSON.stringify(p).length > 650000)
+          fail("This conversation has reached its message limit.", 409);
+        const result = await database
+          .prepare(
+            "UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND version=?",
+          )
+          .bind(
+            JSON.stringify(p),
+            new Date(now).toISOString(),
+            row!.id,
+            row!.version,
+          )
+          .run();
+        if (!result.meta.changes)
+          fail("A new message arrived. Refresh and try again.", 409);
         return json({ ok: true }, 201);
       }
-      if (path === 'enquiries' && req.method === 'POST') {
-        const b = await body(req), requestId = text(b.requestId, 'Request ID', 100), propertyId = text(b.propertyId, 'Property ID', 100), message = text(b.message, 'Message', 2000);
-        const previous = await database.prepare('SELECT id,property_id FROM buyer_enquiries WHERE buyer_id=? AND request_id=?').bind(user.id, requestId).first<{ id: string; property_id: string }>();
-        if (previous) { if (previous.property_id !== propertyId) fail('Request ID already used for another property.', 409); return json({ id: previous.id }, 200); }
+      if (path === "enquiries" && req.method === "POST") {
+        const b = await body(req),
+          requestId = text(b.requestId, "Request ID", 100),
+          propertyId = text(b.propertyId, "Property ID", 100),
+          message = text(b.message, "Message", 2000);
+        const previous = await database
+          .prepare(
+            "SELECT id,property_id FROM buyer_enquiries WHERE buyer_id=? AND request_id=?",
+          )
+          .bind(user.id, requestId)
+          .first<{ id: string; property_id: string }>();
+        if (previous) {
+          if (previous.property_id !== propertyId)
+            fail("Request ID already used for another property.", 409);
+          return json({ id: previous.id }, 200);
+        }
         await limit(`enquiry:${user.id}`, 20);
-        const property = await database.prepare(`SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`).bind(propertyId).first<PropertyRow>();
-        if (!property) fail('This property is no longer available.', 404);
-        const p = JSON.parse(property!.payload), id = crypto.randomUUID(), created = new Date(now).toISOString();
+        const property = await database
+          .prepare(
+            `SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`,
+          )
+          .bind(propertyId)
+          .first<PropertyRow>();
+        if (!property) fail("This property is no longer available.", 404);
+        const p = JSON.parse(property!.payload),
+          id = crypto.randomUUID(),
+          created = new Date(now).toISOString();
         // The buyer's own mobile number (from their account), so the seller can call back. Anything that is not a valid 10-digit number is dropped.
-        const digits = typeof b.phone === 'string' ? b.phone.replace(/\D/g, '') : '', phone = /^[6-9][0-9]{9}$/.test(digits) ? digits : '';
-        const payload = { name: user.name, email: user.email, buyerId: user.id, buyerMessage: message, propertyId, status: 'Pending', stage: 'New interest', source: 'AgentMart Buyer', assignedTo: p.assignedTo || '', phone, note: '', nextAt: '', history: [], messages: [{ body: message, sender: user.id, at: created }] };
+        const digits =
+            typeof b.phone === "string" ? b.phone.replace(/\D/g, "") : "",
+          phone = /^[6-9][0-9]{9}$/.test(digits) ? digits : "";
+        const payload = {
+          name: user.name,
+          email: user.email,
+          buyerId: user.id,
+          buyerMessage: message,
+          propertyId,
+          status: "Pending",
+          stage: "New interest",
+          source: "AgentMart Buyer",
+          assignedTo: p.assignedTo || "",
+          phone,
+          note: "",
+          nextAt: "",
+          history: [],
+          messages: [{ body: message, sender: user.id, at: created }],
+        };
         await database.batch([
-          database.prepare(`INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) SELECT ?,workspace_id,'enquiry',?,1,?,? FROM seller_records WHERE id=? AND ${publicWhere}`).bind(id, JSON.stringify(payload), created, created, propertyId),
-          database.prepare('INSERT INTO buyer_enquiries(id,buyer_id,request_id,property_id,created) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM seller_records WHERE id=?)').bind(id, user.id, requestId, propertyId, created, id),
+          database
+            .prepare(
+              `INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) SELECT ?,workspace_id,'enquiry',?,1,?,? FROM seller_records WHERE id=? AND ${publicWhere}`,
+            )
+            .bind(id, JSON.stringify(payload), created, created, propertyId),
+          database
+            .prepare(
+              "INSERT INTO buyer_enquiries(id,buyer_id,request_id,property_id,created) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM seller_records WHERE id=?)",
+            )
+            .bind(id, user.id, requestId, propertyId, created, id),
         ]);
-        const inserted = await database.prepare('SELECT id FROM buyer_enquiries WHERE id=?').bind(id).first();
-        if (!inserted) fail('This property is no longer available.', 404);
+        const inserted = await database
+          .prepare("SELECT id FROM buyer_enquiries WHERE id=?")
+          .bind(id)
+          .first();
+        if (!inserted) fail("This property is no longer available.", 404);
         return json({ id }, 201);
       }
       // ---- Site visits: the buyer asks for a time, confirms the seller's proposal, reschedules or cancels. ----
       // A visit is a seller_records row (kind='visit') linked to an enquiry the buyer owns; nothing else about the seller workspace is exposed.
       const visitView = (row: { id: string; payload: string }) => {
-        const p = JSON.parse(row.payload), at = Date.parse(p.scheduled);
-        return { id: row.id, enquiryId: String(p.enquiryId || ''), propertyId: String(p.propertyId || ''), scheduled: String(p.scheduled || ''), status: String(p.status || 'Proposed'), proposedBy: p.proposedBy === 'buyer' ? 'buyer' : 'seller', buyerConfirmed: !!p.buyerConfirmed, rescheduleCount: Number(p.rescheduleCount) || 0, cancelReason: typeof p.cancelReason === 'string' ? p.cancelReason : '',
-          canChange: ['Proposed', 'Confirmed'].includes(p.status) && Number.isFinite(at) && at - now >= visitLockMs, canReschedule: ['Proposed', 'Confirmed'].includes(p.status) && Number.isFinite(at) && at - now >= visitLockMs && (Number(p.rescheduleCount) || 0) < maxReschedules };
+        const p = JSON.parse(row.payload),
+          at = Date.parse(p.scheduled);
+        return {
+          id: row.id,
+          enquiryId: String(p.enquiryId || ""),
+          propertyId: String(p.propertyId || ""),
+          scheduled: String(p.scheduled || ""),
+          status: String(p.status || "Proposed"),
+          proposedBy: p.proposedBy === "buyer" ? "buyer" : "seller",
+          buyerConfirmed: !!p.buyerConfirmed,
+          rescheduleCount: Number(p.rescheduleCount) || 0,
+          cancelReason:
+            typeof p.cancelReason === "string" ? p.cancelReason : "",
+          canChange:
+            ["Proposed", "Confirmed"].includes(p.status) &&
+            Number.isFinite(at) &&
+            at - now >= visitLockMs,
+          canReschedule:
+            ["Proposed", "Confirmed"].includes(p.status) &&
+            Number.isFinite(at) &&
+            at - now >= visitLockMs &&
+            (Number(p.rescheduleCount) || 0) < maxReschedules,
+        };
       };
       const checkVisitTime = (value: unknown) => {
-        const at = typeof value === 'string' ? Date.parse(value) : NaN;
-        if (!Number.isFinite(at)) fail('Select a valid date and time.');
-        if (at - now < visitLockMs) fail('Choose a time at least 2 hours from now.');
-        if (at - now > 90 * 86400000) fail('Choose a time within the next 90 days.');
+        const at = typeof value === "string" ? Date.parse(value) : NaN;
+        if (!Number.isFinite(at)) fail("Select a valid date and time.");
+        if (at - now < visitLockMs)
+          fail("Choose a time at least 2 hours from now.");
+        if (at - now > 90 * 86400000)
+          fail("Choose a time within the next 90 days.");
         return new Date(at).toISOString();
       };
-      if (path === 'visits' && req.method === 'GET') {
-        const rows = await database.prepare("SELECT v.id,v.payload FROM buyer_enquiries b JOIN seller_records v ON v.kind='visit' AND json_extract(v.payload,'$.enquiryId')=b.id WHERE b.buyer_id=? ORDER BY json_extract(v.payload,'$.scheduled') DESC LIMIT 100").bind(user.id).all<{ id: string; payload: string }>();
+      if (path === "visits" && req.method === "GET") {
+        const rows = await database
+          .prepare(
+            "SELECT v.id,v.payload FROM buyer_enquiries b JOIN seller_records v ON v.kind='visit' AND json_extract(v.payload,'$.enquiryId')=b.id WHERE b.buyer_id=? ORDER BY json_extract(v.payload,'$.scheduled') DESC LIMIT 100",
+          )
+          .bind(user.id)
+          .all<{ id: string; payload: string }>();
         return json({ visits: rows.results.map(visitView) });
       }
-      if (path === 'visits' && req.method === 'POST') {
-        const b = await body(req), enquiryId = text(b.enquiryId, 'Enquiry ID', 100), scheduled = checkVisitTime(b.scheduled);
+      if (path === "visits" && req.method === "POST") {
+        const b = await body(req),
+          enquiryId = text(b.enquiryId, "Enquiry ID", 100),
+          scheduled = checkVisitTime(b.scheduled);
         await limit(`visit:${user.id}`, 30);
-        const enquiry = await database.prepare("SELECT r.id,r.workspace_id,r.payload FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.id=? AND b.buyer_id=?").bind(enquiryId, user.id).first<{ id: string; workspace_id: string; payload: string }>();
-        if (!enquiry) fail('Enquiry not found.', 404);
+        const enquiry = await database
+          .prepare(
+            "SELECT r.id,r.workspace_id,r.payload FROM buyer_enquiries b JOIN seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE b.id=? AND b.buyer_id=?",
+          )
+          .bind(enquiryId, user.id)
+          .first<{ id: string; workspace_id: string; payload: string }>();
+        if (!enquiry) fail("Enquiry not found.", 404);
         const e = JSON.parse(enquiry!.payload);
-        if (!['Pending', 'Accepted'].includes(e.status)) fail('This enquiry is closed, so a visit cannot be requested.', 409);
-        const open = await database.prepare("SELECT id FROM seller_records WHERE kind='visit' AND workspace_id=? AND json_extract(payload,'$.enquiryId')=? AND json_extract(payload,'$.status') IN ('Proposed','Confirmed') LIMIT 1").bind(enquiry!.workspace_id, enquiryId).first();
-        if (open) fail('You already have a visit planned for this property. Reschedule it instead.', 409);
-        const id = crypto.randomUUID(), created = new Date(now).toISOString();
-        const payload = { enquiryId, propertyId: e.propertyId, assignedTo: e.assignedTo || '', scheduled, status: 'Proposed', buyerConfirmed: true, proposedBy: 'buyer', rescheduleCount: 0, cancelReason: '', note: '', history: [{ at: created, by: 'buyer', action: 'requested', scheduled }] };
-        await database.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,'visit',?,1,?,?)").bind(id, enquiry!.workspace_id, JSON.stringify(payload), created, created).run();
-        return json({ visit: visitView({ id, payload: JSON.stringify(payload) }) }, 201);
+        if (!["Pending", "Accepted"].includes(e.status))
+          fail("This enquiry is closed, so a visit cannot be requested.", 409);
+        const open = await database
+          .prepare(
+            "SELECT id FROM seller_records WHERE kind='visit' AND workspace_id=? AND json_extract(payload,'$.enquiryId')=? AND json_extract(payload,'$.status') IN ('Proposed','Confirmed') LIMIT 1",
+          )
+          .bind(enquiry!.workspace_id, enquiryId)
+          .first();
+        if (open)
+          fail(
+            "You already have a visit planned for this property. Reschedule it instead.",
+            409,
+          );
+        const id = crypto.randomUUID(),
+          created = new Date(now).toISOString();
+        const payload = {
+          enquiryId,
+          propertyId: e.propertyId,
+          assignedTo: e.assignedTo || "",
+          scheduled,
+          status: "Proposed",
+          buyerConfirmed: true,
+          proposedBy: "buyer",
+          rescheduleCount: 0,
+          cancelReason: "",
+          note: "",
+          history: [
+            { at: created, by: "buyer", action: "requested", scheduled },
+          ],
+        };
+        await database
+          .prepare(
+            "INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,'visit',?,1,?,?)",
+          )
+          .bind(
+            id,
+            enquiry!.workspace_id,
+            JSON.stringify(payload),
+            created,
+            created,
+          )
+          .run();
+        return json(
+          { visit: visitView({ id, payload: JSON.stringify(payload) }) },
+          201,
+        );
       }
-      const visitAction = path.match(/^visits\/([^/]+)\/(confirm|reschedule|cancel)$/);
-      if (visitAction && req.method === 'POST') {
-        const row = await database.prepare("SELECT v.id,v.payload,v.version FROM seller_records v JOIN buyer_enquiries b ON b.id=json_extract(v.payload,'$.enquiryId') WHERE v.id=? AND v.kind='visit' AND b.buyer_id=?").bind(visitAction[1], user.id).first<{ id: string; payload: string; version: number }>();
-        if (!row) fail('Visit not found.', 404);
+      const visitAction = path.match(
+        /^visits\/([^/]+)\/(confirm|reschedule|cancel)$/,
+      );
+      if (visitAction && req.method === "POST") {
+        const row = await database
+          .prepare(
+            "SELECT v.id,v.payload,v.version FROM seller_records v JOIN buyer_enquiries b ON b.id=json_extract(v.payload,'$.enquiryId') WHERE v.id=? AND v.kind='visit' AND b.buyer_id=?",
+          )
+          .bind(visitAction[1], user.id)
+          .first<{ id: string; payload: string; version: number }>();
+        if (!row) fail("Visit not found.", 404);
         await limit(`visit:${user.id}`, 30);
-        const p = JSON.parse(row!.payload), action = visitAction[2], at = Date.parse(p.scheduled), stamp = new Date(now).toISOString();
-        if (!['Proposed', 'Confirmed'].includes(p.status)) fail('This visit can no longer be changed.', 409);
-        if (!Number.isFinite(at) || at - now < visitLockMs) fail('This visit starts soon. Please call the seller to change it.', 409);
+        const p = JSON.parse(row!.payload),
+          action = visitAction[2],
+          at = Date.parse(p.scheduled),
+          stamp = new Date(now).toISOString();
+        if (!["Proposed", "Confirmed"].includes(p.status))
+          fail("This visit can no longer be changed.", 409);
+        if (!Number.isFinite(at) || at - now < visitLockMs)
+          fail(
+            "This visit starts soon. Please call the seller to change it.",
+            409,
+          );
         const history = Array.isArray(p.history) ? p.history.slice(-49) : [];
-        if (action === 'confirm') {
-          if (p.proposedBy === 'buyer') fail('You proposed this time. The seller needs to confirm it.', 409);
-          if (p.status === 'Confirmed' && p.buyerConfirmed) return json({ visit: visitView(row!) });
-          p.buyerConfirmed = true; p.status = 'Confirmed'; history.push({ at: stamp, by: 'buyer', action: 'confirmed', scheduled: p.scheduled });
-        } else if (action === 'reschedule') {
-          const b = await body(req), scheduled = checkVisitTime(b.scheduled);
-          if ((Number(p.rescheduleCount) || 0) >= maxReschedules) fail(`A visit can be rescheduled ${maxReschedules} times. Please call the seller.`, 409);
-          p.scheduled = scheduled; p.status = 'Proposed'; p.buyerConfirmed = true; p.proposedBy = 'buyer'; p.rescheduleCount = (Number(p.rescheduleCount) || 0) + 1; p.remindersSent = {};
-          history.push({ at: stamp, by: 'buyer', action: 'rescheduled', scheduled });
+        if (action === "confirm") {
+          if (p.proposedBy === "buyer")
+            fail(
+              "You proposed this time. The seller needs to confirm it.",
+              409,
+            );
+          if (p.status === "Confirmed" && p.buyerConfirmed)
+            return json({ visit: visitView(row!) });
+          p.buyerConfirmed = true;
+          p.status = "Confirmed";
+          history.push({
+            at: stamp,
+            by: "buyer",
+            action: "confirmed",
+            scheduled: p.scheduled,
+          });
+        } else if (action === "reschedule") {
+          const b = await body(req),
+            scheduled = checkVisitTime(b.scheduled);
+          if ((Number(p.rescheduleCount) || 0) >= maxReschedules)
+            fail(
+              `A visit can be rescheduled ${maxReschedules} times. Please call the seller.`,
+              409,
+            );
+          p.scheduled = scheduled;
+          p.status = "Proposed";
+          p.buyerConfirmed = true;
+          p.proposedBy = "buyer";
+          p.rescheduleCount = (Number(p.rescheduleCount) || 0) + 1;
+          p.remindersSent = {};
+          history.push({
+            at: stamp,
+            by: "buyer",
+            action: "rescheduled",
+            scheduled,
+          });
         } else {
-          const b = await body(req).catch(() => ({} as Record<string, unknown>));
-          p.status = 'Cancelled'; p.cancelReason = typeof b.reason === 'string' ? b.reason.trim().slice(0, 300) : ''; history.push({ at: stamp, by: 'buyer', action: 'cancelled', scheduled: p.scheduled });
+          const b = await body(req).catch(
+            () => ({}) as Record<string, unknown>,
+          );
+          p.status = "Cancelled";
+          p.cancelReason =
+            typeof b.reason === "string" ? b.reason.trim().slice(0, 300) : "";
+          history.push({
+            at: stamp,
+            by: "buyer",
+            action: "cancelled",
+            scheduled: p.scheduled,
+          });
         }
         p.history = history;
-        const result = await database.prepare("UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND kind='visit' AND version=?").bind(JSON.stringify(p), stamp, row!.id, row!.version).run();
-        if (!result.meta.changes) fail('This visit was just updated. Refresh and try again.', 409);
-        return json({ visit: visitView({ id: row!.id, payload: JSON.stringify(p) }) });
+        const result = await database
+          .prepare(
+            "UPDATE seller_records SET payload=?,version=version+1,updated=? WHERE id=? AND kind='visit' AND version=?",
+          )
+          .bind(JSON.stringify(p), stamp, row!.id, row!.version)
+          .run();
+        if (!result.meta.changes)
+          fail("This visit was just updated. Refresh and try again.", 409);
+        return json({
+          visit: visitView({ id: row!.id, payload: JSON.stringify(p) }),
+        });
       }
-      return fail('Endpoint not found.', 404);
+      return fail("Endpoint not found.", 404);
     } catch (error) {
       const status = (error as { status?: number }).status;
-      if (!status) console.error('Buyer API failed:', error);
-      return json({ error: status ? (error as Error).message : 'Backend unavailable. Check database migrations and try again.' }, status || 503);
+      if (!status) console.error("Buyer API failed:", error);
+      return json(
+        {
+          error: status
+            ? (error as Error).message
+            : "Backend unavailable. Check database migrations and try again.",
+        },
+        status || 503,
+      );
     }
   };
 }
