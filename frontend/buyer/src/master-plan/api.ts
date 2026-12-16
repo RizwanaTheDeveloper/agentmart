@@ -1,8 +1,10 @@
 const root = 'https://gis.apcrda.org/server/rest/services/';
-const plotFields = ['plot_code', 'plot_no', 'village', 'lpsvillage', 'rs_no', 'extn_sqyrd', 'area_sqm', 'lu_code', 'lu_desc', 'zoning', 'zone', 'gp_landuse', 'gp_zone', 'rd_width_m'];
+// APCRDA retired its LSP19Aug2026 plots service. The open plot layer is APCRDAGIS/LPS_Plot: it has the plot code, number, village and category
+// but no land-use or area fields, so those are left out. Owner and registration fields in the layer are never requested.
+const plotFields = ['plot_code', 'plot_no', 'lpsvillage', 'plot_categ', 'township', 'sector', 'colony', 'block', 'plot_code_old'];
 
 export const planningLayers = [
-  { id: 'plots', name: 'Plot boundaries and land use', service: 'LSP19Aug2026/MapServer', layer: 0, fields: plotFields, enabled: true },
+  { id: 'plots', name: 'Plot boundaries', service: 'APCRDAGIS/LPS_Plot/MapServer', layer: 0, fields: plotFields, enabled: true },
   { id: 'roads', name: 'Master plan trunk roads', service: 'DEVELOPMENTPROMOTION/Road_Network/MapServer', layer: 8, fields: ['Rd_Name', 'Rd_Class', 'Rd_Width', 'zoning'], enabled: true },
   { id: 'boundary', name: 'Planning boundary', service: 'DEVELOPMENTPROMOTION/Road_Network/MapServer', layer: 4, fields: ['Id', 'Area'], enabled: false },
   { id: 'industrial', name: 'Industrial area', service: 'LPS_Portal/MapServer', layer: 10, fields: ['lu_desc', 'zoning', 'Category', 'FSI', 'Area_Acres'], enabled: false },
@@ -57,11 +59,20 @@ export async function planningRequest(input: Record<string, unknown>, signal?: A
     parameters.set('where', '1=1'); parameters.set('geometry', JSON.stringify({ x: lon, y: lat, spatialReference: { wkid: 4326 } }));
     parameters.set('geometryType', 'esriGeometryPoint'); parameters.set('inSR', '4326'); parameters.set('spatialRel', 'esriSpatialRelIntersects');
   } else throw Error('Unsupported planning request.');
-  let data = await sourceJson(`${url}/query?${parameters}`, signal);
+  // Some APCRDA layers (the trunk roads) refuse a record limit, so a failed query is tried once more without it. Only the first 10 results are kept below.
+  const query = async () => {
+    try { return await sourceJson(`${url}/query?${parameters}`, signal); }
+    catch (error) {
+      if (signal?.aborted || !parameters.has('resultRecordCount')) throw error;
+      parameters.delete('resultRecordCount');
+      return sourceJson(`${url}/query?${parameters}`, signal);
+    }
+  };
+  let data = await query();
   if (plotCode.length >= 4 && Array.isArray(data.features) && !data.features.length) {
     // No exact match: offer the closest plots whose code contains what was typed.
     parameters.set('where', `UPPER(plot_code) LIKE '%${plotCode}%'`);
-    data = await sourceJson(`${url}/query?${parameters}`, signal);
+    data = await query();
     partialMatch = Boolean(data.features?.length);
   }
   if (data.type !== 'FeatureCollection' || !Array.isArray(data.features)) throw Error('The source returned an unexpected map format.');

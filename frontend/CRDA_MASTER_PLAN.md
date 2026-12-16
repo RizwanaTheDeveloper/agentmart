@@ -10,7 +10,7 @@ All APCRDA URLs below start with `https://gis.apcrda.org/server/rest/services/`.
 
 | Layer | Service | Layer ID |
 | --- | --- | --- |
-| Plot boundaries and land-use attributes | `LSP19Aug2026/MapServer` | 0 |
+| Plot boundaries (code, number, village, category; no land-use or area fields) | `APCRDAGIS/LPS_Plot/MapServer` | 0 |
 | Master plan trunk roads | `DEVELOPMENTPROMOTION/Road_Network/MapServer` | 8 |
 | Planning boundary | `DEVELOPMENTPROMOTION/Road_Network/MapServer` | 4 |
 | Industrial area | `LPS_Portal/MapServer` | 10 |

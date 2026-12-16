@@ -1,172 +1,231 @@
 'use client';
-import {useEffect,useMemo,useState,type ReactNode} from 'react';
-import {Banknote,Check,Copy,CreditCard,Ruler,Share2,Tag,TrendingUp,Wallet,ArrowLeftRight} from 'lucide-react';
-import {areaUnits,computeEmi,computePurchase,computeYield,convertArea,formatInr,formatNumber,formatPercent,parseNumber,rateFromTotal,totalFromRate,MAX_MONTHS,type AreaUnitId,type Charge} from '../lib/calculators';
-import {convert,currencies,getRates,rateSource,type Rates} from '../lib/currency';
+import { useState, type ReactNode } from 'react';
+import { Coins, Percent, ReceiptText, Ruler, TrendingUp, TrendingUpDown } from 'lucide-react';
+import './calculators.css';
+import { areaUnits, computeAppreciation, computeCommission, computeFutureValue, computeProfit, computeSelling, convertArea, formatInr, formatNumber, formatPercent, parseNumber, totalFromRate, type AreaUnitId, type SellingCharge } from '../../shared/calculators-math';
 
-// Property calculators for Seller Studio, laid out like the Buyer app's calculators (see calculators.css).
-// The arithmetic is shared with the Buyer app (lib/calculators.ts). Nothing typed here is saved or changes a listing,
-// and no tax or fee rate is assumed: every figure is typed in.
-type Read={value:number|null;error?:string};
-function read(text:string,label:string,opts:{required?:boolean;positive?:boolean}={}):Read{
-  const p=parseNumber(text);
-  if('empty' in p)return opts.required?{value:null,error:`Enter ${label.toLowerCase()}.`}:{value:null};
-  if('error' in p)return {value:null,error:`${label}: ${p.error}`};
-  if(opts.positive&&p.value<=0)return {value:null,error:`${label} must be greater than zero.`};
-  return {value:p.value};
-}
-const firstError=(...items:Read[])=>items.find(i=>i.error)?.error;
+// Seller Calculator: six tools that run in the browser. The arithmetic is shared with the Buyer app (shared/calculators-math.ts).
+// Nothing typed here is saved or sent anywhere. Results are estimates, not valuations, offers or tax advice.
 
-function Field({label,value,onChange,suffix,error,hint}:{label:string;value:string;onChange:(v:string)=>void;suffix?:string;error?:string;hint?:string}){
-  return <label className="calc-field"><span className="calc-label">{label}</span><span className={'calc-input'+(error?' bad':'')}><input aria-label={label} inputMode="decimal" value={value} onChange={e=>onChange(e.target.value)} placeholder={hint||'0'}/>{suffix&&<em>{suffix}</em>}</span>{error&&<small className="calc-error" role="alert">{error}</small>}</label>;
+// Reads a number field: the number, null when blank, or a message to show under the field.
+function read(text: string, label: string, options: { required?: boolean; positive?: boolean } = {}): { value: number | null; error: string } {
+  const parsed = parseNumber(text);
+  if ('error' in parsed) return { value: null, error: parsed.error };
+  if ('empty' in parsed) return { value: null, error: options.required ? `Enter ${label.toLowerCase()}.` : '' };
+  if (options.positive && parsed.value <= 0) return { value: null, error: `${label} must be greater than zero.` };
+  return { value: parsed.value, error: '' };
 }
-function Chips<T extends string>({label,options,value,onChange}:{label?:string;options:{value:T;label:string}[];value:T;onChange:(v:T)=>void}){
-  return <div className="calc-field">{label&&<span className="calc-label">{label}</span>}<div className="calc-chips" role="group" aria-label={label}>{options.map(o=><button key={o.value} type="button" className={'calc-chip'+(o.value===value?' on':'')} aria-pressed={o.value===value} onClick={()=>onChange(o.value)}>{o.label}</button>)}</div></div>;
-}
-const unitOptions=areaUnits.map(u=>({value:u.id,label:u.label}));
-function Actions({onReset}:{onReset:()=>void}){return <div className="calc-actions"><button type="button" className="calc-reset" onClick={onReset}>Reset</button></div>}
 
-type Row={label:string;value:string;strong?:boolean};
-function Results({title,rows,notes}:{title:string;rows:Row[];notes?:string[]}){
-  const [copied,setCopied]=useState(false);
-  const text=`${title}\n${rows.map(r=>`${r.label}: ${r.value}`).join('\n')}${notes?.length?'\n\n'+notes.join('\n'):''}`;
-  const canCopy=typeof navigator!=='undefined'&&!!navigator.clipboard,canShare=typeof navigator!=='undefined'&&typeof navigator.share==='function';
-  return <div className="calc-results" role="status"><h3>{title}</h3>
-    {rows.map(r=><div className="calc-row" key={r.label}><span className={r.strong?'strong':''}>{r.label}</span><b className={r.strong?'big':''}>{r.value}</b></div>)}
-    {notes?.map(n=><p className="calc-note" key={n}>{n}</p>)}
-    <div className="calc-share">
-      {canCopy&&<button type="button" onClick={()=>{navigator.clipboard.writeText(text).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2000)}).catch(()=>undefined)}}>{copied?<Check size={16}/>:<Copy size={16}/>}{copied?'Copied':'Copy result'}</button>}
-      {canShare&&<button type="button" onClick={()=>{navigator.share({text}).catch(()=>undefined)}}><Share2 size={16}/>Share</button>}
-    </div></div>;
+function NumberField({ label, value, onChange, error, suffix }: { label: string; value: string; onChange: (text: string) => void; error?: string; suffix?: string }) {
+  return <label className="field"><span>{label}{suffix ? ` (${suffix})` : ''}</span><input aria-label={label} inputMode="decimal" value={value} onChange={e => onChange(e.target.value)} placeholder="0" aria-invalid={!!error} />{error && <small className="error" role="alert">{error}</small>}</label>;
 }
-const Err=({children}:{children:ReactNode})=><p className="calc-error" role="alert">{children}</p>;
+function Choice({ label, options, value, onChange }: { label: string; options: { value: string; label: string }[]; value: string; onChange: (next: string) => void }) {
+  return <label className="field"><span>{label}</span><select aria-label={label} value={value} onChange={e => onChange(e.target.value)}>{options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>;
+}
+function Modes<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (next: T) => void }) {
+  return <div className="sc-modes" role="group">{options.map(o => <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>)}</div>;
+}
 
-function Emi(){
-  const blank={loan:'',rate:'',tenure:'',unit:'years'},[f,setF]=useState(blank),set=(k:string,v:string)=>setF({...f,[k]:v});
-  const loan=read(f.loan,'Loan amount',{required:true}),rate=read(f.rate,'Interest rate',{required:true}),ten=read(f.tenure,'Tenure',{required:true,positive:true});
-  const months=ten.value===null?null:Math.round(ten.value*(f.unit==='years'?12:1));
-  const err=firstError(loan,rate,ten),started=!!(f.loan||f.rate||f.tenure);
-  const out=!err&&loan.value!==null&&rate.value!==null&&months!==null?computeEmi(loan.value,rate.value,months):null;
+const unitOptions = areaUnits.map(u => ({ value: u.id, label: u.label }));
+const unitShort = (id: AreaUnitId) => areaUnits.find(u => u.id === id)!.short;
+const unitSingular: Record<AreaUnitId, string> = { sqft: 'sq. ft', sqyd: 'sq. yard', sqm: 'sq. metre', acre: 'acre', hectare: 'hectare' };
+
+type Row = { label: string; value: string; strong?: boolean };
+// The result bar (label left, big value right), then the working in a small table, then a copy button.
+function Result({ label, value, tone, rows, summary }: { label: string; value: string; tone?: 'gain' | 'loss'; rows?: Row[]; summary: string }) {
+  const [copied, setCopied] = useState(false);
+  async function copy() { try { await navigator.clipboard.writeText(summary); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* Clipboard is not available here. */ } }
   return <>
-    <Field label="Loan amount" suffix="INR" value={f.loan} onChange={v=>set('loan',v)}/>
-    <Field label="Interest rate" suffix="% a year" value={f.rate} onChange={v=>set('rate',v)}/>
-    <Field label="Loan tenure" value={f.tenure} onChange={v=>set('tenure',v)} hint={f.unit==='years'?'e.g. 20':'e.g. 240'}/>
-    <Chips label="Tenure unit" options={[{value:'years',label:'Years'},{value:'months',label:'Months'}]} value={f.unit} onChange={v=>set('unit',v)}/>
-    {started&&err&&<Err>{err}</Err>}
-    {out&&('error' in out?<Err>{out.error}</Err>:out.noLoan?<Results title="Loan EMI estimate" rows={[{label:'Loan',value:'No loan required'}]}/>:<Results title="Loan EMI estimate" rows={[{label:'Monthly EMI',value:formatInr(out.emi),strong:true},{label:'Loan amount',value:formatInr(out.principal)},{label:'Total interest',value:formatInr(out.totalInterest)},{label:'Total repayment',value:formatInr(out.totalRepayment)},{label:'Tenure',value:`${out.months} months`}]} notes={[`Estimate only. Tenure can be 1 to ${MAX_MONTHS} months.`]}/>)}
-    <Actions onReset={()=>setF(blank)}/></>;
+    <div className={`sc-result ${tone || ''}`} aria-live="polite"><span>{label}</span><strong>{value}</strong></div>
+    {!!rows?.length && <div className="sc-details">{rows.map(r => <div key={r.label} className={r.strong ? 'strong' : ''}><span>{r.label}</span><span>{r.value}</span></div>)}</div>}
+    <button type="button" className="sc-copy" onClick={() => void copy()}>{copied ? 'Copied' : 'Copy result'}</button>
+  </>;
+}
+function Actions({ label, onCalculate, onReset }: { label: string; onCalculate?: () => void; onReset: () => void }) {
+  return <>{onCalculate && <button type="button" className="sc-primary" onClick={onCalculate}>{label}</button>}<button type="button" className="sc-reset" onClick={onReset}>Reset</button></>;
 }
 
-function Area(){
-  const blank={value:'',from:'sqyd' as AreaUnitId,to:'sqft' as AreaUnitId},[f,setF]=useState(blank);
-  const v=read(f.value,'Area',{required:true}),short=(id:AreaUnitId)=>areaUnits.find(u=>u.id===id)!.short;
-  const out=v.value!==null?convertArea(v.value,f.from,f.to):null;
+// ---- Property price ----------------------------------------------------------------------------------------------
+const propertyTypes = ['Residential Plot', 'Agricultural Land', 'Commercial Plot', 'Flat / Apartment', 'Independent House / Villa'];
+function Price() {
+  const blank = { type: propertyTypes[0], area: '', unit: 'sqyd' as AreaUnitId, rate: '' };
+  const [f, setF] = useState(blank), [errors, setErrors] = useState<Record<string, string>>({}), [out, setOut] = useState<{ total: number; area: number; rate: number; type: string; unit: AreaUnitId } | null>(null);
+  const set = (patch: Partial<typeof f>) => { setF(c => ({ ...c, ...patch })); setOut(null); };
+  const land = /plot|land/i.test(f.type), u = unitSingular[f.unit];
+  // The rate is always per the same unit as the area, so a square-foot area is never multiplied by a square-yard rate.
+  function calculate() {
+    const a = read(f.area, land ? 'Land area' : 'Area', { required: true, positive: true }), r = read(f.rate, `Selling price per ${u}`, { required: true });
+    setErrors({ area: a.error, rate: r.error });
+    if (a.error || r.error || a.value === null || r.value === null) { setOut(null); return; }
+    const res = totalFromRate(a.value, f.unit, r.value, f.unit);
+    if ('error' in res) { setErrors({ area: res.error }); setOut(null); return; }
+    setOut({ total: res.total, area: a.value, rate: r.value, type: f.type, unit: f.unit });
+  }
   return <>
-    <Field label="Area" value={f.value} onChange={x=>setF({...f,value:x})} error={f.value?v.error:undefined}/>
-    <Chips label="From" options={unitOptions} value={f.from} onChange={x=>setF({...f,from:x})}/>
-    <Chips label="To" options={unitOptions} value={f.to} onChange={x=>setF({...f,to:x})}/>
-    {out!==null&&<Results title="Converted area" rows={[{label:`${formatNumber(v.value!,6)} ${short(f.from)} =`,value:`${formatNumber(out,6)} ${short(f.to)}`,strong:true}]} notes={['Regional units (cent, gunta, gaj) are not included because their size differs between regions.']}/>}
-    <Actions onReset={()=>setF(blank)}/></>;
-}
-
-function Price(){
-  const blank={mode:'total',area:'',areaUnit:'sqyd' as AreaUnitId,rate:'',rateUnit:'sqyd' as AreaUnitId,total:''},[f,setF]=useState(blank),set=(k:string,v:string)=>setF({...f,[k]:v});
-  const area=read(f.area,'Area',{required:true}),rate=read(f.rate,'Rate',{required:true}),total=read(f.total,'Total price',{required:true});
-  const toTotal=f.mode==='total',err=toTotal?firstError(area,rate):firstError(area,total),started=!!(f.area||f.rate||f.total);
-  const out=!err&&area.value!==null?toTotal&&rate.value!==null?totalFromRate(area.value,f.areaUnit,rate.value,f.rateUnit):!toTotal&&total.value!==null?rateFromTotal(total.value,area.value,f.areaUnit,f.rateUnit):null:null;
-  const unitShort=areaUnits.find(u=>u.id===f.rateUnit)!.short;
-  return <>
-    <Chips options={[{value:'total',label:'Total price from rate'},{value:'rate',label:'Rate from total price'}]} value={f.mode} onChange={v=>set('mode',v)}/>
-    <Field label="Area" value={f.area} onChange={v=>set('area',v)}/>
-    <Chips label="Area unit" options={unitOptions} value={f.areaUnit} onChange={v=>setF({...f,areaUnit:v})}/>
-    {toTotal?<Field label="Rate per unit" suffix="INR" value={f.rate} onChange={v=>set('rate',v)}/>:<Field label="Total price" suffix="INR" value={f.total} onChange={v=>set('total',v)}/>}
-    <Chips label="Rate unit" options={unitOptions} value={f.rateUnit} onChange={v=>setF({...f,rateUnit:v})}/>
-    {started&&err&&<Err>{err}</Err>}
-    {out&&('error' in out?<Err>{out.error}</Err>:<Results title="Property price" rows={toTotal?[{label:'Total price',value:formatInr(out.total),strong:true},{label:'Area in rate unit',value:`${formatNumber(out.areaInRateUnit,6)} ${unitShort}`}]:[{label:`Rate per ${unitShort}`,value:formatInr(out.rate),strong:true},{label:'Total price',value:formatInr(out.total)}]}/>)}
-    <Actions onReset={()=>setF(blank)}/></>;
-}
-
-type ChargeRow={label:string;mode:'amount'|'percent';value:string;base:'price'|'loan'};
-const starter=():ChargeRow[]=>['Stamp duty','Registration fee','Brokerage','Legal / documentation'].map(label=>({label,mode:'amount',value:'',base:'price'}));
-function Cost(){
-  const [price,setPrice]=useState(''),[loanText,setLoan]=useState(''),[rows,setRows]=useState<ChargeRow[]>(starter());
-  const setRow=(i:number,patch:Partial<ChargeRow>)=>setRows(rows.map((r,j)=>j===i?{...r,...patch}:r));
-  const p=read(price,'Property price',{required:true,positive:true}),l=read(loanText,'Planned loan');
-  const rowReads=rows.map(r=>read(r.value,r.label||'Charge')),err=firstError(p,l,...rowReads);
-  const charges:Charge[]=rows.map((r,i)=>({label:r.label,mode:r.mode,value:rowReads[i].value,base:r.base}));
-  const out=!err&&p.value!==null?computePurchase(p.value,charges,l.value):null;
-  return <>
-    <Field label="Property purchase price" suffix="INR" value={price} onChange={setPrice}/>
-    <p className="calc-sub">Additional charges (enter only what applies)</p>
-    {rows.map((r,i)=><div key={i} className="calc-charge">
-      <Field label={r.label||'Other charge'} suffix={r.mode==='amount'?'INR':'%'} value={r.value} onChange={v=>setRow(i,{value:v})}/>
-      <Chips options={[{value:'amount',label:'Amount'},{value:'percent',label:'% of …'}]} value={r.mode} onChange={mode=>setRow(i,{mode})}/>
-      {r.mode==='percent'&&<Chips options={[{value:'price',label:'Property price'},{value:'loan',label:'Planned loan'}]} value={r.base} onChange={base=>setRow(i,{base})}/>}
-      {i>=4&&<button type="button" className="calc-link remove" onClick={()=>setRows(rows.filter((_,j)=>j!==i))}>Remove</button>}
-    </div>)}
-    <button type="button" className="calc-link" onClick={()=>setRows([...rows,{label:`Other charge ${rows.length-3}`,mode:'amount',value:'',base:'price'}])}>+ Add another charge</button>
-    <Field label="Planned loan (optional)" suffix="INR" value={loanText} onChange={setLoan}/>
-    {price&&err&&<Err>{err}</Err>}
-    {out&&('error' in out?<Err>{out.error}</Err>:<Results title={out.partial?'Partial estimate':'Purchase cost estimate'} rows={[{label:'Property price',value:formatInr(out.price)},...out.lines.map(x=>({label:x.label,value:x.amount===null?'not entered':formatInr(x.amount)})),{label:'Total additional costs',value:formatInr(out.additional)},{label:'Total purchase cost',value:formatInr(out.totalCost),strong:true},...(out.loanEntered?[{label:'Planned loan',value:formatInr(out.loan)},{label:'Own funds needed',value:formatInr(out.ownFunds)}]:[])]} notes={[out.partial?'Partial estimate: some charges are not entered yet, so the real total is higher.':'Charges are your own estimates. No tax or fee rate is assumed.']}/>)}
-    <Actions onReset={()=>{setPrice('');setLoan('');setRows(starter())}}/></>;
-}
-
-function Yield(){
-  const blank={acq:'',extra:'',rent:'',vacant:'',ops:''},[f,setF]=useState(blank),set=(k:string,v:string)=>setF({...f,[k]:v});
-  const acq=read(f.acq,'Property cost',{required:true,positive:true}),extra=read(f.extra,'Additional acquisition costs'),rent=read(f.rent,'Monthly rent',{required:true}),vac=read(f.vacant,'Vacant months'),ops=read(f.ops,'Yearly operating costs');
-  const err=firstError(acq,extra,rent,vac,ops),started=Object.values(f).some(Boolean);
-  const out=!err&&acq.value!==null&&rent.value!==null?computeYield({acquisition:acq.value,additional:extra.value??0,monthlyRent:rent.value,vacantMonths:vac.value??0,operating:ops.value??0}):null;
-  return <>
-    <Field label="Property cost" suffix="INR" value={f.acq} onChange={v=>set('acq',v)}/>
-    <Field label="Additional acquisition costs (optional)" suffix="INR" value={f.extra} onChange={v=>set('extra',v)}/>
-    <Field label="Monthly rent" suffix="INR" value={f.rent} onChange={v=>set('rent',v)}/>
-    <Field label="Vacant months a year (optional)" value={f.vacant} onChange={v=>set('vacant',v)} hint="0 to 12"/>
-    <Field label="Yearly operating costs (optional)" suffix="INR" value={f.ops} onChange={v=>set('ops',v)}/>
-    {started&&err&&<Err>{err}</Err>}
-    {out&&('error' in out?<Err>{out.error}</Err>:<Results title="Rental yield estimate" rows={[{label:'Net yield',value:formatPercent(out.netYieldPct),strong:true},{label:'Gross yield',value:formatPercent(out.grossYieldPct)},{label:'Total acquisition cost',value:formatInr(out.totalAcquisition)},{label:'Potential annual rent',value:formatInr(out.potentialRent)},{label:'Rent collected',value:formatInr(out.collectedRent)},{label:'Operating costs',value:formatInr(out.operating)},{label:'Net income',value:formatInr(out.netIncome)}]} notes={['Excludes loan interest, income tax and appreciation.']}/>)}
-    <Actions onReset={()=>setF(blank)}/></>;
-}
-
-const fmtCur=(code:string,v:number)=>`${code} ${new Intl.NumberFormat(code==='INR'?'en-IN':'en-US',{maximumFractionDigits:code==='JPY'||v>=1000?0:v>=1?2:4}).format(v)}`;
-// Converts an amount between currencies using free daily rates. The same currency on both sides needs no rates.
-function Currency(){
-  const [text,setText]=useState(''),[from,setFrom]=useState('INR'),[to,setTo]=useState('USD'),[data,setData]=useState<Rates|null>(null),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
-  useEffect(()=>{let active=true;getRates().then(r=>{if(active)setData(r)}).catch(()=>{if(active)setError('Could not load exchange rates. Check your connection and try again.')});return()=>{active=false}},[attempt]);
-  const amount=Number(text.replace(/,/g,'')),same=from===to,valid=text.trim()!==''&&Number.isFinite(amount)&&amount>=0;
-  const result=useMemo(()=>valid?(same?amount:data?convert(amount,from,to,data):null):null,[valid,same,data,amount,from,to]);
-  const oneUnit=same?1:data?convert(1,from,to,data):null;
-  const opts=currencies.map(c=><option key={c.code} value={c.code}>{c.code} – {c.name}</option>);
-  return <>
-    <Field label="Amount" value={text} onChange={v=>setText(v.replace(/[^0-9.,]/g,''))}/>
-    <div className="calc-pair">
-      <label className="calc-field"><span className="calc-label">From</span><span className="calc-input"><select aria-label="From currency" value={from} onChange={e=>setFrom(e.target.value)}>{opts}</select></span></label>
-      <button type="button" className="calc-swap" aria-label="Swap currencies" onClick={()=>{setFrom(to);setTo(from)}}><ArrowLeftRight size={20}/></button>
-      <label className="calc-field"><span className="calc-label">To</span><span className="calc-input"><select aria-label="To currency" value={to} onChange={e=>setTo(e.target.value)}>{opts}</select></span></label>
-    </div>
-    {!same&&error&&<div className="calc-errorbox"><p>{error}</p><button type="button" className="calc-link" onClick={()=>{setError('');setAttempt(attempt+1)}}>Try again</button></div>}
-    {!same&&!data&&!error&&<p className="calc-note">Loading exchange rates…</p>}
-    {(same||data)&&<div className="calc-convert" role="status"><small>{valid?`${fmtCur(from,amount)} =`:'—'}</small><strong>{result===null?'—':fmtCur(to,result)}</strong>{oneUnit!==null&&<small>1 {from} = {oneUnit.toLocaleString('en-US',{maximumFractionDigits:6})} {to}</small>}</div>}
-    {!same&&!data&&!!error&&<p className="calc-note">Rates are unavailable, so no converted amount is shown.</p>}
-    {data&&!same&&<p className="calc-note">Rates: {rateSource}{data.fromCache?' (saved on this device)':''}. Estimate only; banks and exchanges charge their own rates and fees.</p>}
+    <Choice label="Property type" value={f.type} onChange={type => set({ type })} options={propertyTypes.map(t => ({ value: t, label: t }))} />
+    <div className="sc-pair"><NumberField label={land ? 'Land area' : 'Area'} value={f.area} onChange={area => set({ area })} error={errors.area} /><Choice label="Unit" value={f.unit} onChange={unit => set({ unit: unit as AreaUnitId })} options={unitOptions} /></div>
+    <NumberField label={`Selling price per ${u}`} suffix="INR" value={f.rate} onChange={rate => set({ rate })} error={errors.rate} />
+    <Actions label="Calculate Property Price" onCalculate={calculate} onReset={() => { setF(blank); setErrors({}); setOut(null); }} />
+    {out && <Result label="Total Selling Price" value={formatInr(out.total)} summary={`Property price calculation\n${out.type}: ${formatNumber(out.area, 6)} ${unitShort(out.unit)} × ${formatInr(out.rate)} per ${unitSingular[out.unit]} = ${formatInr(out.total)}\nArithmetic on the numbers entered, not a market valuation.`}
+      rows={[{ label: 'Property type', value: out.type }, { label: 'Area', value: `${formatNumber(out.area, 6)} ${unitShort(out.unit)}` }, { label: `Price per ${unitSingular[out.unit]}`, value: formatInr(out.rate) }, { label: 'Total selling price', value: formatInr(out.total), strong: true }]} />}
   </>;
 }
 
-const tools=[
-  {id:'Loan EMI',blurb:'Estimate your monthly loan payment.',Icon:CreditCard},
-  {id:'Land Area',blurb:'Convert plot measurements between units.',Icon:Ruler},
-  {id:'Property Price',blurb:'Calculate total price or price per unit.',Icon:Tag},
-  {id:'Purchase Cost',blurb:'Estimate the full amount needed to buy.',Icon:Wallet},
-  {id:'Rental Yield',blurb:'Estimate rental income relative to property cost.',Icon:TrendingUp},
-  {id:'Currency',blurb:'Convert amounts using available exchange rates.',Icon:Banknote},
-] as const;
-export default function Calculators(){
-  const [tool,setTool]=useState<string>(tools[0].id),open=tools.find(t=>t.id===tool)!;
-  return <div className="calc-page">
-    <h2 className="calc-heading">Property Calculator</h2>
-    <div className="calc-grid" role="group" aria-label="Calculators">{tools.map(({id,Icon})=><button key={id} type="button" className={'calc-tile'+(id===tool?' on':'')} aria-pressed={id===tool} onClick={()=>setTool(id)}><Icon size={21}/><span>{id}</span></button>)}</div>
-    <p className="calc-blurb">{open.blurb}</p>
-    <div className="calc-panel" key={tool}>
-      {tool==='Loan EMI'&&<Emi/>}{tool==='Land Area'&&<Area/>}{tool==='Property Price'&&<Price/>}{tool==='Purchase Cost'&&<Cost/>}{tool==='Rental Yield'&&<Yield/>}{tool==='Currency'&&<Currency/>}
-    </div>
+// ---- Land area ---------------------------------------------------------------------------------------------------
+function Area() {
+  const blank = { value: '', from: 'sqft' as AreaUnitId, to: 'sqyd' as AreaUnitId };
+  const [f, setF] = useState(blank), [shown, setShown] = useState(false);
+  const parsed = read(f.value, 'Land area', { required: shown }), out = parsed.value === null ? null : convertArea(parsed.value, f.from, f.to);
+  const fmt = (v: number) => formatNumber(v, 6);
+  return <>
+    <div className="sc-pair"><NumberField label="Land area" value={f.value} onChange={value => { setF({ ...f, value }); setShown(false); }} error={parsed.error} /><Choice label="From" value={f.from} onChange={from => setF({ ...f, from: from as AreaUnitId })} options={unitOptions} /></div>
+    <Choice label="Convert to" value={f.to} onChange={to => setF({ ...f, to: to as AreaUnitId })} options={unitOptions} />
+    <Actions label="Convert Area" onReset={() => { setF(blank); setShown(false); }} />
+    {out !== null && <Result label="Converted Area" value={`${fmt(out)} ${unitShort(f.to)}`} summary={`${fmt(parsed.value!)} ${unitShort(f.from)} = ${fmt(out)} ${unitShort(f.to)}`}
+      rows={areaUnits.filter(u => u.id !== f.from && u.id !== f.to).map(u => ({ label: u.label, value: `${fmt(convertArea(parsed.value!, f.from, u.id))} ${u.short}` }))} />}
+  </>;
+}
+
+// ---- Selling cost ------------------------------------------------------------------------------------------------
+type CostRow = { label: string; mode: 'amount' | 'percent'; value: string };
+const costStarter = (): CostRow[] => [{ label: 'Brokerage', mode: 'percent', value: '' }, { label: 'Legal / documentation', mode: 'amount', value: '' }, { label: 'Registration and other charges', mode: 'amount', value: '' }];
+function Selling() {
+  const blank = { price: '', loan: '', rows: costStarter() };
+  const [f, setF] = useState(blank), [errors, setErrors] = useState<Record<string, string>>({}), [out, setOut] = useState<ReturnType<typeof computeSelling> | null>(null);
+  const setRow = (i: number, patch: Partial<CostRow>) => { setF(c => ({ ...c, rows: c.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) })); setOut(null); };
+  function calculate() {
+    const e: Record<string, string> = {};
+    const p = read(f.price, 'Expected sale price', { required: true, positive: true }); e.price = p.error;
+    const l = read(f.loan, 'Outstanding loan'); e.loan = l.error;
+    const charges: SellingCharge[] = f.rows.map((r, i) => { const v = read(r.value, r.label || 'Cost'); if (v.error) e[`row${i}`] = v.error; return { label: r.label, mode: r.mode, value: v.value }; });
+    setErrors(e);
+    if (Object.values(e).some(Boolean) || p.value === null) { setOut(null); return; }
+    const res = computeSelling(p.value, charges, l.value);
+    if ('error' in res) { setErrors({ price: res.error }); setOut(null); return; }
+    setOut(res);
+  }
+  const ok = out && !('error' in out) ? out : null;
+  const summary = ok ? ['Selling cost estimate', `Expected sale price: ${formatInr(ok.price)}`, ...ok.lines.map(l => `${l.label}: ${l.amount === null ? 'not entered' : formatInr(l.amount)}`), `Total selling costs: ${formatInr(ok.costs)}${ok.partial ? ' (partial)' : ''}`, `Net proceeds: ${formatInr(ok.netProceeds)}`, ...(ok.loanEntered ? [`Outstanding loan: ${formatInr(ok.loan)}`, `Cash in hand after the loan: ${formatInr(ok.cashInHand)}`] : []), 'Costs are user-entered estimates; taxes are not included.'].join('\n') : '';
+  return <>
+    <NumberField label="Expected sale price" suffix="INR" value={f.price} onChange={price => { setF({ ...f, price }); setOut(null); }} error={errors.price} />
+    {f.rows.map((r, i) => <div key={i} className="sc-pair">
+      <NumberField label={r.label} suffix={r.mode === 'amount' ? 'INR' : '% of sale price'} value={r.value} onChange={value => setRow(i, { value })} error={errors[`row${i}`]} />
+      <Choice label="Type" value={r.mode} onChange={mode => setRow(i, { mode: mode as 'amount' | 'percent' })} options={[{ value: 'amount', label: 'Amount' }, { value: 'percent', label: '% of price' }]} />
+    </div>)}
+    <button type="button" className="sc-copy" onClick={() => setF(c => ({ ...c, rows: [...c.rows, { label: `Other cost ${c.rows.length - 2}`, mode: 'amount', value: '' }] }))}>+ Add another cost</button>
+    <NumberField label="Outstanding loan to repay (optional)" suffix="INR" value={f.loan} onChange={loan => { setF({ ...f, loan }); setOut(null); }} error={errors.loan} />
+    <Actions label="Calculate Selling Cost" onCalculate={calculate} onReset={() => { setF({ ...blank, rows: costStarter() }); setErrors({}); setOut(null); }} />
+    {ok && <Result label={ok.partial ? 'Net Proceeds (partial)' : 'Net Proceeds'} value={formatInr(ok.netProceeds)} summary={summary}
+      rows={[{ label: 'Expected sale price', value: formatInr(ok.price) }, ...ok.lines.map(l => ({ label: l.label, value: l.amount === null ? 'not entered' : formatInr(l.amount) })), { label: 'Total selling costs', value: formatInr(ok.costs), strong: true }, ...(ok.loanEntered ? [{ label: 'Outstanding loan', value: formatInr(ok.loan) }, { label: 'Cash in hand after the loan', value: formatInr(ok.cashInHand), strong: true }] : [])]} />}
+  </>;
+}
+
+// ---- Profit & ROI ------------------------------------------------------------------------------------------------
+function Profit() {
+  const blank = { purchase: '', purchaseCosts: '', improvements: '', selling: '', sellingCosts: '', years: '' };
+  const [f, setF] = useState(blank), [errors, setErrors] = useState<Record<string, string>>({}), [out, setOut] = useState<ReturnType<typeof computeProfit> | null>(null);
+  const set = (patch: Partial<typeof f>) => { setF(c => ({ ...c, ...patch })); setOut(null); };
+  function calculate() {
+    const a = read(f.purchase, 'Purchase price', { required: true, positive: true }), b = read(f.purchaseCosts, 'Purchase costs'), c = read(f.improvements, 'Improvement costs'), d = read(f.selling, 'Selling price', { required: true }), e = read(f.sellingCosts, 'Selling costs'), y = read(f.years, 'Years held', { positive: true });
+    setErrors({ purchase: a.error, purchaseCosts: b.error, improvements: c.error, selling: d.error, sellingCosts: e.error, years: y.error });
+    if ([a, b, c, d, e, y].some(x => x.error) || a.value === null || d.value === null) { setOut(null); return; }
+    const res = computeProfit({ purchasePrice: a.value, purchaseCosts: b.value ?? 0, improvements: c.value ?? 0, sellingPrice: d.value, sellingCosts: e.value ?? 0, years: y.value });
+    if ('error' in res) { setErrors({ years: res.error }); setOut(null); return; }
+    setOut(res);
+  }
+  const ok = out && !('error' in out) ? out : null;
+  const word = ok && ok.profit < 0 ? 'Loss' : 'Profit', money = ok ? `${ok.profit < 0 ? '−' : ''}${formatInr(Math.abs(ok.profit))}` : '';
+  const summary = ok ? [`${word} and ROI estimate`, `Total invested: ${formatInr(ok.invested)}`, `Net sale amount: ${formatInr(ok.netSale)}`, `${word}: ${money}`, `ROI: ${formatPercent(ok.returnPct)}`, ...(ok.annualPct !== null ? [`Return per year over ${ok.years} years: ${formatPercent(ok.annualPct)}`] : []), 'Excludes income tax and capital-gains tax. An estimate only.'].join('\n') : '';
+  return <>
+    <NumberField label="Purchase price" suffix="INR" value={f.purchase} onChange={purchase => set({ purchase })} error={errors.purchase} />
+    <div className="sc-pair" style={{ gridTemplateColumns: '1fr 1fr' }}><NumberField label="Purchase costs (duty, registration, brokerage)" suffix="INR" value={f.purchaseCosts} onChange={purchaseCosts => set({ purchaseCosts })} error={errors.purchaseCosts} />
+      <NumberField label="Improvement and holding costs" suffix="INR" value={f.improvements} onChange={improvements => set({ improvements })} error={errors.improvements} /></div>
+    <div className="sc-pair" style={{ gridTemplateColumns: '1fr 1fr' }}><NumberField label="Selling price" suffix="INR" value={f.selling} onChange={selling => set({ selling })} error={errors.selling} />
+      <NumberField label="Selling costs" suffix="INR" value={f.sellingCosts} onChange={sellingCosts => set({ sellingCosts })} error={errors.sellingCosts} /></div>
+    <NumberField label="Years held (optional)" value={f.years} onChange={years => set({ years })} error={errors.years} />
+    <Actions label="Calculate Profit & ROI" onCalculate={calculate} onReset={() => { setF(blank); setErrors({}); setOut(null); }} />
+    {ok && <Result label={word} value={money} tone={ok.profit < 0 ? 'loss' : 'gain'} summary={summary}
+      rows={[{ label: 'Total invested', value: formatInr(ok.invested) }, { label: 'Net sale amount', value: formatInr(ok.netSale) }, { label: word, value: money, strong: true }, { label: 'ROI', value: formatPercent(ok.returnPct), strong: true }, ...(ok.annualPct !== null ? [{ label: `Return per year (${ok.years} years)`, value: formatPercent(ok.annualPct) }] : [])]} />}
+  </>;
+}
+
+// ---- Commission --------------------------------------------------------------------------------------------------
+function Commission() {
+  const blank = { price: '', rate: '' };
+  const [f, setF] = useState(blank), [errors, setErrors] = useState<Record<string, string>>({}), [out, setOut] = useState<ReturnType<typeof computeCommission> | null>(null);
+  function calculate() {
+    const p = read(f.price, 'Sale price', { required: true, positive: true }), r = read(f.rate, 'Commission rate', { required: true });
+    setErrors({ price: p.error, rate: r.error });
+    if (p.error || r.error || p.value === null || r.value === null) { setOut(null); return; }
+    const res = computeCommission(p.value, r.value);
+    if ('error' in res) { setErrors({ rate: res.error }); setOut(null); return; }
+    setOut(res);
+  }
+  const ok = out && !('error' in out) ? out : null;
+  return <>
+    <NumberField label="Sale price" suffix="INR" value={f.price} onChange={price => { setF({ ...f, price }); setOut(null); }} error={errors.price} />
+    <NumberField label="Commission rate" suffix="%" value={f.rate} onChange={rate => { setF({ ...f, rate }); setOut(null); }} error={errors.rate} />
+    <Actions label="Calculate Commission" onCalculate={calculate} onReset={() => { setF(blank); setErrors({}); setOut(null); }} />
+    {ok && <Result label="Commission Amount" value={formatInr(ok.commission)} summary={`Commission estimate\nSale price: ${formatInr(ok.price)}\nCommission at ${formatPercent(ok.ratePct)}: ${formatInr(ok.commission)}\nAmount after commission: ${formatInr(ok.afterCommission)}\nTaxes on the commission are not included.`}
+      rows={[{ label: 'Sale price', value: formatInr(ok.price) }, { label: `Commission at ${formatPercent(ok.ratePct)}`, value: formatInr(ok.commission) }, { label: 'Amount after commission', value: formatInr(ok.afterCommission), strong: true }]} />}
+  </>;
+}
+
+// ---- Price appreciation ------------------------------------------------------------------------------------------
+function Appreciation() {
+  const blank = { mode: 'past', cost: '', value: '', years: '', rate: '' };
+  const [f, setF] = useState(blank), [errors, setErrors] = useState<Record<string, string>>({}), [out, setOut] = useState<{ past?: ReturnType<typeof computeAppreciation>; future?: ReturnType<typeof computeFutureValue> } | null>(null);
+  const set = (patch: Partial<typeof f>) => { setF(c => ({ ...c, ...patch })); setOut(null); };
+  function calculate() {
+    const years = read(f.years, 'Years', { required: true, positive: true });
+    if (f.mode === 'past') {
+      const c = read(f.cost, 'Purchase price', { required: true, positive: true }), v = read(f.value, 'Current value', { required: true });
+      setErrors({ cost: c.error, value: v.error, years: years.error });
+      if (c.error || v.error || years.error || c.value === null || v.value === null || years.value === null) { setOut(null); return; }
+      const res = computeAppreciation(c.value, v.value, years.value);
+      if ('error' in res) { setErrors({ years: res.error }); setOut(null); return; }
+      setOut({ past: res });
+    } else {
+      const v = read(f.value, 'Current value', { required: true, positive: true }), r = read(f.rate, 'Growth rate', { required: true });
+      setErrors({ value: v.error, rate: r.error, years: years.error });
+      if (v.error || r.error || years.error || v.value === null || r.value === null || years.value === null) { setOut(null); return; }
+      const res = computeFutureValue(v.value, r.value, years.value);
+      if ('error' in res) { setErrors({ rate: res.error }); setOut(null); return; }
+      setOut({ future: res });
+    }
+  }
+  const past = out?.past && !('error' in out.past) ? out.past : null, future = out?.future && !('error' in out.future) ? out.future : null;
+  return <>
+    <Modes options={[{ value: 'past', label: 'Past appreciation' }, { value: 'future', label: 'Future value' }]} value={f.mode} onChange={mode => set({ mode })} />
+    {f.mode === 'past'
+      ? <div className="sc-pair" style={{ gridTemplateColumns: '1fr 1fr' }}><NumberField label="Purchase price" suffix="INR" value={f.cost} onChange={cost => set({ cost })} error={errors.cost} /><NumberField label="Current value" suffix="INR" value={f.value} onChange={value => set({ value })} error={errors.value} /></div>
+      : <div className="sc-pair" style={{ gridTemplateColumns: '1fr 1fr' }}><NumberField label="Current value" suffix="INR" value={f.value} onChange={value => set({ value })} error={errors.value} /><NumberField label="Growth rate you assume" suffix="% a year" value={f.rate} onChange={rate => set({ rate })} error={errors.rate} /></div>}
+    <NumberField label={f.mode === 'past' ? 'Years held' : 'Years ahead'} value={f.years} onChange={years => set({ years })} error={errors.years} />
+    <Actions label="Calculate Appreciation" onCalculate={calculate} onReset={() => { setF(blank); setErrors({}); setOut(null); }} />
+    {past && <Result label="Total Appreciation" value={`${past.gain < 0 ? '−' : ''}${formatInr(Math.abs(past.gain))}`} tone={past.gain < 0 ? 'loss' : 'gain'} summary={`Price appreciation\nPurchase price: ${formatInr(past.cost)}\nCurrent value: ${formatInr(past.value)}\nChange: ${formatInr(past.gain)} (${formatPercent(past.totalPct)}) over ${past.years} years${past.annualPct !== null ? `\nPer year: ${formatPercent(past.annualPct)}` : ''}`}
+      rows={[{ label: 'Purchase price', value: formatInr(past.cost) }, { label: 'Current value', value: formatInr(past.value) }, { label: 'Total change', value: formatPercent(past.totalPct), strong: true }, ...(past.annualPct !== null ? [{ label: `Per year over ${past.years} years`, value: formatPercent(past.annualPct), strong: true }] : [])]} />}
+    {future && <Result label="Estimated Future Value" value={formatInr(future.future)} summary={`Future value at an assumed growth rate\nCurrent value: ${formatInr(future.value)}\nAssumed growth: ${formatPercent(future.ratePct)} a year for ${future.years} years\nEstimated value: ${formatInr(future.future)}\nThe growth rate is your own assumption, not a forecast.`}
+      rows={[{ label: 'Current value', value: formatInr(future.value) }, { label: 'Assumed growth', value: `${formatPercent(future.ratePct)} a year` }, { label: 'Estimated change', value: formatInr(future.gain), strong: true }]} />}
+    {future && <p className="sc-foot" style={{ margin: 0 }}>The growth rate is your own assumption, not a forecast.</p>}
+  </>;
+}
+
+const tools: { id: string; label: string; blurb: string; icon: ReactNode; form: () => ReactNode }[] = [
+  { id: 'price', label: 'Property Price', blurb: 'Calculate the total selling price of your property.', icon: <Coins size={17} />, form: () => <Price /> },
+  { id: 'area', label: 'Land Area', blurb: 'Convert land area between acres, sq ft, sq yd, sq m and hectares.', icon: <Ruler size={17} />, form: () => <Area /> },
+  { id: 'selling', label: 'Selling Cost', blurb: 'Estimate your selling expenses and what you take home.', icon: <ReceiptText size={17} />, form: () => <Selling /> },
+  { id: 'profit', label: 'Profit & ROI', blurb: 'Calculate your profit or loss on sale and the return on what you invested.', icon: <TrendingUp size={17} />, form: () => <Profit /> },
+  { id: 'commission', label: 'Commission', blurb: 'Calculate the agent commission on a sale.', icon: <Percent size={17} />, form: () => <Commission /> },
+  { id: 'appreciation', label: 'Price Appreciation', blurb: 'See how much a property has grown, or what it could grow to.', icon: <TrendingUpDown size={17} />, form: () => <Appreciation /> },
+];
+
+export default function Calculators() {
+  const [tool, setTool] = useState('price');
+  const open = tools.find(t => t.id === tool)!;
+  return <div>
+    <div className="page-heading"><div><h1>Seller Calculator</h1></div></div>
+    <div className="sc-tiles">{tools.map(t => <button key={t.id} type="button" className="sc-tile" aria-pressed={t.id === tool} onClick={() => setTool(t.id)}>{t.icon}<span>{t.label}</span></button>)}</div>
+    <p className="sc-blurb">{open.blurb}</p>
+    <section className="sc-card" key={open.id}><h2>{open.id === 'area' ? 'Land Details' : 'Property Details'}</h2>{open.form()}</section>
   </div>;
 }

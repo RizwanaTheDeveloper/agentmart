@@ -1,45 +1,43 @@
-/* Calculators page: the Buyer app's calculator design (tool tiles, one white card, pale results card with a large green figure).
-   Colours come from the existing theme variables, so the dark theme follows. */
-.calc-page { display: grid; gap: 14px; max-width: 720px; margin: 0 auto; }
-.calc-heading { margin: 0; font-size: 1.375rem; font-weight: 800; color: var(--rd-ink, #2E2945); letter-spacing: 0; }
-.calc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.calc-tile { min-height: 66px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 8px 6px; border-radius: 12px; border: 1px solid var(--green, #6534DC); background: var(--rd-surface, #fff); color: var(--green, #6534DC); font-size: .75rem; font-weight: 700; text-align: center; line-height: 1.2; }
-.calc-tile.on { background: var(--primary-gradient, linear-gradient(105deg, #6534DC, #C923C3)); border-color: transparent; color: #fff; }
-.calc-blurb { margin: 0; font-size: .9375rem; color: var(--rd-muted, #716B82); }
-.calc-panel { display: grid; gap: 14px; background: var(--rd-surface, #fff); border: 1px solid var(--rd-line, #EDE3F1); border-radius: 18px; padding: 18px; box-shadow: 0 1px 2px rgba(11,31,92,.05), 0 8px 24px rgba(11,31,92,.07); }
-.calc-field { display: grid; gap: 6px; margin: 0; min-width: 0; }
-.calc-label { font-size: .75rem; font-weight: 600; color: var(--rd-muted, #716B82); }
-.calc-input { display: flex; align-items: center; min-height: 46px; border-radius: 12px; border: 1px solid var(--rd-line, #EDE3F1); background: var(--rd-page, #FDECF3); padding: 0 14px; }
-.calc-input.bad { border-color: #c0392b; }
-.calc-input input, .calc-input select { flex: 1; min-width: 0; min-height: 0; border: 0; outline: 0; background: transparent; box-shadow: none; padding: 8px 0; border-radius: 0; font-size: 1.0625rem; font-weight: 600; color: var(--rd-ink, #2E2945); }
-.calc-input select { background-position: right 0 center; padding-right: 22px; font-size: .9375rem; }
-.calc-input:focus-within { border-color: var(--green, #6534DC); }
-.calc-input em { margin-left: 8px; font-size: .8125rem; font-style: normal; color: var(--rd-muted, #716B82); white-space: nowrap; }
-.calc-error { margin: 0; padding: 0; border: 0; background: none; font-size: .75rem; color: #c0392b; }
-.calc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.calc-chip { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rd-line, #EDE3F1); background: var(--rd-surface, #fff); color: var(--rd-ink, #2E2945); font-size: .8125rem; font-weight: 600; }
-.calc-chip.on { background: var(--green, #6534DC); border-color: var(--green, #6534DC); color: #fff; }
-.calc-sub { margin: 4px 0 0; font-size: .9375rem; font-weight: 700; color: var(--rd-ink, #2E2945); }
-.calc-charge { display: grid; gap: 10px; }
-.calc-link { justify-self: start; min-height: 36px; padding: 0; background: none; color: var(--green, #6534DC); font-size: .875rem; font-weight: 700; }
-.calc-link.remove { color: #c0392b; }
-.calc-actions { display: flex; gap: 10px; }
-.calc-reset { min-height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--rd-line, #EDE3F1); background: transparent; color: var(--green, #6534DC); font-weight: 700; }
-.calc-results { display: grid; gap: 8px; background: var(--rd-soft, #F4EBFA); border-radius: 14px; padding: 14px; }
-.calc-results h3 { margin: 0; font-size: .9375rem; font-weight: 700; color: var(--rd-ink, #2E2945); }
-.calc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.calc-row span { flex: 1; font-size: .8125rem; color: var(--rd-muted, #716B82); }
-.calc-row span.strong { font-weight: 700; color: var(--rd-ink, #2E2945); }
-.calc-row b { font-size: .875rem; font-weight: 600; color: var(--rd-ink, #2E2945); text-align: right; }
-.calc-row b.big { font-size: 1.375rem; font-weight: 800; color: var(--green, #6534DC); }
-.calc-note { margin: 0; font-size: .75rem; line-height: 1.4; color: var(--rd-muted, #716B82); }
-.calc-share { display: flex; gap: 16px; margin-top: 4px; }
-.calc-share button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; background: none; color: var(--green, #6534DC); font-size: .8125rem; font-weight: 700; }
-.calc-pair { display: flex; align-items: flex-end; gap: 8px; }
-.calc-pair .calc-field { flex: 1; }
-.calc-swap { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--rd-soft, #F4EBFA); color: var(--green, #6534DC); }
-.calc-convert { display: grid; gap: 2px; background: var(--rd-soft, #F4EBFA); border-radius: 14px; padding: 14px; }
-.calc-convert small { font-size: .8125rem; color: var(--rd-muted, #716B82); }
-.calc-convert strong { font-size: 1.625rem; font-weight: 800; color: var(--green, #6534DC); overflow-wrap: anywhere; }
-.calc-errorbox { display: grid; gap: 4px; background: #fdf0f0; border-radius: 10px; padding: 12px; color: #9b2c2c; }
-.calc-errorbox p { margin: 0; font-size: .875rem; }
+/* Seller Calculator: six tool tiles, then one form card with a big Calculate button and a result bar. */
+.sc-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 130px)); justify-content: start; gap: 12px; }
+.sc-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 66px; padding: 10px 8px; border: 1.5px solid #c9b5ee; border-radius: 12px; background: #fff; color: var(--green); font: inherit; font-size: .82rem; font-weight: 700; text-align: center; cursor: pointer; }
+.sc-tile:hover { background: var(--mint); }
+.sc-tile:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.sc-tile[aria-pressed="true"] { color: #fff; border-color: transparent; background: linear-gradient(90deg, #6534dc, #c026b4); }
+.sc-blurb { margin: 14px 2px 10px; font-size: .9rem; color: var(--muted); }
+
+.sc-card { padding: 18px 20px 20px; background: #fff; border: 1px solid var(--line); border-radius: 16px; display: grid; gap: 8px; }
+/* The page's default field margins (12-17px) stacked on the card gap; the card gap alone spaces the boxes now. */
+.sc-card .field, .sc-pair .field { margin: 0; }
+.sc-card h2 { margin: 0 0 2px; font-size: 1rem; }
+.sc-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 170px); gap: 8px; align-items: end; }
+.sc-modes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; background: var(--mint); border-radius: 12px; }
+.sc-modes button { min-height: 38px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-weight: 600; color: var(--deep); cursor: pointer; }
+.sc-modes button[aria-pressed="true"] { background: var(--green); color: #fff; }
+
+.sc-primary { width: 100%; min-height: 46px; margin-top: 4px; border: 0; border-radius: 10px; color: #fff; font: inherit; font-weight: 700; cursor: pointer; background: linear-gradient(90deg, #6534dc, #c026b4); }
+.sc-primary:hover { filter: brightness(1.05); }
+.sc-primary:focus-visible { outline: 2px solid var(--deep); outline-offset: 2px; }
+.sc-reset { justify-self: center; border: 0; background: none; color: var(--green); font: inherit; font-weight: 600; cursor: pointer; padding: 4px 8px; }
+
+.sc-result { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-radius: 10px; background: #f1e8fb; }
+.sc-result span { font-size: .85rem; font-weight: 600; color: var(--green); }
+.sc-result strong { font-size: 1.5rem; line-height: 1.2; color: var(--deep); text-align: right; overflow-wrap: anywhere; }
+.sc-result.gain strong { color: var(--emerald); }
+.sc-result.loss strong { color: #b3261e; }
+.sc-details { display: grid; gap: 0; border: 1px solid var(--line); border-radius: 10px; padding: 4px 14px; }
+.sc-details div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: .9rem; }
+.sc-details div:first-child { border-top: 0; }
+.sc-details .strong { font-weight: 700; }
+.sc-details span:last-child { text-align: right; overflow-wrap: anywhere; }
+.sc-copy { justify-self: start; border: 1px solid var(--line); background: #fff; color: var(--green); border-radius: 8px; padding: 6px 12px; font: inherit; font-weight: 600; font-size: .85rem; cursor: pointer; }
+.sc-foot { margin-top: 12px; text-align: center; font-size: .8rem; color: var(--muted); }
+
+@media (max-width: 560px) {
+  /* Keep three tiles in a row on phones too; a little tighter so the labels still fit. */
+  .sc-tiles { gap: 8px; }
+  .sc-tile { padding: 8px 4px; font-size: .74rem; min-height: 62px; overflow-wrap: anywhere; }
+  .sc-pair { grid-template-columns: 1fr; }
+  .sc-result { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .sc-result strong { text-align: left; }
+}

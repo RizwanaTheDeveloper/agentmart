@@ -7,8 +7,8 @@ import type { Item, WorkspaceData } from '../lib/model';
 import { useBackLayer } from '../lib/back-stack';
 import { sellerLegalUpdated, sellerTerms } from '../lib/seller-legal';
 import { freshAppToken } from '../lib/app-token';
-import { currencies } from '../lib/currency';
-import { dateLocale, sellerLanguages, sellerDistances, sellerThemes, useSellerCurrency, useSellerDistance, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
+import { dateLocale, sellerLanguages, sellerDistances, sellerThemes, useSellerDistance, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
+import { currencies, symbolOf, useSellerCurrency } from '../lib/seller-currency';
 import { EditableAvatar } from './profile-photo';
 
 type Icon = ComponentType<{ size?: number }>;
@@ -69,7 +69,7 @@ export default function SellerSettings(p: Props) {
   const [distanceError, setDistanceError] = useState('');
   const [currency, setCurrency] = useSellerCurrency();
   const [currencyError, setCurrencyError] = useState('');
-  const currencyInfo = currencies.find(item => item.code === currency) || currencies[0];
+  const currencyLabel = symbolOf(currency).trim() && symbolOf(currency).trim() !== currency ? `${currency} (${symbolOf(currency).trim()})` : currency;
   const distanceLabel = sellerDistances.find(item => item.value === distance)?.label || 'Kilometres';
   const themeLabel = sellerThemes.find(item => item.value === theme)?.label || 'Light';
 
@@ -128,7 +128,7 @@ export default function SellerSettings(p: Props) {
     <Section t={t} title="App preferences">
       <Row t={t} icon={Globe} label="Language" value={language.native} onClick={() => { setLangError(''); setSheet('language'); }} />
       <Row t={t} icon={Contrast} label="Theme" value={t(themeLabel)} onClick={() => { setThemeError(''); setSheet('theme'); }} />
-      <Row t={t} icon={IndianRupee} label="Currency" value={currencyInfo.symbol ? `${currencyInfo.code} (${currencyInfo.symbol})` : currencyInfo.code} onClick={() => { setCurrencyError(''); setSheet('currency'); }} />
+      <Row t={t} icon={IndianRupee} label="Currency" value={currencyLabel} onClick={() => { setCurrencyError(''); setSheet('currency'); }} />
       <Row t={t} icon={Gauge} label="Distance unit" value={t(distanceLabel)} onClick={() => { setDistanceError(''); setSheet('distance'); }} />
     </Section>
 
@@ -242,7 +242,7 @@ export default function SellerSettings(p: Props) {
           <span className={'ss-radio' + (selected ? ' on' : '')} aria-hidden />
         </button>;
       })}</div>
-      <p className="ss-note">{t('Prices are stored in rupees and shown here using daily exchange rates. If rates cannot be loaded, prices stay in rupees.')}</p>
+      <p className="ss-note">{t('Prices are stored in rupees and shown converted at daily exchange rates.')}</p>
       {!!currencyError && <p className="ss-error" role="alert">{currencyError}</p>}
     </Page>}
 

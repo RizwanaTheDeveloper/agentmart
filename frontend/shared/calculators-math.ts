@@ -158,3 +158,79 @@ export function computeYield(input: { acquisition: number; additional: number; m
 export const formatNumber = (value: number, maxDecimals = 2) => new Intl.NumberFormat('en-IN', { maximumFractionDigits: maxDecimals }).format(value);
 export const formatInr = (value: number) => `₹${new Intl.NumberFormat('en-IN', { minimumFractionDigits: Number.isInteger(value) ? 0 : 2, maximumFractionDigits: 2 }).format(value)}`;
 export const formatPercent = (value: number) => `${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 }).format(value)}%`;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Selling cost (seller side). Every cost is typed in; nothing is assumed. A cost is an amount, or a percentage of the sale price.
+// A blank cost is unknown (the total is then partial), not zero. Net proceeds = sale price − selling costs; if a loan is still outstanding
+// it is shown separately and subtracted to give the cash in hand (which can be negative: a shortfall).
+export type SellingCharge = { label: string; mode: 'amount' | 'percent'; value: number | null };
+export type SellingResult = { price: number; lines: PurchaseLine[]; costs: number; partial: boolean; netProceeds: number; loan: number; loanEntered: boolean; cashInHand: number } | { error: string };
+
+export function computeSelling(price: number, charges: SellingCharge[], outstandingLoan: number | null): SellingResult {
+  if (!isAmount(price) || price === 0) return { error: 'Enter the expected sale price.' };
+  if (outstandingLoan !== null && !isAmount(outstandingLoan)) return { error: 'Enter a valid outstanding loan amount.' };
+  const lines: PurchaseLine[] = [];
+  let costs = 0, partial = false;
+  for (const charge of charges) {
+    const label = charge.label.trim() || 'Other cost';
+    if (charge.value === null) { partial = true; lines.push({ label, amount: null, note: 'Not entered yet' }); continue; }
+    if (!Number.isFinite(charge.value) || charge.value < 0 || charge.value > MAX_VALUE) return { error: `Enter a valid value for "${label}".` };
+    const amount = charge.mode === 'amount' ? roundMoney(charge.value) : roundMoney((price * charge.value) / 100);
+    costs = roundMoney(costs + amount);
+    lines.push({ label, amount, note: charge.mode === 'amount' ? 'User-entered estimate' : `${charge.value}% of the sale price (user-entered estimate)` });
+  }
+  const netProceeds = roundMoney(price - costs), loan = outstandingLoan ?? 0;
+  return { price, lines, costs, partial, netProceeds, loan, loanEntered: outstandingLoan !== null, cashInHand: roundMoney(netProceeds - loan) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Profit or loss on a sale. Invested = purchase price + purchase costs + improvement and holding costs.
+// Net sale = selling price − selling costs. Profit = net sale − invested (negative is a loss). Return % (ROI) = profit ÷ invested.
+// With the years held, the yearly (compound) return is also given: (net sale ÷ invested)^(1/years) − 1. It is not given for a total loss.
+// Excludes income tax and capital-gains tax.
+export type ProfitResult = { invested: number; netSale: number; profit: number; returnPct: number; years: number | null; annualPct: number | null } | { error: string };
+
+export function computeProfit(input: { purchasePrice: number; purchaseCosts: number; improvements: number; sellingPrice: number; sellingCosts: number; years: number | null }): ProfitResult {
+  const { purchasePrice, purchaseCosts, improvements, sellingPrice, sellingCosts, years } = input;
+  if (![purchasePrice, purchaseCosts, improvements, sellingPrice, sellingCosts].every(isAmount)) return { error: 'Enter valid, non-negative amounts.' };
+  if (years !== null && (!Number.isFinite(years) || years <= 0 || years > 100)) return { error: 'Years held must be more than 0 and at most 100.' };
+  const invested = roundMoney(purchasePrice + purchaseCosts + improvements);
+  if (!(invested > 0)) return { error: 'The purchase cost must be greater than zero.' };
+  const netSale = roundMoney(sellingPrice - sellingCosts), profit = roundMoney(netSale - invested);
+  const annualPct = years !== null && netSale > 0 ? (Math.pow(netSale / invested, 1 / years) - 1) * 100 : null;
+  return { invested, netSale, profit, returnPct: (profit / invested) * 100, years, annualPct };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Agent commission: commission = sale price × rate ÷ 100; what is left for the seller = sale price − commission.
+// The rate is whatever was agreed (nothing is assumed). Taxes on the commission are not included.
+export type CommissionResult = { price: number; ratePct: number; commission: number; afterCommission: number } | { error: string };
+export function computeCommission(price: number, ratePct: number): CommissionResult {
+  if (!isAmount(price) || price === 0) return { error: 'Enter the sale price.' };
+  if (!Number.isFinite(ratePct) || ratePct < 0 || ratePct > 100) return { error: 'The commission rate must be between 0 and 100 %.' };
+  const commission = roundMoney((price * ratePct) / 100);
+  return { price, ratePct, commission, afterCommission: roundMoney(price - commission) };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Price appreciation. Past: from what it cost and what it is worth now, over the years held:
+//   gain = value now − cost, appreciation % = gain ÷ cost, yearly (compound) % = (value now ÷ cost)^(1/years) − 1.
+// Future: what a value would grow to at a growth rate the person types in: value × (1 + rate)^years.
+// The growth rate is an assumption, not a forecast (the app's price prediction is a separate model).
+export type AppreciationResult = { cost: number; value: number; gain: number; totalPct: number; years: number; annualPct: number | null } | { error: string };
+export function computeAppreciation(cost: number, valueNow: number, years: number): AppreciationResult {
+  if (!isAmount(cost) || cost === 0) return { error: 'Enter what the property cost.' };
+  if (!isAmount(valueNow)) return { error: 'Enter the current value.' };
+  if (!Number.isFinite(years) || years <= 0 || years > 100) return { error: 'Years must be more than 0 and at most 100.' };
+  const gain = roundMoney(valueNow - cost);
+  return { cost, value: valueNow, gain, totalPct: (gain / cost) * 100, years, annualPct: valueNow > 0 ? (Math.pow(valueNow / cost, 1 / years) - 1) * 100 : null };
+}
+export type FutureValueResult = { value: number; ratePct: number; years: number; future: number; gain: number } | { error: string };
+export function computeFutureValue(value: number, ratePct: number, years: number): FutureValueResult {
+  if (!isAmount(value) || value === 0) return { error: 'Enter the current value.' };
+  if (!Number.isFinite(ratePct) || ratePct < -50 || ratePct > 100) return { error: 'The growth rate must be between −50 and 100 % a year.' };
+  if (!Number.isFinite(years) || years <= 0 || years > 100) return { error: 'Years must be more than 0 and at most 100.' };
+  const future = roundMoney(value * Math.pow(1 + ratePct / 100, years));
+  if (!Number.isFinite(future) || future > MAX_VALUE * 1000) return { error: 'The result is too large to show.' };
+  return { value, ratePct, years, future, gain: roundMoney(future - value) };
+}

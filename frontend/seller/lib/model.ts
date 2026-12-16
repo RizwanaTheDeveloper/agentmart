@@ -1,4 +1,3 @@
-import {cachedRates,currencyCode,formatMoney} from './currency';
 export type Item = {id:string;kind:string;version:number;created:string;updated:string;[key:string]:any};
 export type Member = {userId:string;name:string;email:string;role:string;active:number};
 export type WorkspaceData = {workspace:{id:string;name:string};user:Member;members:Member[];records:Item[];demo?:boolean};
@@ -6,9 +5,8 @@ export const types=['Plot','Apartment','House','Commercial','Farm land'];
 export { stages } from '../../../backend/src/lib/constants';
 export const checks=['Plot identity & boundaries','Seller authority and title documents','Encumbrance records','Revenue / mutation records','Land use and approvals','Taxes, dues and disputes','Independent professional review'];
 export { propertyDetailLabels as details, propertyDetailOptions, numericPropertyDetails, propertyDetailGroups, propertyDetailGroupsFor, propertyDetailSectionsFor, requiredDetailsFor, typesWithBedrooms } from '../../shared/property-fields';
-// Prices are stored in rupees and shown in the currency chosen in Settings → Currency. Pass inr=true for figures that are rupee inputs
-// and results (such as the investment scenarios), which must stay in rupees.
-export function money(n:number,compact=true,inr=false){const code=inr?'INR':currencyCode();if(code!=='INR'){if(compact)return formatMoney(n||0,code,cachedRates());const rate=cachedRates()?.rates[code];if(rate&&rate>0)return new Intl.NumberFormat('en-US',{style:'currency',currency:code,maximumFractionDigits:0}).format((n||0)*rate)}return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:compact?1:0,...(compact?{notation:'compact' as const}:{})}).format(n||0)}
+import { currentCurrency, formatSellerMoney } from './seller-currency';
+export function money(n:number,compact=true){if(currentCurrency()!=='INR')return formatSellerMoney(n||0);return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:compact?1:0,...(compact?{notation:'compact' as const}:{})}).format(n||0)}
 
 export function sampleData():WorkspaceData{const now=new Date().toISOString();const make=(kind:string,id:string,p:any):Item=>({kind,id,version:1,created:now,updated:now,...p,sample:true});return {demo:true,workspace:{id:'sample',name:'Amaravati Realty'},user:{userId:'sample-owner',name:'Ravi Kumar',email:'ravi@example.invalid',role:'owner',active:1},members:[{userId:'sample-owner',name:'Ravi Kumar',email:'ravi@example.invalid',role:'owner',active:1},{userId:'sample-agent',name:'Saira Rao',email:'saira@example.invalid',role:'agent',active:1}],records:[
 make('branch','b1',{name:'Amaravati Office',city:'Amaravati'}),

@@ -1,6 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { currencyCode, currencyVersion, getRates, setCurrencyCode, subscribeCurrency } from './currency';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 
 // Seller Studio settings kept on this device, per signed-in seller (like the Buyer app's notification choices).
 // Each switch controls something Seller Studio really shows today:
@@ -120,15 +119,6 @@ function readDistance(): SellerDistance {
 export function useSellerDistance() {
   const distance = useSyncExternalStore(subscribe, readDistance, () => 'km' as SellerDistance);
   return [distance, (value: SellerDistance) => write(distanceKey, value)] as const;
-}
-
-// Currency for prices (rupees stay the stored value; see money() in model.ts). Redraws when the choice or the rates change,
-// and loads the rates as soon as a non-rupee currency is chosen.
-export function useSellerCurrency() {
-  useSyncExternalStore(subscribeCurrency, currencyVersion, () => 'INR|0');
-  const code = currencyCode();
-  useEffect(() => { if (code !== 'INR') getRates().catch(() => undefined); }, [code]);
-  return [code, setCurrencyCode] as const;
 }
 
 // Whether the device currently prefers dark colours (for the "System default" theme).

@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   ScrollView,
+  TextInput,
 } from 'react-native';
 
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -112,9 +113,18 @@ export default function PricePrediction({
 }: Props) {
   // This property's own price history (estimated, see price-history.ts), so every property gets its own forecast. The fixed sample list is only a fallback.
   const { listings } = useBuyer();
-  const prices = useMemo(
+  const estimatedPrices = useMemo(
     () => (property && property.price > 0 ? estimatePriceHistory(property, listings) : DEMO_PRICES),
     [property, listings],
+  );
+
+  // The buyer can type their own price for the starting year in the Historical Price Summary. It is keyed by how many years back it is,
+  // so it stays right when the duration changes. It lives only on this screen and never changes the listing.
+  const [edits, setEdits] = useState<Record<number, number>>({});
+  const [draft, setDraft] = useState<string | null>(null);
+  const prices = useMemo(
+    () => estimatedPrices.map((price, index) => edits[estimatedPrices.length - 1 - index] ?? price),
+    [estimatedPrices, edits],
   );
 
   const [pastYears, setPastYears] = useState(10);
@@ -193,6 +203,27 @@ export default function PricePrediction({
       : null;
 
   // Generate forecast using existing API
+
+  // Commits the typed price. Anything that is not a positive number goes back to the estimate. The forecast is cleared because it was built from the old prices.
+  const commitStart = (text: string) => {
+    const yearsBack = pastYears;
+    const value = Math.round(Number(text.replace(/[^0-9.]/g, '')));
+    const estimate = Math.round(estimatedPrices[estimatedPrices.length - 1 - yearsBack]);
+    setDraft(null);
+    setEdits(current => {
+      const next = { ...current };
+      if (Number.isFinite(value) && value > 0 && value !== estimate) next[yearsBack] = value;
+      else delete next[yearsBack];
+      return next;
+    });
+    setData(null);
+  };
+
+  const resetStart = () => {
+    setDraft(null);
+    setEdits(current => { const next = { ...current }; delete next[pastYears]; return next; });
+    setData(null);
+  };
 
   const generate = async () => {
     if (loading) return;
@@ -674,14 +705,28 @@ export default function PricePrediction({
               Price in {firstHistorical.year}
             </Text>
 
-            <Text style={styles.statValue}>
-              {money(firstHistorical.price)}
-            </Text>
+            <TextInput
+              accessibilityLabel={`Price in ${firstHistorical.year}, editable`}
+              keyboardType="numeric"
+              value={draft ?? money(firstHistorical.price)}
+              onFocus={() => setDraft(String(Math.round(firstHistorical.price)))}
+              onChangeText={text => setDraft(text.replace(/[^0-9.]/g, ''))}
+              onBlur={() => commitStart(draft ?? String(Math.round(firstHistorical.price)))}
+              onSubmitEditing={() => commitStart(draft ?? String(Math.round(firstHistorical.price)))}
+              style={[styles.statValue, { padding: 0 }]}
+            />
+
+            {edits[pastYears] !== undefined && (
+              <Text style={styles.caption}>
+                {'Edited · '}
+                <Text onPress={resetStart} accessibilityRole="button" style={{ color: COLORS.green, fontWeight: '700' }}>Reset</Text>
+              </Text>
+            )}
           </View>
 
           <View style={styles.stat}>
             <Text style={styles.caption}>
-              Sample Current Price
+              Current Price
             </Text>
 
             <Text style={styles.statValue}>
