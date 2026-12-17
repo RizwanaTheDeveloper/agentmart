@@ -142,7 +142,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   return <View style={s.workspace}>
     <View style={s.content}>{children}
     {!open && !hideButton && <Pressable accessibilityRole="button" accessibilityLabel={t('Open Aira')} onPress={() => setOpen(true)} style={({ pressed }) => [s.fab, { bottom: bottomOffset }, pressed && { opacity: 0.85 }]}>
-      <MaterialCommunityIcons name="robot-outline" size={28} color="white" />
+      <MaterialCommunityIcons name="robot-outline" size={40} color="white" />
     </Pressable>}
     </View>
     <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
@@ -206,7 +206,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
 }
 
 const s = themed(() => StyleSheet.create({
-  fab: { position: 'absolute', right: 16, width: 56, height: 56, borderRadius: 28, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6, zIndex: 50 },
+  fab: { position: 'absolute', right: 16, width: 72, height: 72, borderRadius: 36, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6, zIndex: 50 },
   workspace: { flex: 1, minHeight: 0, minWidth: 0 },
   content: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' },
   panel: { backgroundColor: colors.background, borderColor: colors.line, minHeight: 0 },

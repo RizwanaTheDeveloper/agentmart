@@ -88,7 +88,7 @@ export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:strin
   // Before the first question the suggestions fill the empty page as large buttons; afterwards they are small ones above the typing box.
   const fresh=messages.length===1&&!busy;
   return <>
-    {!open&&<button type="button" className="sa-fab" aria-label={copy.open} onClick={()=>setOpen(true)}><Bot size={28}/></button>}
+    {!open&&<button type="button" className="sa-fab" aria-label={copy.open} onClick={()=>setOpen(true)}><Bot size={40}/></button>}
     {open&&<section className="sa-panel" aria-label={copy.title}>
       <header className="sa-head"><button type="button" className="sa-back" aria-label={copy.back} onClick={()=>setOpen(false)}><ArrowLeft size={22}/></button><span className="sa-avatar" aria-hidden="true"><Bot size={28}/></span><div><strong>{copy.title}</strong><small>{copy.subtitle}</small></div></header>
       <div className="sa-messages" ref={list} aria-live="polite">
