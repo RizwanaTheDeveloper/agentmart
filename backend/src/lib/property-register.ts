@@ -7,8 +7,14 @@
 
 export const iprBase = 'https://indiapropertyregister.com/api/v1';
 export const iprSite = 'https://indiapropertyregister.com';
-// LGD state codes. The app's listings are in Andhra Pradesh and Telangana.
-export const iprStates = { ap: 28, ts: 36 } as const;
+// LGD codes of all states and union territories (from the API's /states), named as in the Seller Studio state list.
+export const iprStateNames: Record<number, string> = { 1: 'Jammu and Kashmir', 2: 'Himachal Pradesh', 3: 'Punjab', 4: 'Chandigarh', 5: 'Uttarakhand', 6: 'Haryana', 7: 'Delhi', 8: 'Rajasthan', 9: 'Uttar Pradesh', 10: 'Bihar', 11: 'Sikkim', 12: 'Arunachal Pradesh', 13: 'Nagaland', 14: 'Manipur', 15: 'Mizoram', 16: 'Tripura', 17: 'Meghalaya', 18: 'Assam', 19: 'West Bengal', 20: 'Jharkhand', 21: 'Odisha', 22: 'Chhattisgarh', 23: 'Madhya Pradesh', 24: 'Gujarat', 27: 'Maharashtra', 28: 'Andhra Pradesh', 29: 'Karnataka', 30: 'Goa', 31: 'Lakshadweep', 32: 'Kerala', 33: 'Tamil Nadu', 34: 'Puducherry', 35: 'Andaman and Nicobar Islands', 36: 'Telangana', 37: 'Ladakh', 38: 'Dadra and Nagar Haveli and Daman and Diu' };
+const iprHomeStates = [28, 36];
+// "Jammu & Kashmir", "Andaman & Nicobar" and "Dadra, Nagar Haveli, Daman & Diu" are how the API writes three of them.
+const iprStateKey = (name: string) => name.toLowerCase().replace(/&/g, 'and').replace(/\b(and|the|islands?|state|nct of|ut of)\b/g, '').replace(/[^a-z]/g, '');
+const iprStateCodes = new Map(Object.entries(iprStateNames).map(([code, name]) => [iprStateKey(name), Number(code)]));
+for (const [old, code] of [['Orissa', 21], ['Uttaranchal', 5], ['Pondicherry', 34], ['New Delhi', 7]] as const) iprStateCodes.set(iprStateKey(old), code);
+export const iprStateCode = (name: unknown) => typeof name === 'string' ? iprStateCodes.get(iprStateKey(name)) : undefined;
 const iprTelangana = ['hyderabad', 'secunderabad', 'warangal', 'hanamkonda', 'karimnagar', 'nizamabad', 'khammam', 'nalgonda', 'mahbubnagar', 'mahabubnagar', 'adilabad', 'siddipet', 'medak', 'sangareddy', 'rangareddy', 'ranga reddy', 'medchal', 'suryapet', 'mancherial', 'ramagundam', 'kothagudem', 'miryalaguda', 'jagtial', 'vikarabad', 'shamshabad', 'gachibowli', 'kukatpally', 'telangana'];
 
 type Json = Record<string, unknown>;
@@ -16,13 +22,12 @@ export type IprFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 export function iprKey() { return (typeof process !== 'undefined' && process.env?.INDIAPROPERTYREGISTER_API_KEY?.trim()) || ''; }
 
-// The state of a listing: a stated state wins, then a known Telangana place; otherwise Andhra Pradesh.
-export function iprStateOf(listing: { state?: unknown; city?: unknown; district?: unknown; locality?: unknown }) {
-  const said = String(listing.state || '').toLowerCase();
-  if (said.includes('telangana')) return iprStates.ts;
-  if (said.includes('andhra')) return iprStates.ap;
+// The state of a listing. Old listings without one are in Telangana (a known place) or Andhra Pradesh. A state that is not recognised gives
+// undefined, so the records of another state are never shown for it.
+export function iprStateOf(listing: { state?: unknown; city?: unknown; district?: unknown; locality?: unknown }): number | undefined {
+  if (String(listing.state || '').trim()) return iprStateCode(listing.state);
   const places = [listing.city, listing.district, listing.locality].map(x => String(x || '').toLowerCase());
-  return places.some(place => iprTelangana.some(name => place.includes(name))) ? iprStates.ts : iprStates.ap;
+  return places.some(place => iprTelangana.some(name => place.includes(name))) ? 36 : 28;
 }
 
 // One API call. Errors become messages a buyer can read; 401/402/403/429 mean the service is unavailable to the app.
@@ -66,8 +71,7 @@ export function iprVillages(data: unknown): IprVillage[] {
 export function iprDistricts(data: unknown) {
   return iprList(data, 'districts').map(d => ({ lgd: iprLgd(d.lgd ?? d.code) || 0, name: iprStr(d.name) || '', state: iprName(d.state), stateLgd: iprLgd(d.state) })).filter(d => d.lgd && d.name);
 }
-const iprStateNames: Record<number, string> = { 28: 'andhra pradesh', 36: 'telangana' };
-const iprInState = (x: { state?: string; stateLgd?: number }, state: number) => x.stateLgd ? x.stateLgd === state : !x.state || x.state.toLowerCase().includes(iprStateNames[state] || '#');
+const iprInState = (x: { state?: string; stateLgd?: number }, state: number) => x.stateLgd ? x.stateLgd === state : !x.state || iprStateCode(x.state) === state;
 
 // The village a listing is in: its locality by name, preferring the same mandal and district. No name match, no village.
 export function iprPickVillage(villages: IprVillage[], want: { locality?: string; mandal?: string; district?: string; city?: string }, state: number) {
@@ -75,12 +79,30 @@ export function iprPickVillage(villages: IprVillage[], want: { locality?: string
   const score = (v: IprVillage) => (iprSame(v.tehsil, want.mandal) ? 2 : 0) + (iprSame(v.district, want.district) || iprSame(v.district, want.city) ? 1 : 0);
   return named.sort((a, b) => score(b) - score(a))[0];
 }
-// The district for a city name: a district of that name, else the district of a village of that name.
-export function iprPickDistrict(data: unknown, city: string, state: number) {
-  const d = iprDistricts(data).find(x => iprInState(x, state) && iprSame(x.name, city));
-  if (d) return { lgd: d.lgd, name: d.name };
-  const v = iprVillages(data).find(x => iprInState(x, state) && iprSame(x.name, city) && x.districtLgd);
-  return v ? { lgd: v.districtLgd!, name: v.district || city } : undefined;
+// A district by name from the list of a state's districts. Official names can be longer ("Sri Potti Sriramulu Nellore"), so one that contains the name also counts.
+export function iprPickDistrict(districts: { lgd: number; name: string }[], name: string) {
+  const plain = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const longer = plain.length >= 4 ? districts.filter(x => x.name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(plain)) : [];
+  return districts.find(x => iprSame(x.name, name)) || (longer.length === 1 ? longer[0] : undefined);
+}
+// The name of the district a town is in, from a search for the town. Search results name the district but leave out its LGD code.
+export function iprDistrictOf(data: unknown, town: string, state: number) {
+  const tehsils = iprList((data as Json | undefined)?.tehsils).map(t => ({ name: iprStr(t.name), district: iprName(t.district), state: iprName(t.state), stateLgd: iprLgd(t.state) }));
+  const found = [...tehsils, ...iprVillages(data)].filter(x => x.district && iprInState(x, state));
+  return (found.find(x => iprSame(x.name, town)) || found.find(x => x.name?.toLowerCase().startsWith(town.toLowerCase() + ' ')))?.district;
+}
+
+// Where in India a typed place is, from a search for it: a district or state of that name first, then a tehsil, then a village.
+// When several states have one, Andhra Pradesh and Telangana come first.
+export function iprLocate(data: unknown, place: string): { state: number; district?: string } | undefined {
+  const own = iprStateCode(place);
+  if (own) return { state: own };
+  const read = (key: string, isDistrict = false) => iprList((data as Json | undefined)?.[key]).map(x => ({ name: iprStr(x.name) || '', district: isDistrict ? iprStr(x.name) : iprName(x.district), state: iprStateCode(iprName(x.state)) }))
+    .filter((x): x is { name: string; district: string | undefined; state: number } => !!x.state).sort((a, b) => Number(iprHomeStates.includes(b.state)) - Number(iprHomeStates.includes(a.state)));
+  const districts = read('districts', true), tehsils = read('tehsils'), villages = read('villages');
+  const exact = (x: { name: string }) => iprSame(x.name, place), longer = (x: { name: string }) => x.name.toLowerCase().startsWith(place.toLowerCase() + ' ');
+  const hit = districts.find(exact) || tehsils.find(exact) || districts.find(longer) || tehsils.find(longer) || villages.find(exact) || villages.find(longer);
+  return hit && { state: hit.state, district: hit.district };
 }
 
 export type IprRera = { regNo: string; name?: string; promoter?: string; status?: string; place?: string; registered?: string; completion?: string; url?: string };
