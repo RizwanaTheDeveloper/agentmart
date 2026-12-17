@@ -12,12 +12,12 @@ const firebase = existsSync(googleServicesFile);
 module.exports = {
   ...expo,
   slug: 'agentmart',
-  owner: 'rizwana_shaik',
+  owner: 'kavyasri-allam',
   extra: {
     ...expo.extra,
     eas: {
       ...expo.extra?.eas,
-      projectId: '057c0221-222a-4711-8470-9036e8a64235',
+      projectId: '0cc5c2ef-759e-4d90-80cc-753f0c4f41ab',
     },
   },
   icon: './buyer/assets/icon.png',
