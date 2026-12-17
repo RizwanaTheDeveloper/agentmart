@@ -192,3 +192,5 @@ label.search-field input,label.search-field input:focus,label.search-field input
 .fp-actions { position: sticky; bottom: 0; gap: 10px; padding-top: 10px; background: inherit; }
 .fp-clear { flex: 1; min-height: 46px; border-radius: 12px; border: 1px solid #EDE3F1; background: #FFFFFF; color: #2E2945; font-weight: 700; cursor: pointer; }
 .fp-apply { flex: 2; min-height: 46px; border-radius: 12px; border: 0; background: #6534DC; color: #fff; font-weight: 700; cursor: pointer; }
+
+.card-stats{display:flex;flex-wrap:wrap;gap:6px 14px;margin:2px 0 4px;font-size:.82rem;color:var(--muted)}.card-stats>span{display:inline-flex;align-items:center;gap:5px}.stat-new{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:var(--green);color:#fff;font-size:.7rem;font-weight:700;line-height:1.5}

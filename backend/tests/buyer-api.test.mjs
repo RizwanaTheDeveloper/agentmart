@@ -7,7 +7,7 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', 'src/lib/property-register.ts', 'src/lib/listing-alerts.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', 'src/lib/property-register.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
 const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -557,6 +557,16 @@ test('new published listings notify only matching history/preferences, once, wit
   assert.equal((await call('property-interest', { method: 'POST', body: { propertyId: 'alert-viewed' } })).status, 401);
   assert.equal((await call('property-interest', { method: 'POST', token: viewer.token, body: { propertyId: 'alert-new' } })).status, 404, 'drafts cannot create interests');
   for (const user of [viewer, disabled]) assert.equal((await call('property-interest', { method: 'POST', token: user.token, body: { propertyId: 'alert-viewed' } })).status, 200);
+  // Seller cards: each buyer's first open counts once, a refresh within 30 minutes does not, and the seller's workspace shows the totals.
+  const workspaceRecord = async id => (await (await mf.dispatchFetch('http://localhost:5173/api/workspace', { headers: { 'x-test-seller': 'owner-one' } })).json()).records.find(r => r.id === id);
+  const first = await workspaceRecord('alert-viewed');
+  assert.equal(first.views, 2); assert.equal(first.viewers, 2); assert.ok(first.lastViewedAt);
+  assert.equal((await call('property-interest', { method: 'POST', token: viewer.token, body: { propertyId: 'alert-viewed' } })).status, 200);
+  assert.equal((await workspaceRecord('alert-viewed')).views, 2, 'a repeat open within 30 minutes is not a new view');
+  await db.prepare("UPDATE property_views SET last_at='2020-01-01T00:00:00.000Z'").run();
+  assert.equal((await call('property-interest', { method: 'POST', token: viewer.token, body: { propertyId: 'alert-viewed' } })).status, 200);
+  const later = await workspaceRecord('alert-viewed'); assert.equal(later.views, 3); assert.equal(later.viewers, 2);
+  assert.equal((await workspaceRecord('alert-wrong-city')).views, 0);
   assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: preferred.token, body: { city: 'vijayawada', type: 'plot', maxPrice: 2000000, enabled: true } })).status, 200);
   assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: disabled.token, body: { enabled: false } })).status, 200);
   assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: viewer.token, body: { enabled: true, maxPrice: -1 } })).status, 400);

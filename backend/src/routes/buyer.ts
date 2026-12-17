@@ -3,6 +3,7 @@ import {
   recordListingInterest,
   saveListingAlertPreferences,
 } from "../lib/listing-alerts";
+import { recordPropertyView } from "../lib/property-views";
 // Request/Response handler shared by the Worker route and the HTTP integration tests.
 // Only the explicit public listing projection below may leave the seller workspace.
 import {
@@ -1170,6 +1171,8 @@ export function createBuyerHandler(
           user.id,
           JSON.parse(property!.payload),
         );
+        // Opening a published property counts as one view for its seller (once per buyer per 30 minutes).
+        await recordPropertyView(database, propertyId, user.id).catch(() => undefined);
         return json({ ok: true });
       }
       if (path === "listing-alert-preferences" && req.method === "PUT") {
