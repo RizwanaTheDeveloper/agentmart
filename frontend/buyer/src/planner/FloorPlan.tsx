@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { AppText as Text } from '../AppText';
 import { colors } from '../theme';
 import { type Door, type Floor, type Opening, type Plan, type PlanInput, type Room } from './engine';
 
-const FILL: Record<Room['kind'], string> = { room: '#F6F0FC', bath: '#DDEEFF', bed: '#E6DCFB', kitchen: '#FFE3CF', pooja: '#FFE08A', stairs: '#D8D0EE', open: '#FFFFFF', living: '#FBDDF3' };
+const FILL: Record<Room['kind'], string> = { room: '#F6F0FC', bath: '#DDEEFF', bed: '#E6DCFB', kitchen: '#FFE3CF', pooja: '#FFE08A', stairs: '#D8D0EE', open: '#FFFFFF', living: '#FBDDF3', parking: '#ECEAF1' };
 const SHORT: Record<string, string> = { 'Main bedroom': 'Master', 'Dining / lounge': 'Dining', 'Living room': 'Living', 'Family lounge': 'Lounge', 'Lounge / study': 'Lounge', 'Foyer / sit-out': 'Foyer', 'Foyer / living': 'Foyer', 'Foyer / family room': 'Foyer', 'Study / store': 'Study', 'Study / sit-out': 'Study', 'Family room': 'Family', 'Front balcony': 'Balcony', 'Linen store': 'Store', Bedroom: 'Bed' };
 const WALL = '#2E2945', DOOR = '#C923C3';
 const textWidth = (text: string, size: number) => text.length * size * 0.56;
@@ -21,14 +22,47 @@ function fitLabel(name: string, w: number, h: number): { text: string; size: num
   return null;
 }
 
-const MIN_ZOOM = 1, MAX_ZOOM = 4;
+const MIN_ZOOM = 1, MAX_ZOOM = 5;
+const FURN = '#7A6FA3';
+
+// Furniture symbols drawn to real size (feet) inside the clear room, so the plan reads like an architect's sketch. Purely decorative: they scale with the room.
+function furniture(r: Room, x: number, y: number, w: number, h: number, s: number) {
+  const fw = w / s, fh = h / s, sw = 0.8, el: React.ReactNode[] = [];
+  const rect = (k: string, ax: number, ay: number, aw: number, ah: number, rx = 0.2, fill = 'none') => <Rect key={k} x={x + ax * s} y={y + ay * s} width={aw * s} height={ah * s} rx={rx * s} fill={fill} stroke={FURN} strokeWidth={sw} />;
+  const dot = (k: string, cx: number, cy: number, rr: number, fill = 'none') => <Circle key={k} cx={x + cx * s} cy={y + cy * s} r={rr * s} fill={fill} stroke={FURN} strokeWidth={sw} />;
+  if (r.kind === 'bed' && fw >= 6.5 && fh >= 6.5) {
+    const bw = Math.min(r.name === 'Main bedroom' ? 6 : 5, fw - 2), bh = Math.min(6.5, fh - 1.5), bx = (fw - bw) / 2;
+    el.push(rect('bed', bx, 0.4, bw, bh, 0.3), rect('p1', bx + 0.4, 0.7, bw / 2 - 0.6, 1.2, 0.3), rect('p2', bx + bw / 2 + 0.2, 0.7, bw / 2 - 0.6, 1.2, 0.3), rect('blanket', bx, 0.4 + bh * 0.45, bw, bh * 0.55, 0.3));
+  } else if (r.kind === 'bath' && fw >= 3.2 && fh >= 4) {
+    el.push(rect('cistern', 0.4, 0.3, 1.3, 0.6, 0.1), dot('wc', 1.05, 1.9, 0.75), rect('sink', fw - 1.6, 0.4, 1.2, 1.0, 0.4));
+    if (fh >= 6 && fw >= 4) el.push(rect('shower', fw - 2.6, fh - 2.6, 2.4, 2.4, 0.1), Line_({ k: 'sh', x1: x + (fw - 2.6) * s, y1: y + (fh - 2.6) * s, x2: x + (fw - 0.2) * s, y2: y + (fh - 0.2) * s }));
+  } else if (r.kind === 'kitchen' && fw >= 5 && fh >= 5) {
+    el.push(rect('c1', 0, 0, fw, 1.9, 0.05), rect('c2', 0, 1.9, 1.9, Math.min(fh - 1.9, 6), 0.05), rect('sink', fw * 0.2, 0.4, 1.8, 1.1, 0.3), dot('h1', fw * 0.6, 0.65, 0.35), dot('h2', fw * 0.6 + 0.9, 0.65, 0.35), dot('h3', fw * 0.6, 1.4, 0.3), dot('h4', fw * 0.6 + 0.9, 1.4, 0.3));
+  } else if ((r.kind === 'living' || r.kind === 'room' || r.kind === 'open') && /living/i.test(r.name) && fw >= 9 && fh >= 8) {
+    const sw2 = Math.min(7, fw - 3);
+    el.push(rect('sofa', (fw - sw2) / 2, fh - 2.8, sw2, 2.4, 0.4), rect('back', (fw - sw2) / 2, fh - 3.1, sw2, 0.5, 0.2), rect('table', fw / 2 - 1.5, fh - 5.8, 3, 1.8, 0.2), rect('tv', fw / 2 - 2, 0.2, 4, 0.6, 0.1));
+    if (/dining/i.test(r.name) && fw >= 12 && fh >= 12) el.push(rect('dt', fw / 2 - 2.5, 3.2, 5, 3, 0.2), ...[-1.6, 0, 1.6].flatMap((o, k) => [dot(`ca${k}`, fw / 2 + o, 2.7, 0.4), dot(`cb${k}`, fw / 2 + o, 6.7, 0.4)]));
+  } else if (/dining/i.test(r.name) && fw >= 6 && fh >= 6) {
+    el.push(rect('dt', fw / 2 - 2.2, fh / 2 - 1.4, 4.4, 2.8, 0.2), ...[-1.3, 1.3].flatMap((o, k) => [dot(`ca${k}`, fw / 2 + o, fh / 2 - 1.9, 0.4), dot(`cb${k}`, fw / 2 + o, fh / 2 + 1.9, 0.4)]));
+  } else if (r.kind === 'stairs' && fw >= 3 && fh >= 5) {
+    const along = fh >= fw, n = Math.max(4, Math.floor((along ? fh : fw) / 0.9));
+    for (let k = 1; k < n; k++) el.push(along ? Line_({ k: `s${k}`, x1: x, y1: y + (fh * k / n) * s, x2: x + w, y2: y + (fh * k / n) * s }) : Line_({ k: `s${k}`, x1: x + (fw * k / n) * s, y1: y, x2: x + (fw * k / n) * s, y2: y + h }));
+  } else if (r.kind === 'pooja' && fw >= 3 && fh >= 3) {
+    el.push(rect('m', fw / 2 - 1, 0.2, 2, 1.1, 0.1, '#FFF4C2'));
+  } else if (r.kind === 'parking') {
+    const vertical = fh >= fw, cw = Math.min(vertical ? fw - 1 : fh - 1, 6), cl = Math.min(vertical ? fh - 1 : fw - 1, 14.5);
+    if (cw >= 4.5 && cl >= 10) el.push(vertical ? rect('car', (fw - cw) / 2, (fh - cl) / 2, cw, cl, 1.2) : rect('car', (fw - cl) / 2, (fh - cw) / 2, cl, cw, 1.2), vertical ? rect('ws', (fw - cw) / 2 + 0.6, (fh - cl) / 2 + cl * 0.2, cw - 1.2, cl * 0.18, 0.3) : rect('ws', (fw - cl) / 2 + cl * 0.62, (fh - cw) / 2 + 0.6, cl * 0.18, cw - 1.2, 0.3));
+  }
+  return el;
+}
+const Line_ = ({ k, x1, y1, x2, y2 }: { k: string; x1: number; y1: number; x2: number; y2: number }) => <Line key={k} x1={x1} y1={y1} x2={x2} y2={y2} stroke={FURN} strokeWidth={0.7} />;
 
 // Compass-aligned drawing generated from the plan geometry: north is always up. Plot, margins, road, walls with thickness,
 // doors with their swing, windows, dimension chains, clear room sizes, compass and scale bar.
-export default function FloorPlan({ plan, input, floor }: { plan: Plan; input: PlanInput; floor: Floor }) {
-  const [width, setWidth] = useState(0), [zoom, setZoom] = useState(1);
+// viewW/viewH is the space the drawing may use at 100% zoom; with viewH the whole plot fits both ways (full-screen), without it the plot fits the width.
+function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input: PlanInput; floor: Floor; viewW: number; viewH?: number; zoom: number }) {
   const road = plan.roadSide, ink = colors.ink, muted = colors.muted, b = plan.build;
-  const pad = 46, drawW = width * zoom, scale = drawW ? Math.max(1, (drawW - pad * 2) / plan.plotE) : 1;
+  const pad = 46, fit = Math.max(1, Math.min((viewW - pad * 2) / plan.plotE, viewH ? (viewH - pad * 2 - 18) / plan.plotN : Infinity)), scale = fit * zoom, drawW = pad * 2 + plan.plotE * scale;
   const sx = (v: number) => pad + v * scale, sy = (v: number) => pad + v * scale;
   const plotW = plan.plotE * scale, plotH = plan.plotN * scale, height = pad * 2 + plotH + 18;
   const roadRect = road === 'N' ? { x: pad, y: 4, w: plotW, h: 14 } : road === 'S' ? { x: pad, y: pad + plotH + 28, w: plotW, h: 14 }
@@ -105,15 +139,9 @@ export default function FloorPlan({ plan, input, floor }: { plan: Plan; input: P
   });
   const barFt = plan.plotE >= 40 ? 10 : 5;
 
-  return <View style={{ gap: 8 }}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Svg width={44} height={44} viewBox="-22 -22 44 44" accessibilityLabel="Compass, north is up"><Circle cx={0} cy={2} r={14} fill="#fff" stroke={ink} strokeWidth={0.8} /><Path d="M0 -9 L4 4 L0 1 L-4 4 Z" fill={ink} /><Path d="M0 13 L4 0 L0 3 L-4 0 Z" fill="#CFC6E8" /><SvgText x={0} y={-12} fontSize={8} fontWeight="700" fill={ink} textAnchor="middle">N</SvgText></Svg>
-      <Text style={{ flex: 1, fontSize: 12, color: muted }} numberOfLines={2}>{`Zoom ${Math.round(zoom * 100)}% · scroll sideways to pan`}</Text>
-      {([['remove', () => setZoom(z => Math.max(MIN_ZOOM, z - 0.5)), 'Zoom out'], ['scan-outline', () => setZoom(1), 'Fit to screen'], ['add', () => setZoom(z => Math.min(MAX_ZOOM, z + 0.5)), 'Zoom in']] as const).map(([icon, onPress, label]) =>
-        <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icon} size={18} color={colors.ink} /></Pressable>)}
-    </View>
-    <View onLayout={e => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ width: '100%' }}>
-      {width > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={zoom > 1} scrollEnabled={zoom > 1} nestedScrollEnabled>
+  return <View>
+    <View>
+      <View>
         <Svg width={drawW} height={height} accessibilityLabel={`Floor plan, ${floor.label}, north up, road on the ${input.facing.toLowerCase()} side`}>
           <Defs><LinearGradient id="plot" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#EFE7FB" /><Stop offset="1" stopColor="#FDE6F3" /></LinearGradient></Defs>
           <Rect x={pad} y={pad} width={plotW} height={plotH} fill="url(#plot)" stroke="#B9A4E6" strokeDasharray="5 4" />
@@ -125,17 +153,19 @@ export default function FloorPlan({ plan, input, floor }: { plan: Plan; input: P
             const cy = !horizontal ? sy(plan.plotN / 2) : s === 'N' ? pad + v * scale / 2 : pad + plotH - v * scale / 2;
             return <SvgText key={s} x={cx} y={cy + 3} fontSize={8} fill={muted} textAnchor="middle" transform={horizontal ? undefined : `rotate(-90 ${cx} ${cy})`}>{margin(v)}</SvgText>;
           })}
-          {plan.parking && <G>
+          {plan.parking && !floor.rooms.some(q => q.kind === 'parking') && <G>
             <Rect x={sx(plan.parking.x)} y={sy(plan.parking.y)} width={plan.parking.w * scale} height={plan.parking.h * scale} fill={plan.parking.fits ? 'rgba(101,52,220,0.10)' : 'rgba(217,54,54,0.10)'} stroke={plan.parking.fits ? colors.deep : colors.danger} strokeDasharray="4 3" />
             <SvgText x={sx(plan.parking.x + plan.parking.w / 2)} y={sy(plan.parking.y + plan.parking.h / 2) + 3} fontSize={8} fill={plan.parking.fits ? colors.deep : colors.danger} textAnchor="middle">{plan.parking.fits ? 'Car bay' : 'Car bay: too shallow'}</SvgText>
           </G>}
           {/* Walls: the building footprint is wall colour; each clear room is painted over it, so the gaps left are the real wall thickness. */}
           <Rect x={sx(b.x)} y={sy(b.y)} width={b.w * scale} height={b.h * scale} fill={WALL} />
           {labels.map(({ r, w, h, x, y }) => <Rect key={r.id} x={x} y={y} width={Math.max(0, w)} height={Math.max(0, h)} fill={FILL[r.kind]} />)}
+          {labels.map(({ r, w, h, x, y }) => <G key={`f-${r.id}`} opacity={0.75}>{furniture(r, x, y, w, h, scale)}</G>)}
           {floor.windows.map(windowEl)}
           {floor.doors.map(doorEl)}
           {labels.map(({ r, cx, cy, fit, open, showDim, dimText, n, w, h }) => <G key={`l-${r.id}`}>
-            {!!fit && <SvgText x={cx} y={cy + (showDim ? -2 : fit.size * 0.35)} fontSize={fit.size} fontWeight="600" fill={ink} textAnchor="middle" transform={fit.rotate ? `rotate(-90 ${cx} ${cy})` : undefined}>{open ? (w >= 70 && h >= 30 ? 'OPEN CENTRE' : '') : fit.text}</SvgText>}
+            {!!fit && !open && <SvgText x={cx} y={cy + (showDim ? -2 : fit.size * 0.35)} fontSize={fit.size} fontWeight="600" stroke="#fff" strokeWidth={3} strokeOpacity={0.85} fill="#fff" textAnchor="middle" transform={fit.rotate ? `rotate(-90 ${cx} ${cy})` : undefined}>{fit.text}</SvgText>}
+            {!!fit && <SvgText x={cx} y={cy + (showDim ? -2 : fit.size * 0.35)} fontSize={fit.size} fontWeight="600" fill={ink} textAnchor="middle" transform={fit.rotate ? `rotate(-90 ${cx} ${cy})` : undefined}>{open ? '' : fit.text}</SvgText>}
             {showDim && <SvgText x={cx} y={cy + 10} fontSize={8} fill={muted} textAnchor="middle">{dimText}</SvgText>}
             {!!n && <G><Circle cx={cx} cy={cy} r={7} fill="#fff" stroke={ink} strokeWidth={0.8} /><SvgText x={cx} y={cy + 3} fontSize={8} fontWeight="700" fill={ink} textAnchor="middle">{n}</SvgText></G>}
           </G>)}
@@ -148,11 +178,75 @@ export default function FloorPlan({ plan, input, floor }: { plan: Plan; input: P
           {/* Scale bar */}
           <G transform={`translate(${pad} ${height - 10})`}><Line x1={0} y1={0} x2={barFt * scale} y2={0} stroke={ink} strokeWidth={2} /><Line x1={0} y1={-3} x2={0} y2={3} stroke={ink} /><Line x1={barFt * scale} y1={-3} x2={barFt * scale} y2={3} stroke={ink} /><SvgText x={barFt * scale + 5} y={3} fontSize={8} fill={muted}>{`${barFt} ft`}</SvgText></G>
         </Svg>
-      </ScrollView>}
+      </View>
     </View>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-      {[['Door (swing shown)', DOOR], ['Window', '#4A90D9'], ['Wall', WALL]].map(([label, c]) => <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 12, height: 5, borderRadius: 2, backgroundColor: c }} /><Text style={{ fontSize: 11, color: muted }}>{label}</Text></View>)}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
+      {[['Door (swing shown)', DOOR], ['Window', '#4A90D9'], ['Wall', WALL], ['Furniture (indicative)', FURN]].map(([label, c]) => <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 12, height: 5, borderRadius: 2, backgroundColor: c }} /><Text style={{ fontSize: 11, color: muted }}>{label}</Text></View>)}
     </View>
-    {unlabeled.length > 0 && <Text style={{ fontSize: 11, color: muted }}>{unlabeled.map(u => `${u.n} = ${u.room.name}`).join(' · ')}</Text>}
+    {unlabeled.length > 0 && <Text style={{ fontSize: 11, color: muted, marginTop: 4 }}>{unlabeled.map(u => `${u.n} = ${u.room.name}`).join(' · ')}</Text>}
+  </View>;
+}
+
+const iconBtn = { width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' } as const;
+
+function Controls({ zoom, setZoom, onExpand }: { zoom: number; setZoom: (f: (z: number) => number) => void; onExpand?: () => void }) {
+  const btns: [React.ComponentProps<typeof Ionicons>['name'], () => void, string][] = [['remove', () => setZoom(z => Math.max(MIN_ZOOM, z - 0.5)), 'Zoom out'], ['scan-outline', () => setZoom(() => 1), 'Fit to screen'], ['add', () => setZoom(z => Math.min(MAX_ZOOM, z + 0.5)), 'Zoom in']];
+  if (onExpand) btns.push(['expand-outline', onExpand, 'Open full screen']);
+  return <>{btns.map(([icon, onPress, label]) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={iconBtn}><Ionicons name={icon} size={18} color={colors.ink} /></Pressable>)}</>;
+}
+
+const Compass = () => <Svg width={44} height={44} viewBox="-22 -22 44 44" accessibilityLabel="Compass, north is up"><Circle cx={0} cy={2} r={14} fill="#fff" stroke={colors.ink} strokeWidth={0.8} /><Path d="M0 -9 L4 4 L0 1 L-4 4 Z" fill={colors.ink} /><Path d="M0 13 L4 0 L0 3 L-4 0 Z" fill="#CFC6E8" /><SvgText x={0} y={-12} fontSize={8} fontWeight="700" fill={colors.ink} textAnchor="middle">N</SvgText></Svg>;
+
+// Full-screen viewer: the whole plot fits the screen at 100%; pinch with two fingers or use +/- to zoom, drag to pan in both directions.
+function FullScreen({ plan, input, startFloor, onClose }: { plan: Plan; input: PlanInput; startFloor: number; onClose: () => void }) {
+  const [zoom, setZoom] = useState(1), [fi, setFi] = useState(startFloor), [box, setBox] = useState({ w: 0, h: 0 }), [pinching, setPinching] = useState(false);
+  const pinch = useRef<{ d: number; z: number } | null>(null);
+  const dist = (t: readonly { pageX: number; pageY: number }[]) => Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
+  const floor = plan.floors[Math.min(fi, plan.floors.length - 1)];
+  const onMove = (e: { nativeEvent: { touches: readonly { pageX: number; pageY: number }[] } }) => {
+    const t = e.nativeEvent.touches;
+    if (t.length < 2) return;
+    if (!pinch.current) { pinch.current = { d: dist(t), z: zoom }; setPinching(true); return; }
+    setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, pinch.current.z * dist(t) / pinch.current.d)));
+  };
+  const end = (e: { nativeEvent: { touches: readonly unknown[] } }) => { if (e.nativeEvent.touches.length < 2 && pinch.current) { pinch.current = null; setPinching(false); } };
+  return <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+        <Compass />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink }} numberOfLines={1}>{`Floor plan · ${floor.label}`}</Text>
+          <Text style={{ fontSize: 11, color: colors.muted }} numberOfLines={1}>{`${Math.round(zoom * 100)}% · pinch or use +/− · drag to pan`}</Text>
+        </View>
+        <Controls zoom={zoom} setZoom={setZoom} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Close full screen" onPress={onClose} style={[iconBtn, { backgroundColor: colors.deep, borderColor: colors.deep }]}><Ionicons name="close" size={20} color="#fff" /></Pressable>
+      </View>
+      {plan.floors.length > 1 && <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
+        {plan.floors.map((f, k) => <Pressable key={f.label} accessibilityRole="button" accessibilityState={{ selected: k === fi }} onPress={() => { setFi(k); setZoom(1); }} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: k === fi ? colors.deep : colors.line, backgroundColor: k === fi ? colors.deep : colors.surface }}><Text style={{ fontSize: 12, fontWeight: '600', color: k === fi ? '#fff' : colors.ink }}>{f.label}</Text></Pressable>)}
+      </View>}
+      <View style={{ flex: 1 }} onLayout={e => setBox({ w: Math.floor(e.nativeEvent.layout.width), h: Math.floor(e.nativeEvent.layout.height) })} onTouchMove={onMove} onTouchEnd={end} onTouchCancel={end}>
+        {box.w > 0 && <ScrollView scrollEnabled={!pinching} showsVerticalScrollIndicator={zoom > 1} contentContainerStyle={{ flexGrow: 1 }}>
+          <ScrollView horizontal scrollEnabled={!pinching} showsHorizontalScrollIndicator={zoom > 1} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+            <View style={{ minWidth: box.w, minHeight: box.h, justifyContent: 'center' }}><Drawing plan={plan} input={input} floor={floor} viewW={box.w} viewH={box.h - 40} zoom={zoom} /></View>
+          </ScrollView>
+        </ScrollView>}
+      </View>
+    </SafeAreaView>
+  </Modal>;
+}
+
+// Inline plan card: compass, zoom controls, a full-screen button, and the drawing at the width of the card.
+export default function FloorPlan({ plan, input, floor }: { plan: Plan; input: PlanInput; floor: Floor }) {
+  const [width, setWidth] = useState(0), [zoom, setZoom] = useState(1), [full, setFull] = useState(false);
+  return <View style={{ gap: 8 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Compass />
+      <Text style={{ flex: 1, fontSize: 12, color: colors.muted }} numberOfLines={2}>{`Zoom ${Math.round(zoom * 100)}% · scroll sideways to pan`}</Text>
+      <Controls zoom={zoom} setZoom={setZoom} onExpand={() => setFull(true)} />
+    </View>
+    <View onLayout={e => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ width: '100%' }}>
+      {width > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={zoom > 1} scrollEnabled={zoom > 1} nestedScrollEnabled><Drawing plan={plan} input={input} floor={floor} viewW={width} zoom={zoom} /></ScrollView>}
+    </View>
+    {full && <FullScreen plan={plan} input={input} startFloor={Math.max(0, plan.floors.indexOf(floor))} onClose={() => setFull(false)} />}
   </View>;
 }

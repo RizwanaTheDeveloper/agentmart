@@ -52,7 +52,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export const PLAN_CONFIG = {
   extWall: 0.75, intWall: 0.375, // 9 in external, 4.5 in internal walls
   door: 3, bathDoor: 2.5, mainDoor: 3.5, window: 4, smallWindow: 2, kitchenWindow: 3,
-  minClear: { bed: 7.5, master: 7.5, kitchen: 5.9, bath: 4, living: 6.5, pooja: 2.5, stairs: 3.5, room: 3.5, utility: 3 } as Record<string, number>,
+  minClear: { bed: 7, master: 7, kitchen: 5.9, bath: 4, living: 6.5, pooja: 2.5, stairs: 3.5, room: 3.5, utility: 3 } as Record<string, number>,
   minArea: { bed: 70, kitchen: 40, bath: 18 } as Record<string, number>,
   rowClear: [8, 6.5, 8], colClear: [8, 8, 8], // smallest clear size wanted for the top/middle/bottom rows and left/middle/right columns
   bayW: 9, bayLen: 15, // car bay, ft
@@ -61,7 +61,7 @@ export const PLAN_CONFIG = {
 export type PlanConfig = typeof PLAN_CONFIG;
 
 export type Rect = { x: number; y: number; w: number; h: number };
-export type RoomKind = 'room' | 'bath' | 'bed' | 'kitchen' | 'pooja' | 'stairs' | 'open' | 'living';
+export type RoomKind = 'parking' | 'room' | 'bath' | 'bed' | 'kitchen' | 'pooja' | 'stairs' | 'open' | 'living';
 export type RoomCat = 'habitable' | 'service' | 'circulation';
 // x, y, w, h are the cell between wall centre-lines (outer face on the boundary). `inner` is the clear usable room after wall thickness.
 export type Room = { id: string; name: string; zone: Zone; vz: Zone; kind: RoomKind; cat: RoomCat; x: number; y: number; w: number; h: number; inner: Rect; area: number };
@@ -72,7 +72,7 @@ export type Floor = { label: string; rooms: Room[]; doors: Door[]; windows: Open
 export type CheckStatus = 'pass' | 'fail' | 'warn' | 'na';
 export type Check = { id: string; title: string; tag: string; status: CheckStatus; detail: string };
 export type Issue = { id: string; level: 'error' | 'warn'; message: string };
-export type Alternative = { bedrooms: number; bathrooms: number; utility: boolean; note: string };
+export type Alternative = { bedrooms: number; bathrooms: number; utility: boolean; parking: boolean; note: string };
 export type Plan = {
   plotE: number; plotN: number; // plot extent east-west and north-south
   build: Rect;
@@ -99,7 +99,6 @@ const SETBACK_SIDES: Record<Facing, { front: Side; rear: Side; left: Side; right
   South: { front: 'S', rear: 'N', left: 'E', right: 'W' },
   West: { front: 'W', rear: 'E', left: 'S', right: 'N' },
 };
-const ENTRANCE: Record<Facing, Zone> = { North: 'NE', East: 'NE', South: 'S', West: 'W' };
 const EPS = 1e-6;
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-5;
 
@@ -146,21 +145,6 @@ function split(cell: Rect, parts: Part[], axis: 'x' | 'y'): Rect[] {
 }
 
 // Bathrooms: stack along the wall when each bath stays wide enough, otherwise use columns.
-function bathGrid(cell: Rect, n: number, minClear: number, wall: number): Rect[] {
-  let best = 1, bestMin = -1;
-  for (let cols = 1; cols <= Math.min(n, 3); cols++) {
-    const rows = Math.ceil(n / cols), m = Math.min(cell.w / cols, cell.h / rows) - wall;
-    if (m >= minClear) { best = cols; bestMin = m; break; }
-    if (m > bestMin) { best = cols; bestMin = m; }
-  }
-  const rows = Math.ceil(n / best), out: Rect[] = [];
-  for (let k = 0; k < n; k++) {
-    const c = Math.floor(k / rows), inCol = Math.min(rows, n - c * rows), rr = k % rows;
-    out.push({ x: cell.x + c * cell.w / best, y: cell.y + rr * cell.h / inCol, w: cell.w / best, h: cell.h / inCol });
-  }
-  return out;
-}
-
 export function zoneOfRect(r: Rect, b: Rect): Zone {
   const grid: Zone[][] = [['NW', 'N', 'NE'], ['W', 'C', 'E'], ['SW', 'S', 'SE']];
   let best: Zone = 'C', bestA = -1;
@@ -181,76 +165,99 @@ function catOf(name: string, kind: RoomKind): RoomCat {
 }
 const isTransit = (r: Room) => r.kind === 'open' || r.kind === 'living' || r.kind === 'stairs' || r.name.startsWith('Foyer');
 
-export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
+type LRoom = { name: string; kind: RoomKind; x: number; y: number; w: number; h: number };
+// The four choices the generator tries: which side the bedroom column sits on, which end the main bedroom takes, whether the kitchen is at the back or the front, and whether toilets sit in the middle of the column or at the back.
+type Variant = { privRight: boolean; masterRear: boolean; serviceRear: boolean; bathsMid: boolean };
+const VARIANTS: Variant[] = [];
+for (const bathsMid of [false, true]) for (const serviceRear of [true, false]) for (const masterRear of [true, false]) for (const privRight of [false, true]) VARIANTS.push({ privRight, masterRear, serviceRear, bathsMid });
+
+// One floor in a local frame: x runs across the frontage (left to right as seen from the road), y runs from the road to the back.
+// A bedroom column (bedrooms each with a toilet beside them) sits along one side; a public column (entry, living, dining, kitchen, pooja) along the other.
+function layoutLocal(i: PlanInput, cfg: PlanConfig, W: number, D: number, v: Variant, level: number) {
+  const te = cfg.extWall, ti = cfg.intWall, ground = level === 0, stairs = i.levels > 1, open = i.style === 'open';
+  const beds = Math.min(4, Math.max(1, Math.round(i.bedrooms))), baths = Math.min(4, Math.max(1, Math.round(i.bathrooms)));
+  const minPriv = cfg.minClear.bed + te + ti / 2 + 0.6, minPub = cfg.minClear.living + te + ti / 2 + 0.6;
+  let wp = W * (open ? 0.42 : 0.47);
+  if (i.parking) wp = Math.max(wp, cfg.bayW + 1.5); // the same on every floor so walls line up
+  wp = Math.max(minPriv, Math.min(wp, W - minPub));
+  const wu = W - wp, privX = v.privRight ? wu : 0, pubX = v.privRight ? 0 : wp;
+  const rooms: LRoom[] = [];
+  const push = (rect: Rect, parts: Part[], axis: 'x' | 'y') => { const rs = split(rect, parts, axis); parts.forEach((p, k) => rooms.push({ name: p.name, kind: p.kind, ...rs[k] })); };
+
+  // Bedroom column. A car porch takes the front of it when parking is asked for.
+  const y0 = i.parking ? Math.min(cfg.bayLen, D * 0.4) : 0;
+  if (i.parking) rooms.push({ name: ground ? 'Car porch' : 'Balcony', kind: (ground ? 'parking' : 'room') as RoomKind, x: privX, y: 0, w: wp, h: y0 });
+  const names = ['Main bedroom', 'Bedroom 2', 'Bedroom 3', 'Bedroom 4'].slice(0, beds), rest = names.slice(1);
+  const order = v.masterRear ? [...rest, names[0]] : names;
+  const attached = new Set(names.slice(0, Math.min(baths, beds)));
+  const seq: Part[] = [];
+  for (let k = 0; k < baths - Math.min(baths, beds); k++) seq.push({ name: 'Bath', kind: 'bath', size: 5.2 }); // extra common bathrooms
+  // Each toilet sits beside its bedroom, towards the middle of the column, so toilets pair up like in a real plan and every bedroom keeps a long wall on the hall.
+  order.forEach((n, k) => { const bath: Part = { name: 'Bath', kind: 'bath', size: 5.2 }, bed: Part = { name: n, kind: 'bed' }; if (!attached.has(n)) seq.push(bed); else if (!v.bathsMid || k < order.length / 2) seq.push(bed, bath); else seq.push(bath, bed); });
+  let bathNo = 0;
+  for (const p of seq) if (p.kind === 'bath') p.name = `Bath ${++bathNo}`;
+  push({ x: privX, y: y0, w: wp, h: D - y0 }, seq, 'y');
+
+  // Public column, as bands from the road to the back.
+  const dEntry = v.serviceRear ? 8 : 10, kitchenNeed = cfg.minClear.kitchen + te + ti / 2 + 0.6;
+  const bands: { parts: Part[]; depth?: number }[] = [];
+  if (!ground) bands.push({ depth: dEntry, parts: [{ name: 'Balcony', kind: 'room' }] });
+  else if (v.serviceRear) {
+    // Entry foyer at the road, with the pooja room in the outer corner beside it (and the utility room too when the kitchen row is too narrow for it).
+    const kitchenRowFits = wu >= kitchenNeed + 5.5;
+    bands.push({ depth: dEntry, parts: [...(i.pooja ? [{ name: 'Pooja', kind: 'pooja' as RoomKind, size: 5 }] : []), ...(i.utility && !kitchenRowFits ? [{ name: 'Utility', kind: 'room' as RoomKind, size: 5 }] : []), { name: 'Foyer / verandah', kind: 'room' }] });
+  }
+  else bands.push({ depth: dEntry, parts: [{ name: 'Kitchen', kind: 'kitchen' }, ...(i.utility && wu >= kitchenNeed + 12.5 ? [{ name: 'Utility', kind: 'room' as RoomKind, size: 5 }] : []), { name: 'Foyer', kind: 'room', size: 7.5 }] });
+  if (stairs) bands.push({ depth: 10, parts: [{ name: 'Stairs', kind: 'stairs', size: 8 }, { name: ground && !open ? 'Dining' : 'Lounge', kind: 'living' }] });
+  // Rear bands, decided first so the living room gets what is left.
+  const rear: { parts: Part[]; depth?: number }[] = [];
+  if (!ground) rear.push({ depth: 9, parts: [{ name: 'Study', kind: 'room' }, ...(i.utility ? [{ name: 'Linen store', kind: 'room' as RoomKind, size: 5.5 }] : [])] });
+  else if (v.serviceRear) rear.push({ depth: 9.5, parts: [{ name: 'Kitchen', kind: 'kitchen' }, ...(i.utility && wu >= kitchenNeed + 5.5 ? [{ name: 'Utility', kind: 'room' as RoomKind, size: 5.5 }] : [])] });
+  else {
+    const small: Part[] = [...(i.pooja ? [{ name: 'Pooja', kind: 'pooja' as RoomKind, size: 5 }] : []), ...(i.utility && !(wu >= kitchenNeed + 12.5) ? [{ name: 'Utility', kind: 'room' as RoomKind, size: 5.5 }] : [])];
+    rear.push({ depth: 9, parts: [{ name: open ? 'Study' : 'Dining', kind: open ? 'room' : 'living' }, ...small] });
+  }
+  const used = bands.reduce((n, b) => n + (b.depth || 0), 0) + rear.reduce((n, b) => n + (b.depth || 0), 0);
+  const separateDining = ground && !open && !stairs && v.serviceRear && D - used >= 19;
+  const hallName = ground ? (separateDining ? 'Living room' : !v.serviceRear && !open ? 'Living room' : 'Living / dining') : 'Family lounge';
+  bands.push({ parts: [{ name: hallName, kind: 'living' }] });
+  if (separateDining) bands.push({ depth: 9, parts: [{ name: 'Dining', kind: 'living' }] });
+  bands.push(...rear);
+  const bandRects = split({ x: pubX, y: 0, w: wu, h: D }, bands.map(b => ({ name: '', kind: 'room' as RoomKind, size: b.depth, weight: b.depth === undefined ? 1 : undefined })), 'y');
+  bands.forEach((b, k) => push(bandRects[k], v.privRight ? b.parts : [...b.parts].reverse(), 'x'));
+  const depthEdges = rooms.filter(r => r.kind === 'bed' || r.kind === 'bath' || r.kind === 'parking').flatMap(r => [r.y, r.y + r.h]);
+  return { rooms, wp, privX, depthEdges };
+}
+
+function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant): Plan {
   const road = SIDE[i.facing], sb = setbacksOf(i), { plotE, plotN } = plotExtent(i);
   const rawBuild = buildableRect(i), build: Rect = { x: sb.W, y: sb.N, w: Math.max(1, rawBuild.w), h: Math.max(1, rawBuild.h) };
   const te = cfg.extWall, ti = cfg.intWall;
 
-  // Column and row sizes: each gets the clear size it needs plus walls, and the spare length is shared by style.
-  const base = i.style === 'open' ? [0.3, 0.4, 0.3] : [1 / 3, 1 / 3, 1 / 3];
-  const sizes = (total: number, clear: number[]) => {
-    const need = clear.map((c, k) => c + (k === 1 ? ti : te + ti / 2)), slack = total - need.reduce((a, b) => a + b, 0);
-    return slack >= 0 ? need.map((n, k) => n + slack * base[k]) : base.map(f => f * total);
-  };
-  const colW = sizes(build.w, cfg.colClear), rowH = sizes(build.h, cfg.rowClear);
-  const cols = [build.x, build.x + colW[0], build.x + colW[0] + colW[1], build.x + build.w];
-  const rows = [build.y, build.y + rowH[0], build.y + rowH[0] + rowH[1], build.y + build.h];
-  const grid: Zone[][] = [['NW', 'N', 'NE'], ['W', 'C', 'E'], ['SW', 'S', 'SE']];
-  const cellOf = (z: Zone): Rect => {
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) if (grid[r][c] === z) return { x: cols[c], y: rows[r], w: colW[c], h: rowH[r] };
-    throw Error('zone');
-  };
-
   const beds = Math.min(4, Math.max(1, Math.round(i.bedrooms))), baths = Math.min(4, Math.max(1, Math.round(i.bathrooms)));
-  const entrance = ENTRANCE[i.facing], alongRoad: 'x' | 'y' = road === 'N' || road === 'S' ? 'x' : 'y';
+  void beds; void baths;
   const floors: Floor[] = [], issues: Issue[] = [];
   const issue = (id: string, level: Issue['level'], message: string) => { if (!issues.some(x => x.id === id)) issues.push({ id, level, message }); };
 
+  // Local frame (x across the frontage as seen from the road, y from the road inwards) to compass rectangles.
+  const frontAlongX = road === 'N' || road === 'S', W = frontAlongX ? build.w : build.h, D = frontAlongX ? build.h : build.w;
+  const pt = (x: number, y: number) => road === 'N' ? { X: build.x + build.w - x, Y: build.y + y } : road === 'E' ? { X: build.x + build.w - y, Y: build.y + build.h - x } : road === 'S' ? { X: build.x + x, Y: build.y + build.h - y } : { X: build.x + y, Y: build.y + x };
+  const toWorld = (r: Rect): Rect => { const a = pt(r.x, r.y), b = pt(r.x + r.w, r.y + r.h); return { x: Math.min(a.X, b.X), y: Math.min(a.Y, b.Y), w: Math.abs(a.X - b.X), h: Math.abs(a.Y - b.Y) }; };
+  let wpLocal = 0, privXLocal = 0, depthLocal: number[] = [];
   for (let level = 0; level < i.levels; level++) {
-    const key = `f${level}`, label = level === 0 ? 'Ground' : `Floor ${level}`, ground = level === 0, stairs = i.levels > 1;
-    const rooms: Room[] = [];
-    const put = (zone: Zone, parts: Part[], rects: Rect[]) => parts.forEach((p, k) => {
-      const c = rects[k];
-      rooms.push({ id: `${key}-${zone}-${k}`, name: p.name, zone, vz: zone, kind: p.kind, cat: catOf(p.name, p.kind), x: c.x, y: c.y, w: c.w, h: c.h, inner: { ...c }, area: 0 });
-    });
-    const lay = (zone: Zone, parts: Part[], axis: 'x' | 'y') => put(zone, parts, split(cellOf(zone), parts, axis));
-
-    lay('SW', [{ name: 'Main bedroom', kind: 'bed' }], 'x');
-    const bed2: Part = beds >= 2 ? { name: 'Bedroom 2', kind: 'bed' } : { name: ground ? 'Study / store' : 'Study', kind: 'room' };
-    const livingName = ground ? 'Living room' : 'Family lounge';
-    // A west-facing entry opens into an open foyer and living room in the west cell; the bathrooms move to the north-west corner and the bedrooms use the north cell.
-    // Baths: stacked along the west wall, or in columns when that would make them too narrow.
-    const bathParts: Part[] = Array.from({ length: baths }, (_, k) => ({ name: `Bath ${k + 1}`, kind: 'bath' as const }));
-    const westEntry = entrance === 'W';
-    if (westEntry) put('NW', bathParts, bathGrid(cellOf('NW'), baths, cfg.minClear.bath, te + ti / 2));
-    else lay('NW', [bed2], 'x');
-    if (westEntry) lay('W', [{ name: ground ? 'Foyer / living' : 'Family lounge', kind: 'living' }], 'y');
-    else put('W', bathParts, bathGrid(cellOf('W'), baths, cfg.minClear.bath, te + ti / 2));
-    const northParts: Part[] = westEntry ? (beds >= 4 ? [bed2, { name: 'Bedroom 4', kind: 'bed' }] : [bed2]) : beds >= 4 ? [{ name: 'Bedroom 4', kind: 'bed', weight: 0.8 }, { name: livingName, kind: 'living' }] : [{ name: livingName, kind: 'living' }];
-    lay('N', northParts, 'x');
-    // South: stairs keep the same slot on every floor so the staircase stacks. A south-facing entry foyer sits at the east end.
-    // The filler family room is dropped (never a bedroom) when the foyer and stairs leave it too narrow.
-    const fixedS = (stairs ? 4.5 : 0) + (entrance === 'S' ? 4.5 : 0), mainFits = cellOf('S').w - fixedS >= cfg.minClear.living + te + ti / 2 + 0.5;
-    const south: Part[] = [];
-    if (beds >= 3 || mainFits || !fixedS) south.push({ name: beds >= 3 ? 'Bedroom 3' : ground ? 'Family room' : 'Lounge', kind: beds >= 3 ? 'bed' : 'living' });
-    if (stairs) south.push({ name: 'Stairs', kind: 'stairs', size: 4.5 });
-    if (entrance === 'S') south.push(south.length ? { name: ground ? 'Foyer' : 'Front balcony', kind: 'room', size: 4.5 } : { name: ground ? 'Foyer / family room' : 'Front balcony', kind: 'room' });
-    lay('S', south, 'x');
-    // Utility sits beside the kitchen (a linen store beside the store room upstairs) at the east end of the south-east cell.
-    lay('SE', i.utility ? [{ name: ground ? 'Kitchen' : 'Store', kind: ground ? 'kitchen' : 'room' }, { name: ground ? 'Utility' : 'Linen store', kind: 'room', size: 4 }] : [{ name: ground ? 'Kitchen' : 'Store', kind: ground ? 'kitchen' : 'room' }], 'x');
-    lay('E', [{ name: ground ? 'Dining / lounge' : 'Lounge / study', kind: 'living' }], 'y');
-    if (ground) {
-      if (entrance === 'NE') {
-        const pooja: Part = { name: 'Pooja', kind: 'pooja', size: 3.6 }, foyer: Part = { name: 'Foyer', kind: 'room' };
-        // Foyer on the road wall towards the middle of the frontage, pooja in the north-east corner.
-        if (i.pooja) lay('NE', alongRoad === 'y' ? [pooja, foyer] : [foyer, pooja], alongRoad);
-        else lay('NE', [{ name: 'Foyer / sit-out', kind: 'room' }], 'x');
-      } else lay('NE', i.pooja ? [{ name: 'Study / sit-out', kind: 'room' }, { name: 'Pooja', kind: 'pooja', size: 4 }] : [{ name: 'Sit-out', kind: 'room' }], 'x');
-    } else lay('NE', [{ name: 'Balcony', kind: 'room' }], 'x');
-    put('C', [{ name: 'Open centre', kind: 'open' }], [cellOf('C')]);
-    rooms.find(r => r.kind === 'open')!.id = `${key}-C`;
+    const key = `f${level}`, label = level === 0 ? 'Ground' : `Floor ${level}`;
+    const lay = layoutLocal(i, cfg, W, D, v, level);
+    wpLocal = lay.wp; privXLocal = lay.privX; if (level === 0) depthLocal = lay.depthEdges;
+    const rooms: Room[] = lay.rooms.map((l, k) => { const w = toWorld(l); return { id: `${key}-${k}`, name: l.name, zone: 'C' as Zone, vz: 'C' as Zone, kind: l.kind, cat: catOf(l.name, l.kind), x: w.x, y: w.y, w: w.w, h: w.h, inner: { ...w }, area: 0 }; });
     floors.push({ label, rooms, doors: [], windows: [], area: { gross: 0, usable: 0, circulation: 0, walls: 0 } });
   }
+  // Dimension chains: the frontage split into bedroom column and public column, and the depth split of the bedroom column.
+  const frontEdges = [0, privXLocal || wpLocal, privXLocal ? privXLocal + wpLocal : W, privXLocal ? privXLocal : W].filter((x, k, a) => a.indexOf(x) === k).sort((a, b) => a - b);
+  const depthEdges = [...new Set([0, D, ...depthLocal])].sort((a, b) => a - b);
+  const mapEdges = (edges: number[], along: 'x' | 'y', frontage: boolean) => [...new Set(edges.map(e => { const p = frontage ? pt(e, 0) : pt(0, e); return along === 'x' ? p.X : p.Y; }))].sort((a, b) => a - b);
+  const cols = frontAlongX ? mapEdges(frontEdges, 'x', true) : mapEdges(depthEdges, 'x', false);
+  const rows = frontAlongX ? mapEdges(depthEdges, 'y', false) : mapEdges(frontEdges, 'y', true);
+  let entrance: Zone = 'C';
 
   // ---- Clear sizes after wall thickness, geometric Vastu zone, minimum-size issues ----
   const onEdge = (r: Rect) => ({ N: near(r.y, build.y), S: near(r.y + r.h, build.y + build.h), W: near(r.x, build.x), E: near(r.x + r.w, build.x + build.w) });
@@ -259,8 +266,9 @@ export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
     for (const r of f.rooms) {
       const e = onEdge(r), l = e.W ? te : ti / 2, rt = e.E ? te : ti / 2, tp = e.N ? te : ti / 2, bt = e.S ? te : ti / 2;
       r.inner = { x: r.x + l, y: r.y + tp, w: Math.max(0, r.w - l - rt), h: Math.max(0, r.h - tp - bt) };
-      r.area = r.inner.w * r.inner.h; r.vz = zoneOfRect(r, build);
-      if (r.kind === 'open') continue;
+      if (r.kind === 'parking') r.inner = { x: r.x, y: r.y, w: r.w, h: r.h }; // an open car porch has no walls of its own
+      r.area = r.inner.w * r.inner.h; r.vz = zoneOfRect(r, build); r.zone = r.vz;
+      if (r.kind === 'open' || r.kind === 'parking') continue;
       const min = Math.min(r.inner.w, r.inner.h), group = r.name === 'Main bedroom' ? 'master' : /^(Utility|Linen|Store)/.test(r.name) ? 'utility' : r.kind;
       const need = cfg.minClear[group] ?? 0, areaNeed = cfg.minArea[r.kind] ?? 0;
       if (need && min < need - 1e-6) issue(`min-${r.name}`, 'error', `${r.name} is only ${r1(min)} ft wide inside the walls; at least ${need} ft is needed.`);
@@ -298,7 +306,7 @@ export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
       const attached = cur.kind === 'bed' || cur.kind === 'kitchen' || cur.name.startsWith('Store'); // a bedroom can open into its own bath, but nobody walks through it to reach other rooms
       if (cur !== start && !isTransit(cur) && !attached) continue; // bedrooms, baths and the kitchen are never passed through
       for (const nb of f.rooms) {
-        if (nb === cur || done.has(nb.id)) continue;
+        if (nb === cur || done.has(nb.id) || nb.kind === 'parking') continue;
         const s = shared(cur, nb);
         if (!s || s.hi - s.lo < doorWidth(nb) + 0.5) continue;
         if (cur !== start && !isTransit(cur) && !(nb.kind === 'bath' && cur.kind === 'bed') && !(/^(Utility|Linen)/.test(nb.name) && (cur.kind === 'kitchen' || cur.name.startsWith('Store')))) continue;
@@ -307,6 +315,7 @@ export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
       }
     }
     for (const r of f.rooms) {
+      if (r.kind === 'parking') continue;
       const p = parent.get(r.id);
       if (p === null && r === start && ground) {
         // Entry door on the road wall of the foyer.
@@ -330,7 +339,7 @@ export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
 
   // ---- Windows and ventilation on external walls ----
   for (const f of floors) for (const r of f.rooms) {
-    if (r.kind === 'open') continue;
+    if (r.kind === 'open' || r.kind === 'parking' || r.name.startsWith('Balcony')) continue;
     const e = onEdge(r), small = r.kind === 'bath' || r.kind === 'pooja' || r.kind === 'stairs' || /^(Utility|Linen|Store)/.test(r.name);
     const want = r.kind === 'kitchen' ? cfg.kitchenWindow : small ? cfg.smallWindow : cfg.window;
     let got = 0;
@@ -351,18 +360,15 @@ export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
     }
   }
 
-  // ---- Parking bay inside the front setback ----
+  // ---- Parking: a covered car porch at the front of the bedroom column ----
   let parking: Plan['parking'] = null;
   if (i.parking) {
-    const front = sb[road], horizontal = road === 'N' || road === 'S', along = horizontal ? plotE : plotN, door = entryDoor as Door | null;
-    const doorAt = door ? (horizontal ? door.x : door.y) : along / 2, gate = cfg.mainDoor / 2 + 1;
-    const segs: [number, number][] = [[0, doorAt - gate], [doorAt + gate, along]].map(([a, b]) => [a, b] as [number, number]), seg = segs.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0];
-    const fits = front >= cfg.bayLen - 1e-6 && seg[1] - seg[0] >= cfg.bayW, pos = Math.min(Math.max(seg[0], (seg[0] + seg[1]) / 2 - cfg.bayW / 2), Math.max(seg[0], along - cfg.bayW));
-    const depth = Math.min(front, cfg.bayLen);
-    parking = horizontal
-      ? { x: pos, y: road === 'N' ? 0 : plotN - depth, w: cfg.bayW, h: depth, fits }
-      : { x: road === 'W' ? 0 : plotE - depth, y: pos, w: depth, h: cfg.bayW, fits };
-    if (!fits) issue('parking', 'warn', `Car parking needs a ${cfg.bayLen} ft deep × ${cfg.bayW} ft wide bay in the front margin, but the ${i.facing.toLowerCase()} margin is ${r1(front)} ft. Alternative: set the front margin to ${cfg.bayLen} ft (the buildable depth becomes ${r1(horizontal ? plotN - cfg.bayLen - sb[SETBACK_SIDES[i.facing].rear] : plotE - cfg.bayLen - sb[SETBACK_SIDES[i.facing].rear])} ft), or park on the street.`);
+    const porch = floors[0].rooms.find(r => r.kind === 'parking');
+    if (porch) {
+      const across = Math.min(porch.w, porch.h), along = Math.max(porch.w, porch.h), fits = across >= cfg.bayW + 0.5 && along >= cfg.bayLen - 1e-6;
+      parking = { x: porch.x, y: porch.y, w: porch.w, h: porch.h, fits };
+      if (!fits) issue('parking', 'warn', `Car parking needs a ${cfg.bayW} ft × ${cfg.bayLen} ft porch; this plot leaves ${r1(across)} × ${r1(along)} ft. Alternative: use a deeper plot or smaller setbacks, or park on the street.`);
+    } else issue('parking', 'warn', 'There is no room for a car porch on this plot.');
   }
 
   // ---- Vastu review from the actual room rectangles ----
@@ -389,6 +395,7 @@ export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
     const door = entryDoor as Door, horizontal = road === 'N' || road === 'S', t = horizontal ? (door.x - build.x) / build.w : (door.y - build.y) / build.h;
     const third = t < 1 / 3 ? 0 : t < 2 / 3 ? 1 : 2;
     const zoneAlong: Zone = horizontal ? (road === 'N' ? (['NW', 'N', 'NE'] as Zone[]) : (['SW', 'S', 'SE'] as Zone[]))[third] : (road === 'E' ? (['NE', 'E', 'SE'] as Zone[]) : (['NW', 'W', 'SW'] as Zone[]))[third];
+    entrance = zoneAlong;
     const into = floors[0].rooms.find(r => r.id === door.room)!, sets = E_SET[road], ok = sets.good.includes(zoneAlong), bad = sets.bad.includes(zoneAlong);
     const wrongRoom = into.kind === 'kitchen' || into.kind === 'bath' || into.kind === 'bed';
     checks.push({ id: 'entrance', title: 'Entrance position on the road side', tag: `${zoneAlong} of ${i.facing.toLowerCase()} wall`, status: wrongRoom || bad ? 'fail' : ok ? 'pass' : 'warn', detail: `The ${i.facing.toLowerCase()} entry door sits in the ${dirWord(zoneAlong)} third of the wall and opens into the ${into.name.toLowerCase()}. Exact pada needs expert review.` });
@@ -397,36 +404,45 @@ export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
   } else {
     checks.push({ id: 'entrance', title: 'Entrance position on the road side', tag: i.facing, status: 'fail', detail: 'No entry door could be placed on the road side.' });
   }
-  { const intr = floors.map(f => ({ f, a: f.rooms.filter(r => r.kind !== 'open').reduce((n, r) => n + overlapArea(r, center), 0) / (center.w * center.h) })), worst = intr.reduce((a, b) => b.a > a.a ? b : a);
-    checks.push({ id: 'centre', title: 'Central ninth kept open', tag: 'Centre', status: worst.a <= 0.25 ? 'pass' : worst.a <= 0.4 ? 'warn' : 'fail', detail: `The central ninth (${r1(center.w)} × ${r1(center.h)} ft) is ${Math.round((1 - worst.a) * 100)}% free of rooms${i.levels > 1 ? ' on every floor' : ''}.` }); }
+  { const heavy = (r: Room) => r.kind === 'kitchen' || r.kind === 'bath' || r.kind === 'stairs', intr = floors.map(f => ({ f, a: f.rooms.filter(heavy).reduce((n, r) => n + overlapArea(r, center), 0) / (center.w * center.h) })), worst = intr.reduce((a, b) => b.a > a.a ? b : a);
+    checks.push({ id: 'centre', title: 'Centre kept free of kitchen, bath and stairs', tag: 'Centre', status: worst.a <= 0.1 ? 'pass' : worst.a <= 0.25 ? 'warn' : 'fail', detail: `The central ninth (${r1(center.w)} × ${r1(center.h)} ft) is ${Math.round((1 - worst.a) * 100)}% free of kitchen, bathrooms and stairs${i.levels > 1 ? ' on every floor' : ''}.` }); }
 
   // ---- Room fit: explain what does not fit and offer a valid alternative ----
-  const errors = issues.filter(x => x.level === 'error');
-  let alternative: Alternative | null = null;
-  if (errors.length && !(cfg as PlanConfig & { _probe?: boolean })._probe) alternative = findAlternative(i, cfg);
-  if (errors.length && alternative) issues.push({ id: 'alt', level: 'warn', message: alternative.note });
-  if (errors.length && !alternative) issues.push({ id: 'alt', level: 'warn', message: 'No smaller room mix fits these margins. Reduce the margins or use a larger plot.' });
-
   const plotArea = i.width * i.depth, grossBuiltUp = footprint * i.levels;
   return {
     plotE, plotN, build, setbacks: sb, roadSide: road, entrance, door: entryDoor ? { x: (entryDoor as Door).x, y: (entryDoor as Door).y } : { x: build.x + build.w / 2, y: build.y + build.h / 2 },
-    floors, checks, issues, alternative, warnings: issues.map(x => x.message), cols, rows, parking,
+    floors, checks, issues, alternative: null, warnings: issues.map(x => x.message), cols, rows, parking,
     footprint, grossBuiltUp, plotArea, openArea: plotArea - footprint,
     wallsTotal: floors.reduce((n, f) => n + f.area.walls, 0), usableTotal: floors.reduce((n, f) => n + f.area.usable, 0), circulationTotal: floors.reduce((n, f) => n + f.area.circulation, 0),
   };
 }
 function setbacksOf(i: PlanInput) { return setbackSides(i.facing, i); }
 
+// Builds every variant and keeps the one with the fewest problems and the best Vastu result (the first wins a tie).
+const planScore = (p: Plan) => p.issues.filter(x => x.level === 'error').length * 100 + p.issues.filter(x => x.level === 'warn').length * 2 + p.checks.reduce((n, c) => n + (c.status === 'fail' ? 6 : c.status === 'warn' ? 2 : 0), 0);
+export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
+  let best: Plan | null = null, bestScore = Infinity;
+  for (const v of VARIANTS) { const p = buildOnce(i, cfg, v), sc = planScore(p); if (sc < bestScore - 1e-9) { best = p; bestScore = sc; } }
+  const plan = best!;
+  if (plan.issues.some(x => x.level === 'error') && !(cfg as PlanConfig & { _probe?: boolean })._probe) {
+    const alternative = findAlternative(i, cfg);
+    plan.alternative = alternative;
+    plan.issues.push({ id: 'alt', level: 'warn', message: alternative ? alternative.note : 'No smaller room mix fits these margins. Reduce the margins or use a larger plot.' });
+    plan.warnings = plan.issues.map(x => x.message);
+  }
+  return plan;
+}
+
 // Tries fewer bathrooms, then fewer bedrooms, then no utility room, until nothing is too small. Never changes the plan itself.
 export function findAlternative(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Alternative | null {
   const probe = { ...cfg, _probe: true } as PlanConfig;
-  const tries: { b: number; ba: number; u: boolean }[] = [];
-  for (let b = Math.round(i.bedrooms); b >= 1; b--) for (let ba = Math.round(i.bathrooms); ba >= 1; ba--) for (const u of i.utility ? [true, false] : [false]) tries.push({ b, ba, u });
-  tries.sort((a, c) => ((Math.round(i.bedrooms) - a.b) * 2 + (Math.round(i.bathrooms) - a.ba) + (i.utility && !a.u ? 1.5 : 0)) - ((Math.round(i.bedrooms) - c.b) * 2 + (Math.round(i.bathrooms) - c.ba) + (i.utility && !c.u ? 1.5 : 0)));
+  const tries: { b: number; ba: number; u: boolean; pk: boolean }[] = [];
+  for (let b = Math.round(i.bedrooms); b >= 1; b--) for (let ba = Math.round(i.bathrooms); ba >= 1; ba--) for (const u of i.utility ? [true, false] : [false]) for (const pk of i.parking ? [true, false] : [false]) tries.push({ b, ba, u, pk });
+  tries.sort((a, c) => ((Math.round(i.bedrooms) - a.b) * 2 + (Math.round(i.bathrooms) - a.ba) + (i.utility && !a.u ? 1.5 : 0) + (i.parking && !a.pk ? 1.2 : 0)) - ((Math.round(i.bedrooms) - c.b) * 2 + (Math.round(i.bathrooms) - c.ba) + (i.utility && !c.u ? 1.5 : 0) + (i.parking && !c.pk ? 1.2 : 0)));
   for (const t of tries) {
-    if (t.b === Math.round(i.bedrooms) && t.ba === Math.round(i.bathrooms) && t.u === i.utility) continue;
-    const p = buildPlan({ ...i, bedrooms: t.b, bathrooms: t.ba, utility: t.u }, probe);
-    if (!p.issues.some(x => x.level === 'error')) return { bedrooms: t.b, bathrooms: t.ba, utility: t.u, note: `These rooms do not all fit this plot. A valid alternative: ${t.b} bedroom${t.b > 1 ? 's' : ''} and ${t.ba} bathroom${t.ba > 1 ? 's' : ''} per floor${i.utility && !t.u ? ', without the utility room' : ''}.` };
+    if (t.b === Math.round(i.bedrooms) && t.ba === Math.round(i.bathrooms) && t.u === i.utility && t.pk === i.parking) continue;
+    const p = buildPlan({ ...i, bedrooms: t.b, bathrooms: t.ba, utility: t.u, parking: t.pk }, probe);
+    if (!p.issues.some(x => x.level === 'error')) return { bedrooms: t.b, bathrooms: t.ba, utility: t.u, parking: t.pk, note: `These rooms do not all fit this plot. A valid alternative: ${t.b} bedroom${t.b > 1 ? 's' : ''} and ${t.ba} bathroom${t.ba > 1 ? 's' : ''} per floor${i.utility && !t.u ? ', without the utility room' : ''}${i.parking && !t.pk ? ', without the car porch (park outside instead)' : ''}.` };
   }
   return null;
 }

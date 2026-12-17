@@ -182,7 +182,7 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
         <SectionTitle icon="color-palette-outline" title="Choose a layout style" /><Segments value={i.style} options={[{ value: 'balanced', label: 'Balanced' }, { value: 'open', label: 'Open living' }]} onChange={v => set('style', v)} />
         <Text style={st.note}>Room positions stay aligned to Vastu directions. Partition proportions change between the two concepts.</Text>
       </View>
-      {plan && <FitNotice plan={plan} onApply={alt => setI(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility }))} />}
+      {plan && <FitNotice plan={plan} onApply={alt => setI(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility, parking: alt.parking }))} />}
       <View style={st.infoBox}><Ionicons name="shield-checkmark-outline" size={20} color={colors.green} /><View style={{ flex: 1 }}><Text style={st.label}>Vastu checks are required</Text><Text style={st.note}>NE pooja · SE kitchen · SW master bedroom. Checks cover the listed traditional placement rules. An architect must review the full design before construction.</Text></View></View>
     </>}
     {step === 2 && <>
@@ -232,7 +232,7 @@ function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }
       {plan.floors.length > 1 && <View style={{ flexDirection: 'row', gap: 8 }}>{plan.floors.map((f, k) => <Pressable key={f.label} accessibilityRole="button" onPress={() => setFloor(k)} style={[st.seg, floorIndex === k && st.segOn]}><Text style={[st.segText, floorIndex === k && { color: colors.green }]}>{f.label}</Text></Pressable>)}</View>}
       <View style={st.card}><FloorPlan plan={plan} input={input} floor={floor} /><Text style={st.note}>{`${floor.label}: ${Math.round(floor.area.gross)} sq ft gross = ${Math.round(floor.area.usable)} rooms + ${Math.round(floor.area.circulation)} circulation + ${Math.round(floor.area.walls)} walls`}</Text><Text style={st.note}>Compass-aligned concept · not a construction drawing</Text></View>
       <Segments value={input.style} options={[{ value: 'balanced', label: 'Balanced' }, { value: 'open', label: 'Open living' }]} onChange={v => { setInput(old => ({ ...old, style: v })); setSaved(false); }} />
-      <FitNotice plan={plan} onApply={alt => { setInput(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility })); setSaved(false); }} />
+      <FitNotice plan={plan} onApply={alt => { setInput(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility, parking: alt.parking })); setSaved(false); }} />
       <View style={st.card}><View style={st.rowBetween}><SectionTitle icon="apps-outline" title="Spaces in this plan" /><Text style={st.note}>Clear size inside walls</Text></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{floor.rooms.filter(r => r.kind !== 'open').map(r => <View key={r.id} style={st.space}><Text style={st.label}>{r.name}</Text><Text style={st.note}>{dim(r.inner.w, r.inner.h)} · {sqftOf(r.inner.w, r.inner.h)}</Text></View>)}</View></View>
       <View style={st.infoBox}><Ionicons name="information-circle-outline" size={18} color={colors.muted} /><Text style={[st.note, { flex: 1 }]}>Checks cover the listed traditional placement rules. An architect must review the full design before construction.</Text></View>
