@@ -12,6 +12,7 @@ export default function BuyerLayout() {
     <Stack.Screen name="compare" />
     <Stack.Screen name="calculators" />
     <Stack.Screen name="auctions" />
+    <Stack.Screen name="legal" />
     <Stack.Screen name="drafts" />
     <Stack.Screen name="chats" />
     <Stack.Screen name="notifications" />

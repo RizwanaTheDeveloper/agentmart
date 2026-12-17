@@ -1,0 +1,94 @@
+import * as Linking from 'expo-linking';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from './AppText';
+import { colors, themed } from './theme';
+import { t } from './i18n';
+
+const banners = [
+  { image: require('../assets/ads/apartments-banner.jpg'), title: 'Find your next home' },
+  { image: require('../assets/ads/homes-banner.jpg'), title: 'Space to live more' },
+  { image: require('../assets/ads/plots-banner.jpg'), title: 'Land for your plans' },
+  { image: require('../assets/ads/commercial-banner.jpg'), title: 'Room for your business' },
+] as const;
+const advertiserUrl = 'https://1acre.in/buy-land';
+const slideMs = 4000;
+
+// An advertisement slideshow shown between rows of properties. It moves by itself and can be swiped.
+// The index picks the first banner, so ads down the page do not all show the same one.
+export default function BuyerAd({ index = 0 }: { index?: number }) {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const position = useRef(0), held = useRef(false);
+  const [width, setWidth] = useState(0), [active, setActive] = useState(0), [still, setStill] = useState(false);
+  const [linkError, setLinkError] = useState('');
+  const count = banners.length;
+  // The first banner is repeated at the end, so the slideshow always moves forward.
+  const slides = Array.from({ length: count + 1 }, (_, i) => banners[(index + i) % count]);
+
+  // People who turned off animations on their device swipe by hand instead.
+  useEffect(() => {
+    let mounted = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then(on => { if (mounted) setStill(on); }).catch(() => undefined);
+    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setStill);
+    return () => { mounted = false; listener?.remove(); };
+  }, []);
+  useEffect(() => { scroll.current?.scrollTo({ x: position.current * width, animated: false }); }, [width]);
+  // Runs only while this page is open.
+  useFocusEffect(useCallback(() => {
+    if (!width || still) return;
+    let frame = 0;
+    const timer = setInterval(() => {
+      if (held.current) return;
+      if (position.current >= count) { position.current = 0; scroll.current?.scrollTo({ x: 0, animated: false }); }
+      const next = position.current + 1;
+      frame = requestAnimationFrame(() => scroll.current?.scrollTo({ x: next * width, animated: true }));
+    }, slideMs);
+    return () => { clearInterval(timer); cancelAnimationFrame(frame); };
+  }, [width, still, count]));
+
+  return <View testID="buyer-ad" style={styles.section}>
+    <Text style={styles.label}>{t('ADVERTISEMENT · AGENTMART')}</Text>
+    <View style={styles.frame} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+      <ScrollView ref={scroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32}
+        onTouchStart={() => { held.current = true; }} onTouchEnd={() => { held.current = false; }} onTouchCancel={() => { held.current = false; }}
+        onScroll={event => {
+          if (!width) return;
+          position.current = Math.max(0, Math.min(count, Math.round(event.nativeEvent.contentOffset.x / width)));
+          setActive(position.current % count);
+        }}>
+        {slides.map((banner, i) => {
+          const shown = i % count === active;
+          return <Pressable key={i} accessibilityRole="link" accessibilityLabel={t(banner.title)} accessibilityHint={t('Open the 1acre buy-land website in your browser')}
+            accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'} tabIndex={shown && i < count ? 0 : -1}
+            onHoverIn={() => { held.current = true; }} onHoverOut={() => { held.current = false; }}
+            {...(Platform.OS === 'web'
+              ? { href: advertiserUrl, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } }
+              : { onPress: () => {
+                setLinkError('');
+                void Linking.openURL(advertiserUrl).catch(() => setLinkError(t('Could not open 1acre.in. Please try again.')));
+              } })}
+            style={({ pressed }) => [{ width: width || 1, aspectRatio: 2 }, pressed && styles.pressed]}>
+            <Image source={banner.image} accessible={false} resizeMode="contain" style={styles.image} />
+          </Pressable>;
+        })}
+      </ScrollView>
+    </View>
+    <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {banners.map((banner, i) => <View key={banner.title} style={[styles.dot, i === active && styles.dotActive]} />)}
+    </View>
+    {!!linkError && <Text accessibilityRole="alert" style={styles.note}>{linkError}</Text>}
+  </View>;
+}
+
+const styles = themed(() => StyleSheet.create({
+  section: { gap: 6, width: '100%' },
+  label: { fontSize: 10, letterSpacing: 1.2, color: colors.muted },
+  frame: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#302642', width: '100%', aspectRatio: 2 },
+  image: { width: '100%', height: '100%' },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingVertical: 2 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#bcc9da' },
+  dotActive: { width: 22, backgroundColor: colors.green },
+  note: { fontSize: 11, lineHeight: 16, color: colors.muted },
+  pressed: { opacity: 0.8 },
+}));

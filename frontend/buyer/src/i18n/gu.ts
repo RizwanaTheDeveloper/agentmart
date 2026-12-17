@@ -1,6 +1,7 @@
 // Gujarati screen text, keyed by the English text.
 // Machine-assisted translation: have a native speaker review it before release.
 export const gu: Record<string, string> = {
+  "Try asking": "આમ પૂછી જુઓ",
   "SMS verification is available in the latest installed Estanexa app. Open the app to verify your mobile number.": "SMS વેરિફિકેશન નવીનતમ ઇન્સ્ટૉલ કરેલી Estanexa એપમાં ઉપલબ્ધ છે. તમારો મોબાઇલ નંબર વેરિફાય કરવા એપ ખોલો.",
   "SMS verification is unavailable in this version. Install the latest Estanexa app to verify your mobile number.": "આ વર્ઝનમાં SMS વેરિફિકેશન ઉપલબ્ધ નથી. તમારો મોબાઇલ નંબર વેરિફાય કરવા નવીનતમ Estanexa એપ ઇન્સ્ટૉલ કરો.",
   "+ Compare": "+ સરખાવો",

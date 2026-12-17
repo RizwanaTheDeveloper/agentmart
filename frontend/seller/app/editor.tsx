@@ -5,12 +5,12 @@ import {LocateFixed,MapPin,Upload,ImagePlus} from 'lucide-react';
 import {photoMessage,videoFramePoints,videoMessage,type PhotoProblem} from '../../shared/photo-problems';
 import {Field,formData,Modal} from './ui';
 import {MANDALS} from '../lib/mandals';
+import {indianStates as STATES} from '../../shared/states';
 import {checks,details,types,numericPropertyDetails,propertyDetailOptions,propertyDetailSectionsFor,requiredDetailsFor,typesWithBedrooms,type Item,type WorkspaceData} from '../lib/model';
 // Location helpers. The state box lists every state; the district box lists the districts of the chosen state.
 // Typing a village asks OpenStreetMap's free search (Nominatim) for matching places in that state and district, and
 // choosing one fills the state, district, mandal and city together from the same match, so they always agree.
 type Place={name:string;state:string;district:string;mandal:string;city:string};
-const STATES=['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Andaman and Nicobar Islands','Chandigarh','Dadra and Nagar Haveli and Daman and Diu','Delhi','Jammu and Kashmir','Ladakh','Lakshadweep','Puducherry'];
 const DISTRICTS:Record<string,string[]>={
   'Andhra Pradesh':['Alluri Sitharama Raju','Anakapalli','Anantapur','Annamayya','Bapatla','Chittoor','East Godavari','Eluru','Guntur','Kakinada','Konaseema','Krishna','Kurnool','Nandyal','NTR','Palnadu','Parvathipuram Manyam','Prakasam','Sri Balaji','Sri Sathya Sai','Srikakulam','Visakhapatnam','Vizianagaram','West Godavari','YSR Kadapa'],
   'Telangana':['Adilabad','Bhadradri Kothagudem','Hanumakonda','Hyderabad','Jagtial','Jangaon','Jayashankar Bhupalpally','Jogulamba Gadwal','Kamareddy','Karimnagar','Khammam','Kumuram Bheem Asifabad','Mahabubabad','Mahabubnagar','Mancherial','Medak','Medchal-Malkajgiri','Mulugu','Nagarkurnool','Nalgonda','Narayanpet','Nirmal','Nizamabad','Peddapalli','Rajanna Sircilla','Rangareddy','Sangareddy','Siddipet','Suryapet','Vikarabad','Wanaparthy','Warangal','Yadadri Bhuvanagiri'],

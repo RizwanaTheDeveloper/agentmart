@@ -1,6 +1,7 @@
 // Sanskrit screen text, keyed by the English text.
 // Machine-assisted translation: have a native speaker review it before release.
 export const sa: Record<string, string> = {
+  "Try asking": "एवं पृच्छतु",
   "SMS verification is available in the latest installed Estanexa app. Open the app to verify your mobile number.": "SMS-सत्यापनं नवीनतमे स्थापिते Estanexa-ऐप्-मध्ये उपलभ्यते। भवतः चलदूरभाषसङ्ख्यां सत्यापयितुं ऐप् उद्घाटयतु।",
   "SMS verification is unavailable in this version. Install the latest Estanexa app to verify your mobile number.": "अस्मिन् संस्करणे SMS-सत्यापनं नोपलभ्यते। भवतः चलदूरभाषसङ्ख्यां सत्यापयितुं नवीनतमं Estanexa-ऐप् स्थापयतु।",
   "+ Compare": "+ तुलनां कुरु",

@@ -1,6 +1,7 @@
 // Tamil screen text, keyed by the English text.
 // Machine-assisted translation: have a native speaker review it before release.
 export const ta: Record<string, string> = {
+  "Try asking": "இப்படிக் கேளுங்கள்",
   "SMS verification is available in the latest installed Estanexa app. Open the app to verify your mobile number.": "SMS சரிபார்ப்பு சமீபத்தில் நிறுவப்பட்ட Estanexa செயலியில் கிடைக்கும். உங்கள் மொபைல் எண்ணை சரிபார்க்க செயலியைத் திறக்கவும்.",
   "SMS verification is unavailable in this version. Install the latest Estanexa app to verify your mobile number.": "இந்தப் பதிப்பில் SMS சரிபார்ப்பு இல்லை. உங்கள் மொபைல் எண்ணை சரிபார்க்க சமீபத்திய Estanexa செயலியை நிறுவவும்.",
   "+ Compare": "+ ஒப்பிடு",

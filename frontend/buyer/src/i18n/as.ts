@@ -1,6 +1,7 @@
 // Assamese screen text, keyed by the English text.
 // Machine-assisted translation: have a native speaker review it before release.
 export const as_: Record<string, string> = {
+  "Try asking": "এনেকৈ সোধক",
   "SMS verification is available in the latest installed Estanexa app. Open the app to verify your mobile number.": "SMS সত্যাপন শেহতীয়া ইনষ্টল কৰা Estanexa এপত উপলব্ধ। আপোনাৰ মোবাইল নম্বৰ সত্যাপন কৰিবলৈ এপটো খোলক।",
   "SMS verification is unavailable in this version. Install the latest Estanexa app to verify your mobile number.": "এই সংস্কৰণত SMS সত্যাপন উপলব্ধ নহয়। আপোনাৰ মোবাইল নম্বৰ সত্যাপন কৰিবলৈ শেহতীয়া Estanexa এপ ইনষ্টল কৰক।",
   "+ Compare": "+ তুলনা কৰক",

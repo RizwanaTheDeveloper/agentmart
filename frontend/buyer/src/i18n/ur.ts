@@ -1,6 +1,7 @@
 // Urdu screen text, keyed by the English text.
 // Machine-assisted translation: have a native speaker review it before release.
 export const ur: Record<string, string> = {
+  "Try asking": "یہ پوچھ کر دیکھیں",
   "SMS verification is available in the latest installed Estanexa app. Open the app to verify your mobile number.": "SMS تصدیق انسٹال کردہ تازہ ترین Estanexa ایپ میں دستیاب ہے۔ اپنا موبائل نمبر تصدیق کرنے کے لیے ایپ کھولیں۔",
   "SMS verification is unavailable in this version. Install the latest Estanexa app to verify your mobile number.": "اس ورژن میں SMS تصدیق دستیاب نہیں ہے۔ اپنا موبائل نمبر تصدیق کرنے کے لیے تازہ ترین Estanexa ایپ انسٹال کریں۔",
   "+ Compare": "+ موازنہ",

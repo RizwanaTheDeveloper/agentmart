@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { restrictionName } from '../../shared/legal-report';
 import { AppText as Text } from './AppText';
 import type { BuyerListing } from './data/listings';
 import { t } from './i18n';
-import { registerEnabled, registerLand, registerRates, registerRera, type RegisterEvent, type RegisterLand, type RegisterRates, type RegisterRera } from './register';
+import { registerEnabled, registerLand, registerRates, registerRera, registerRestricted, type RegisterEvent, type RegisterLand, type RegisterRates, type RegisterRera, type RegisterRestricted } from './register';
 import { colors, themed } from './theme';
 
 const rupees = (value?: number) => value === undefined ? '' : `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value)}`;
@@ -16,8 +17,8 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : t
 // and (for signed-in buyers) the land record of the listed survey number. Hidden when the server has no register key.
 export default function GovernmentRecords({ property, token }: { property: BuyerListing; token?: string }) {
   const [enabled, setEnabled] = useState(false);
-  const [rera, setRera] = useState<Load<RegisterRera>>({}), [rates, setRates] = useState<Load<RegisterRates>>({}), [land, setLand] = useState<Load<RegisterLand>>({});
-  const reraNo = String(property.insights?.rera ?? '').trim();
+  const [rera, setRera] = useState<Load<RegisterRera>>({}), [rates, setRates] = useState<Load<RegisterRates>>({}), [land, setLand] = useState<Load<RegisterLand>>({}), [restricted, setRestricted] = useState<RegisterRestricted | null>(null);
+  const reraNo = String(property.insights?.rera ?? '').trim(), survey = String(property.survey ?? '').trim();
   useEffect(() => {
     let active = true;
     registerEnabled().then(on => {
@@ -26,10 +27,12 @@ export default function GovernmentRecords({ property, token }: { property: Buyer
       if (!on) return;
       // RERA and rates are cheap for everyone after the first viewer: the server keeps each answer for days.
       if (reraNo) { setRera({ loading: true }); registerRera(property.id).then(data => active && setRera({ data }), error => active && setRera({ error: errorText(error) })); }
+      // An extra warning: when it cannot be loaded, nothing is claimed either way.
+      if (/\d/.test(survey)) registerRestricted(property.id).then(data => active && setRestricted(data), () => undefined);
       setRates({ loading: true }); registerRates(property.id).then(data => active && setRates({ data }), error => active && setRates({ error: errorText(error) }));
     });
     return () => { active = false; };
-  }, [property.id, reraNo]);
+  }, [property.id, reraNo, survey]);
   if (!enabled) return null;
   const openLand = () => {
     if (!token) return;
@@ -40,6 +43,14 @@ export default function GovernmentRecords({ property, token }: { property: Buyer
   const checked = day(land.data?.fetchedAt || rera.data?.fetchedAt || rates.data?.fetchedAt);
   return <View style={st.box}>
     <Text accessibilityRole="header" style={st.title}>{t('Government records')}</Text>
+
+    {!!restricted?.village && (restricted.entries.length > 0 || restricted.listed > 0) && <View style={st.section}>
+      <Text style={st.label}>{t('Restricted land')} · {t('Survey no.')} {restricted.survey}</Text>
+      {restricted.entries.length > 0 ? <View accessibilityRole="alert" style={[st.warnBox, { gap: 4 }]}>
+        <View style={st.row}><Ionicons name="alert-circle" size={18} color="#9a5b00" /><Text style={[st.warn, { fontWeight: '700' }]}>{t('Survey no. {survey} matches a government restricted list. Do not pay anything until the sub-registrar office confirms it can be sold.', { survey: restricted.survey })}</Text></View>
+        {restricted.entries.slice(0, 5).map((x, i) => <Text key={i} style={{ color: '#7a4a00', fontSize: 13, lineHeight: 19 }}>• {[restrictionName(x.kind), x.surveys, x.authority, x.date].filter(Boolean).join(' · ')}</Text>)}
+      </View> : <Text style={st.muted}>{t('Survey no. {survey} was not found in the {count} restricted entries for this village. Confirm with the sub-registrar office.', { survey: restricted.survey, count: restricted.listed })}</Text>}
+    </View>}
 
     {!!reraNo && <View style={st.section}>
       <Text style={st.label}>{t('RERA registration')} · {reraNo}</Text>

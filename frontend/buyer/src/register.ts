@@ -1,5 +1,7 @@
 // Government records from India Property Register, through the iSmart Realty server (which holds the API key and keeps
 // each answer, since every lookup is paid). The features show only when the server has a key.
+import type { LegalAnswer, LegalRestriction } from '../../shared/legal-report';
+import type { LookupAnswer, LookupKind } from '../../shared/record-lookup';
 import { buyerApi } from './api';
 
 export type RegisterRera = { regNo: string; state: string; fetchedAt?: string; source: string; project: null | { regNo: string; name?: string; promoter?: string; status?: string; place?: string; registered?: string; completion?: string; url?: string } };
@@ -20,4 +22,9 @@ const id = (propertyId: string) => `id=${encodeURIComponent(propertyId)}`;
 export const registerRera = (propertyId: string) => buyerApi<RegisterRera>(`register/rera?${id(propertyId)}`);
 export const registerRates = (propertyId: string) => buyerApi<RegisterRates>(`register/rates?${id(propertyId)}`);
 export const registerLand = (propertyId: string, token: string) => buyerApi<RegisterLand>(`register/land?${id(propertyId)}`, { token });
+export const registerLegal = ({ lgd, ...query }: { state: string; village: string; survey: string; rera: string; lgd?: number }, token: string) =>
+  buyerApi<LegalAnswer>(`register/legal?${new URLSearchParams({ ...query, ...(lgd ? { lgd: String(lgd) } : {}) }).toString()}`, { token });
+export const registerLookup = (query: { kind: LookupKind; state: string; number: string }, token: string) => buyerApi<LookupAnswer>(`register/lookup?${new URLSearchParams(query).toString()}`, { token });
+export type RegisterRestricted = { survey: string; village: string | null; entries: LegalRestriction[]; listed: number; fetchedAt?: string; source: string };
+export const registerRestricted = (propertyId: string) => buyerApi<RegisterRestricted>(`register/restricted?${id(propertyId)}`);
 export const registerAuctions = (city: string) => buyerApi<RegisterAuctions>(`register/auctions?city=${encodeURIComponent(city)}`);

@@ -7,8 +7,8 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
-const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{seller:async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller")}:null,accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 const persist = fileURLToPath(new URL(`outputs/buyer-tests-${crypto.randomUUID()}/`, root));
@@ -69,17 +69,27 @@ function registerAnswer(request, url) {
     { lgd: 589123, name: 'Rayapudi', tehsil: 'Thullur', district: 'Guntur', state: 'Andhra Pradesh', pincode: '522237' }] });
   if (route === '/search' && q.get('q') === 'Tenali') return Response.json({ q: 'Tenali', districts: [], tehsils: [{ name: 'Tenali', district: 'Guntur', state: 'Andhra Pradesh' }], villages: [] });
   if (route === '/state/28/districts') return Response.json({ state: ap, count: 2, districts: [{ ...guntur, census2011: '548' }, { lgd: 510, name: 'Krishna' }] });
+  if (route === '/search' && q.get('q') === 'Twinpur') return Response.json({ villages: [{ lgd: 71, name: 'Twinpur', tehsil: 'A', district: 'Guntur', state: 'Andhra Pradesh' }, { lgd: 72, name: 'Twinpur', tehsil: 'B', district: 'Krishna', state: 'Andhra Pradesh' }, { lgd: 73, name: 'Twinpur', tehsil: 'C', district: 'Agra', state: 'Uttar Pradesh' }] });
+  if (route === '/village/589123/layers') return Response.json({ restricted_land: [], notified_land: [
+    { kind: 'prohibited_22a', name: 'PRIVATE PERSON', reference: 'RC 1', detail: { holder: 'PRIVATE PERSON', authority: 'ENDOWMENTS DOCT.NO.1/2018', survey_numbers: '99, 123', notification_date: '30-10-2025' }, closed: false },
+    { kind: 'prohibited_22a', name: 'OLD', detail: { survey_numbers: '123' }, closed: true }, { kind: 'prohibited_22a', name: 'OTHER', detail: { survey_numbers: '1231, 12' }, closed: false }],
+    land_acquisition: [{ published_on: '2024-03-11', title: 'Road widening', survey_numbers: ['45', '46/1'] }] });
   if (route === '/district/505/rates') return Response.json({ rates: [{ land_use: 'Agricultural', median_inr: 5000000, per: 'acre' }] });
   if (route === '/search' && q.get('q') === 'Mysuru') return Response.json({ districts: [{ name: 'Mysuru', state: 'Karnataka' }], tehsils: [], villages: [{ lgd: 5, name: 'Mysuru', tehsil: 'X', district: 'Guntur', state: 'Andhra Pradesh' }] });
   if (route === '/state/29/districts') return Response.json({ districts: [{ lgd: 545, name: 'Mysuru' }] });
   if (route === '/auctions' && (q.get('district') === '545' || q.get('state') === '29')) return Response.json({ auctions: [{ id: 'baanknet:2', title: 'Plot in Karnataka' }] });
   if (route === '/rera/project' && q.get('state') === '29' && q.get('reg_no') === 'PRM/KA/RERA/1251/446/PR/171015/000419') return Response.json({ reg_no: q.get('reg_no'), name: 'Mysuru Heights', promoter: 'Test Promoter', district: { lgd: 545, name: 'Mysuru' } });
+  if (route === '/rera/agents' && q.get('reg_no')?.startsWith('A0')) return Response.json({ agent: { reg_no: q.get('reg_no'), name: 'Test Realty', district: guntur, address: 'PRIVATE ADDRESS', valid_to: q.get('reg_no') === 'A0OLD1' ? '2020-01-01' : '2099-01-01', other: {} } });
+  if (route === '/building-plans/lookup' && q.get('no') === 'B.P. No. 1/2016') return Response.json({ plans: [{ status: 'Building approval granted', building_type: null, document_kind: 'Building plan approval', owner: 'PRIVATE PERSON', address: 'PRIVATE ADDRESS', locality: 'Plot 19', approved_on: '2020-09-04' }] });
+  if (route === '/tax/lookup' && q.get('id') === '1046000001') return Response.json({ properties: [{ city: { name: 'Guntur' }, address: 'PRIVATE ADDRESS', usage: 'residential', assessee: 'PRIVATE PERSON', annual_tax: 13880, dues: null, as_of: '2026-11-06' }] });
+  if (route === '/cities') return Response.json({ cities: [{ code: '1', name: 'East Testpur', properties: 5 }, { code: '2', name: 'Greater Testpur', properties: 50 }] });
+  if (route === '/city/2/societies') return Response.json({ societies: [{ slug: 'a', name: 'Test Residency', flats: 53 }] });
   if (route === '/search') return Response.json({ villages: [], districts: [] });
   if (route === '/rera/project' && q.get('state') === '28' && q.get('reg_no') === 'P02200012345') return Response.json({ project: { reg_no: 'P02200012345', name: 'Test Towers', promoter: { name: 'Test Builders' }, status: 'Ongoing', district: guntur, url: '/rera/andhra-pradesh/P02200012345' } });
   if (route === '/village/589123/rates') return Response.json({ rates: [{ land_use: 'Residential', rate_inr: 12000, per: 'sq yd', year: '2025', source: 'IGRS AP' }] });
   if (route === '/village/589123/plots' && q.get('plot') === '123/2A') return Response.json({ matches: [{ ipr_id: 'P0123456789ABCDEF', plot_no: '123/2A' }] });
   if (route === '/plot/P0123456789ABCDEF') return Response.json({ plot_no: '123/2A', holders: [{ name: 'Test Holder', relation: 'S/o Test Parent', share: '1/1', area: { value: 0.5, unit: 'acre' }, contacts_masked: '98XXXX4321' }],
-    mutations: [{ type: 'Sale', date: '2020-01-02' }], deeds: [{ deed_type: 'Sale deed', doc_date: '2019-12-30' }], charges: [], court_cases: [], freshness: { read_on: '2026-11-01' }, url: '/plot/P0123456789ABCDEF' });
+    mutations: [{ type: 'Sale', date: '2020-01-02' }], deeds: [{ deed_type: 'Sale deed', doc_date: '2019-12-30', parties: ['PRIVATE PERSON'] }], charges: [], court_cases: register.case ? [{ title: 'PRIVATE PERSON vs State', court: 'Civil Court, Guntur', status: 'PENDING', next_hearing: '2027-01-04' }] : [], restricted_land: [{ kind: 'prohibited_22a', name: 'PRIVATE PERSON' }], freshness: { read_on: '2026-11-01' }, url: '/plot/P0123456789ABCDEF' });
   if (route === '/auctions' && q.get('district') === '505') return Response.json({ auctions: [{ id: 'baanknet:1', title: 'House at Brodipet', reserve_price_inr: 2500000, emd_inr: 250000, auction_date: '2026-12-30', issuer: 'Test Bank' }] });
   return Response.json({ error: 'not_found' }, { status: 404 });
 }
@@ -740,7 +750,39 @@ test('government records: RERA, land rates, the listed plot and auctions come fr
   const wide = await call('register/rates?id=register-unknown'); assert.deepEqual([wide.data.level, wide.data.place, wide.data.rates[0].median], ['district', 'Guntur', 5000000]);
   assert.equal(register.calls.filter(c => c === '/state/28/districts').length, 1, 'the district list is fetched once');
 
+  // Legal check of any plot: signed-in people only, with restricted lists matched by survey number and no personal names.
+  const legal = (query, options = { token: buyer }) => call('register/legal?' + new URLSearchParams({ state: 'Andhra Pradesh', village: 'Rayapudi', ...query }), options);
+  assert.equal((await legal({}, {})).status, 401);
+  assert.deepEqual((await legal({})).data.choices.map(c => c.lgd), [111, 589123], 'two villages of that name: the person chooses');
+  register.case = true;
+  const report = (await legal({ lgd: '589123', survey: '123/2A', rera: 'P02200012345' })).data.report;
+  assert.deepEqual(report.restricted, [{ kind: 'prohibited_22a', reference: 'RC 1', authority: 'ENDOWMENTS', surveys: '99, 123', date: '30-10-2025' }]);
+  assert.deepEqual([report.villageRestricted, report.villageAcquisitions, report.acquisitions.length, report.plotFound, report.rera.found], [2, 1, 0, true, true]);
+  assert.deepEqual(report.courtCases, [{ court: 'Civil Court, Guntur', status: 'PENDING', date: '2027-01-04' }]);
+  assert.equal(report.deeds[0].title, 'Sale deed');
+  const kept = JSON.stringify((await db.prepare("SELECT payload FROM seller_records WHERE kind='register'").all()).results.filter(x => x.payload.includes('legal-')));
+  assert.doesNotMatch(JSON.stringify(report) + kept, /PRIVATE PERSON|Test Holder|98XXXX/);
+  const spent = register.calls.length;
+  assert.equal((await legal({ lgd: '589123', survey: '46' }, { headers: { 'x-test-seller': 'owner-one' } })).data.report.acquisitions.length, 1, 'a signed-in seller can check too');
+  assert.equal(register.calls.length, spent + 1, 'only the new plot lookup is paid for');
+  assert.deepEqual((await legal({ village: 'Twinpur' })).data.choices.map(c => c.lgd), [71, 72], 'only villages of the chosen state');
+  for (const bad of [{ state: 'Atlantis' }, { village: 'x' }, { survey: '1;2' }, { lgd: 'abc' }]) assert.equal((await legal(bad)).status, 400);
   // Other states: the listing's own state is used, and an unknown one shows nothing rather than another state's records.
+  const lookup = (kind, number, options = { token: buyer }) => call('register/lookup?' + new URLSearchParams({ kind, number, state: 'Andhra Pradesh' }), options);
+  assert.equal((await lookup('agent', 'A0NEW1', {})).status, 401);
+  const agent = (await lookup('agent', 'A0NEW1')).data, old = (await lookup('agent', 'A0OLD1')).data, building = (await lookup('building', 'B.P. No. 1/2016')).data, tax = (await lookup('tax', '1046000001')).data, society = (await lookup('society', 'Testpur')).data;
+  assert.deepEqual([agent.entries[0].name, agent.entries[0].expired, old.entries[0].expired], ['Test Realty', undefined, true]);
+  assert.deepEqual([building.entries[0].place, tax.entries[0].tax, tax.entries[0].dues, society.place, society.entries[0].flats], ['Plot 19', 13880, undefined, 'Greater Testpur', 53], 'unpublished dues are not shown as zero');
+  assert.deepEqual((await lookup('agent', 'X999')).data.entries, [], 'an unknown number is an answer, not an error');
+  const paid = register.calls.length; await lookup('tax', '1046000001'); assert.equal(register.calls.length, paid, 'a repeat is free');
+  for (const [kind, number] of [['owner', 'A1'], ['agent', 'nonumber'], ['tax', '1;2'], ['society', '99']]) assert.equal((await lookup(kind, number)).status, 400);
+  const marked = (await call('register/restricted?id=register-one')).data;
+  assert.deepEqual([marked.village, marked.entries.map(x => x.surveys), marked.listed], ['Rayapudi', ['99, 123'], 2], 'the listing is on the 22A list');
+  await put('register-far', { ...listing, mandal: 'Otherplace', district: 'Kurnool', city: 'Kurnool' });
+  assert.deepEqual((await call('register/restricted?id=register-far')).data.entries, [], 'a village of the same name elsewhere gives no warning');
+  assert.equal((await call('register/restricted?id=register-unknown')).status, 404);
+  assert.ok(!JSON.stringify([agent, building, tax, society, marked, (await db.prepare("SELECT payload FROM seller_records WHERE kind='register'").all()).results.filter(x => /lookup-|societies|legal-layers/.test(x.payload))]).includes('PRIVATE'), 'no names or addresses are returned or kept');
+  await db.prepare("DELETE FROM seller_records WHERE id='register-far'").run();
   await put('register-ka', { ...listing, city: 'Mysuru', village: 'Nowhere', district: 'Mysuru', state: 'Karnataka', insights: { rera: 'PRM/KA/RERA/1251/446/PR/171015/000419' } });
   await put('register-odd', { ...listing, city: 'Oddtown', state: 'Atlantis' });
   const ka = await call('register/rera?id=register-ka'); assert.deepEqual([ka.data.state, ka.data.project.name], ['Karnataka', 'Mysuru Heights']);
