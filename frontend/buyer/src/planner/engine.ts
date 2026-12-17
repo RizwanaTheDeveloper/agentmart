@@ -9,6 +9,7 @@ export type Quality = 'economy' | 'standard' | 'premium';
 
 export type PlanInput = {
   name: string; city: string; unit: 'ft' | 'm';
+  village?: string; mandal?: string; state?: string; // optional, so projects saved before these fields existed still open
   width: number; depth: number; // frontage width and depth from the road, in feet
   facing: Facing;
   front: number; rear: number; left: number; right: number; // setbacks in feet
