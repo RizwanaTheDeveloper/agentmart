@@ -139,7 +139,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   return <View style={s.workspace}>
     <View style={s.content}>{children}
     {!open && !hideButton && <Pressable accessibilityRole="button" accessibilityLabel={t('Open Aira')} onPress={() => setOpen(true)} style={({ pressed }) => [s.fab, { bottom: bottomOffset }, pressed && { opacity: 0.85 }]}>
-      <MaterialCommunityIcons name="creation" size={28} color="white" />
+      <MaterialCommunityIcons name="robot-outline" size={28} color="white" />
     </Pressable>}
     </View>
     <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
