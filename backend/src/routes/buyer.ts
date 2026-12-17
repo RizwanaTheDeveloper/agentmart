@@ -77,6 +77,10 @@ const visitLockMs = 2 * 3600000,
   maxReschedules = 2;
 const publicWhere =
   "kind='property' AND json_extract(payload,'$.published')=1 AND json_extract(payload,'$.status')='Available'";
+// Buyers can browse published properties that have since been sold or rented (shown with a Sold / Rented tag).
+// Enquiries, documents, search and alerts still use publicWhere, so only available properties can be acted on.
+const listedWhere =
+  "kind='property' AND json_extract(payload,'$.published')=1 AND json_extract(payload,'$.status') IN ('Available','Sold','Rented')";
 // Landmarks around a listing are fetched once and kept for a week. A failed search is not retried for two minutes.
 const landmarkMaxAge = 7 * 86400000,
   landmarkFailures = new Map<string, number>();
@@ -273,6 +277,7 @@ function listing(row: PropertyRow, origin: string) {
     title: p.title,
     type: p.type,
     purpose: p.purpose,
+    status: p.status === "Sold" || p.status === "Rented" ? p.status : "Available",
     price: Number(p.price),
     area: Number(p.area),
     unit: p.unit,
@@ -503,10 +508,10 @@ export function createBuyerHandler(
         return json(await issue(user!));
       }
       // Published, available listings, newest first: the current workspace listings plus the legacy table.
-      async function publishedRows(max: number) {
+      async function publishedRows(max: number, withClosed = false) {
         const rows = await database
           .prepare(
-            `SELECT id,workspace_id,payload,updated FROM seller_records WHERE ${publicWhere} ORDER BY updated DESC,id LIMIT ?`,
+            `SELECT id,workspace_id,payload,updated FROM seller_records WHERE ${withClosed ? listedWhere : publicWhere} ORDER BY updated DESC,id LIMIT ?`,
           )
           .bind(max)
           .all<PropertyRow>();
@@ -572,7 +577,7 @@ export function createBuyerHandler(
           offset > 100000
         )
           fail("Invalid pagination.");
-        const combined = await publishedRows(limitValue + offset + 1);
+        const combined = await publishedRows(limitValue + offset + 1, true);
         const page = combined.slice(offset, offset + limitValue);
         return json({
           listings: page.map((row) => listing(row, url.origin)),

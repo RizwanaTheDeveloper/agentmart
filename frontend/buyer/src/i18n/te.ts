@@ -158,6 +158,12 @@ export const te: Record<string, string> = {
   "Follows your phone setting": "మీ ఫోన్ సెట్టింగ్‌ను అనుసరిస్తుంది",
   "For rent": "అద్దెకు",
   "For sale": "అమ్మకానికి",
+
+  "Sold": "అమ్ముడైంది",
+
+  "Rented": "అద్దెకు ఇవ్వబడింది",
+
+  "This property is no longer available.": "ఈ ఆస్తి ఇప్పుడు అందుబాటులో లేదు.",
   "From finding your first home to growing your property portfolio. Bring every possibility together in one thoughtful workspace.": "మీ మొదటి ఇంటిని కనుగొనడం నుండి మీ ఆస్తి పోర్ట్‌ఫోలియోను పెంచుకోవడం వరకు. ప్రతి అవకాశాన్ని ఒకే వర్క్‌స్పేస్‌లో కలపండి.",
   "Frontage": "ముందు భాగం",
   "Fuel stations": "పెట్రోల్ బంకులు",

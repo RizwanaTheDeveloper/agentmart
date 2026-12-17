@@ -99,10 +99,12 @@ after(async () => { await mf?.dispose(); });
 test('health confirms the buyer migration exists', async () => {
   assert.equal((await call('health')).status, 200);
 });
-test('only available, published listings and public fields are exposed', async () => {
+test('published listings are exposed with public fields only; sold ones carry a Sold status and stay out of search', async () => {
   const result = await call('listings');
   assert.equal(result.status, 200);
-  assert.deepEqual(result.data.listings.map(p => p.id), ['public-one', 'public-two']);
+  assert.deepEqual(result.data.listings.map(p => p.id).sort(), ['public-one', 'public-two', 'sold-one']);
+  assert.equal(result.data.listings.find(p => p.id === 'sold-one').status, 'Sold');
+  assert.equal(result.data.listings.find(p => p.id === 'public-one').status, 'Available');
   assert.equal(result.data.listings[0].locality, 'Test village');
   for (const field of ['phone', 'workspace_id', 'assignedTo', 'confidential', 'objectKey']) assert.equal(result.data.listings[0][field], undefined);
   const details = result.data.listings[0];
@@ -110,7 +112,8 @@ test('only available, published listings and public fields are exposed', async (
   assert.equal(details.insights.phone, undefined); assert.equal(details.insights.privateNotes, undefined); assert.equal(details.privateNotes, undefined); assert.equal(details.checkStatus, undefined);
   assert.deepEqual(details.amenities, ['Water', 'Power']); assert.equal(details.latitude, 16.52); assert.equal(result.data.listings[1].latitude, undefined);
   assert.equal((await call('listings?limit=1')).data.nextOffset, 1);
-  assert.equal((await call('listings?limit=1&offset=1')).data.nextOffset, null);
+  assert.equal((await call('listings?limit=1&offset=1')).data.nextOffset, 2);
+  assert.equal((await call('listings?limit=1&offset=2')).data.nextOffset, null);
   assert.equal((await call('listings?limit=-1')).status, 400);
 });
 test('the assistant searches only published listings and answers app questions without an account', async () => {
@@ -247,7 +250,7 @@ test('landmarks are fetched once, saved, and then served without asking the free
   assert.equal(upstream.calls.length, mirrors, 'the second visitor causes no request to the free servers');
   const saved = await db.prepare("SELECT workspace_id, kind FROM seller_records WHERE id='lm_public-one_1000'").first();
   assert.deepEqual({ ...saved }, { workspace_id: 'seller-one', kind: 'landmarks' });
-  assert.deepEqual((await call('listings')).data.listings.map(p => p.id), ['public-one', 'public-two'], 'saved landmarks are not listings');
+  assert.deepEqual((await call('listings')).data.listings.map(p => p.id).sort(), ['public-one', 'public-two', 'sold-one'], 'saved landmarks are not listings');
   assert.equal((await lm('public-one', 3000)).data.cached, false, 'each distance is a separate search');
   assert.equal(upstream.calls.length, mirrors * 2);
 });

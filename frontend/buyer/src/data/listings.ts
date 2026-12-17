@@ -3,6 +3,7 @@ export type BuyerListing = {
   title: string;
   type: string;
   purpose: 'Sale' | 'Rent';
+  status?: 'Available' | 'Sold' | 'Rented'; // Sold / Rented properties stay visible with a tag
   price: number;
   area: number;
   unit: string;

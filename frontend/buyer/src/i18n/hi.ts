@@ -158,6 +158,12 @@ export const hi: Record<string, string> = {
   "Follows your phone setting": "आपके फ़ोन की सेटिंग के अनुसार",
   "For rent": "किराये के लिए",
   "For sale": "बिक्री के लिए",
+
+  "Sold": "बिक गई",
+
+  "Rented": "किराए पर दी गई",
+
+  "This property is no longer available.": "यह प्रॉपर्टी अब उपलब्ध नहीं है।",
   "From finding your first home to growing your property portfolio. Bring every possibility together in one thoughtful workspace.": "अपना पहला घर खोजने से लेकर अपनी संपत्ति बढ़ाने तक। हर संभावना को एक ही वर्कस्पेस में लाएँ।",
   "Frontage": "सामने की चौड़ाई",
   "Fuel stations": "पेट्रोल पंप",

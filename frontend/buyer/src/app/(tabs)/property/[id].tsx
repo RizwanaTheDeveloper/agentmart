@@ -24,6 +24,7 @@ import {
   Empty,
   Primary,
   PropertyArt,
+  closedLabel,
   Screen,
   money,
 } from '../../../components';
@@ -253,7 +254,7 @@ export default function PropertyDetails() {
         {/* Property information */}
 
         <Text style={s.facts}>
-          {[t(p.type), `${p.area} ${p.unit}`, hasValue(p.facing) ? t('{facing} facing', { facing: t(p.facing as string) }) : '', t(p.purpose === 'Rent' ? 'For rent' : 'For sale')].filter(Boolean).join(' · ')}
+          {[t(p.type), `${p.area} ${p.unit}`, hasValue(p.facing) ? t('{facing} facing', { facing: t(p.facing as string) }) : '', t(closedLabel(p) || (p.purpose === 'Rent' ? 'For rent' : 'For sale'))].filter(Boolean).join(' · ')}
         </Text>
 
         {/* Property facts */}
@@ -353,6 +354,10 @@ export default function PropertyDetails() {
             accessibilityRole="button"
             accessibilityLabel={t('Chat')}
             onPress={() => {
+              if (closedLabel(p)) {
+                setError(t('This property is no longer available.'));
+                return;
+              }
               if (!signedIn) {
                 router.push({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } });
                 return;
