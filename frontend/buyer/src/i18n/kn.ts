@@ -1,6 +1,7 @@
 // Kannada screen text, keyed by the English text.
 // Machine-assisted translation: have a native speaker review it before release.
 export const kn: Record<string, string> = {
+  "Try asking": "ಹೀಗೆ ಕೇಳಿ",
   "SMS verification is available in the latest installed Estanexa app. Open the app to verify your mobile number.": "SMS ಪರಿಶೀಲನೆ ಇತ್ತೀಚಿನ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿದ Estanexa ಆ್ಯಪ್‌ನಲ್ಲಿ ಲಭ್ಯವಿದೆ. ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಲು ಆ್ಯಪ್ ತೆರೆಯಿರಿ.",
   "SMS verification is unavailable in this version. Install the latest Estanexa app to verify your mobile number.": "ಈ ಆವೃತ್ತಿಯಲ್ಲಿ SMS ಪರಿಶೀಲನೆ ಲಭ್ಯವಿಲ್ಲ. ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಲು ಇತ್ತೀಚಿನ Estanexa ಆ್ಯಪ್ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ.",
   "+ Compare": "+ ಹೋಲಿಸಿ",

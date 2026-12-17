@@ -1,6 +1,7 @@
 // Marathi screen text, keyed by the English text.
 // Machine-assisted translation: have a native speaker review it before release.
 export const mr: Record<string, string> = {
+  "Try asking": "असे विचारून पहा",
   "SMS verification is available in the latest installed Estanexa app. Open the app to verify your mobile number.": "SMS पडताळणी नवीनतम इन्स्टॉल केलेल्या Estanexa अ‍ॅपमध्ये उपलब्ध आहे. तुमचा मोबाइल नंबर पडताळण्यासाठी अ‍ॅप उघडा.",
   "SMS verification is unavailable in this version. Install the latest Estanexa app to verify your mobile number.": "या आवृत्तीत SMS पडताळणी उपलब्ध नाही. तुमचा मोबाइल नंबर पडताळण्यासाठी नवीनतम Estanexa अ‍ॅप इन्स्टॉल करा.",
   "+ Compare": "+ तुलना करा",

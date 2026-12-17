@@ -1,6 +1,7 @@
 // Punjabi screen text, keyed by the English text.
 // Machine-assisted translation: have a native speaker review it before release.
 export const pa: Record<string, string> = {
+  "Try asking": "ਇਹ ਪੁੱਛ ਕੇ ਦੇਖੋ",
   "SMS verification is available in the latest installed Estanexa app. Open the app to verify your mobile number.": "SMS ਤਸਦੀਕ ਨਵੀਨਤਮ ਇੰਸਟਾਲ ਕੀਤੀ Estanexa ਐਪ ਵਿੱਚ ਉਪਲਬਧ ਹੈ। ਆਪਣੇ ਮੋਬਾਈਲ ਨੰਬਰ ਦੀ ਤਸਦੀਕ ਕਰਨ ਲਈ ਐਪ ਖੋਲ੍ਹੋ।",
   "SMS verification is unavailable in this version. Install the latest Estanexa app to verify your mobile number.": "ਇਸ ਵਰਜਨ ਵਿੱਚ SMS ਤਸਦੀਕ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਆਪਣੇ ਮੋਬਾਈਲ ਨੰਬਰ ਦੀ ਤਸਦੀਕ ਕਰਨ ਲਈ ਨਵੀਨਤਮ Estanexa ਐਪ ਇੰਸਟਾਲ ਕਰੋ।",
   "+ Compare": "+ ਤੁਲਨਾ ਕਰੋ",

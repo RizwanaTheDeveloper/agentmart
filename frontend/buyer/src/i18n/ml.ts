@@ -1,6 +1,7 @@
 // Malayalam screen text, keyed by the English text.
 // Machine-assisted translation: have a native speaker review it before release.
 export const ml: Record<string, string> = {
+  "Try asking": "ഇങ്ങനെ ചോദിക്കൂ",
   "SMS verification is available in the latest installed Estanexa app. Open the app to verify your mobile number.": "SMS വെരിഫിക്കേഷൻ ഏറ്റവും പുതിയ Estanexa ആപ്പിൽ ലഭ്യമാണ്. നിങ്ങളുടെ മൊബൈൽ നമ്പർ വെരിഫൈ ചെയ്യാൻ ആപ്പ് തുറക്കുക.",
   "SMS verification is unavailable in this version. Install the latest Estanexa app to verify your mobile number.": "ഈ പതിപ്പിൽ SMS വെരിഫിക്കേഷൻ ലഭ്യമല്ല. മൊബൈൽ നമ്പർ വെരിഫൈ ചെയ്യാൻ ഏറ്റവും പുതിയ Estanexa ആപ്പ് ഇൻസ്റ്റാൾ ചെയ്യുക.",
   "+ Compare": "+ താരതമ്യം ചെയ്യുക",

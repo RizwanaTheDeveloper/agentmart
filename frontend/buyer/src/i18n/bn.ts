@@ -1,6 +1,7 @@
 // Bengali screen text, keyed by the English text.
 // Machine-assisted translation: have a native speaker review it before release.
 export const bn: Record<string, string> = {
+  "Try asking": "এভাবে জিজ্ঞাসা করুন",
   "SMS verification is available in the latest installed Estanexa app. Open the app to verify your mobile number.": "SMS যাচাইকরণ সর্বশেষ ইনস্টল করা Estanexa অ্যাপে পাওয়া যায়। আপনার মোবাইল নম্বর যাচাই করতে অ্যাপটি খুলুন।",
   "SMS verification is unavailable in this version. Install the latest Estanexa app to verify your mobile number.": "এই ভার্সনে SMS যাচাইকরণ পাওয়া যায় না। আপনার মোবাইল নম্বর যাচাই করতে সর্বশেষ Estanexa অ্যাপ ইনস্টল করুন।",
   "+ Compare": "+ তুলনা করুন",

@@ -5,11 +5,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { type ComponentRef, type PropsWithChildren, useEffect, useRef, useState } from 'react';
-import { BrandMark } from './BrandLogo';
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
 import { buyerApi } from './api';
+import { gradients } from './palette';
 import { colors, themed } from './theme';
 import { t } from './i18n';
 import { getAppPrefs } from './app-preferences';
@@ -23,6 +23,9 @@ type Message = { id: number; from: 'user' | 'bot'; text: string; ai?: boolean; l
 
 const welcome = "Hi! I'm Aira, your iSmart Realty assistant. Tell me what you're looking for, like \"2 BHK flat in Guntur under 60 lakhs\", or ask how something in the app works.";
 const starters = ['2 BHK flats under 60 lakhs', 'Plots for sale', 'How do I contact a seller?', 'How do I check the EC?'];
+const starterIcons = ['home-outline', 'map-outline', 'chatbubbles-outline', 'document-text-outline'] as const;
+// White text stays readable on this purple in both the light and the dark theme.
+const brand = '#6534DC';
 
 // The mic listens in the app's language until another one is picked with the small button beside it.
 const voiceLangs: { value: VoiceLang; short: string; name: string }[] = [{ value: 'en', short: 'EN', name: 'English' }, { value: 'te', short: 'తె', name: 'తెలుగు' }, { value: 'hi', short: 'हि', name: 'हिन्दी' }];
@@ -143,24 +146,28 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     </Pressable>}
     </View>
     <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
-      <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={[s.panel, { flex: 1 }]}>{chat()}</SafeAreaView>
+      <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: brand }}><SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.surface }}><View style={[s.panel, { flex: 1 }]}>{chat()}</View></SafeAreaView></SafeAreaView>
     </Modal>
   </View>;
 
   function chat() {
     const Root: any = Platform.OS === 'ios' ? KeyboardAvoidingView : View;
+    // Before the first question the suggestions fill the empty page as large buttons; afterwards they are small ones above the typing box.
+    const fresh = messages.length === 1 && !busy;
     return <Root style={[{ flex: 1 }, Platform.OS === 'android' && { paddingBottom: lift }]} {...(Platform.OS === 'ios' ? { behavior: 'padding' } : {})}>
-            <View style={s.header}>
-              <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => setOpen(false)}><Ionicons name="arrow-back" size={24} color={colors.green} /></Pressable>
-              <View style={s.avatar}><BrandMark size={40} /></View>
+            <View style={s.header}><View style={[s.column, s.headerRow]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={6} onPress={() => setOpen(false)} style={({ pressed }) => [s.back, pressed && { opacity: 0.7 }]}><Ionicons name="arrow-back" size={22} color="white" /></Pressable>
+              <View style={s.avatar}><MaterialCommunityIcons name="robot-outline" size={28} color={brand} /></View>
               <View style={{ flex: 1 }}>
                 <Text accessibilityRole="header" style={s.title}>{t('Aira')}</Text>
                 <Text style={s.subtitle}>{t('Find properties and get help')}</Text>
               </View>
-            </View>
-            <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={s.messages} keyboardShouldPersistTaps="handled">
+              {canSpeak && <Pressable accessibilityRole="button" accessibilityLabel={`${t('Voice language')}: ${voiceLang.name}`} disabled={listening} hitSlop={6} onPress={() => { setVoiceNote(''); setPickedLang(voiceLangs[(voiceLangs.indexOf(voiceLang) + 1) % voiceLangs.length].value); }} style={[s.voiceLang, listening && { opacity: 0.5 }]}><Text style={s.voiceLangText}>{voiceLang.short}</Text></Pressable>}
+            </View></View>
+            <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[s.column, s.messages]} keyboardShouldPersistTaps="handled">
               {messages.map(m => <View key={m.id} style={{ alignItems: m.from === 'user' ? 'flex-end' : 'flex-start', gap: 8 }}>
                 <View style={[s.bubbleRow, m.from === 'user' && { justifyContent: 'flex-end' }]}>
+                  {m.from === 'bot' && <View style={s.botIcon}><MaterialCommunityIcons name="robot-outline" size={20} color="white" /></View>}
                   <View style={[s.bubble, { flexShrink: 1 }, m.from === 'user' ? s.userBubble : s.botBubble]}><Text style={m.from === 'user' ? s.userText : s.botText}>{m.text}</Text></View>
                   {m.from === 'bot' && canReadAloud && <Pressable accessibilityRole="button" accessibilityLabel={t(speakingId === m.id ? 'Stop reading' : 'Read aloud')} accessibilityState={{ selected: speakingId === m.id }} hitSlop={6} onPress={() => toggleSpeaker(m)} style={({ pressed }) => [s.speaker, speakingId === m.id && s.speakerOn, pressed && { opacity: 0.7 }]}><Ionicons name={speakingId === m.id ? 'stop' : 'volume-high'} size={18} color={speakingId === m.id ? 'white' : colors.green} /></Pressable>}
                 </View>
@@ -175,20 +182,25 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
                   <Text style={s.price}>{money(p.price)}{p.purpose === 'Rent' ? t('/mo') : ''}</Text>
                 </Pressable>)}
               </View>)}
-              {busy && <View style={[s.bubble, s.botBubble, { alignSelf: 'flex-start' }]}><ActivityIndicator size="small" color={colors.green} /></View>}
+              {busy && <View style={s.bubbleRow}><View style={s.botIcon}><MaterialCommunityIcons name="robot-outline" size={20} color="white" /></View><View style={[s.bubble, s.botBubble]}><ActivityIndicator size="small" color={colors.green} /></View></View>}
+              {fresh && <View style={{ gap: 10, marginTop: 8 }}>
+                <Text style={s.tryTitle}>{t('Try asking')}</Text>
+                <View style={s.starters}>{suggestions.map((x, i) => <Pressable key={x} accessibilityRole="button" onPress={() => void send(x)} style={({ pressed }) => [s.starter, pressed && { opacity: 0.7 }]}>
+                  <View style={s.starterIcon}><Ionicons name={starterIcons[i % starterIcons.length]} size={20} color={colors.green} /></View>
+                  <Text style={s.starterText}>{x}</Text>
+                </Pressable>)}</View>
+              </View>}
             </ScrollView>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
+            {!fresh && suggestions.length > 0 && <View style={s.column}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
               {suggestions.map(x => <Pressable key={x} accessibilityRole="button" disabled={busy} onPress={() => void send(x)} style={({ pressed }) => [s.chip, pressed && { opacity: 0.7 }]}><Text style={s.chipText}>{x}</Text></Pressable>)}
-            </ScrollView>
-            {!!voiceNote && <Text accessibilityRole="alert" style={s.voiceNote}>{voiceNote}</Text>}
-            <View style={s.inputRow}>
-              <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} editable={!listening} placeholder={t(listening ? 'Listening…' : 'Ask about properties or the app')} placeholderTextColor={colors.muted} accessibilityLabel={t('Message to Aira')} maxLength={500} returnKeyType="send" submitBehavior="submit" style={s.input} />
-              {canSpeak && <>
-                <Pressable accessibilityRole="button" accessibilityLabel={`${t('Voice language')}: ${voiceLang.name}`} disabled={listening} hitSlop={6} onPress={() => { setVoiceNote(''); setPickedLang(voiceLangs[(voiceLangs.indexOf(voiceLang) + 1) % voiceLangs.length].value); }} style={[s.voiceLang, listening && { opacity: 0.5 }]}><Text style={s.voiceLangText}>{voiceLang.short}</Text></Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={t(listening ? 'Stop listening' : 'Ask by voice')} accessibilityState={{ selected: listening }} disabled={busy} onPress={toggleVoice} style={[s.mic, listening && s.micOn, busy && { opacity: 0.5 }]}><Ionicons name={listening ? 'stop' : 'mic'} size={22} color={listening ? 'white' : colors.green} /></Pressable>
-              </>}
-              <Pressable accessibilityRole="button" accessibilityLabel={t('Send message')} disabled={!draft.trim() || busy} onPress={() => void send(draft)} style={[s.send, (!draft.trim() || busy) && { opacity: 0.5 }]}><Ionicons name="send" size={20} color="white" /></Pressable>
-            </View>
+            </ScrollView></View>}
+            {!!voiceNote && <Text accessibilityRole="alert" style={[s.column, s.voiceNote]}>{voiceNote}</Text>}
+            <View style={s.inputBar}><View style={[s.column, s.inputRow]}>
+              <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} editable={!listening} placeholder={t(listening ? 'Listening…' : 'Ask about properties or the app')} placeholderTextColor={colors.ink + 'C7'} accessibilityLabel={t('Message to Aira')} maxLength={500} returnKeyType="send" submitBehavior="submit" style={s.input} />
+              {canSpeak && <Pressable accessibilityRole="button" accessibilityLabel={t(listening ? 'Stop listening' : 'Ask by voice')} accessibilityState={{ selected: listening }} disabled={busy} onPress={toggleVoice} style={[s.mic, listening && s.micOn, busy && { opacity: 0.5 }]}><Ionicons name={listening ? 'stop' : 'mic'} size={22} color={listening ? 'white' : colors.green} /></Pressable>}
+              {/* With a mic, Send appears once something is typed, which leaves room for the whole hint on phones. */}
+              {(!canSpeak || !!draft.trim()) && <Pressable accessibilityRole="button" accessibilityLabel={t('Send message')} disabled={!draft.trim() || busy} onPress={() => void send(draft)} style={[s.send, (!draft.trim() || busy) && { opacity: 0.6 }]}><Ionicons name="send" size={20} color="white" /></Pressable>}
+            </View></View>
           </Root>;
   }
 }
@@ -198,35 +210,46 @@ const s = themed(() => StyleSheet.create({
   workspace: { flex: 1, minHeight: 0, minWidth: 0 },
   content: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' },
   panel: { backgroundColor: colors.background, borderColor: colors.line, minHeight: 0 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  avatar: { width: 40, height: 40, borderRadius: 12, overflow: 'hidden' },
-  title: { fontSize: 17, fontWeight: '700', color: colors.ink },
-  subtitle: { fontSize: 12, color: colors.muted },
-  messages: { padding: 14, gap: 12 },
-  bubble: { maxWidth: '85%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18 },
-  bubbleRow: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Keeps lines a comfortable length on computers; phones use the full width.
+  column: { width: '100%', maxWidth: 860, alignSelf: 'center' },
+  header: { backgroundColor: brand, backgroundImage: gradients.primary },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
+  back: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
+  avatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: 'white' },
+  title: { fontSize: 20, fontWeight: '700', color: 'white' },
+  subtitle: { fontSize: 14, color: 'white' },
+  messages: { paddingHorizontal: 14, paddingVertical: 18, gap: 14 },
+  bubble: { maxWidth: '85%', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 18 },
+  bubbleRow: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  botIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: brand, backgroundImage: gradients.primary },
+  tryTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  starters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  starter: { flexGrow: 1, flexBasis: '46%', minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.gold },
+  starterIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  starterText: { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.ink },
   speaker: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   speakerOn: { backgroundColor: colors.green },
   botBubble: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderBottomLeftRadius: 4 },
-  userBubble: { backgroundColor: colors.green, borderBottomRightRadius: 4 },
-  botText: { color: colors.ink, fontSize: 15, lineHeight: 21 },
-  userText: { color: 'white', fontSize: 15, lineHeight: 21 },
+  userBubble: { backgroundColor: brand, backgroundImage: gradients.primary, borderBottomRightRadius: 4 },
+  botText: { color: colors.ink, fontSize: 17, lineHeight: 25 },
+  userText: { color: 'white', fontSize: 17, lineHeight: 25 },
   card: { width: '92%', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   photo: { width: 56, height: 56, borderRadius: 10, backgroundColor: colors.soft },
   noPhoto: { alignItems: 'center', justifyContent: 'center' },
-  cardTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  cardMeta: { fontSize: 12, color: colors.muted },
-  price: { fontSize: 14, fontWeight: '700', color: colors.green },
-  chips: { gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: colors.soft, borderWidth: 1, borderColor: colors.line },
-  chipText: { fontSize: 13, color: colors.green, fontWeight: '600' },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  aiNote: { maxWidth: '85%', marginTop: -4, fontSize: 11, color: colors.muted },
-  voiceNote: { paddingHorizontal: 14, paddingVertical: 6, fontSize: 13, color: colors.muted },
-  voiceLang: { minWidth: 34, height: 34, paddingHorizontal: 6, borderRadius: 17, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  voiceLangText: { fontSize: 13, fontWeight: '700', color: colors.green },
-  mic: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  cardMeta: { fontSize: 13, color: colors.ink, opacity: 0.8 },
+  price: { fontSize: 15, fontWeight: '700', color: colors.green },
+  chips: { gap: 8, paddingHorizontal: 14, paddingVertical: 10 },
+  chip: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.green },
+  chipText: { fontSize: 14, color: colors.green, fontWeight: '700' },
+  inputBar: { borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 12 },
+  aiNote: { maxWidth: '85%', marginTop: -4, marginLeft: 42, fontSize: 12, color: colors.ink },
+  voiceNote: { paddingHorizontal: 14, paddingVertical: 6, fontSize: 14, color: colors.ink },
+  voiceLang: { minWidth: 36, height: 36, paddingHorizontal: 6, borderRadius: 18, borderWidth: 1, borderColor: 'white', alignItems: 'center', justifyContent: 'center' },
+  voiceLangText: { fontSize: 13, fontWeight: '700', color: 'white' },
+  mic: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   micOn: { backgroundColor: '#C62828' },
-  input: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: colors.sage, color: colors.ink, fontSize: 15 },
-  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minWidth: 0, minHeight: 50, paddingHorizontal: 18, borderRadius: 25, borderWidth: 2, borderColor: colors.green, backgroundColor: colors.surface, color: colors.ink, fontSize: 17 },
+  send: { width: 48, height: 48, borderRadius: 24, backgroundColor: brand, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
 }));

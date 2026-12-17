@@ -1,6 +1,7 @@
 // Telugu screen text, keyed by the English text (see ../i18n.ts).
 // Machine-assisted translation: have a native speaker review it before release.
 export const te: Record<string, string> = {
+  "Try asking": "ఇలా అడిగి చూడండి",
   "More checks": "మరిన్ని తనిఖీలు",
   "Check this record": "ఈ రికార్డును తనిఖీ చేయండి",
   "Fill in: {field}": "నింపండి: {field}",

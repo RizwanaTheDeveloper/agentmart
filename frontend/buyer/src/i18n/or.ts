@@ -1,6 +1,7 @@
 // Odia screen text, keyed by the English text.
 // Machine-assisted translation: have a native speaker review it before release.
 export const or: Record<string, string> = {
+  "Try asking": "ଏପରି ପଚାରନ୍ତୁ",
   "SMS verification is available in the latest installed Estanexa app. Open the app to verify your mobile number.": "SMS ଯାଞ୍ଚ ସର୍ବଶେଷ ଇନଷ୍ଟଲ୍ ହୋଇଥିବା Estanexa ଆପ୍‌ରେ ଉପଲବ୍ଧ। ଆପଣଙ୍କ ମୋବାଇଲ ନମ୍ବର ଯାଞ୍ଚ କରିବାକୁ ଆପ୍ ଖୋଲନ୍ତୁ।",
   "SMS verification is unavailable in this version. Install the latest Estanexa app to verify your mobile number.": "ଏହି ସଂସ୍କରଣରେ SMS ଯାଞ୍ଚ ଉପଲବ୍ଧ ନାହିଁ। ଆପଣଙ୍କ ମୋବାଇଲ ନମ୍ବର ଯାଞ୍ଚ କରିବାକୁ ସର୍ବଶେଷ Estanexa ଆପ୍ ଇନଷ୍ଟଲ୍ କରନ୍ତୁ।",
   "+ Compare": "+ ତୁଳନା କରନ୍ତୁ",

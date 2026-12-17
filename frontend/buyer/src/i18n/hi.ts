@@ -1,6 +1,7 @@
 // Hindi screen text, keyed by the English text (see ../i18n.ts).
 // Machine-assisted translation: have a native speaker review it before release.
 export const hi: Record<string, string> = {
+  "Try asking": "यह पूछकर देखें",
   "More checks": "और जाँचें",
   "Check this record": "यह रिकॉर्ड जाँचें",
   "Fill in: {field}": "भरें: {field}",
