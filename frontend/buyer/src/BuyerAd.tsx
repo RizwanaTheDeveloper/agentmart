@@ -15,6 +15,20 @@ const banners = [
 const advertiserUrl = 'https://1acre.in/buy-land';
 const slideMs = 4000;
 
+// Cards between banners: 4, then 6, 6, and 8 each time after that. So banners follow cards 4, 10, 16, 24, 32 and so on.
+// All are even numbers, so a banner never splits a row of two cards.
+const firstGaps = [4, 6, 6], laterGap = 8;
+export const firstAdAfter = firstGaps[0];
+// Which banner (0, 1, 2...) comes right after this many cards, or -1 for none.
+export function adAfter(cards: number) {
+  let at = 0;
+  for (let ad = 0; at < cards; ad++) {
+    at += firstGaps[ad] ?? laterGap;
+    if (at === cards) return ad;
+  }
+  return -1;
+}
+
 // An advertisement slideshow shown between rows of properties. It moves by itself and can be swiped.
 // The index picks the first banner, so ads down the page do not all show the same one.
 export default function BuyerAd({ index = 0 }: { index?: number }) {
