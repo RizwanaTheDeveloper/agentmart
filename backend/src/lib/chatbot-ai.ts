@@ -19,7 +19,7 @@ export function botAiKeys(): BotAiKeys { return { gemini: botAiEnv('GEMINI_API_K
 // The most AI answers a day for everyone together; this also caps what Hugging Face can cost.
 export function botAiDailyLimit() { const n = Number(botAiEnv('CHAT_AI_DAILY_LIMIT') || 500); return Number.isInteger(n) && n >= 0 ? n : 500; }
 
-function botAiServices(keys: BotAiKeys): BotAiService[] {
+export function botAiServices(keys: BotAiKeys): BotAiService[] {
   const services: BotAiService[] = [];
   // Flash-Lite answers in a few seconds; the larger Gemini models often took longer than the 12 second limit on the free tier.
   // Gemini may think before it answers, so it gets a low setting and room for both the thinking and the answer.

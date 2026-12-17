@@ -7,8 +7,8 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', 'src/lib/property-register.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
-const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth);return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 const persist = fileURLToPath(new URL(`outputs/buyer-tests-${crypto.randomUUID()}/`, root));
@@ -33,6 +33,11 @@ const outbound = async request => {
     pushStub.messages.push(input);
     return Response.json({ data: { status: 'ok', id: 'test-ticket' } });
   }
+  if (url.hostname === 'api.openai.com') {
+    moderation.calls.push({ path: url.pathname, key: request.headers.get('authorization'), body: await request.json() });
+    return moderation.down ? new Response('limit', { status: 429 }) : Response.json({ results: [{ flagged: !!moderation.flag, categories: { sexual: false, 'violence/graphic': false, ...(moderation.flag ? { [moderation.flag]: true } : {}) } }] });
+  }
+  if (url.hostname === 'res.cloudinary.com') return new Response(new Uint8Array([255, 216, 255, 1]), { headers: { 'Content-Type': 'image/jpeg' } });
   if (url.hostname === 'account.test') {
     const user = accounts[(request.headers.get('authorization') || '').replace(/^Bearer /, '')];
     return user ? Response.json({ user }) : Response.json({ message: 'Unauthorized' }, { status: 401 });
@@ -40,7 +45,7 @@ const outbound = async request => {
   if (url.hostname === 'generativelanguage.googleapis.com' || url.hostname === 'openrouter.ai' || url.hostname === 'router.huggingface.co') {
     ai.calls.push({ host: url.hostname, key: request.headers.get('authorization'), body: await request.json() });
     if (ai.busy > 0) { ai.busy--; return new Response('busy', { status: 503 }); }
-    return ai.down.includes(url.hostname) ? new Response('limit', { status: 429 }) : Response.json({ choices: [{ finish_reason: 'stop', message: { content: ai.answer } }] });
+    return ai.down.includes(url.hostname) ? new Response('limit', { status: 429 }) : Response.json({ choices: [{ finish_reason: ai.finish || 'stop', message: { content: ai.answer } }] });
   }
   if (url.hostname === 'indiapropertyregister.com') return registerAnswer(request, url);
   upstream.calls.push(url.hostname);
@@ -50,6 +55,8 @@ const outbound = async request => {
 };
 // Stand-in for the two AI services behind the assistant's backup.
 const ai = { calls: [], down: [], busy: 0, answer: '' };
+// Stand-in for OpenAI's Moderation API, the last backup of the photo check.
+const moderation = { calls: [], down: false, flag: '' };
 // Stand-in for India Property Register (paid per call), answering with the field names its documentation shows.
 const register = { calls: [] };
 function registerAnswer(request, url) {
@@ -412,6 +419,61 @@ test('property videos upload to server storage, save with a listing and stream t
   const part = await mf.dispatchFetch('http://localhost:5173/api/buyer/video?token=' + token, { headers: { Range: 'bytes=100-199' } });
   assert.equal(part.status, 206); assert.equal(part.headers.get('content-range'), 'bytes 100-199/4000'); assert.equal((await part.arrayBuffer()).byteLength, 100);
   assert.equal((await mf.dispatchFetch('http://localhost:5173/api/buyer/video?token=' + '0'.repeat(32) + '.mp4')).status, 404);
+});
+test('listing photos are checked by AI when picked, saved and published', async () => {
+  const photo = text => 'data:image/jpeg;base64,' + Buffer.from(text).toString('base64');
+  const verdicts = (...list) => JSON.stringify({ photos: list.map(reason => reason ? { ok: false, reason } : { ok: true }) });
+  const seller = async (body, keys = { gemini: 'g-key' }) => { const r = await mf.dispatchFetch('http://localhost:5173/api/workspace', { method: body ? 'POST' : 'GET', headers: { 'x-test-seller': 'photo-seller', 'x-test-ai': JSON.stringify(keys), 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { status: r.status, data: await r.json() }; };
+  const property = { title: 'Photo property', type: 'Plot', purpose: 'Sale', price: 1000000, area: 200, unit: 'sq yd', city: 'Guntur', village: 'Test village', phone: '9876543210', status: 'Available' };
+  const save = (photos, extra = {}, keys) => seller({ action: 'save', kind: 'property', ...extra, data: { ...property, photos, photosChecked: ['forged'] } }, keys);
+  const publish = (id, version, keys) => seller({ action: 'publish', id, version, published: true, authorized: true }, keys);
+  ai.calls.length = 0; ai.down = []; ai.busy = 0;
+  // Picked: each photo gets its own verdict from one request.
+  ai.answer = '```json\n' + verdicts('', 'sexual') + '\n```';
+  const picked = await seller({ action: 'photoCheck', photos: [photo('house'), photo('bad')] });
+  assert.deepEqual(picked.data.results, [{ ok: true, checked: true }, { ok: false, reason: 'sexual', checked: true }]);
+  assert.equal(ai.calls.length, 1); assert.equal(ai.calls[0].body.messages[0].content.filter(x => x.type === 'image_url').length, 2);
+  assert.equal((await seller({ action: 'photoCheck', photos: ['https://evil.example/x.jpg'] })).status, 400);
+  // Saved: an app that skips the first step is still stopped, and a photo already checked is not sent again.
+  const refused = await save([photo('house'), photo('bad')]);
+  assert.equal(refused.status, 422); assert.match(refused.data.error, /^Photo 2 appears to show nudity/);
+  const good = await save([photo('house')]);
+  assert.equal(good.status, 200); assert.equal(ai.calls.length, 1);
+  assert.equal((await publish(good.data.id, 1)).status, 200); assert.equal(ai.calls.length, 1);
+  assert.equal((await call('listings')).data.listings.find(p => p.id === good.data.id).photosChecked, undefined);
+  assert.ok((await seller()).data.records.some(x => x.kind === 'audit' && x.action === 'photo.rejected'));
+  // AI down: the private draft is saved, but it cannot be published until its photos are checked.
+  ai.down = ['generativelanguage.googleapis.com'];
+  assert.deepEqual((await seller({ action: 'photoCheck', photos: [photo('later')] })).data.results, [{ ok: true, checked: false }]);
+  const draft = await save([photo('later')]);
+  assert.equal(draft.status, 200); assert.equal((await publish(draft.data.id, 1)).status, 503);
+  ai.down = []; ai.answer = 'I cannot say'; assert.equal((await publish(draft.data.id, 1)).status, 503);
+  ai.answer = verdicts('violence'); const blocked = await publish(draft.data.id, 1);
+  assert.equal(blocked.status, 422); assert.match(blocked.data.error, /violence/);
+  // A photo already on Cloudinary, sent straight to the server, is fetched and checked too.
+  ai.calls.length = 0; ai.answer = verdicts('abuse');
+  assert.equal((await save(['https://res.cloudinary.com/demo/image/upload/v1/x.jpg'])).status, 422);
+  assert.match(ai.calls[0].body.messages[0].content[1].image_url.url, /^data:image\/jpeg;base64,/);
+  // The AI service's own filter refusing a photo counts as inappropriate.
+  ai.finish = 'content_filter'; ai.answer = null;
+  assert.deepEqual((await seller({ action: 'photoCheck', photos: [photo('filtered')] })).data.results, [{ ok: false, reason: 'other', checked: true }]);
+  ai.finish = '';
+  // OpenAI is asked only when the other services fail, one photo per request.
+  const both = { gemini: 'g-key', openai: 'o-key' }, check = (texts, keys = both) => seller({ action: 'photoCheck', photos: texts.map(photo) }, keys).then(r => r.data.results);
+  ai.answer = verdicts(''); await check(['backup 0']); assert.equal(moderation.calls.length, 0);
+  ai.down = ['generativelanguage.googleapis.com'];
+  assert.deepEqual(await check(['backup 1', 'backup 2']), [{ ok: true, checked: true }, { ok: true, checked: true }]);
+  assert.deepEqual(moderation.calls.map(c => [c.path, c.key, c.body.model, c.body.input.length]), Array(2).fill(['/v1/moderations', 'Bearer o-key', 'omni-moderation-latest', 1]));
+  moderation.flag = 'sexual'; assert.deepEqual(await check(['backup 3']), [{ ok: false, reason: 'sexual', checked: true }]);
+  moderation.flag = 'violence/graphic'; assert.deepEqual(await check(['backup 4'], { openai: 'o-key' }), [{ ok: false, reason: 'violence', checked: true }]);
+  moderation.flag = ''; const backed = await save([photo('backup 5')], {}, both);
+  assert.equal((await publish(backed.data.id, 1, both)).status, 200);
+  moderation.down = true; assert.deepEqual(await check(['backup 6']), [{ ok: true, checked: false }]);
+  ai.down = []; moderation.down = false;
+  // No AI key: the check is off and nothing is sent.
+  ai.calls.length = 0;
+  const off = await save([photo('no key')], {}, {});
+  assert.equal(off.status, 200); assert.equal((await publish(off.data.id, 1, {})).status, 200); assert.equal(ai.calls.length, 0);
 });
 test('expired sessions and logged-out tokens cannot be reused', async () => {
   await db.prepare('UPDATE buyer_sessions SET expires=0 WHERE user_id=?').bind(second.user.id).run();

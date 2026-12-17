@@ -3,6 +3,14 @@
 // Entries with {name} are patterns for text that includes a name or number. Place names stay in English.
 export const uiTranslations: Record<'te' | 'hi', Record<string, string>> = {
   te: {
+    "Checking photos…": "ఫోటోలను తనిఖీ చేస్తోంది…",
+    "Wait for the photo check to finish.": "ఫోటో తనిఖీ పూర్తయ్యే వరకు వేచి ఉండండి.",
+    "The photos could not be checked right now. Please try publishing again in a few minutes.": "ప్రస్తుతం ఫోటోలను తనిఖీ చేయలేకపోయాము. కొన్ని నిమిషాల తర్వాత మళ్లీ ప్రచురించడానికి ప్రయత్నించండి.",
+    "{name} appears to show nudity or sexual content and cannot be used. Choose another photo.": "{name}లో నగ్నత్వం లేదా లైంగిక కంటెంట్ ఉన్నట్లు కనిపిస్తోంది, కాబట్టి దీన్ని ఉపయోగించలేరు. మరో ఫోటోను ఎంచుకోండి.",
+    "{name} appears to show violence or injury and cannot be used. Choose another photo.": "{name}లో హింస లేదా గాయాలు ఉన్నట్లు కనిపిస్తోంది, కాబట్టి దీన్ని ఉపయోగించలేరు. మరో ఫోటోను ఎంచుకోండి.",
+    "{name} appears to contain abusive or hateful content and cannot be used. Choose another photo.": "{name}లో దూషణ లేదా ద్వేషపూరిత కంటెంట్ ఉన్నట్లు కనిపిస్తోంది, కాబట్టి దీన్ని ఉపయోగించలేరు. మరో ఫోటోను ఎంచుకోండి.",
+    "{name} appears to show weapons or illegal drugs and cannot be used. Choose another photo.": "{name}లో ఆయుధాలు లేదా చట్టవిరుద్ధ మాదక ద్రవ్యాలు ఉన్నట్లు కనిపిస్తోంది, కాబట్టి దీన్ని ఉపయోగించలేరు. మరో ఫోటోను ఎంచుకోండి.",
+    "{name} appears to be inappropriate and cannot be used. Choose another photo.": "{name} అనుచితంగా ఉన్నట్లు కనిపిస్తోంది, కాబట్టి దీన్ని ఉపయోగించలేరు. మరో ఫోటోను ఎంచుకోండి.",
     "Forgot password?": "పాస్‌వర్డ్ మర్చిపోయారా?",
     "Reset your password with the mobile number on your iSmart Realty account.": "మీ iSmart Realty ఖాతాలోని మొబైల్ నంబర్‌తో మీ పాస్‌వర్డ్‌ను రీసెట్ చేయండి.",
     "SMS code": "SMS కోడ్",
@@ -639,6 +647,14 @@ export const uiTranslations: Record<'te' | 'hi', Record<string, string>> = {
     "e.g. Thullur": "ఉదా. తుళ్లూరు",
   },
   hi: {
+    "Checking photos…": "फ़ोटो की जाँच हो रही है…",
+    "Wait for the photo check to finish.": "फ़ोटो की जाँच पूरी होने तक प्रतीक्षा करें।",
+    "The photos could not be checked right now. Please try publishing again in a few minutes.": "अभी फ़ोटो की जाँच नहीं हो सकी। कुछ मिनट बाद फिर से प्रकाशित करने का प्रयास करें।",
+    "{name} appears to show nudity or sexual content and cannot be used. Choose another photo.": "{name} में नग्नता या यौन सामग्री दिखती है, इसलिए इसका उपयोग नहीं किया जा सकता। दूसरी फ़ोटो चुनें।",
+    "{name} appears to show violence or injury and cannot be used. Choose another photo.": "{name} में हिंसा या चोट दिखती है, इसलिए इसका उपयोग नहीं किया जा सकता। दूसरी फ़ोटो चुनें।",
+    "{name} appears to contain abusive or hateful content and cannot be used. Choose another photo.": "{name} में अपमानजनक या घृणास्पद सामग्री दिखती है, इसलिए इसका उपयोग नहीं किया जा सकता। दूसरी फ़ोटो चुनें।",
+    "{name} appears to show weapons or illegal drugs and cannot be used. Choose another photo.": "{name} में हथियार या अवैध नशीले पदार्थ दिखते हैं, इसलिए इसका उपयोग नहीं किया जा सकता। दूसरी फ़ोटो चुनें।",
+    "{name} appears to be inappropriate and cannot be used. Choose another photo.": "{name} अनुचित लगती है, इसलिए इसका उपयोग नहीं किया जा सकता। दूसरी फ़ोटो चुनें।",
     "Forgot password?": "पासवर्ड भूल गए?",
     "Reset your password with the mobile number on your iSmart Realty account.": "अपने iSmart Realty खाते के मोबाइल नंबर से अपना पासवर्ड रीसेट करें।",
     "SMS code": "SMS कोड",

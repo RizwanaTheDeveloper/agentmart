@@ -32,6 +32,22 @@ Each reply has a speaker button that reads it aloud with the phone's (`expo-spee
 
 In Seller Studio, tapping a listing card opens the seller's own listing in Properties. Another seller's listing opens on the buyer property page: inside the AgentMart app, Seller Studio sends `agentmart:open-property:<id>` to the app, which opens `/property/<id>`. When Seller Studio is opened directly in a browser, set `NEXT_PUBLIC_BUYER_APP_URL` (the buyer web app address) to open the page in a new tab; without it those cards cannot be tapped.
 
+## Listing photo check
+
+Seller Studio checks listing photos for nudity, violence, abusive content, weapons and drugs ([photo-check.ts](backend/src/lib/photo-check.ts)). It uses the same keys, models and order as the Aira AI backup above, then OpenAI's Moderation API as the last backup. It is on whenever one of these keys is set and off otherwise.
+
+| Key | Service | Cost |
+|---|---|---|
+| `OPENAI_API_KEY` (last backup) | OpenAI Moderation, `omni-moderation-latest` | Free; rate limits depend on the OpenAI account's usage tier |
+
+For images OpenAI Moderation judges only sexual content, violence and self-harm. A photo that only it has checked has not been checked for abusive words, weapons or drugs. Aira does not use this key.
+
+- **When picked:** refused photos are not added and the seller sees why.
+- **When saved:** the server checks again, so the app cannot be bypassed. If no AI service answers, the private draft is still saved.
+- **When published:** photos that were never checked must pass first. If no AI service answers, publishing is refused until one does.
+
+Each refusal is recorded in the workspace activity as `photo.rejected`. One seller can have 200 photos checked a day. Photos are sent to the AI service; on the free Gemini tier Google may use them to improve its products. Property videos, profile pictures and private documents are not checked.
+
 ## Active, no key needed
 
 | Service | Used for |
