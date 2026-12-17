@@ -4,6 +4,9 @@ import {
   saveListingAlertPreferences,
 } from "../lib/listing-alerts";
 import { recordPropertyView } from "../lib/property-views";
+import { legalCheck, legalMissing, readLayers, registerCache, restrictedFor } from "../lib/legal-check";
+import { recordLookup } from "../lib/record-lookup";
+import type { LookupKind } from "../../../frontend/shared/record-lookup";
 // Request/Response handler shared by the Worker route and the HTTP integration tests.
 // Only the explicit public listing projection below may leave the seller workspace.
 import {
@@ -332,6 +335,8 @@ export function createBuyerHandler(
     accountApi?: string;
     documents?: { bucket?: import("../types").DocumentStore; key?: string };
     register?: { key?: string; fetcher?: IprFetch };
+    // Seller Studio runs on the same server, so its signed-in sellers can use the legal check without a buyer account.
+    seller?: import("../types").GetSellerIdentity;
     ai?: { keys?: BotAiKeys; fetcher?: BotAiFetch };
   } = {},
 ) {
@@ -870,42 +875,7 @@ export function createBuyerHandler(
           route: string,
           params: Record<string, string | number | undefined> = {},
         ) => iprCall(route, params, register);
-        // A kept answer is reused until it is older than maxAge. "Nothing found" (null) is kept too, since that call was paid for.
-        async function cached<T>(
-          key: string,
-          maxAge: number,
-          load: () => Promise<T>,
-        ) {
-          const id = `ipr_${(await digest(key)).slice(0, 40)}`;
-          const stored = await database
-            .prepare(
-              "SELECT payload FROM seller_records WHERE id=? AND kind='register'",
-            )
-            .bind(id)
-            .first<{ payload: string }>();
-          if (stored) {
-            const saved = JSON.parse(stored.payload);
-            if (now - Date.parse(saved.fetchedAt) < maxAge)
-              return {
-                data: saved.data as T,
-                fetchedAt: saved.fetchedAt as string,
-              };
-          }
-          const data = await load(),
-            fetchedAt = new Date(now).toISOString();
-          await database
-            .prepare(
-              "INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,'register-cache','register',?,1,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated",
-            )
-            .bind(
-              id,
-              JSON.stringify({ key, fetchedAt, data }),
-              fetchedAt,
-              fetchedAt,
-            )
-            .run();
-          return { data, fetchedAt };
-        }
+        const cached = registerCache(database, now);
         const missing = <T>(load: () => Promise<T>) =>
           load().catch((error: { status?: number }) => {
             if (error?.status === 404) return null;
@@ -985,6 +955,80 @@ export function createBuyerHandler(
             source: registerSource,
           });
         }
+        // Checks of any plot or record need a signed-in buyer or seller, and share these daily limits because new answers are paid for.
+        async function checker() {
+          const seller = req.headers.get("authorization")
+            ? null
+            : await options.seller?.();
+          const person = seller
+            ? `seller:${seller.userId}`
+            : `buyer:${(await session()).user.id}`;
+          return async () => {
+            await limit(`register-legal:${person}`, 20, registerDay);
+            const most = Number(process.env.LEGAL_CHECK_DAILY_LIMIT || 50);
+            await limit(
+              "register-legal-all",
+              Number.isInteger(most) && most >= 0 ? most : 50,
+              registerDay,
+            );
+          };
+        }
+        if (path === "register/lookup") {
+          // One RERA agent, building plan, property-tax record or a city's housing societies: up to ₹0.80 each.
+          const count = await checker(),
+            kind = url.searchParams.get("kind") || "",
+            number = (url.searchParams.get("number") || "").trim(),
+            state = iprStateCode(url.searchParams.get("state"));
+          if (!["agent", "building", "tax", "society"].includes(kind))
+            fail("Choose what to check.");
+          if (!state) fail("Choose a state.");
+          if (kind === "society") {
+            if (!/^[A-Za-z][A-Za-z .()'-]{2,79}$/.test(number))
+              fail("Enter the city name in English.");
+          } else if (
+            !/^[A-Za-z0-9][A-Za-z0-9/\-. _()&,:]{2,119}$/.test(number) ||
+            !/\d/.test(number)
+          )
+            fail("Enter a valid number.");
+          await count();
+          return json(
+            await recordLookup(
+              { kind: kind as LookupKind, state: state!, number },
+              { call, cached, now },
+            ),
+          );
+        }
+        if (path === "register/legal") {
+          // The full legal check: each new one costs up to about ₹2.40.
+          const count = await checker();
+          const value = (name: string) =>
+            (url.searchParams.get(name) || "").trim();
+          const state = iprStateCode(value("state")),
+            survey = value("survey"),
+            rera = value("rera"),
+            lgd = value("lgd");
+          if (!state) fail("Choose a state.");
+          if (!/^[A-Za-z][A-Za-z .()'-]{2,79}$/.test(value("village")))
+            fail("Enter the revenue village name in English.");
+          if (survey && !/^[A-Za-z0-9][A-Za-z0-9/\-. *]{0,39}$/.test(survey))
+            fail("Enter one survey number, such as 123/2A.");
+          if (rera && !/^[A-Za-z0-9][A-Za-z0-9/\-. _()&,:]{3,119}$/.test(rera))
+            fail("Enter a valid RERA number.");
+          if (lgd && !/^\d{1,9}$/.test(lgd)) fail("Choose a village.");
+          await count();
+          return json(
+            await legalCheck(
+              {
+                state: state!,
+                village: value("village"),
+                lgd: lgd ? Number(lgd) : undefined,
+                survey: survey || undefined,
+                rera: rera || undefined,
+              },
+              { call, cached },
+            ),
+          );
+        }
         // The other records belong to one published listing, so they cannot be used to look up arbitrary land.
         const propertyId = url.searchParams.get("id") || "";
         if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId))
@@ -1052,6 +1096,38 @@ export function createBuyerHandler(
             project: result.data,
             state: iprStateNames[state],
             fetchedAt: result.fetchedAt,
+            source: registerSource,
+          });
+        }
+        if (path === "register/restricted") {
+          // Whether the listed survey number is on a restricted list (such as Section 22A). One paid call a week for each village.
+          const survey = String(p.survey || "").trim();
+          if (!/\d/.test(survey) || survey.length > 80)
+            fail("The seller has not given a survey number for this listing.", 404);
+          const place = await village(),
+            plain = (s: unknown) =>
+              String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+          // Many villages share a name, and a warning about the wrong one would harm the seller, so the mandal or district must match too.
+          const sure =
+            place &&
+            ((plain(place.tehsil) && plain(place.tehsil) === plain(p.mandal)) ||
+              (plain(place.district) &&
+                [p.district, p.city].some(
+                  (x) => plain(x) === plain(place.district),
+                )));
+          const layers = sure
+            ? await cached(`legal-layers:${place!.lgd}`, 7 * registerDay, () =>
+                legalMissing(async () =>
+                  readLayers(await call(`/village/${place!.lgd}/layers`)),
+                ),
+              )
+            : null;
+          return json({
+            survey,
+            village: sure ? place!.name : null,
+            entries: restrictedFor(layers?.data || null, survey),
+            listed: layers?.data?.restricted.length || 0,
+            fetchedAt: layers?.fetchedAt,
             source: registerSource,
           });
         }

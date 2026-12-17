@@ -18,7 +18,7 @@ import AssistantChat from './AssistantChat';
 const destinations = [
   { path: '/discover', label: 'Discover', icon: 'search-outline' },
   { path: '/tools?view=map', label: 'Map', icon: 'map-outline' },
-  { path: '/tools?view=legal', label: 'Legal', icon: 'shield-checkmark-outline' },
+  { path: '/legal', label: 'Legal', icon: 'shield-checkmark-outline' },
   { path: '/master-plan', label: 'CRDA master plan', icon: 'layers-outline' },
   { path: '/planner', label: 'Planner', icon: 'home-outline' },
   { path: '/saved', label: 'Saved', icon: 'heart-outline' },
@@ -35,7 +35,7 @@ const destinations = [
 export default function BuyerNavigation({ children }: PropsWithChildren) {
   const pathname = usePathname();
   const { view } = useGlobalSearchParams<{ view?: string }>();
-  const activePath = pathname === '/tools' ? `/tools?view=${['map', 'legal', 'crda'].includes(view || '') ? view : 'home'}` : pathname;
+  const activePath = pathname === '/tools' && view === 'legal' ? '/legal' : pathname === '/tools' ? `/tools?view=${['map', 'crda'].includes(view || '') ? view : 'home'}` : pathname;
   const { width, fontScale } = useWindowDimensions();
   const desktop = width / Math.max(fontScale, 1) >= 1000;
   const [open, setOpen] = useState(false);
