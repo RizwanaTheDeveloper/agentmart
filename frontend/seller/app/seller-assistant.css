@@ -1,6 +1,7 @@
 /* Aira, the iSmart Realty assistant (seller-assistant.tsx). */
-.sa-fab { position: fixed; right: 20px; bottom: 20px; z-index: 60; width: 72px; height: 72px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--primary, #6534DC); color: #fff; box-shadow: 0 6px 18px rgba(48, 38, 66, .3); cursor: pointer; }
+.sa-fab { --sa-low: 8px; position: fixed; right: clamp(8px, var(--sa-right, 20px), calc(100% - 80px)); bottom: clamp(var(--sa-low), var(--sa-bottom, 20px), calc(100dvh - 80px)); z-index: 60; touch-action: none; user-select: none; width: 72px; height: 72px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--primary, #6534DC); color: #fff; box-shadow: 0 6px 18px rgba(48, 38, 66, .3); cursor: pointer; }
 .sa-fab:hover { filter: brightness(1.08); }
+.sa-fab.dragging { transform: scale(1.08); cursor: grabbing; }
 /* The assistant covers the whole screen on every screen size, with a back arrow. */
 .sa-panel { position: fixed; inset: 0; z-index: 1000; width: 100%; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); background: var(--background, #FDF7FB); color: var(--foreground, #2E2945); }
 .sa-head { display: flex; align-items: center; gap: 12px; padding: 12px max(14px, calc((100% - 860px) / 2)); background: linear-gradient(105deg, #6534DC, #C923C3); color: #fff; }
@@ -60,7 +61,7 @@ html[data-theme="dark"] .sa-ai-note { color: var(--rd-muted); }
 .sa-input .sa-mic.on { background: #C62828; color: #fff; }
 .sa-voice-note { flex-shrink: 0; margin: 0; padding: 6px max(14px, calc((100% - 860px) / 2)); font-size: 15px; color: #514A66; }
 @media (max-width: 640px) {
-  .sa-fab { bottom: 84px; }
+  .sa-fab { --sa-low: 84px; }
   .sa-panel { inset: auto; top: var(--sa-top, 0px); left: 0; width: 100%; height: var(--sa-h, 100dvh); z-index: 1000; border: 0; padding-top: env(safe-area-inset-top); }
   html.sa-lock, html.sa-lock body { overflow: hidden; overscroll-behavior: none; }
   /* The page behind must never show while the keyboard slides in or out: hide it and paint a solid backdrop. */
