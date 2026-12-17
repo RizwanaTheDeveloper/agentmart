@@ -32,7 +32,7 @@ Each reply has a speaker button that reads it aloud with the phone's (`expo-spee
 
 In Seller Studio, tapping a listing card opens the seller's own listing in Properties. Another seller's listing opens on the buyer property page: inside the AgentMart app, Seller Studio sends `agentmart:open-property:<id>` to the app, which opens `/property/<id>`. When Seller Studio is opened directly in a browser, set `NEXT_PUBLIC_BUYER_APP_URL` (the buyer web app address) to open the page in a new tab; without it those cards cannot be tapped.
 
-## Listing photo check
+## Listing photo and video check
 
 Seller Studio checks listing photos for nudity, violence, abusive content, weapons and drugs ([photo-check.ts](backend/src/lib/photo-check.ts)). It uses the same keys, models and order as the Aira AI backup above, then OpenAI's Moderation API as the last backup. It is on whenever one of these keys is set and off otherwise.
 
@@ -46,7 +46,9 @@ For images OpenAI Moderation judges only sexual content, violence and self-harm.
 - **When saved:** the server checks again, so the app cannot be bypassed. If no AI service answers, the private draft is still saved.
 - **When published:** photos that were never checked must pass first. If no AI service answers, publishing is refused until one does.
 
-Each refusal is recorded in the workspace activity as `photo.rejected`. One seller can have 200 photos checked a day. Photos are sent to the AI service; on the free Gemini tier Google may use them to improve its products. Property videos, profile pictures and private documents are not checked.
+**Videos** are judged by six still frames from across the clip; the sound and anything between the frames are not checked. The browser checks frames before uploading. Before publishing, the server checks frames that Cloudinary makes from the uploaded video. Without Cloudinary, videos are kept in the server's own storage, where the server cannot make frames: only the browser check applies, and the video is refused if that check cannot run.
+
+Each refusal is recorded in the workspace activity as `photo.rejected` or `video.rejected`. One seller can have 200 images checked a day; a video uses up to 12. Photos are sent to the AI service; on the free Gemini tier Google may use them to improve its products. Profile pictures and private documents are not checked.
 
 ## Active, no key needed
 
@@ -83,9 +85,10 @@ Each refusal is recorded in the workspace activity as `photo.rejected`. One sell
 - Sign up at indiapropertyregister.com (₹50 free credit), create a key under Account → API keys, put it in `frontend/seller/.env.local` as `INDIAPROPERTYREGISTER_API_KEY=...` and restart Seller Studio. Without a key, the property card and the Bank auctions menu item stay hidden.
 - Prepaid wallet: ₹0.40 per successful call, top-ups from ₹500 + GST. When the wallet is empty, the app shows "Government records are unavailable" and the server log says why.
 - Calls go only from the server (`backend/src/lib/property-register.ts`, routes `register/*` in `backend/src/routes/buyer.ts`). Each answer is kept in `seller_records` (kind `register`, workspace `register-cache`): places and rates 30 days, RERA 7 days, land records 1 day, auctions 12 hours. One property viewed by many buyers costs a few calls a week.
+- Works for all states and union territories, using the listing's own state. How much is loaded differs by state: see `https://indiapropertyregister.com/coverage`. A listing whose state is not recognised shows no records.
 - Land records show owner names, so they need a signed-in buyer, only cover the listing's own survey number (from the seller's listing), and are limited to 20 a day per buyer. Contact details are never passed on.
 - Licence: showing individual records to our users is allowed; reselling or bulk-copying the data is not. Records are not proof of title, and the app says so next to them.
-- The API publishes no response formats, so the readers accept the field names in its documentation and close variants. After adding the key, open a property with a RERA number and a survey number to check the card fills in.
+- The API is described at `https://indiapropertyregister.com/openapi.json` and `/api/docs`. Its search names a district without its LGD code, so codes come from `/state/{lgd}/districts`. After adding the key, open a property with a RERA number and a survey number to check the card fills in.
 
 ## Links only (no data pulled)
 

@@ -30,11 +30,16 @@ import {
   iprCall,
   iprKey,
   iprLand,
+  iprDistrictOf,
+  iprDistricts,
   iprPickDistrict,
   iprPickPlot,
   iprPickVillage,
   iprRates,
   iprRera,
+  iprLocate,
+  iprStateCode,
+  iprStateNames,
   iprStateOf,
   iprVillages,
   type IprFetch,
@@ -906,27 +911,61 @@ export function createBuyerHandler(
             if (error?.status === 404) return null;
             throw error;
           });
+        // The list of a state's districts answers most lookups with one call a month; only a town that is not a district needs a search.
         async function district(name: string, state: number) {
-          return (
-            await cached(
-              `district:${state}:${name.toLowerCase()}`,
-              30 * registerDay,
-              async () =>
-                name.length >= 3
-                  ? iprPickDistrict(
-                      await call("/search", { q: name, limit: 50 }),
-                      name,
-                      state,
-                    ) || null
-                  : null,
+          if (name.length < 3) return null;
+          const list = (
+            await cached(`districts:${state}`, 30 * registerDay, async () =>
+              iprDistricts(await call(`/state/${state}/districts`)),
             )
           ).data;
+          const known = iprPickDistrict(list, name);
+          if (known) return known;
+          const parent = (
+            await cached(
+              `town:${state}:${name.toLowerCase()}`,
+              30 * registerDay,
+              async () =>
+                iprDistrictOf(
+                  await call("/search", { q: name, limit: 50 }),
+                  name,
+                  state,
+                ) || null,
+            )
+          ).data;
+          return (parent && iprPickDistrict(list, parent)) || null;
         }
         if (path === "register/auctions") {
-          // Upcoming bank and government auctions in the district of a city (or the whole state when the city is not a district).
+          // Upcoming bank and government auctions in the district of a place anywhere in India, or in the whole state when it has no district.
+          // A city with published listings is in their state; any other place is searched for.
           const city = text(url.searchParams.get("city") ?? "", "City", 80, 3),
-            state = iprStateOf({ city }),
-            area = await district(city, state);
+            near = (await publishedRows(5000))
+              .map((r) => JSON.parse(r.payload))
+              .find(
+                (r) =>
+                  String(r.city || "").toLowerCase() === city.toLowerCase(),
+              );
+          const spot = near
+            ? { state: iprStateOf(near), district: city }
+            : iprStateCode(city)
+              ? { state: iprStateCode(city) }
+              : (
+                  await cached(
+                    `place:${city.toLowerCase()}`,
+                    30 * registerDay,
+                    async () =>
+                      iprLocate(
+                        await call("/search", { q: city, limit: 50 }),
+                        city,
+                      ) || null,
+                  )
+                ).data;
+          const state = spot?.state;
+          if (!state)
+            return json({ auctions: [], area: city, source: registerSource });
+          const area = spot.district
+            ? await district(spot.district, state)
+            : null;
           const result = await cached(
             `auctions:${area ? `d${area.lgd}` : `s${state}`}`,
             registerDay / 2,
@@ -941,7 +980,7 @@ export function createBuyerHandler(
           );
           return json({
             auctions: result.data,
-            area: area?.name || (state === 36 ? "Telangana" : "Andhra Pradesh"),
+            area: [area?.name, iprStateNames[state]].filter(Boolean).join(", "),
             fetchedAt: result.fetchedAt,
             source: registerSource,
           });
@@ -961,12 +1000,15 @@ export function createBuyerHandler(
         if (!row) fail("Property not found.", 404);
         const p = listing(row!, url.origin),
           raw = JSON.parse(row!.payload);
-        const state = iprStateOf({
+        const listed = iprStateOf({
           state: raw.state,
           city: p.city,
           district: p.district,
           locality: p.locality,
         });
+        if (!listed)
+          fail("Government records are not available for this listing's state.", 404);
+        const state = listed!;
         async function village(): Promise<IprVillage | null> {
           const q = String(p.locality || p.city || "").trim();
           return (
@@ -991,7 +1033,7 @@ export function createBuyerHandler(
         }
         if (path === "register/rera") {
           const regNo = String(p.insights?.rera ?? "").trim();
-          if (!/^[A-Za-z0-9][A-Za-z0-9/\-. ]{3,59}$/.test(regNo))
+          if (!/^[A-Za-z0-9][A-Za-z0-9/\-. _()&,:]{3,119}$/.test(regNo))
             fail("This listing has no RERA number.", 404);
           const result = await cached(
             `rera:${state}:${regNo.toUpperCase()}`,
@@ -1008,7 +1050,7 @@ export function createBuyerHandler(
           return json({
             regNo,
             project: result.data,
-            state: state === 36 ? "Telangana" : "Andhra Pradesh",
+            state: iprStateNames[state],
             fetchedAt: result.fetchedAt,
             source: registerSource,
           });
@@ -1035,7 +1077,10 @@ export function createBuyerHandler(
           }
           const area = place?.districtLgd
             ? { lgd: place.districtLgd, name: place.district || "" }
-            : await district(String(p.district || p.city || ""), state);
+            : await district(
+                String(place?.district || p.district || p.city || ""),
+                state,
+              );
           if (!area)
             return json({
               level: null,
@@ -1063,7 +1108,7 @@ export function createBuyerHandler(
           // Owner names are personal data: only signed-in buyers, only for this listing's own survey number, at most 20 a day.
           const { user } = await session();
           const survey = String(p.survey || "").trim();
-          if (!/^[A-Za-z0-9][A-Za-z0-9/\-. ]{0,39}$/.test(survey))
+          if (!/^[A-Za-z0-9][A-Za-z0-9/\-. *]{0,39}$/.test(survey))
             fail(
               "The seller has not given a survey number for this listing.",
               404,

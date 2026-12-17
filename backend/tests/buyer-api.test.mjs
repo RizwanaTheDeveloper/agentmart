@@ -65,9 +65,15 @@ function registerAnswer(request, url) {
   register.calls.push(`${route}${url.search}`);
   const ap = { lgd: 28, name: 'Andhra Pradesh' }, guntur = { lgd: 505, name: 'Guntur' };
   if (route === '/search' && q.get('q') === 'Rayapudi') return Response.json({ q: 'Rayapudi', villages: [
-    { lgd: 111, name: 'Rayapudi', tehsil: { name: 'Elsewhere' }, district: { lgd: 600, name: 'Krishna' }, state: ap },
-    { lgd: 589123, name: 'Rayapudi', tehsil: { name: 'Thullur' }, district: guntur, state: ap, pincode: '522237' }] });
-  if (route === '/search' && q.get('q') === 'Guntur') return Response.json({ q: 'Guntur', districts: [{ ...guntur, state: ap }], villages: [] });
+    { lgd: 111, name: 'Rayapudi', tehsil: 'Elsewhere', district: 'Krishna', state: 'Andhra Pradesh' },
+    { lgd: 589123, name: 'Rayapudi', tehsil: 'Thullur', district: 'Guntur', state: 'Andhra Pradesh', pincode: '522237' }] });
+  if (route === '/search' && q.get('q') === 'Tenali') return Response.json({ q: 'Tenali', districts: [], tehsils: [{ name: 'Tenali', district: 'Guntur', state: 'Andhra Pradesh' }], villages: [] });
+  if (route === '/state/28/districts') return Response.json({ state: ap, count: 2, districts: [{ ...guntur, census2011: '548' }, { lgd: 510, name: 'Krishna' }] });
+  if (route === '/district/505/rates') return Response.json({ rates: [{ land_use: 'Agricultural', median_inr: 5000000, per: 'acre' }] });
+  if (route === '/search' && q.get('q') === 'Mysuru') return Response.json({ districts: [{ name: 'Mysuru', state: 'Karnataka' }], tehsils: [], villages: [{ lgd: 5, name: 'Mysuru', tehsil: 'X', district: 'Guntur', state: 'Andhra Pradesh' }] });
+  if (route === '/state/29/districts') return Response.json({ districts: [{ lgd: 545, name: 'Mysuru' }] });
+  if (route === '/auctions' && (q.get('district') === '545' || q.get('state') === '29')) return Response.json({ auctions: [{ id: 'baanknet:2', title: 'Plot in Karnataka' }] });
+  if (route === '/rera/project' && q.get('state') === '29' && q.get('reg_no') === 'PRM/KA/RERA/1251/446/PR/171015/000419') return Response.json({ reg_no: q.get('reg_no'), name: 'Mysuru Heights', promoter: 'Test Promoter', district: { lgd: 545, name: 'Mysuru' } });
   if (route === '/search') return Response.json({ villages: [], districts: [] });
   if (route === '/rera/project' && q.get('state') === '28' && q.get('reg_no') === 'P02200012345') return Response.json({ project: { reg_no: 'P02200012345', name: 'Test Towers', promoter: { name: 'Test Builders' }, status: 'Ongoing', district: guntur, url: '/rera/andhra-pradesh/P02200012345' } });
   if (route === '/village/589123/rates') return Response.json({ rates: [{ land_use: 'Residential', rate_inr: 12000, per: 'sq yd', year: '2025', source: 'IGRS AP' }] });
@@ -470,6 +476,22 @@ test('listing photos are checked by AI when picked, saved and published', async 
   assert.equal((await publish(backed.data.id, 1, both)).status, 200);
   moderation.down = true; assert.deepEqual(await check(['backup 6']), [{ ok: true, checked: false }]);
   ai.down = []; moderation.down = false;
+  // Videos: the browser's frames are checked before upload, and the server checks Cloudinary's own frames before publishing.
+  const clip = 'https://res.cloudinary.com/demo/video/upload/v1/agentmart/clip.mp4';
+  ai.calls.length = 0; ai.answer = verdicts('', 'sexual', 'sexual');
+  const frames = await seller({ action: 'photoCheck', video: true, photos: ['frame 1', 'frame 2', 'frame 3'].map(photo) });
+  assert.equal(frames.data.results[1].reason, 'sexual');
+  assert.equal((await seller()).data.records.filter(x => x.kind === 'audit' && x.action === 'video.rejected').length, 1);
+  const filmed = await seller({ action: 'save', kind: 'property', data: { ...property, photos: [photo('house')], video: clip, videoChecked: 'forged' } });
+  assert.equal(filmed.status, 200);
+  ai.down = ['generativelanguage.googleapis.com']; assert.equal((await publish(filmed.data.id, 1)).status, 503);
+  ai.down = []; ai.calls.length = 0; ai.answer = verdicts('', '', '', '', '', 'violence');
+  const refusedVideo = await publish(filmed.data.id, 1);
+  assert.equal(refusedVideo.status, 422); assert.match(refusedVideo.data.error, /^The video appears to show violence/);
+  assert.equal(ai.calls[0].body.messages[0].content.filter(x => x.type === 'image_url').length, 6);
+  const other = await seller({ action: 'save', kind: 'property', id: filmed.data.id, version: 1, data: { ...property, photos: [photo('house')], video: clip.replace('clip', 'tour') } });
+  ai.answer = verdicts('', '', '', '', '', ''); assert.equal((await publish(other.data.id, 2)).status, 200);
+  const shown = (await call('listings')).data.listings.find(p => p.id === other.data.id); assert.ok(shown.video); assert.equal(shown.videoChecked, undefined);
   // No AI key: the check is off and nothing is sent.
   ai.calls.length = 0;
   const off = await save([photo('no key')], {}, {});
@@ -712,9 +734,23 @@ test('government records: RERA, land rates, the listed plot and auctions come fr
   assert.equal((await call('register/land?id=register-unknown', { token: buyer })).status, 404, 'no survey number, no lookup');
 
   const auctions = await call('register/auctions?city=Guntur');
-  assert.deepEqual({ area: auctions.data.area, title: auctions.data.auctions[0].title, reserve: auctions.data.auctions[0].reserve, date: auctions.data.auctions[0].date }, { area: 'Guntur', title: 'House at Brodipet', reserve: 2500000, date: '2026-12-30' });
+  assert.deepEqual({ area: auctions.data.area, title: auctions.data.auctions[0].title, reserve: auctions.data.auctions[0].reserve, date: auctions.data.auctions[0].date }, { area: 'Guntur, Andhra Pradesh', title: 'House at Brodipet', reserve: 2500000, date: '2026-12-30' });
   assert.ok(register.calls.some(c => c.startsWith('/auctions?district=505')));
+  assert.equal((await call('register/auctions?city=Tenali')).data.area, 'Guntur, Andhra Pradesh', 'a town shows the auctions of its district');
+  const wide = await call('register/rates?id=register-unknown'); assert.deepEqual([wide.data.level, wide.data.place, wide.data.rates[0].median], ['district', 'Guntur', 5000000]);
+  assert.equal(register.calls.filter(c => c === '/state/28/districts').length, 1, 'the district list is fetched once');
 
+  // Other states: the listing's own state is used, and an unknown one shows nothing rather than another state's records.
+  await put('register-ka', { ...listing, city: 'Mysuru', village: 'Nowhere', district: 'Mysuru', state: 'Karnataka', insights: { rera: 'PRM/KA/RERA/1251/446/PR/171015/000419' } });
+  await put('register-odd', { ...listing, city: 'Oddtown', state: 'Atlantis' });
+  const ka = await call('register/rera?id=register-ka'); assert.deepEqual([ka.data.state, ka.data.project.name], ['Karnataka', 'Mysuru Heights']);
+  const before = register.calls.length; assert.equal((await call('register/rera?id=register-odd')).status, 404); assert.equal(register.calls.length, before);
+  assert.deepEqual([(await call('register/auctions?city=Mysuru')).data.area, (await call('register/auctions?city=Karnataka')).data.area], ['Mysuru, Karnataka', 'Karnataka']);
+  assert.ok(!register.calls.includes('/search?q=Mysuru&limit=50'), 'a city with listings needs no search');
+  await db.prepare("DELETE FROM seller_records WHERE id IN ('register-ka','register-odd')").run();
+  await db.prepare("DELETE FROM seller_records WHERE kind='register'").run();
+  assert.equal((await call('register/auctions?city=Mysuru')).data.area, 'Mysuru, Karnataka', 'a place without listings is searched for');
+  const lost = await call('register/auctions?city=Nosuchplace'); assert.deepEqual([lost.status, lost.data.auctions], [200, []]);
   assert.equal((await call('register/rates?id=private-one')).status, 404, 'unpublished listings are not looked up');
   assert.ok(!JSON.stringify([rera.data, rates.data, land.data, auctions.data]).includes('test-register-key'));
   assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM seller_records WHERE workspace_id='seller-one' AND kind='register'").first().then(r => r.n), 0, 'saved answers stay out of the seller workspace');

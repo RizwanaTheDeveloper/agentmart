@@ -2,8 +2,8 @@
 // (OPENAI_API_KEY) if none of them answers. The check is off when no key is set.
 // Photos are checked when the seller picks them, again when the listing is saved, and any still unchecked when it is published.
 import { botAiKeys, botAiServices, type BotAiFetch, type BotAiKeys } from './chatbot-ai';
-import { cloudinaryPhotoPattern, dataPhotoPattern } from './cloudinary';
-import { photoProblems, type PhotoProblem } from '../../../frontend/shared/photo-problems';
+import { cloudinaryPhotoPattern, cloudinaryVideoPattern, dataPhotoPattern } from './cloudinary';
+import { photoProblems, videoFramePoints, type PhotoProblem } from '../../../frontend/shared/photo-problems';
 
 // `undefined` in place of a verdict means no AI service could check the photo.
 export type PhotoVerdict = { ok: true } | { ok: false; reason: PhotoProblem };
@@ -47,12 +47,17 @@ function photoAllowance(user: string, count: number) {
   return true;
 }
 
-// Photos already on Cloudinary are fetched back at a small size. Any other address is refused.
+// Still frames of a Cloudinary video, made by Cloudinary from the video itself. They can be passed to checkPhotos.
+export const videoFrames = (video: string) => cloudinaryVideoPattern.test(video)
+  ? videoFramePoints.map(point => video.replace('/video/upload/', `/video/upload/so_${point}p,f_jpg,q_auto,c_limit,w_768/`).replace(/\.[a-z0-9]+$/i, '') + '.jpg') : [];
+
+// Photos and video frames on Cloudinary are fetched at a small size. Any other address is refused.
 async function photoData(photo: string, fetcher: BotAiFetch): Promise<string | undefined> {
   if (dataPhotoPattern.test(photo)) return photo;
-  if (!cloudinaryPhotoPattern.test(photo)) return undefined;
+  const frame = cloudinaryVideoPattern.test(photo) && photo.endsWith('.jpg');
+  if (!frame && !cloudinaryPhotoPattern.test(photo)) return undefined;
   try {
-    const response = await fetcher(photo.replace('/image/upload/', '/image/upload/f_jpg,q_auto,c_limit,w_1024/'), { signal: AbortSignal.timeout(15000) });
+    const response = await fetcher(frame ? photo : photo.replace('/image/upload/', '/image/upload/f_jpg,q_auto,c_limit,w_1024/'), { signal: AbortSignal.timeout(15000) });
     if (!response.ok) return undefined;
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (!bytes.length || bytes.length > 3_000_000) return undefined;

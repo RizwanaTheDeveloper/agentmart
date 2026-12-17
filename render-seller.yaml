@@ -33,3 +33,6 @@ services:
       # Optional free backup for the listing photo check.
       - key: OPENAI_API_KEY
         sync: false
+      # Optional, paid per call: government records and bank auctions in the buyer app.
+      - key: INDIAPROPERTYREGISTER_API_KEY
+        sync: false
