@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Alert, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '../../AppText';
@@ -9,6 +9,9 @@ import { colors, gradients, themed } from '../../theme';
 import FloorPlan from '../../planner/FloorPlan';
 import { Donut, ScoreRing } from '../../planner/Charts';
 import { CHECKLIST, QUALITY_RATES, buildPlan, emi, materials, timeline, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, sqftToSqm, sqftToSqyd, summaryText, toFeet, validate, type Facing, type Plan, type PlanInput, type Quality } from '../../planner/engine';
+import Dropdown, { type Option } from '../../Dropdown';
+import { MANDALS } from '../../../../shared/mandals';
+import { districtOf, lookupPlace, matchName } from '../../planner/places';
 import { deleteProject, loadProjects, saveProject, type Project } from '../../planner/storage';
 import type { BuyerListing } from '../../data/listings';
 
@@ -97,6 +100,34 @@ function Segments<T extends string | number>({ value, options, onChange }: { val
 function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: PlanInput; editing: boolean; step: number; onBack: () => void; onCreate: (input: PlanInput) => void }) {
   const [i, setI] = useState<PlanInput>(initial), [step, setStep] = useState(start), [error, setError] = useState('');
   const set = <K extends keyof PlanInput>(key: K, v: PlanInput[K]) => setI(old => ({ ...old, [key]: v }));
+  // State, district and mandal are linked drop-downs (the lists are in shared/mandals.ts). Typing a village looks up its
+  // mandal, district and state and selects them; the person can still change any of the three afterwards.
+  const lookupId = useRef(0), [locating, setLocating] = useState(false), [locationNote, setLocationNote] = useState('');
+  const [search, setSearch] = useState('');
+  const states = Object.keys(MANDALS), districts = i.state && MANDALS[i.state] ? Object.keys(MANDALS[i.state]) : [], mandals = i.state && i.city && MANDALS[i.state]?.[i.city] ? MANDALS[i.state][i.city] : [];
+  // A value from the lookup (or an older project) that is not in the lists is still shown, as an extra choice.
+  const choices = (list: string[], current: string | undefined, none: string): Option[] => [{ label: none, value: '' }, ...(current && !list.includes(current) ? [current, ...list] : list).map(x => ({ label: x, value: x }))];
+  const pickState = (v: string) => setI(old => ({ ...old, state: v, city: '', mandal: '' }));
+  const pickDistrict = (v: string) => setI(old => ({ ...old, city: v, mandal: '' }));
+  const typeVillage = (v: string) => { lookupId.current += 1; set('village', v); setLocating(v.trim().length >= 3); if (v.trim().length < 3) setLocationNote(''); setSearch(v); };
+  useEffect(() => {
+    if (search.trim().length < 3) return;
+    const id = lookupId.current, controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const found = await lookupPlace(search, controller.signal, Object.keys(MANDALS));
+        if (id !== lookupId.current) return;
+        if (!found) { setLocationNote('Could not find this place. Choose the state, district and mandal yourself.'); return; }
+        setLocationNote('');
+        const state = matchName(Object.keys(MANDALS), found.state) || found.state;
+        const district = districtOf(MANDALS[state] || {}, found.mandal);
+        const mandal = (district && matchName(MANDALS[state][district], found.mandal)) || found.mandal;
+        setI(old => ({ ...old, state, city: district, mandal }));
+      } catch { if (id === lookupId.current) setLocationNote('Could not look up the place. Choose the state, district and mandal yourself.'); }
+      finally { if (id === lookupId.current) setLocating(false); }
+    }, 800);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [search]);
   const unitSuffix = i.unit === 'ft' ? 'ft' : 'm', shown = (ft: number) => Math.round(fromFeet(ft, i.unit) * 10) / 10;
   const dimension = (label: string, key: 'width' | 'depth' | 'front' | 'rear' | 'left' | 'right') => <Num key={`${key}-${i.unit}`} label={label} value={shown(i[key])} suffix={unitSuffix} onChange={n => set(key, toFeet(n, i.unit))} />;
   const next = () => {
@@ -113,7 +144,17 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
       <View style={st.card}>
         <SectionTitle icon="location-outline" title="Start with your plot" sub="Tell us what you are building on." />
         <View style={{ gap: 6 }}><Text style={st.label}>Project name</Text><TextInput accessibilityLabel="Project name" value={i.name} onChangeText={v => set('name', v)} style={st.inputBox2} placeholderTextColor={colors.muted} /></View>
-        <View style={{ gap: 6 }}><Text style={st.label}>City / location</Text><TextInput accessibilityLabel="City or location" value={i.city} onChangeText={v => set('city', v)} placeholder="e.g. Mangalagiri" style={st.inputBox2} placeholderTextColor={colors.muted} /></View>
+        <View style={{ gap: 4 }}>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+          <Dropdown title="State" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(states, i.state, 'Select state')} value={i.state || ''} onChange={pickState} />
+          <View style={{ flex: 1, flexBasis: 140, minWidth: 0, gap: 3 }}><Text style={st.label}>Village / town</Text><TextInput accessibilityLabel="Village or town" value={i.village || ''} onChangeText={typeVillage} placeholder="e.g. Mangalagiri" style={st.inputBox2} placeholderTextColor={colors.muted} /></View>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+          <Dropdown title="District" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(districts, i.city, i.state ? 'Select district' : 'Select state first')} value={i.city || ''} onChange={pickDistrict} />
+          <Dropdown title="Mandal" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(mandals, i.mandal, i.city ? 'Select mandal' : 'Select district first')} value={i.mandal || ''} onChange={v => set('mandal', v)} />
+          </View>
+          {(locating || !!locationNote) && <Text style={st.note}>{locating ? 'Finding mandal, city and state…' : locationNote}</Text>}
+        </View>
         <View style={st.rowBetween}><Text style={st.label}>Plot measurements</Text><Segments value={i.unit} options={[{ value: 'ft', label: 'Feet' }, { value: 'm', label: 'Metres' }]} onChange={v => set('unit', v)} /></View>
         <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage width', 'width')}{dimension('Plot depth', 'depth')}</View>
         <View style={st.areaBox}><Ionicons name="expand-outline" size={22} color={colors.green} /><View style={{ flex: 1 }}><Text style={st.areaMain}>{(Math.round(i.width * i.depth * 10) / 10).toLocaleString('en-IN')} sq ft</Text><Text style={st.note}>Plot area = frontage × depth</Text></View><View><Text style={st.note}>{sqftToSqyd(i.width * i.depth).toFixed(1)} sq yd</Text><Text style={st.note}>{sqftToSqm(i.width * i.depth).toFixed(1)} sq m</Text></View></View>

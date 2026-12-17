@@ -12,7 +12,7 @@ export type CustomEntry = { placeholder: string; preview?: (amount: number) => s
 
 // A labelled drop-down: tap the field, choose one option from the list. Works the same on web, Android and iOS.
 // searchable puts a search box at the top of the list; the first option (e.g. "All") always stays visible below it.
-export default function Dropdown({ title, options, value, onChange, inline, custom, searchable, compact }: { title: string; options: Option[]; value: string; onChange: (next: string) => void; inline?: boolean; custom?: CustomEntry; searchable?: boolean; compact?: boolean }) {
+export default function Dropdown({ title, options, value, onChange, inline, custom, searchable, compact, labelStyle }: { title: string; options: Option[]; value: string; onChange: (next: string) => void; inline?: boolean; custom?: CustomEntry; searchable?: boolean; compact?: boolean; labelStyle?: object }) {
   const [open, setOpen] = useState(false), [editing, setEditing] = useState(false), [text, setText] = useState(''), [query, setQuery] = useState('');
   const current = options.find(option => option.value === value);
   const needle = query.trim().toLowerCase();
@@ -22,7 +22,7 @@ export default function Dropdown({ title, options, value, onChange, inline, cust
   const amount = Number(text) || 0;
   const applyCustom = () => { if (amount > 0) choose(String(amount)); };
   return <View style={[st.wrap, compact && { flexGrow: 0, flexBasis: 'auto' }, inline && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '24%', minWidth: 0, overflow: 'hidden' }]}>
-    <Text numberOfLines={1} style={[s.filterLabel, { fontSize: inline ? 11 : 12, marginBottom: 3 }]}>{title}</Text>
+    <Text numberOfLines={1} style={[s.filterLabel, { fontSize: inline ? 11 : 12, marginBottom: 3 }, labelStyle]}>{title}</Text>
     <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${current?.label ?? value}. Change`} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={st.field}>
       <Text numberOfLines={1} style={st.value}>{current?.label ?? value}</Text>
       <Ionicons name="chevron-down" size={18} color={colors.muted} />
@@ -30,7 +30,10 @@ export default function Dropdown({ title, options, value, onChange, inline, cust
     <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
       <Pressable accessibilityLabel={t('Close list')} style={st.backdrop} onPress={close}>
         <Pressable accessible={false} style={st.sheet}>
-          <Text style={st.sheetTitle}>{title}</Text>
+          <View style={st.sheetHead}>
+            <Text numberOfLines={1} style={[st.sheetTitle, { flex: 1 }]}>{title}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Close list')} onPress={close} hitSlop={10} style={st.closeBtn}><Ionicons name="close" size={22} color={colors.ink} /></Pressable>
+          </View>
           {searchable && <View style={st.searchBox}>
             <Ionicons name="search-outline" size={18} color={colors.muted} />
             <TextInput accessibilityLabel={`Search ${title}`} placeholder={t('Search')} placeholderTextColor={colors.muted} value={query} onChangeText={setQuery} autoCorrect={false} returnKeyType="search" style={st.searchInput} />
@@ -68,6 +71,8 @@ const st = themed(() => StyleSheet.create({
   value: { flex: 1, fontSize: 14, color: colors.ink },
   backdrop: { flex: 1, backgroundColor: 'rgba(7,23,71,0.45)', alignItems: 'center', justifyContent: 'center', padding: 20 },
   sheet: { width: '100%', maxWidth: 420, maxHeight: '70%', backgroundColor: colors.surface, borderRadius: 16, paddingVertical: 8, overflow: 'hidden' },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', paddingRight: 12 },
+  closeBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   sheetTitle: { color: colors.muted, fontSize: 13, fontWeight: '700', letterSpacing: 0.5, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 6 },
   option: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 48, paddingHorizontal: 18 },
   optionOn: { backgroundColor: colors.soft },
