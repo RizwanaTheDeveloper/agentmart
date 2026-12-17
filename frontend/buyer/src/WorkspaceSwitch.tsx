@@ -16,6 +16,8 @@ export default function WorkspaceSwitch() {
   if (pathname === '/seller' && Platform.OS !== 'web') return null;
   // The single login screen carries its own branding.
   if (pathname === '/' || pathname === '/login') return null;
+  // Inside the app the logo bar is dropped (the menu drawer carries the logo); only the status-bar strip stays.
+  if (!home) return <SafeAreaView edges={['top']} style={styles.safe}><StatusBar style="light" /></SafeAreaView>;
   return <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}><StatusBar style="light" />
     <View style={[styles.bar, home && styles.welcomeBar, compact && styles.compactBar]}>
       <View style={[styles.home, styles.centered]}>
