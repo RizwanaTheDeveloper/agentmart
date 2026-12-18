@@ -9,6 +9,7 @@ import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Modal, Platfo
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
 import { buyerApi } from './api';
+import ChatButton from './ChatButton';
 import { gradients } from './palette';
 import { colors, themed } from './theme';
 import { t } from './i18n';
@@ -44,7 +45,7 @@ function money(value: number) {
 }
 
 export default function AssistantChat({ children, bottomOffset = 16, hideButton = false }: PropsWithChildren<{ bottomOffset?: number; hideButton?: boolean }>) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), [area, setArea] = useState({ width: 0, height: 0 });
   const [messages, setMessages] = useState<Message[]>(() => [{ id: 0, from: 'bot', text: t(welcome) }]);
   const [suggestions, setSuggestions] = useState(() => starters.map(x => t(x)));
   const [draft, setDraft] = useState('');
@@ -140,10 +141,8 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   }
 
   return <View style={s.workspace}>
-    <View style={s.content}>{children}
-    {!open && !hideButton && <Pressable accessibilityRole="button" accessibilityLabel={t('Open Aira')} onPress={() => setOpen(true)} style={({ pressed }) => [s.fab, { bottom: bottomOffset }, pressed && { opacity: 0.85 }]}>
-      <MaterialCommunityIcons name="robot-outline" size={40} color="white" />
-    </Pressable>}
+    <View style={s.content} onLayout={event => { const { width, height } = event.nativeEvent.layout; setArea({ width, height }); }}>{children}
+    {!open && !hideButton && <ChatButton area={area} bottomOffset={bottomOffset} onPress={() => setOpen(true)} />}
     </View>
     <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
       <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: brand }}><SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.surface }}><View style={[s.panel, { flex: 1 }]}>{chat()}</View></SafeAreaView></SafeAreaView>
@@ -206,7 +205,6 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
 }
 
 const s = themed(() => StyleSheet.create({
-  fab: { position: 'absolute', right: 16, width: 72, height: 72, borderRadius: 36, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6, zIndex: 50 },
   workspace: { flex: 1, minHeight: 0, minWidth: 0 },
   content: { flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' },
   panel: { backgroundColor: colors.background, borderColor: colors.line, minHeight: 0 },

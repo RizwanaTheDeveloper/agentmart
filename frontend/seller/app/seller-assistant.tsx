@@ -37,6 +37,22 @@ function openBuyerPage(id:string){
 }
 const money=(v:number,l:Lang)=>v>=1e7?`₹${+(v/1e7).toFixed(2)} ${ui[l].money[0]}`:v>=1e5?`₹${+(v/1e5).toFixed(2)} ${ui[l].money[1]}`:`₹${Math.round(v).toLocaleString('en-IN')}`;
 
+// The round chatbot button. A click opens the chat; dragging moves it anywhere on the screen, and it stays there next time.
+// The CSS keeps it on the screen (and above the phone menu) when the window changes size.
+const spotKey='agentmart-chat-button-v1';
+function ChatButton({label,onOpen}:{label:string;onOpen:()=>void}){
+  const [spot,setSpot]=useState<{right:number;bottom:number}|null>(null),[dragging,setDragging]=useState(false);
+  const drag=useRef<{x:number;y:number;right:number;bottom:number}|null>(null),moved=useRef(false),button=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{try{const saved=JSON.parse(localStorage.getItem(spotKey)||'null');if(Number.isFinite(saved?.right)&&Number.isFinite(saved?.bottom))setSpot({right:saved.right,bottom:saved.bottom})}catch{/* Keep the usual place. */}},[]);
+  const place=()=>{const box=button.current!.getBoundingClientRect();return{right:Math.round(document.documentElement.clientWidth-box.right),bottom:Math.round(window.innerHeight-box.bottom)}};
+  function finish(){if(drag.current&&moved.current){const at=place();setSpot(at);try{localStorage.setItem(spotKey,JSON.stringify(at))}catch{/* Storage is off: it stays until the page is reloaded. */}}drag.current=null;setDragging(false)}
+  return <button ref={button} type="button" className={'sa-fab'+(dragging?' dragging':'')} aria-label={label} style={spot?{['--sa-right' as string]:spot.right+'px',['--sa-bottom' as string]:spot.bottom+'px'}:undefined}
+    onPointerDown={e=>{if(e.button)return;moved.current=false;drag.current={x:e.clientX,y:e.clientY,...place()};e.currentTarget.setPointerCapture(e.pointerId)}}
+    onPointerMove={e=>{const from=drag.current;if(!from)return;const dx=e.clientX-from.x,dy=e.clientY-from.y;if(!moved.current&&Math.abs(dx)+Math.abs(dy)<=8)return;moved.current=true;setDragging(true);setSpot({right:from.right-dx,bottom:from.bottom-dy})}}
+    onPointerUp={finish} onPointerCancel={finish}
+    onClick={()=>{if(moved.current)moved.current=false;else onOpen()}}><Bot size={40}/></button>;
+}
+
 // isOwn tells whether a listing is in this seller's workspace; onOpenProperty opens it in Properties.
 export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:string)=>boolean;onOpenProperty?:(id:string)=>void}={}){
   const [language]=useSellerLanguage(),lang:Lang=language==='te'||language==='hi'?language:'en',copy=ui[lang];
@@ -88,7 +104,7 @@ export default function SellerAssistant({isOwn,onOpenProperty}:{isOwn?:(id:strin
   // Before the first question the suggestions fill the empty page as large buttons; afterwards they are small ones above the typing box.
   const fresh=messages.length===1&&!busy;
   return <>
-    {!open&&<button type="button" className="sa-fab" aria-label={copy.open} onClick={()=>setOpen(true)}><Bot size={40}/></button>}
+    {!open&&<ChatButton label={copy.open} onOpen={()=>setOpen(true)}/>}
     {open&&<section className="sa-panel" aria-label={copy.title}>
       <header className="sa-head"><button type="button" className="sa-back" aria-label={copy.back} onClick={()=>setOpen(false)}><ArrowLeft size={22}/></button><span className="sa-avatar" aria-hidden="true"><Bot size={28}/></span><div><strong>{copy.title}</strong><small>{copy.subtitle}</small></div></header>
       <div className="sa-messages" ref={list} aria-live="polite">
