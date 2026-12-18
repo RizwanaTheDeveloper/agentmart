@@ -35,6 +35,7 @@ import {
   iprCall,
   iprKey,
   iprLand,
+  iprNameMatch,
   iprDistrictOf,
   iprDistricts,
   iprPickDistrict,
@@ -1230,9 +1231,8 @@ export function createBuyerHandler(
             source: registerSource,
           });
         }
-        if (path === "register/land") {
-          // Owner names are personal data: only signed-in buyers, only for this listing's own survey number, at most 20 a day.
-          const { user } = await session();
+        // The land record of this listing's own survey number, kept for a day. `count` runs before a lookup.
+        async function landRecord(count: () => Promise<void>) {
           const survey = String(p.survey || "").trim();
           if (!/^[A-Za-z0-9][A-Za-z0-9/\-. *]{0,39}$/.test(survey))
             fail(
@@ -1245,7 +1245,7 @@ export function createBuyerHandler(
               "This listing's village could not be matched in the land records.",
               404,
             );
-          await limit(`register-land:${user.id}`, 20, registerDay);
+          await count();
           const result = await cached(
             `land:${place!.lgd}:${survey.toUpperCase()}`,
             registerDay,
@@ -1260,10 +1260,40 @@ export function createBuyerHandler(
                   : null;
               }),
           );
+          return { survey, village: place!.name, result };
+        }
+        if (path === "register/land") {
+          // Owner names are personal data: only signed-in buyers, only for this listing's own survey number, at most 20 a day.
+          const { user } = await session();
+          const { survey, village: name, result } = await landRecord(() =>
+            limit(`register-land:${user.id}`, 20, registerDay),
+          );
           return json({
             survey,
-            village: place!.name,
+            village: name,
             record: result.data,
+            fetchedAt: result.fetchedAt,
+            source: registerSource,
+          });
+        }
+        if (path === "register/verify-seller") {
+          // Whether a name matches an owner of this listing's plot. Only the verdict is returned, never the owners' names, and at most
+          // 10 names a day per buyer, so it cannot be used to guess who owns land.
+          const { user } = await session();
+          const name = (url.searchParams.get("name") || "").trim();
+          if (!/^[A-Za-z][A-Za-z .'-]{2,79}$/.test(name))
+            fail("Enter the seller's name in English letters, as on their ID.");
+          const { survey, village: place, result } = await landRecord(
+            async () => {
+              await limit(`register-verify:${user.id}`, 10, registerDay);
+            },
+          );
+          const holders = result.data?.holders.map((h) => h.name) || [];
+          return json({
+            result: result.data ? iprNameMatch(name, holders) : "norecord",
+            survey,
+            village: place,
+            owners: holders.length,
             fetchedAt: result.fetchedAt,
             source: registerSource,
           });

@@ -31,4 +31,8 @@ export const registerRestricted = (propertyId: string) => buyerApi<RegisterRestr
 export type RegisterToolAnswer = { tool: string; data?: unknown; choices?: { param: string; label: string; options: { value: string; label: string }[] }; fetchedAt?: string; source: string };
 export const registerToolRun = (toolId: string, query: Record<string, string>, token: string) =>
   buyerApi<RegisterToolAnswer>(`register/tool?${new URLSearchParams({ tool: toolId, ...Object.fromEntries(Object.entries(query).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim()])) }).toString()}`, { token });
+// Whether a name matches an owner in this listing's land record. Only the verdict comes back, never the owners' names.
+export type RegisterVerify = { result: 'match' | 'partial' | 'nomatch' | 'unknown' | 'norecord'; survey: string; village: string; owners: number; fetchedAt?: string; source: string };
+export const registerVerifySeller = (propertyId: string, name: string, token: string) =>
+  buyerApi<RegisterVerify>(`register/verify-seller?${id(propertyId)}&name=${encodeURIComponent(name)}`, { token });
 export const registerAuctions = (city: string) => buyerApi<RegisterAuctions>(`register/auctions?city=${encodeURIComponent(city)}`);
