@@ -91,3 +91,26 @@ html[data-theme="dark"] .sa-card > strong { color: var(--rd-navy); }
 html[data-theme="dark"] .sa-card-link:hover { border-color: var(--rd-navy); }
 .sa-card-copy .sa-other { font-style: italic; }
 html[data-theme="dark"] .sa-nophoto { background: var(--rd-sage); }
+/* Price summary, risk report, card buttons and Clear chat (Terra-style answers). */
+.sa-clear { height: 40px; min-width: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: 20px; background: rgba(255, 255, 255, .18); color: #fff; cursor: pointer; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 700; }
+.sa-clear.on { background: #C62828; }
+.sa-clear:disabled { opacity: .6; cursor: default; }
+.sa-report { width: 92%; margin: 0; padding: 14px; list-style: none; display: grid; gap: 10px; border-radius: 12px; background: var(--card, #fff); border: 1px solid var(--border, #EDE3F1); }
+.sa-report li { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; line-height: 1.4; }
+.sa-report li svg { flex: none; margin-top: 2px; }
+.sa-report li.ok svg { color: #1E8E3E; }
+.sa-report li.warn svg { color: #B26A00; }
+.sa-report li.info svg { color: var(--primary, #6534DC); }
+.sa-stats { width: 92%; display: flex; flex-wrap: wrap; gap: 8px; }
+.sa-stats span { flex: 1 1 90px; display: grid; padding: 8px 12px; border-radius: 12px; background: var(--secondary, #EFE7FB); }
+.sa-stats b { font-size: 15px; }
+.sa-stats small { font-size: 13px; color: #514A66; }
+.sa-card-wrap { width: 92%; display: grid; gap: 6px; }
+.sa-card-wrap .sa-card { width: 100%; }
+.sa-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 4px; }
+.sa-actions button { min-height: 34px; display: inline-flex; align-items: center; gap: 5px; padding: 0 11px; border-radius: 17px; border: 1px solid var(--border, #EDE3F1); background: var(--card, #fff); color: var(--primary, #6534DC); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.sa-actions button:hover { border-color: var(--primary, #6534DC); }
+.sa-actions button:disabled { opacity: .6; cursor: default; }
+html[data-theme="dark"] .sa-report, html[data-theme="dark"] .sa-actions button { background: var(--rd-surface); border-color: var(--rd-line); color: var(--rd-ink); }
+html[data-theme="dark"] .sa-stats span { background: var(--rd-line); color: var(--rd-ink); }
+html[data-theme="dark"] .sa-stats small { color: var(--rd-muted); }

@@ -5,12 +5,26 @@
 // Everything here is plain functions so it can be tested without a server. Names start with "bot" because the
 // test harness joins several source files into one. Telugu and Hindi live in chatbot-lang.ts.
 import { botCopy, botDescribe, botDetectLang, botFaqAnswers, botMoney, botNormalize, botPlaceName, type BotLang } from './chatbot-lang';
-import { botConvert, botEmi, botGreeting, botGeneralChips, botOffTopic, botQuestionLike, botSmallTalk, botTopic } from './chatbot-general';
+import { botChecklist, botConvert, botEmi, botGreeting, botGeneralChips, botOffTopic, botQuestionLike, botSmallTalk, botTopic } from './chatbot-general';
 
 export type BotRole = 'buyer' | 'seller';
 export type BotQuery = { city?: string; locality?: string; type?: string; purpose?: 'Sale' | 'Rent'; bedrooms?: number; minPrice?: number; maxPrice?: number; facing?: string };
 export type BotListing = { id: string; title: string; type: string; purpose: string; price: number; area: number; unit: string; city: string; locality: string; facing?: string; bedrooms?: number; photo?: string };
-export type BotReply = { reply: string; listings: BotListing[]; total: number; suggestions: string[]; query?: BotQuery; faq?: string; topic?: string; unknown?: boolean; ai?: boolean };
+// A price summary of every match (not only the cards shown), so the app can show it as a small card under the answer.
+export type BotStats = { count: number; avg: number; min: number; max: number; rate?: number; unit?: string };
+export type BotReply = { reply: string; listings: BotListing[]; total: number; suggestions: string[]; query?: BotQuery; stats?: BotStats; faq?: string; topic?: string; unknown?: boolean; ai?: boolean };
+
+export function botStatsOf(list: BotListing[]): BotStats | undefined {
+  const priced = list.filter(l => Number.isFinite(l.price) && l.price > 0);
+  if (!priced.length) return undefined;
+  const prices = priced.map(l => l.price).sort((a, b) => a - b);
+  const units = new Set(priced.map(l => l.unit)), unit = units.size === 1 ? [...units][0] : '';
+  const perUnit = unit ? priced.filter(l => l.area > 0).map(l => l.price / l.area) : [];
+  return {
+    count: priced.length, avg: Math.round(prices.reduce((a, b) => a + b, 0) / prices.length), min: prices[0], max: prices[prices.length - 1],
+    ...(perUnit.length && unit ? { rate: Math.round(perUnit.reduce((a, b) => a + b, 0) / perUnit.length), unit } : {}),
+  };
+}
 
 // A key matches whole words; a two-word key counts double and a key starting with "~" counts half (a weak hint).
 type BotFaq = { id: string; keys: string[]; answer: string };
@@ -186,7 +200,7 @@ export function botReply(input: { message: string; role?: BotRole; lang?: BotLan
   // A place named in Telugu or Hindi script that has no listings.
   const unknownPlace = askedPlace || (!found.city && !found.locality ? namedPlaces[0] : undefined);
   const hasCriteria = Object.keys(found).length > 0;
-  const wantsStats = /\b(average|avg|mean|typical|market (price|rate)|price (of|for)|rate (of|for)|cost of|going rate|per (sq|sqft|square|yard|acre))\b/.test(lower);
+  const wantsStats = /\b(average|avg|mean|typical|market (price|rate)|price (of|for)|rates? (of|for|in|at)|cost of|going rate|price trends?|price check|per (sq|sqft|square|yard|acre))\b/.test(lower);
   const wantsSearch = /\b(find|show|search|list|looking|look for|want|need|any|available|options?|properties|property|listings?|buy|rent)\b/.test(lower);
   const faq = botFaq(message, role);
   const howTo = /^(how|where|what|can i|why|when|is it|do i|does)\b/.test(lower);
@@ -202,7 +216,9 @@ export function botReply(input: { message: string; role?: BotRole; lang?: BotLan
   // answer; "how do I get an EC" stays with the app FAQ, and "approved plots in Guntur" stays a search.
   const { topic, score: topicScore } = botTopic(botWords(message));
   const definition = /^(what is|what s|whats|what are|what does|meaning of|define|explain|tell me about)\b/.test(lower) || /\b(meaning|means|stands for|full form)\b/.test(lower);
-  if (topic && (definition || topicScore > (faq?.score || 0)) && (definition || botQuestionLike(lower) || !(hasCriteria || wantsStats || wantsSearch))) return general(topic.text[lang], { topic: topic.id });
+  // "Documents to verify before buying a flat" names a property type but asks for the checklist, not a search.
+  const checklist = topic?.id === 'checklist' && topicScore >= 2 && !found.city && !found.locality && !wantsStats;
+  if (topic && (checklist || ((definition || topicScore > (faq?.score || 0)) && (definition || botQuestionLike(lower) || !(hasCriteria || wantsStats || wantsSearch))))) return general(topic.id === 'checklist' ? botChecklist(found.type, lang, role) : topic.text[lang], { topic: topic.id });
 
   // A how-to question is answered from the FAQ, even if it mentions a property word like "plot".
   if (faq && (howTo || (!hasCriteria && !wantsStats && !wantsSearch))) return done(lang === 'en' ? faq.answer : botFaqAnswers[lang][`${role}.${faq.id}`] || faq.answer, { faq: faq.id });
@@ -234,12 +250,12 @@ export function botReply(input: { message: string; role?: BotRole; lang?: BotLan
     const units = new Set(priced.map(l => l.unit)), unit = units.size === 1 ? [...units][0] : '';
     const perUnit = unit ? priced.filter(l => l.area > 0).map(l => l.price / l.area) : [];
     const rate = perUnit.length ? money(perUnit.reduce((a, b) => a + b, 0) / perUnit.length) : '';
-    return done(copy.stats(priced.length, describe(query), money(avg), money(prices[0]), money(prices[prices.length - 1]), rate, unit), { listings: priced.slice(0, 3), total: priced.length, query });
+    return done(copy.stats(priced.length, describe(query), money(avg), money(prices[0]), money(prices[prices.length - 1]), rate, unit), { listings: priced.slice(0, 3), total: priced.length, query, stats: botStatsOf(priced) });
   }
 
   if (all.length) {
     const shown = all.slice(0, 5);
-    return done(copy.found(all.length, describe(query), shown.length), { listings: shown, total: all.length, suggestions: botRefinements(query, lang), query });
+    return done(copy.found(all.length, describe(query), shown.length), { listings: shown, total: all.length, suggestions: botRefinements(query, lang), query, stats: botStatsOf(all) });
   }
   // Nothing matched exactly: loosen the least important wish first and say what was loosened.
   const loosen: (keyof typeof copy.labels)[] = ['facing', 'locality', 'bedrooms', 'minPrice', 'maxPrice', 'purpose', 'type'];
@@ -248,7 +264,7 @@ export function botReply(input: { message: string; role?: BotRole; lang?: BotLan
     if (relaxed[key] === undefined) continue;
     delete relaxed[key]; dropped.push(copy.labels[key]);
     const near = input.listings.filter(l => botMatches(l, relaxed));
-    if (near.length) return done(copy.loosened(describe(query), dropped, near.length, describe(relaxed)), { listings: near.slice(0, 5), total: near.length, suggestions: botRefinements(relaxed, lang), query });
+    if (near.length) return done(copy.loosened(describe(query), dropped, near.length, describe(relaxed)), { listings: near.slice(0, 5), total: near.length, suggestions: botRefinements(relaxed, lang), query, stats: botStatsOf(near) });
   }
   return done(input.listings.length ? copy.none(describe(query)) : copy.empty, { query });
 }

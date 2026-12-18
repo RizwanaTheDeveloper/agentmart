@@ -10,6 +10,7 @@ import { Intro, Screen } from '../../components';
 import Dropdown from '../../Dropdown';
 import { t } from '../../i18n';
 import { registerEnabled, registerLegal, registerLookup } from '../../register';
+import RecordTools from '../../RecordTools';
 import { useBuyer } from '../../state';
 import { colors, themed } from '../../theme';
 
@@ -68,6 +69,7 @@ export default function Legal() {
       <Text style={st.small}>{report.source}{report.fetchedAt ? ` · ${report.fetchedAt.slice(0, 10)}` : ''}</Text>
     </View>}
     {enabled && <MoreChecks token={token} />}
+    {enabled && <RecordTools token={token} />}
     <Pressable accessibilityRole="button" onPress={() => router.navigate('/tools?view=legal')} style={[st.card, st.row]}>
       <Ionicons name="library-outline" size={22} color={colors.green} /><Text style={[st.choiceText, { fontWeight: '700' }]}>{t('Official record searches and legal notes')}</Text><Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>

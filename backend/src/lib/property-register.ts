@@ -31,13 +31,19 @@ export function iprStateOf(listing: { state?: unknown; city?: unknown; district?
 }
 
 // One API call. Errors become messages a buyer can read; 401/402/403/429 mean the service is unavailable to the app.
-export async function iprCall(path: string, params: Record<string, string | number | undefined>, options: { key?: string; fetcher?: IprFetch } = {}): Promise<Json> {
+// A POST (the fresh-read request) sends the values as a JSON body instead.
+export async function iprCall(path: string, params: Record<string, string | number | undefined>, options: { key?: string; fetcher?: IprFetch; method?: 'GET' | 'POST' } = {}): Promise<Json> {
   const key = options.key ?? iprKey();
   if (!key) throw Object.assign(new Error('Government records are not set up on this server.'), { status: 503 });
-  const url = new URL(iprBase + path);
-  for (const [name, value] of Object.entries(params)) if (value !== undefined && value !== '') url.searchParams.set(name, String(value));
+  const url = new URL(iprBase + path), post = options.method === 'POST';
+  const values = Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== ''));
+  if (!post) for (const [name, value] of Object.entries(values)) url.searchParams.set(name, String(value));
   let response: Response;
-  try { response = await (options.fetcher || fetch)(url.toString(), { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) }); }
+  try {
+    response = await (options.fetcher || fetch)(url.toString(), post
+      ? { method: 'POST', headers: { Authorization: `Bearer ${key}`, Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(values), signal: AbortSignal.timeout(20000) }
+      : { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+  }
   catch { throw Object.assign(new Error('India Property Register is not responding. Try again later.'), { status: 503 }); }
   let data: unknown;
   try { data = await response.json(); } catch { data = undefined; }

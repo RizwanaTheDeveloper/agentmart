@@ -1,0 +1,144 @@
+// Runs any tool of frontend/shared/register-tools.ts against India Property Register for a signed-in buyer or seller.
+// Places are asked by name and turned into codes here (from kept lists, so this rarely costs a call). Each answer is kept for the
+// tool's number of days, so a repeated question is free. Before an answer is shown or kept, people's names, contact details and
+// free text that quotes them are removed: the apps never show or store who owns, sold, bought, applied or was a party.
+import { registerTool, type RegisterTool, type ToolParam } from '../../../frontend/shared/register-tools';
+import { iprDistricts, iprPickDistrict, iprStateCode, iprStateNames, iprVillages } from './property-register';
+import { legalList, legalText, type registerCache } from './legal-check';
+import { pickCity } from './record-lookup';
+
+type Json = Record<string, unknown>;
+const toolDay = 86400000;
+export const toolSource = 'India Property Register (indiapropertyregister.com)';
+
+// Keys that hold a person, a contact detail or text quoting people. A whole value under such a key is dropped.
+const toolPersonKey = /(^|_)(owners?|holders?|part(y|ies)|first_party|second_party|petitioners?|respondents?|appellants?|complainants?|opposite_part(y|ies)|allottees?|applicants?|taxpayers?|assessees?|executants?|claimants?|sellers?|buyers?|purchasers?|vendors?|vendees?|transferors?|transferees?|lessors?|lessees?|mortgagors?|borrowers?|guarantors?|contacts?|phones?|mobiles?|emails?|e_mail|relations?|relatives?|father|fathers_name|husband|guardian|occupants?|advocates?|lawyers?|pattadars?|khatedars?|raiyats?|tenants?|cultivators?|enjoyers?|names?_of|person|persons|people|signatory|witness(es)?|order_text|ocr_text|full_text|page_text|text|pages|proceedings|hearings|order_sheets|aadhaar|pan|voter)(_|$)/;
+// Values that name a person even under an innocent key: "S/o", "W/o", "D/o", "C/o", or an Indian mobile number or email.
+const toolPersonValue = /\b[SDWC]\s?\/\s?[Oo]\b|\b(son|wife|daughter|husband) of\b|[\w.+-]+@[\w-]+\.[\w.]+|(?<!\d)(\+?91[ -]?)?[6-9]\d{4}[ -]?\d{5}(?!\d)/i;
+const toolPlainKey = (k: string) => k.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
+export function toolRedact(value: unknown, depth = 0): unknown {
+  if (depth > 12) return undefined;
+  if (typeof value === 'string') return toolPersonValue.test(value) ? '[hidden]' : value.slice(0, 4000);
+  if (Array.isArray(value)) return value.slice(0, 5000).map(x => toolRedact(x, depth + 1));
+  if (!value || typeof value !== 'object') return value;
+  const out: Json = {};
+  for (const [k, v] of Object.entries(value as Json)) {
+    const key = toolPlainKey(k);
+    // "name" alone is a person only inside a person-like object, which is dropped whole above; place and project names stay.
+    if (toolPersonKey.test(key) && !/^(owner_type|party_count|holders_count|ownership)$/.test(key)) continue;
+    out[k] = toolRedact(v, depth + 1);
+  }
+  return out;
+}
+
+// Choices when a place name matches several places, or none.
+export type ToolChoices = { param: string; label: string; options: { value: string; label: string }[] };
+export type ToolAnswer = { tool: string; data?: unknown; choices?: ToolChoices; fetchedAt?: string; source: string };
+export type ToolCall = (route: string, params?: Record<string, string | number | undefined>, method?: 'GET' | 'POST') => Promise<Json>;
+type Tools = { call: ToolCall; cached: ReturnType<typeof registerCache>; count: () => Promise<void> };
+
+const toolFail = (message: string, status = 400): never => { throw Object.assign(new Error(message), { status }); };
+const toolSame = (a?: string, b?: string) => !!a && !!b && a.toLowerCase().replace(/[^a-z0-9]/g, '') === b.toLowerCase().replace(/[^a-z0-9]/g, '');
+const toolPlaceName = /^[A-Za-z][A-Za-z .()'-]{1,79}$/;
+
+// A value checked for its kind. Returns undefined for an empty optional value.
+function toolCheck(p: ToolParam, raw: string): string | undefined {
+  const v = raw.trim();
+  if (!v) { if (p.required) toolFail(`Fill in: ${p.label}`); return undefined; }
+  const ok = (test: boolean) => test ? v : toolFail(`Check: ${p.label}`);
+  switch (p.kind) {
+    case 'number': return ok(/^\d{1,12}$/.test(v));
+    case 'year': return ok(/^(19|20)\d{2}(-\d{2})?$/.test(v));
+    case 'page': return ok(/^[1-9]\d{0,3}$/.test(v));
+    case 'pincode': return ok(/^[1-9]\d{5}$/.test(v));
+    case 'lat': return ok(/^-?\d{1,2}(\.\d{1,8})?$/.test(v) && Math.abs(Number(v)) <= 90);
+    case 'lon': return ok(/^-?\d{1,3}(\.\d{1,8})?$/.test(v) && Math.abs(Number(v)) <= 180);
+    case 'id': return ok(p.name === 'ipr_id' ? /^P[0-9A-Fa-f]{16}$/.test(v) : /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,119}$/.test(v));
+    case 'select': return ok(!!p.options?.includes(v));
+    case 'toggle': return /^(1|true|on|yes)$/i.test(v) ? p.value : undefined;
+    case 'district': case 'tehsil': case 'village': case 'city': return ok(toolPlaceName.test(v));
+    default: return ok(v.length <= (p.name === 'q' ? 300 : 120) && /^[\p{L}\p{M}\p{N} .,/()&:_'#+-]+$/u.test(v));
+  }
+}
+
+export async function runTool(toolId: string, query: URLSearchParams, tools: Tools, who: { sellerAdmin: boolean }): Promise<ToolAnswer> {
+  const tool = registerTool(toolId) || toolFail('Choose a record to look up.');
+  if (tool.seller && !who.sellerAdmin) toolFail('Only Seller Studio owners and managers can see the wallet.', 403);
+  const values: Record<string, string> = {};
+  let state: number | undefined;
+  // The state comes first: the other places are looked up inside it.
+  for (const p of tool.params) if (p.kind === 'state') {
+    const v = toolCheck(p, query.get(p.name) || '');
+    if (v) { state = iprStateCode(v) || toolFail('Choose a state.'); values[p.name] = String(state); }
+  }
+  for (const p of tool.params) {
+    if (p.kind === 'state') continue;
+    const code = (query.get(p.name + '_code') || '').trim();
+    if (['district', 'tehsil', 'village', 'city'].includes(p.kind) && code) {
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(code)) toolFail(`Check: ${p.label}`);
+      values[p.name] = code; continue;
+    }
+    const v = toolCheck(p, query.get(p.name) || '');
+    if (v === undefined) continue;
+    if (['district', 'tehsil', 'village', 'city'].includes(p.kind)) {
+      if (!state) toolFail('Choose a state.');
+      const found = await toolPlace(p, v, state!, tools);
+      if ('choices' in found) return { tool: tool.id, choices: found.choices, source: toolSource };
+      values[p.name] = found.code;
+    } else values[p.name] = v;
+  }
+  // Long answers come in parts: "Load the rest" asks for the next one.
+  const part = (query.get('part') || '').trim();
+  if (part) values.part = /^[1-9]\d{0,2}$/.test(part) ? part : toolFail('Check the part number.');
+  return toolFetch(tool, values, tools);
+}
+
+// A place's code from its name, or choices to pick from.
+async function toolPlace(p: ToolParam, name: string, state: number, { call, cached }: Tools): Promise<{ code: string } | { choices: ToolChoices }> {
+  const choose = (options: { value: string; label: string }[]) => ({ choices: { param: p.name, label: p.label, options: options.slice(0, 30) } });
+  if (p.kind === 'district') {
+    const list = (await cached(`districts:${state}`, 30 * toolDay, async () => iprDistricts(await call(`/state/${state}/districts`)))).data;
+    const hit = iprPickDistrict(list, name);
+    return hit ? { code: String(hit.lgd) } : choose(list.filter(d => d.name.toLowerCase().startsWith(name.slice(0, 2).toLowerCase())).map(d => ({ value: String(d.lgd), label: d.name })));
+  }
+  if (p.kind === 'city') {
+    const cities = (await cached(`cities:${state}`, 30 * toolDay, async () => legalList((await call('/cities', { state })).cities)
+      .map(c => ({ code: String(c.code ?? ''), name: legalText(c.name) || '', properties: Number(c.properties) || 0 })).filter(c => /^[A-Za-z0-9_-]{1,40}$/.test(c.code) && c.name))).data || [];
+    const hit = pickCity(cities, name);
+    return hit ? { code: hit.code } : choose(cities.slice(0, 30).map(c => ({ value: c.code, label: c.name })));
+  }
+  if (p.kind === 'tehsil') {
+    const list = (await cached(`tehsils:${state}:${name.toLowerCase()}`, 30 * toolDay, async () => legalList((await call('/search', { q: name, limit: 50 })).tehsils)
+      .map(t => ({ lgd: Number(t.lgd ?? t.code) || 0, name: legalText(t.name) || '', district: legalText((t.district as Json | undefined)?.name, t.district), state: legalText((t.state as Json | undefined)?.name, t.state), stateLgd: Number((t.state as Json | undefined)?.lgd) || 0 }))
+      .filter(t => t.lgd && t.name && (t.stateLgd ? t.stateLgd === state : !t.state || iprStateCode(t.state) === state)))).data;
+    const exact = list.filter(t => toolSame(t.name, name));
+    return exact.length === 1 ? { code: String(exact[0].lgd) } : choose((exact.length ? exact : list).map(t => ({ value: String(t.lgd), label: [t.name, t.district].filter(Boolean).join(', ') })));
+  }
+  // A village: the same kept search as the legal check uses.
+  const stateName = iprStateNames[state];
+  const list = (await cached(`villages:${state}:${name.toLowerCase()}`, 30 * toolDay, async () =>
+    iprVillages(await call('/search', { q: name, limit: 50 })).filter(v => (v.stateLgd ?? 0) === state || (v.state || '').toLowerCase() === stateName.toLowerCase()))).data;
+  const exact = list.filter(v => toolSame(v.name, name));
+  return exact.length === 1 ? { code: String(exact[0].lgd) } : choose((exact.length ? exact : list).map(v => ({ value: String(v.lgd), label: [v.name, v.tehsil, v.district].filter(Boolean).join(', ') })));
+}
+
+async function toolFetch(tool: RegisterTool, values: Record<string, string>, { call, cached, count }: Tools): Promise<ToolAnswer> {
+  let path = tool.path;
+  const params: Record<string, string> = {};
+  for (const [name, value] of Object.entries(values)) {
+    if (path.includes(`{${name}}`)) path = path.replace(`{${name}}`, encodeURIComponent(value));
+    else params[name] = value;
+  }
+  if (/\{\w+\}/.test(path)) toolFail('Fill in every required field.');
+  const load = async () => {
+    if (!tool.free) await count();
+    const data = toolRedact(await call(path, params, tool.post ? 'POST' : 'GET'));
+    if (JSON.stringify(data).length > 2500000) toolFail('This answer is too large. Choose a smaller map area, a page, or a narrower search.', 413);
+    return data;
+  };
+  if (!tool.days) return { tool: tool.id, data: await load(), fetchedAt: new Date().toISOString(), source: toolSource };
+  const key = `tool:${tool.id}:${path}?${Object.keys(params).sort().map(k => `${k}=${params[k]}`).join('&')}`;
+  const found = await cached(key, tool.days * toolDay, () => load().catch((error: { status?: number }) => { if (error?.status === 404) return null; throw error; }));
+  return { tool: tool.id, data: found.data, fetchedAt: found.fetchedAt, source: toolSource };
+}

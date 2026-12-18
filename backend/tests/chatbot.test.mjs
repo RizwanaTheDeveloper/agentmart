@@ -38,6 +38,28 @@ test('searches the given listings and loosens filters when nothing matches exact
   assert.match(none.reply, /no published properties in "tenali"/i); assert.equal(none.listings.length, 0);
 });
 
+test('search answers carry a price summary of every match, and "rate in" asks for prices', () => {
+  const r = bot.botReply({ message: 'plots in Guntur', listings });
+  assert.deepEqual(r.stats, { count: 2, avg: 2500000, min: 2000000, max: 3000000, rate: 10000, unit: 'sq yd' });
+  assert.equal(bot.botReply({ message: 'flats in Vijayawada', listings }).stats.rate, Math.round((4500000 / 1200 + 7500000 / 1600) / 2));
+  const rate = bot.botReply({ message: 'rate in Guntur for plots', listings });
+  assert.match(rate.reply, /average price is ₹25 L/); assert.equal(rate.stats.count, 2);
+  assert.equal(bot.botReply({ message: 'How do I compare properties?', listings }).stats, undefined);
+});
+
+test('the documents checklist is step by step and fits the kind of property asked about', () => {
+  const all = bot.botReply({ message: 'what are the legal documents that i need to verify before buying a property', listings });
+  assert.equal(all.topic, 'checklist'); assert.equal(all.listings.length, 0);
+  assert.match(all.reply, /1\. Title deed/); assert.match(all.reply, /Encumbrance Certificate/);
+  for (const part of ['For a plot or land', 'For a flat or a new project', 'For an independent house', 'Red flags', 'Check risks']) assert.ok(all.reply.includes(part), part);
+  const flat = bot.botReply({ message: 'documents to verify before buying a flat', listings });
+  assert.equal(flat.topic, 'checklist'); assert.ok(flat.reply.includes('RERA registration of the project')); assert.ok(!flat.reply.includes('For a plot'));
+  const plot = bot.botReply({ message: 'what documents should i check before buying a plot', role: 'seller', listings });
+  assert.ok(plot.reply.includes('NALA conversion')); assert.ok(!plot.reply.includes('Check risks'), 'no buyer button hint for sellers');
+  assert.match(bot.botReply({ message: 'కొనే ముందు ఏ పత్రాలు చూడాలి', lang: 'te', listings }).reply, /./);
+  assert.equal(bot.botReply({ message: 'plots in Guntur', listings }).total, 2, 'a search is still a search');
+});
+
 test('follow-ups refine the previous search; "new search" starts over', () => {
   const first = bot.botReply({ message: 'plots in Guntur', listings });
   assert.equal(first.total, 2);
