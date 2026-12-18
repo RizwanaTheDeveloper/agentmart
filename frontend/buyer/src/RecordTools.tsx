@@ -37,7 +37,7 @@ function MapBlock({ block }: { block: Extract<ViewBlock, { kind: 'map' }> }) {
   </View>;
 }
 
-function Blocks({ blocks, onPlot }: { blocks: ViewBlock[]; onPlot: (id: string) => void }) {
+export function Blocks({ blocks, onPlot }: { blocks: ViewBlock[]; onPlot: (id: string) => void }) {
   return <>{blocks.map((b, i) => {
     if (b.kind === 'map') return <MapBlock key={i} block={b} />;
     if (b.kind === 'fields') return <View key={i} style={st.section}>

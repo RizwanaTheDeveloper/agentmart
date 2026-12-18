@@ -29,6 +29,8 @@ export type BuyerListing = {
   videoPoster?: string;
   amenities?: string[];
   insights?: Record<string, string | number>;
+  // How many times buyers opened the property (one per buyer every 30 minutes), as the seller sees it.
+  views?: number;
 };
 
 // Fictional catalogue for UI preview. Never reads private seller workspace data.

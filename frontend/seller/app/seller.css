@@ -173,6 +173,8 @@ label.search-field input,label.search-field input:focus,label.search-field input
 
 /* Property search filters */
 .filter-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #EDE3F1; background: #FFFFFF; color: #6534DC; font-weight: 600; cursor: pointer; }
+.filter-toggle.filter-icon { position: relative; width: 40px; padding: 0; justify-content: center; }
+.filter-badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center; background: #6534DC; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
 .filter-panel { display: grid; gap: 16px; margin: 12px 0; }
 .fp-group h4 { margin: 0 0 8px; font-size: .875rem; color: #2E2945; }
 .fp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }

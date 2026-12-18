@@ -141,6 +141,7 @@ h1, h2, h3, h4 { font-family: system-ui,-apple-system,BlinkMacSystemFont,"Segoe 
   transition: box-shadow .15s ease, transform .15s ease;
 }
 .property-card:hover { box-shadow: 0 8px 24px rgba(15, 27, 61, .10); transform: translateY(-1px); }
+.property-card.card-clickable { cursor: pointer; }
 .property-card .cover { aspect-ratio: 16 / 10; width: 100%; overflow: hidden; background: var(--rd-sage); }
 .property-card .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cover-badge {

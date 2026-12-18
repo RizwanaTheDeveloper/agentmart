@@ -17,17 +17,21 @@ const toolPersonKey = /(^|_)(owners?|holders?|part(y|ies)|first_party|second_par
 const toolPersonValue = /\b[SDWC]\s?\/\s?[Oo]\b|\b(son|wife|daughter|husband) of\b|[\w.+-]+@[\w-]+\.[\w.]+|(?<!\d)(\+?91[ -]?)?[6-9]\d{4}[ -]?\d{5}(?!\d)/i;
 const toolPlainKey = (k: string) => k.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
-export function toolRedact(value: unknown, depth = 0): unknown {
+// Lists of restricted, notified or assigned land name the landholder in each entry's "name", so there it is dropped too.
+const toolHolderList = /(^|_)(restricted|notified|prohibited|assigned|endowment|wakf|ceiling|layers?)(_|$)/;
+
+export function toolRedact(value: unknown, depth = 0, list = ''): unknown {
   if (depth > 12) return undefined;
   if (typeof value === 'string') return toolPersonValue.test(value) ? '[hidden]' : value.slice(0, 4000);
-  if (Array.isArray(value)) return value.slice(0, 5000).map(x => toolRedact(x, depth + 1));
+  if (Array.isArray(value)) return value.slice(0, 5000).map(x => toolRedact(x, depth + 1, list));
   if (!value || typeof value !== 'object') return value;
   const out: Json = {};
   for (const [k, v] of Object.entries(value as Json)) {
     const key = toolPlainKey(k);
     // "name" alone is a person only inside a person-like object, which is dropped whole above; place and project names stay.
     if (toolPersonKey.test(key) && !/^(owner_type|party_count|holders_count|ownership)$/.test(key)) continue;
-    out[k] = toolRedact(v, depth + 1);
+    if (key === 'name' && toolHolderList.test(list)) continue;
+    out[k] = toolRedact(v, depth + 1, toolHolderList.test(key) ? key : list);
   }
   return out;
 }

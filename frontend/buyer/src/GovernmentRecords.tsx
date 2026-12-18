@@ -7,6 +7,7 @@ import type { BuyerListing } from './data/listings';
 import { t } from './i18n';
 import { registerEnabled, registerLand, registerRates, registerRera, registerRestricted, registerVerifySeller, type RegisterEvent, type RegisterLand, type RegisterRates, type RegisterRera, type RegisterRestricted, type RegisterVerify } from './register';
 import { colors, themed } from './theme';
+import GovernmentReport from './GovernmentReport';
 
 const rupees = (value?: number) => value === undefined ? '' : `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value)}`;
 const day = (value?: string) => value ? value.slice(0, 10) : '';
@@ -97,6 +98,8 @@ export default function GovernmentRecords({ property, token }: { property: Buyer
     </View>}
 
     {!!property.survey && <VerifySeller propertyId={property.id} token={token} />}
+
+    <GovernmentReport propertyId={property.id} token={token} />
 
     <Text style={st.small}>{t('Source: India Property Register (an independent service, not a government website){date}. These records are not proof of title: check the original documents and the EC before you pay.', { date: checked ? `, ${t('checked')} ${checked}` : '' })}</Text>
   </View>;
