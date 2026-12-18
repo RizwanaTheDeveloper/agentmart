@@ -11,7 +11,7 @@ import { Donut, ScoreRing } from '../../planner/Charts';
 import { CHECKLIST, QUALITY_RATES, buildPlan, emi, materials, timeline, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, sqftToSqm, sqftToSqyd, summaryText, toFeet, validate, type Facing, type Plan, type PlanInput, type Quality } from '../../planner/engine';
 import Dropdown, { type Option } from '../../Dropdown';
 import { MANDALS } from '../../../../shared/mandals';
-import { districtOf, lookupPlace, matchName } from '../../planner/places';
+import { INDIAN_STATES, districtOf, lookupPlace, matchName, offlineMatch } from '../../planner/places';
 import { deleteProject, loadProjects, saveProject, type Project } from '../../planner/storage';
 import type { BuyerListing } from '../../data/listings';
 
@@ -104,12 +104,20 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   // mandal, district and state and selects them; the person can still change any of the three afterwards.
   const lookupId = useRef(0), [locating, setLocating] = useState(false), [locationNote, setLocationNote] = useState('');
   const [search, setSearch] = useState('');
-  const states = Object.keys(MANDALS), districts = i.state && MANDALS[i.state] ? Object.keys(MANDALS[i.state]) : [], mandals = i.state && i.city && MANDALS[i.state]?.[i.city] ? MANDALS[i.state][i.city] : [];
+  const states = INDIAN_STATES, listed = !!MANDALS[i.state || ''], districts = i.state && MANDALS[i.state] ? Object.keys(MANDALS[i.state]) : [], mandals = i.state && i.city && MANDALS[i.state]?.[i.city] ? MANDALS[i.state][i.city] : [];
   // A value from the lookup (or an older project) that is not in the lists is still shown, as an extra choice.
   const choices = (list: string[], current: string | undefined, none: string): Option[] => [{ label: none, value: '' }, ...(current && !list.includes(current) ? [current, ...list] : list).map(x => ({ label: x, value: x }))];
+  // States without a district and mandal list: the person types them.
+  const typedField = (label: string, value: string, onChange: (v: string) => void) => <View key={label} style={{ flex: 1, flexBasis: 140, minWidth: 0, gap: 3 }}><Text style={st.label}>{label}</Text><TextInput accessibilityLabel={label} value={value} onChangeText={onChange} placeholder={label} style={st.inputBox2} placeholderTextColor={colors.muted} /></View>;
   const pickState = (v: string) => setI(old => ({ ...old, state: v, city: '', mandal: '' }));
   const pickDistrict = (v: string) => setI(old => ({ ...old, city: v, mandal: '' }));
-  const typeVillage = (v: string) => { lookupId.current += 1; set('village', v); setLocating(v.trim().length >= 3); if (v.trim().length < 3) setLocationNote(''); setSearch(v); };
+  const typeVillage = (v: string) => {
+    lookupId.current += 1; set('village', v); setLocationNote('');
+    // A name that is exactly one mandal in the list fills in at once, without the internet.
+    const local = offlineMatch(MANDALS, v);
+    if (local) { setLocating(false); setSearch(''); setI(old => ({ ...old, village: v, state: local.state, city: local.district, mandal: local.mandal })); return; }
+    setLocating(v.trim().length >= 3); setSearch(v);
+  };
   useEffect(() => {
     if (search.trim().length < 3) return;
     const id = lookupId.current, controller = new AbortController();
@@ -119,9 +127,9 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
         if (id !== lookupId.current) return;
         if (!found) { setLocationNote('Could not find this place. Choose the state, district and mandal yourself.'); return; }
         setLocationNote('');
-        const state = matchName(Object.keys(MANDALS), found.state) || found.state;
-        const district = districtOf(MANDALS[state] || {}, found.mandal);
-        const mandal = (district && matchName(MANDALS[state][district], found.mandal)) || found.mandal;
+        const state = matchName(INDIAN_STATES, found.state) || found.state;
+        const district = districtOf(MANDALS[state] || {}, found.mandal) || matchName(Object.keys(MANDALS[state] || {}), found.district || '') || found.district || '';
+        const mandal = (MANDALS[state]?.[district] && matchName(MANDALS[state][district], found.mandal)) || found.mandal;
         setI(old => ({ ...old, state, city: district, mandal }));
       } catch { if (id === lookupId.current) setLocationNote('Could not look up the place. Choose the state, district and mandal yourself.'); }
       finally { if (id === lookupId.current) setLocating(false); }
@@ -147,11 +155,11 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
         <View style={{ gap: 4 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
           <Dropdown title="State" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(states, i.state, 'Select state')} value={i.state || ''} onChange={pickState} />
-          <View style={{ flex: 1, flexBasis: 140, minWidth: 0, gap: 3 }}><Text style={st.label}>Village / town</Text><TextInput accessibilityLabel="Village or town" value={i.village || ''} onChangeText={typeVillage} placeholder="e.g. Mangalagiri" style={st.inputBox2} placeholderTextColor={colors.muted} /></View>
+          {i.state && !listed ? typedField("District", i.city, v => set("city", v)) : <Dropdown title="District" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(districts, i.city, 'Select district')} value={i.city || ''} onChange={pickDistrict} />}
           </View>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-          <Dropdown title="District" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(districts, i.city, i.state ? 'Select district' : 'Select state first')} value={i.city || ''} onChange={pickDistrict} />
-          <Dropdown title="Mandal" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(mandals, i.mandal, i.city ? 'Select mandal' : 'Select district first')} value={i.mandal || ''} onChange={v => set('mandal', v)} />
+          {i.state && !listed ? typedField("Mandal / taluk", i.mandal || "", v => set("mandal", v)) : <Dropdown title="Mandal" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(mandals, i.mandal, 'Select mandal')} value={i.mandal || ''} onChange={v => set('mandal', v)} />}
+          <View style={{ flex: 1, flexBasis: 140, minWidth: 0, gap: 3 }}><Text style={st.label}>Village / town</Text><TextInput accessibilityLabel="Village or town" value={i.village || ''} onChangeText={typeVillage} placeholder="e.g. Mangalagiri" style={st.inputBox2} placeholderTextColor={colors.muted} /></View>
           </View>
           {(locating || !!locationNote) && <Text style={st.note}>{locating ? 'Finding mandal, city and state…' : locationNote}</Text>}
         </View>

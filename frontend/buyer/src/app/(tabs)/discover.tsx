@@ -10,7 +10,7 @@ import { useBuyer } from '../../state';
 import { colors, styles as s } from '../../theme';
 import BuyerAd, { adAfter, firstAdAfter } from '../../BuyerAd';
 import BuyerFilters from '../../BuyerFilters';
-import { buildContext, distinct, emptyFilters, field, matchesFilters, type PropertyFilters } from '../../../../shared/property-filters';
+import { buildContext, distinct, emptyFilters, field, localityOf, matchesFilters, stateOf, type PropertyFilters } from '../../../../shared/property-filters';
 import { t } from '../../i18n';
 
 export default function Discover() {
@@ -25,7 +25,7 @@ export default function Discover() {
   }, [accountId]));
   function reset() { setAdv(emptyFilters); setSearch(''); setSort('Recommended'); }
   const ctx = useMemo(() => buildContext(listings), [listings]);
-  const lists = useMemo(() => ({ locations: listings.map(p => ({ state: String(field(p, 'state') || '').trim(), district: String(field(p, 'district') || '').trim() })), microMarkets: distinct(listings, p => field(p, 'microMarket')) }), [listings]);
+  const lists = useMemo(() => ({ locations: listings.map(p => ({ state: stateOf(p), district: String(field(p, 'district') || '').trim(), village: localityOf(p) })), microMarkets: distinct(listings, p => field(p, 'microMarket')) }), [listings]);
   const filtered = useMemo(() => listings.filter(p => p.purpose === purpose && matchesFilters(p, adv, ctx) && `${p.title} ${p.city} ${p.locality}`.toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => sort === 'Price: low' ? a.price - b.price : sort === 'Price: high' ? b.price - a.price : 0), [listings, purpose, search, sort, adv, ctx]);
   return <Screen>
     <View style={{ gap: 8 }}>
