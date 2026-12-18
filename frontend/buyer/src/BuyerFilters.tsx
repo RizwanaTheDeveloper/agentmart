@@ -6,6 +6,9 @@ import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react
 import { AppText as Text } from './AppText';
 import { Chip } from './components';
 import Dropdown from './Dropdown';
+import { MANDALS } from '../../shared/mandals';
+import { OTHER_DISTRICTS } from '../../shared/districts';
+import { INDIAN_STATES } from './planner/places';
 import { colors, themed } from './theme';
 import { t } from './i18n';
 import {
@@ -19,8 +22,14 @@ function FooterBar({ children }: { children: React.ReactNode }) {
   return <View style={[st.footer, { paddingBottom: 16 + insets.bottom }]}>{children}</View>;
 }
 
-type Lists = { locations: { state: string; district: string }[]; microMarkets: string[] };
-const pick = (list: string[]) => [{ label: t('Any'), value: '' }, ...list.map(value => ({ label: t(value), value }))];
+// Whole filters sheet. The sheet is its own window drawn edge to edge, so it keeps clear of the status bar itself.
+function SheetFrame({ children }: { children: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return <View style={[st.screen, { paddingTop: insets.top }]}>{children}</View>;
+}
+
+type Lists = { locations: { state: string; district: string; village?: string }[]; microMarkets: string[] };
+const pick = (list: string[], none = 'Any') => [{ label: t(none), value: '' }, ...list.map(value => ({ label: t(value), value }))];
 
 // "Filters" button plus a full-screen sheet holding every search filter. Changes apply when "Show results" is pressed.
 export default function BuyerFilters({ value, onChange, lists, sort, onSort }: { value: PropertyFilters; onChange: (next: PropertyFilters) => void; lists: Lists; sort: string; onSort: (next: string) => void }) {
@@ -28,24 +37,27 @@ export default function BuyerFilters({ value, onChange, lists, sort, onSort }: {
   const set = <K extends keyof PropertyFilters>(key: K, next: PropertyFilters[K]) => setDraft(old => ({ ...old, [key]: next }));
   const toggle = (key: 'types' | 'bhk' | 'categories', item: string) => set(key, draft[key].includes(item) ? draft[key].filter(x => x !== item) : [...draft[key], item]);
   const active = activeFilterCount(value) + (sort !== 'Recommended' ? 1 : 0);
-  const states = [...new Set(lists.locations.map(item => item.state).filter(Boolean))].sort();
-  const districts = [...new Set(lists.locations.filter(item => !draft.state || item.state === draft.state).map(item => item.district).filter(Boolean))].sort();
+  // Every state, plus any extra spelling used by a listing. Districts: those of the chosen state (all districts when none is chosen), plus any used by a listing.
+  const states = [...new Set([...INDIAN_STATES, ...lists.locations.map(item => item.state).filter(Boolean)])].sort();
+  const districts = [...new Set([...(draft.state ? (MANDALS[draft.state] ? Object.keys(MANDALS[draft.state]) : OTHER_DISTRICTS[draft.state] || []) : [...Object.values(MANDALS).flatMap(state => Object.keys(state)), ...Object.values(OTHER_DISTRICTS).flat()]), ...lists.locations.filter(item => !draft.state || item.state === draft.state).map(item => item.district).filter(Boolean)])].sort();
+  // Villages that have properties, narrowed to the chosen state and district.
+  const villages = [...new Set(lists.locations.filter(item => (!draft.state || item.state === draft.state) && (!draft.district || item.district === draft.district)).map(item => (item.village || '').trim()).filter(Boolean).map(name => name.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())))].sort((a, b) => a.localeCompare(b));
   const input = (key: keyof PropertyFilters, placeholder: string, numeric?: boolean) => <TextInput accessibilityLabel={t(placeholder)} placeholder={t(placeholder)} placeholderTextColor={colors.muted} value={String(draft[key])} onChangeText={next => set(key, (numeric ? next.replace(/[^\d.]/g, '') : next) as never)} keyboardType={numeric ? 'numeric' : 'default'} style={st.input} />;
 
   const chips = (key: 'types' | 'bhk' | 'categories', list: string[]) => <View style={st.wrap}>{list.map(item => <Chip small key={item} label={t(item)} active={draft[key].includes(item)} onPress={() => toggle(key, item)} />)}</View>;
-  const single = (key: keyof PropertyFilters, title: string, list: string[], compact = true) => <Dropdown compact={compact} title={t(title)} options={pick(list)} value={String(draft[key])} onChange={next => set(key, next as never)} />;
+  const single = (key: keyof PropertyFilters, title: string, list: string[], compact = true, more: { none?: string; searchable?: boolean } = {}) => <Dropdown compact={compact} searchable={more.searchable} title={t(title)} options={pick(list, more.none)} value={String(draft[key])} onChange={next => key === 'district' ? setDraft(old => ({ ...old, district: next, locality: '' })) : set(key, next as never)} />;
   const section = (title: string, body: React.ReactNode) => <View style={st.section}><Text style={st.sectionTitle}>{t(title)}</Text>{body}</View>;
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel={t('More filters')} onPress={() => { setDraft(value); setDraftSort(sort); setOpen(true); }} style={st.button}>
       <Ionicons name="options-outline" size={18} color={colors.green} /><Text style={st.buttonText}>{t('More filters')}{active ? ` (${active})` : ''}</Text>
     </Pressable>
-    <Modal visible={open} animationType="slide" navigationBarTranslucent onRequestClose={() => setOpen(false)}>
+    <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
       <SafeAreaProvider>
-      <View style={st.screen}>
+      <SheetFrame>
         <View style={st.header}><Text accessibilityRole="header" style={st.headerText}>{t('Filters')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={() => setOpen(false)} style={{ padding: 8 }}><Ionicons name="close" size={26} color={colors.ink} /></Pressable></View>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
-          {section('Sort by', <Dropdown compact title={t('Sort by')} options={['Recommended', 'Price: low', 'Price: high'].map(v => ({ label: t(v), value: v }))} value={draftSort} onChange={setDraftSort} />)}
-          {section('Location', <View style={{ gap: 6 }}><Dropdown compact title={t('State')} options={pick(states)} value={draft.state || ''} onChange={state => setDraft(old => ({ ...old, state, district: '' }))} />{single('district', 'District', districts, true)}</View>)}
+          {section('Sort by', <Dropdown compact hideLabel title={t('Sort by')} options={['Recommended', 'Price: low', 'Price: high'].map(v => ({ label: t(v), value: v }))} value={draftSort} onChange={setDraftSort} />)}
+          {section('Location', <View style={{ gap: 6 }}><Dropdown compact searchable title={t('State')} options={pick(states, 'Select state')} value={draft.state || ''} onChange={state => setDraft(old => ({ ...old, state, district: '', locality: '' }))} />{single('district', 'District', districts, true, { none: 'Select district', searchable: true })}{single('locality', 'Village', villages, true, { none: villages.length ? 'Select village' : 'No villages with properties here', searchable: true })}</View>)}
 
           {section('Property type', chips('types', typeOptions))}
           {section('BHK configuration', chips('bhk', bhkOptions))}
@@ -61,7 +73,7 @@ export default function BuyerFilters({ value, onChange, lists, sort, onSort }: {
           <Pressable accessibilityRole="button" onPress={() => { setDraft({ ...emptyFilters, search: value.search }); setDraftSort('Recommended'); }} style={st.clear}><Text style={st.clearText}>{t('Clear all')}</Text></Pressable>
           <Pressable accessibilityRole="button" onPress={() => { onChange(draft); onSort(draftSort); setOpen(false); }} style={st.apply}><Text style={st.applyText}>{t('Show results')}</Text></Pressable>
         </FooterBar>
-      </View>
+      </SheetFrame>
       </SafeAreaProvider>
     </Modal>
   </>;

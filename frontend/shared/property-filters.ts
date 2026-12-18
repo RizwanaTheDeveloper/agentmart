@@ -1,3 +1,6 @@
+import { MANDALS } from './mandals';
+import { OTHER_DISTRICTS } from './districts';
+
 // Property search filters shared by the Buyer app and Seller Studio. Pure logic, no UI: both apps render their own controls
 // and call matchesFilters(). Seller-entered facts (builder, possession, project, ...) live in `insights` (Buyer) / `insights` or the
 // record itself (Seller), so every lookup goes through field().
@@ -31,6 +34,17 @@ const lower = (value: unknown) => text(value).toLowerCase();
 const num = (value: unknown) => { const n = Number(String(value ?? '').replace(/[^\d.]/g, '')); return Number.isFinite(n) && text(value) ? n : NaN; };
 /** A seller-entered fact: looked up in `insights` first, then on the record itself. */
 export const field = (p: Rec, key: string): any => p?.insights?.[key] ?? p?.details?.[key] ?? p?.[key];
+
+// Listings are saved with a district but usually no state. The state is then worked out from the district, but only when that
+// district name belongs to exactly one state (names like Aurangabad or Bilaspur exist in two, so those stay blank).
+const stateByDistrict = (() => {
+  const found = new Map<string, string | null>();
+  const add = (state: string, district: string) => { const k = district.trim().toLowerCase(); found.set(k, found.has(k) && found.get(k) !== state ? null : state); };
+  for (const state of Object.keys(MANDALS)) for (const district of Object.keys(MANDALS[state])) add(state, district);
+  for (const state of Object.keys(OTHER_DISTRICTS)) for (const district of OTHER_DISTRICTS[state]) add(state, district);
+  return found;
+})();
+export const stateOf = (p: Rec): string => text(field(p, 'state')) || stateByDistrict.get(lower(field(p, 'district'))) || '';
 export const localityOf = (p: Rec) => text(p.locality ?? p.village);
 const bhkOf = (p: Rec) => num(p.bedrooms ?? p.bhk);
 /** Area in square feet, whatever unit the listing uses. */
@@ -100,7 +114,7 @@ export function activeFilterCount(f: PropertyFilters): number {
 export function matchesFilters(p: Rec, f: PropertyFilters, ctx: FilterContext): boolean {
   const needle = lower(f.search);
   if (needle && ![p.title, p.city, localityOf(p), field(p, 'projectName'), field(p, 'builder'), p.plotCode, p.survey].map(lower).join(' ').includes(needle)) return false;
-  if (f.state && lower(field(p, 'state')) !== lower(f.state)) return false;
+  if (f.state && lower(stateOf(p)) !== lower(f.state)) return false;
   if (f.district && lower(field(p, 'district')) !== lower(f.district)) return false;
   if (f.city && lower(p.city) !== lower(f.city)) return false;
   if (f.locality && !lower(localityOf(p)).includes(lower(f.locality))) return false;
