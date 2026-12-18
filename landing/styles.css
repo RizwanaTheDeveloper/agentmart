@@ -155,6 +155,31 @@ p { margin: 0 0 1rem; }
 .ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 1.25rem; margin-bottom: 14px; color: var(--primary); background: var(--soft); }
 .ico-purple { color: var(--magenta); background: var(--sage); }
 
+/* AI section */
+.ai-list { list-style: none; padding: 0; margin: 1.4rem 0 0; display: grid; gap: .9rem; }
+.ai-list li { position: relative; padding-left: 1.6rem; color: var(--muted); }
+.ai-list li::before { content: ""; position: absolute; left: 0; top: .5em; width: 10px; height: 10px; border-radius: 3px; background: var(--grad); }
+.ai-list strong { color: var(--ink); }
+.chat { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); overflow: hidden; max-width: 460px; width: 100%; justify-self: center; }
+.chat-head { display: flex; gap: 12px; align-items: center; padding: 14px 18px; background: var(--grad); color: #fff; }
+.chat-head div { display: grid; line-height: 1.25; }
+.chat-head .muted { color: rgba(255, 255, 255, .85); font-size: .85rem; }
+.chat-avatar { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 255, 255, .22); font-weight: 800; }
+.chat-body { padding: 18px; display: grid; gap: 10px; background: var(--page-grad); }
+.msg { margin: 0; padding: 10px 14px; border-radius: 14px; max-width: 85%; font-size: .95rem; line-height: 1.45; }
+.msg-user { justify-self: end; background: var(--grad); color: #fff; border-bottom-right-radius: 4px; }
+.msg-bot { justify-self: start; background: var(--surface); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.msg-cards { display: flex; flex-wrap: wrap; gap: 8px; }
+.msg-cards span { font-size: .85rem; font-weight: 650; color: var(--primary); background: var(--surface); border: 1px solid var(--accent); padding: 6px 12px; border-radius: 10px; }
+.chat-note { margin: 0; padding: 8px 18px; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line); }
+
+/* Government records */
+.records-lead { margin-inline: auto; }
+.records { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 40px; }
+.records-note { text-align: center; font-size: .9rem; margin: 24px auto 0; max-width: 46em; }
+@media (max-width: 960px) { .records { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .records { grid-template-columns: minmax(0, 1fr); } }
+
 /* Steps */
 .steps { list-style: none; padding: 0; margin: 44px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .steps li { padding: 26px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
