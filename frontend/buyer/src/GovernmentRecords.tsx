@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { restrictionName } from '../../shared/legal-report';
 import { AppText as Text } from './AppText';
 import type { BuyerListing } from './data/listings';
 import { t } from './i18n';
-import { registerEnabled, registerLand, registerRates, registerRera, registerRestricted, type RegisterEvent, type RegisterLand, type RegisterRates, type RegisterRera, type RegisterRestricted } from './register';
+import { registerEnabled, registerLand, registerRates, registerRera, registerRestricted, registerVerifySeller, type RegisterEvent, type RegisterLand, type RegisterRates, type RegisterRera, type RegisterRestricted, type RegisterVerify } from './register';
 import { colors, themed } from './theme';
 
 const rupees = (value?: number) => value === undefined ? '' : `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(value)}`;
@@ -96,7 +96,48 @@ export default function GovernmentRecords({ property, token }: { property: Buyer
       </View>}
     </View>}
 
+    {!!property.survey && <VerifySeller propertyId={property.id} token={token} />}
+
     <Text style={st.small}>{t('Source: India Property Register (an independent service, not a government website){date}. These records are not proof of title: check the original documents and the EC before you pay.', { date: checked ? `, ${t('checked')} ${checked}` : '' })}</Text>
+  </View>;
+}
+
+// Verify seller: the buyer types the name on the seller's ID and learns only whether it matches an owner in this plot's land record.
+// The names themselves never reach the app, and the server allows 10 names a day.
+const verdicts: Record<RegisterVerify['result'], { icon: 'checkmark-circle' | 'alert-circle' | 'help-circle'; good: boolean; text: string }> = {
+  match: { icon: 'checkmark-circle', good: true, text: '"{name}" matches an owner in the land record of survey no. {survey}, {village}. Still check the sale deed and the EC: the land record may be out of date.' },
+  partial: { icon: 'alert-circle', good: false, text: 'Only part of "{name}" matches an owner in the land record. Ask the seller to show their ID and the sale deed, and check that the full name is the same.' },
+  nomatch: { icon: 'alert-circle', good: false, text: '"{name}" was not found among the {owners} owner(s) in the land record of survey no. {survey}. Ask the seller how they own it (sale deed, inheritance, GPA) before you pay anything.' },
+  unknown: { icon: 'help-circle', good: false, text: 'The owner names in this land record are not in English letters, so they could not be compared. Use "View land record" to read them yourself.' },
+  norecord: { icon: 'help-circle', good: false, text: 'No land record was found for survey no. {survey} in {village}, so the name could not be checked.' },
+};
+function VerifySeller({ propertyId, token }: { propertyId: string; token?: string }) {
+  const [name, setName] = useState(''), [answer, setAnswer] = useState<Load<RegisterVerify & { name: string }>>({});
+  const valid = /^[A-Za-z][A-Za-z .'-]{2,79}$/.test(name.trim());
+  async function check() {
+    if (!token || !valid) return;
+    const asked = name.trim();
+    setAnswer({ loading: true });
+    try { setAnswer({ data: { ...(await registerVerifySeller(propertyId, asked, token)), name: asked } }); }
+    catch (error) { setAnswer({ error: errorText(error) }); }
+  }
+  const v = answer.data && verdicts[answer.data.result];
+  return <View style={st.section}>
+    <Text style={st.label}>{t('Verify seller')}</Text>
+    <Text style={st.muted}>{t("Type the seller's name as it is on their ID. We check it against the owners in this plot's land record and only tell you whether it matches.")}</Text>
+    {token ? <View style={{ gap: 8 }}>
+      <TextInput value={name} onChangeText={setName} onSubmitEditing={() => void check()} placeholder={t('Seller name, e.g. K. Ramesh Kumar')} placeholderTextColor={colors.muted} accessibilityLabel={t('Seller name')} autoCapitalize="words" maxLength={80} returnKeyType="search" style={st.input} />
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: !valid || answer.loading }} disabled={!valid || answer.loading} onPress={() => void check()} style={[st.button, (!valid || answer.loading) && { opacity: 0.5 }]}>
+        <Ionicons name="person-circle-outline" size={18} color="white" /><Text style={st.buttonText}>{t('Check the name')}</Text>
+      </Pressable>
+      {!!name.trim() && !valid && <Text style={st.small}>{t('Use English letters only, at least 3.')}</Text>}
+    </View> : <Text style={st.muted}>{t('Sign in to verify the seller.')}</Text>}
+    {answer.loading && <ActivityIndicator color={colors.green} style={st.spinner} />}
+    {!!answer.error && <Text style={st.muted}>{answer.error}</Text>}
+    {answer.data && v && <View accessibilityRole="alert" style={v.good ? st.okBox : st.warnBox}><View style={[st.row, { alignItems: 'flex-start' }]}>
+      <Ionicons name={v.icon} size={18} color={v.good ? colors.green : '#9a5b00'} />
+      <Text style={v.good ? [st.fact, { flex: 1 }] : st.warn}>{t(v.text, { name: answer.data.name, survey: answer.data.survey, village: answer.data.village, owners: answer.data.owners })}</Text>
+    </View></View>}
   </View>;
 }
 
@@ -131,6 +172,7 @@ const st = themed(() => StyleSheet.create({
   spinner: { alignSelf: 'flex-start', marginVertical: 4 },
   button: { flexDirection: 'row', gap: 8, minHeight: 46, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   buttonText: { color: 'white', fontWeight: '700', fontSize: 15 },
+  input: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, fontSize: 15, color: colors.ink, backgroundColor: colors.surface },
   link: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 36 },
   linkText: { color: colors.green, fontWeight: '700', fontSize: 13 },
 }));

@@ -155,3 +155,39 @@ export function iprAuctions(data: unknown): IprAuction[] {
     issuer: iprName(a.issuer) || iprStr(a.bank), place: iprStr(a.address, a.location) || [iprName(a.district), iprName(a.state)].filter(Boolean).join(', ') || undefined, kind: iprStr(a.kind), url: iprLink(a.url) }))
     .filter(a => a.id).slice(0, 50);
 }
+
+// "Verify seller": does a name a buyer typed match an owner in one plot's land record? Only the verdict leaves the server, never the
+// names, so it cannot be used to find out who owns land. Spellings differ between records ("K. Ramesh Kumar", "Kolli Rameshkumar"), so
+// initials and titles are ignored, and a word matches when it is the same, one starts with the other (4+ letters), or differs by one letter.
+export type IprNameMatch = 'match' | 'partial' | 'nomatch' | 'unknown';
+const iprTitles = new Set(['sri', 'shri', 'smt', 'srimathi', 'sreemathi', 'kumari', 'mr', 'mrs', 'ms', 'dr', 'late', 'so', 'wo', 'do', 'co', 'son', 'wife', 'daughter', 'of', 'garu']);
+export function iprNameWords(name: string) {
+  return name.toLowerCase().replace(/\b[sdwc]\s*\/\s*o\b.*$/, ' ').split(/[^a-z]+/).filter(w => w.length > 1 && !iprTitles.has(w));
+}
+function iprSameWord(a: string, b: string) {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a))) return true;
+  if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+  // One letter added, missing or changed.
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+export function iprNameMatch(typed: string, holders: string[]): IprNameMatch {
+  const want = iprNameWords(typed);
+  // Owner names written only in Telugu, Hindi or another script cannot be compared with English letters.
+  const owners = holders.map(iprNameWords).filter(w => w.length);
+  if (!want.length || !owners.length) return 'unknown';
+  let best = 0;
+  for (const words of owners) {
+    const found = want.filter(w => words.some(o => iprSameWord(w, o))).length;
+    // Every typed word is in this owner's name, and the name was not a single common word ("Kumar").
+    if (found === want.length && (want.length >= 2 || words.length === 1)) return 'match';
+    best = Math.max(best, found);
+  }
+  return best ? 'partial' : 'nomatch';
+}

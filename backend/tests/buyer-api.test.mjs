@@ -749,6 +749,19 @@ test('government records: RERA, land rates, the listed plot and auctions come fr
   assert.ok(!JSON.stringify(land.data).includes('98XXXX'), 'contact details are never passed on');
   assert.equal((await call('register/land?id=register-unknown', { token: buyer })).status, 404, 'no survey number, no lookup');
 
+  // Verify seller: only a verdict, never the owners' names, for signed-in buyers, at most 10 names a day.
+  const verify = name => call(`register/verify-seller?id=register-one&name=${encodeURIComponent(name)}`, { token: buyer });
+  assert.equal((await call('register/verify-seller?id=register-one&name=Test%20Holder')).status, 401, 'needs a signed-in buyer');
+  const yes = await verify('Sri T. Test Holdr');
+  assert.deepEqual({ result: yes.data.result, owners: yes.data.owners, survey: yes.data.survey }, { result: 'match', owners: 1, survey: '123/2A' });
+  assert.ok(!JSON.stringify(yes.data).includes('Holder'), 'owner names never leave the server');
+  assert.equal((await verify('Ramesh Holder')).data.result, 'partial');
+  assert.equal((await verify('Ramesh Kumar')).data.result, 'nomatch');
+  assert.equal((await verify('12')).status, 400, 'a name in English letters');
+  assert.equal((await call('register/verify-seller?id=register-unknown&name=Test%20Holder', { token: buyer })).status, 404);
+  for (let i = 0; i < 7; i++) assert.equal((await verify('Test Holder')).status, 200); // 3 names above + 7 = 10
+  assert.equal((await verify('Test Holder')).status, 429, 'at most 10 names a day');
+
   const auctions = await call('register/auctions?city=Guntur');
   assert.deepEqual({ area: auctions.data.area, title: auctions.data.auctions[0].title, reserve: auctions.data.auctions[0].reserve, date: auctions.data.auctions[0].date }, { area: 'Guntur, Andhra Pradesh', title: 'House at Brodipet', reserve: 2500000, date: '2026-12-30' });
   assert.ok(register.calls.some(c => c.startsWith('/auctions?district=505')));
