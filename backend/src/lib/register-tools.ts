@@ -17,8 +17,8 @@ const toolPersonKey = /(^|_)(owners?|holders?|part(y|ies)|first_party|second_par
 const toolPersonValue = /\b[SDWC]\s?\/\s?[Oo]\b|\b(son|wife|daughter|husband) of\b|[\w.+-]+@[\w-]+\.[\w.]+|(?<!\d)(\+?91[ -]?)?[6-9]\d{4}[ -]?\d{5}(?!\d)/i;
 const toolPlainKey = (k: string) => k.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
-// Lists of restricted, notified or assigned land name the landholder in each entry's "name", so there it is dropped too.
-const toolHolderList = /(^|_)(restricted|notified|prohibited|assigned|endowment|wakf|ceiling|layers?)(_|$)/;
+// Lists of restricted, notified or assigned land, and village house registers, name the holder in each entry's "name", so there it is dropped too.
+const toolHolderList = /(^|_)(restricted|notified|prohibited|assigned|endowment|wakf|ceiling|layers?|houses?)(_|$)/;
 
 export function toolRedact(value: unknown, depth = 0, list = ''): unknown {
   if (depth > 12) return undefined;
@@ -135,6 +135,8 @@ async function toolFetch(tool: RegisterTool, values: Record<string, string>, { c
     else params[name] = value;
   }
   if (/\{\w+\}/.test(path)) toolFail('Fill in every required field.');
+  // A place code in the path already says where: those calls refuse a state ("Unknown parameter"), which is only used to find the code.
+  if (path !== tool.path && !tool.path.includes('{state}')) delete params.state;
   const load = async () => {
     if (!tool.free) await count();
     const data = toolRedact(await call(path, params, tool.post ? 'POST' : 'GET'));

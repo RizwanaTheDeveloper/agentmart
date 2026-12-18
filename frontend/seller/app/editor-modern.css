@@ -168,3 +168,37 @@ html body .property-card .cover-badge{font-size:.85rem}
 .cover-dots span { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.6); }
 .cover-dots span.on { width: 14px; border-radius: 3px; background: #fff; }
 .cover.cover-slider .cover-badge { z-index: 2; pointer-events: none; }
+
+/* Map picker in the listing form: search, then click the map or drag the pin onto the property. */
+.location-picker { display: grid; gap: 10px; margin: 6px 0 14px; }
+.lp-search { display: flex; align-items: center; gap: 8px; border: 1.5px solid #e9def5; background: #faf7fe; border-radius: 14px; padding: 4px 4px 4px 12px; color: #6534DC; }
+.lp-search:focus-within { border-color: #6534DC; background: #fff; box-shadow: 0 0 0 4px rgba(101, 52, 220, .14); }
+.lp-search input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 9px 0; font-size: 1rem; color: inherit; outline: 0; color: #2E2945; }
+.lp-search .btn { flex: none; min-height: 40px; border-radius: 11px; }
+.lp-hits { list-style: none; margin: 0; padding: 4px; border: 1px solid #ece3f6; border-radius: 14px; background: #fff; max-height: 220px; overflow-y: auto; }
+.lp-hits li button { width: 100%; text-align: left; border: 0; background: transparent; padding: 10px 12px; border-radius: 10px; font: inherit; color: #2E2945; cursor: pointer; min-height: 44px; }
+.lp-hits li button:hover, .lp-hits li button:focus-visible { background: #f4ecfd; }
+.lp-hits li.muted { padding: 10px 12px; }
+.lp-map-wrap { position: relative; }
+.lp-map { height: clamp(280px, 46vh, 460px); border-radius: 16px; border: 1px solid #e3d6f6; overflow: hidden; z-index: 0; cursor: crosshair; }
+.lp-layers { position: absolute; top: 10px; right: 10px; z-index: 500; display: flex; background: #fff; border-radius: 12px; padding: 3px; box-shadow: 0 6px 18px rgba(46, 41, 69, .2); }
+.lp-layers button { border: 0; background: transparent; padding: 7px 12px; border-radius: 9px; font: inherit; font-size: .85rem; font-weight: 700; color: #716B82; cursor: pointer; min-height: 36px; }
+.lp-layers button.active { background: var(--primary-gradient); color: #fff; }
+.lp-help { font-size: .85rem; margin: 0; }
+.lp-error { color: #a8294f; font-size: .9rem; margin: 0; }
+html[data-theme="dark"] .lp-search, html[data-theme="dark"] .lp-hits { background: #1d1626; border-color: #46364f; }
+html[data-theme="dark"] .lp-search input, html[data-theme="dark"] .lp-hits li button { color: #f5effa; }
+html[data-theme="dark"] .lp-hits li button:hover { background: #37264b; }
+html[data-theme="dark"] .lp-layers { background: #251d2d; }
+
+/* Web: on a wide screen the listing form uses the room, three fields to a row. */
+@media (min-width: 1200px) {
+  dialog.modal.wide:has(.editor-tabs) { width: min(1140px, calc(100vw - 64px)); }
+  .modal:has(.editor-tabs) form > section > .form-grid, .modal:has(.editor-tabs) form > section > div > .form-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .modal:has(.editor-tabs) .geo-box .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .modal:has(.editor-tabs) .span2 { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+  .lp-map { height: 300px; }
+  .lp-search .btn { padding-left: 12px; padding-right: 12px; }
+}

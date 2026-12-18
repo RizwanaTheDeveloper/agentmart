@@ -1330,7 +1330,11 @@ export function createBuyerHandler(
           const part = async (id: string, title: string, tool: string, query: Record<string, string>): Promise<Part> => {
             try {
               const answer = await runTool(tool, new URLSearchParams({ state: stateName, ...query }), tools, { sellerAdmin: false });
-              return answer.data == null ? { id, title, error: "No record found." } : { id, title, data: answer.data, fetchedAt: answer.fetchedAt };
+              // "answer_part" is the API's paging note: not a record, so it is left out of the report.
+              const data = answer.data && typeof answer.data === "object" && !Array.isArray(answer.data)
+                ? Object.fromEntries(Object.entries(answer.data).filter(([k]) => k !== "answer_part"))
+                : answer.data;
+              return data == null ? { id, title, error: "No record found." } : { id, title, data, fetchedAt: answer.fetchedAt };
             } catch (error) {
               const e = error as { status?: number; message?: string };
               if (e.status === 429) throw error; // Over a daily limit: say so instead of a half-empty report.
@@ -1346,12 +1350,24 @@ export function createBuyerHandler(
             jobs.push(part("rates", "Government land rates", "village-rates", { lgd_code: village_code }));
             jobs.push(part("mutations", "Recent land transfers (mutations) in the village", "village-mutations", { lgd_code: village_code }));
             jobs.push(part("cases", "Revenue court cases in the village", "village-cases", { lgd_code: village_code }));
+            jobs.push(part("houses", "Village house-tax register", "village-houses", { lgd_code: village_code }));
+            // Projects of the listing's own village, not the whole district (a city district has thousands).
+            jobs.push(part("rera-projects", "RERA projects in the village", "rera-projects", { district_code, village: village_code }));
           }
           if (district_code) {
-            if (!village_code) jobs.push(part("rates", "Government land rates", "district-rates", { district_code }));
-            jobs.push(part("rera-projects", "RERA projects in the district", "rera-projects", { district_code }));
+            if (!village_code) {
+              jobs.push(part("rates", "Government land rates", "district-rates", { district_code }));
+              jobs.push(part("rera-projects", "RERA projects in the district", "rera-projects", { district_code }));
+            }
+            jobs.push(part("acquisitions", "Land acquisition notices in the district", "acquisitions", { district_code }));
             jobs.push(part("auctions", "Upcoming auctions in the district", "auctions", { district_code, upcoming: "1" }));
           }
+          jobs.push(part("plans", "Master plans and zoning in the state", "plan-documents", {}));
+          jobs.push(part("sources", "Official sources to check these records", "sources", {}));
+          // What the map holds at the listing's pin, when the seller confirmed the pin.
+          // (latitude and longitude are only set for a confirmed pin.)
+          if (p.latitude !== undefined && p.longitude !== undefined)
+            jobs.push(part("locate", "What the land map shows at this listing's pin", "locate", { lat: p.latitude.toFixed(6), lon: p.longitude.toFixed(6) }));
           if (/^[A-Za-z0-9][A-Za-z0-9/\-. _()&,:]{3,119}$/.test(reraNo))
             jobs.push(part("rera", "This listing's RERA registration", "rera-project", { reg_no: reraNo }));
           // The plot's own land record, without names (they are on "View land record").
@@ -1365,7 +1381,7 @@ export function createBuyerHandler(
                 }),
             );
           const parts = await Promise.all(jobs);
-          const order = ["land", "rera", "layers", "rates", "cases", "mutations", "village", "rera-projects", "auctions"];
+          const order = ["land", "rera", "locate", "layers", "acquisitions", "rates", "cases", "mutations", "village", "houses", "rera-projects", "auctions", "plans", "sources"];
           parts.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
           return json({
             title: p.title,
