@@ -3,6 +3,12 @@
 // Entries with {name} are patterns for text that includes a name or number. Place names stay in English.
 export const uiTranslations: Record<'te' | 'hi', Record<string, string>> = {
   te: {
+    "ADVERTISEMENT · AGENTMART": "ప్రకటన · AGENTMART",
+    "Find your next home": "మీ తదుపరి ఇంటిని కనుగొనండి",
+    "Space to live more": "మరింత జీవించడానికి స్థలం",
+    "Land for your plans": "మీ ప్రణాళికలకు భూమి",
+    "Room for your business": "మీ వ్యాపారానికి స్థలం",
+    "Open the 1acre buy-land website in your browser": "మీ బ్రౌజర్‌లో 1acre భూమి కొనుగోలు వెబ్‌సైట్ తెరవండి",
     "More checks": "మరిన్ని తనిఖీలు",
     "Check this record": "ఈ రికార్డును తనిఖీ చేయండి",
     "Fill in: {field}": "నింపండి: {field}",
@@ -728,6 +734,12 @@ export const uiTranslations: Record<'te' | 'hi', Record<string, string>> = {
     "e.g. Thullur": "ఉదా. తుళ్లూరు",
   },
   hi: {
+    "ADVERTISEMENT · AGENTMART": "विज्ञापन · AGENTMART",
+    "Find your next home": "अपना अगला घर खोजें",
+    "Space to live more": "खुलकर जीने की जगह",
+    "Land for your plans": "आपकी योजनाओं के लिए ज़मीन",
+    "Room for your business": "आपके व्यवसाय के लिए जगह",
+    "Open the 1acre buy-land website in your browser": "अपने ब्राउज़र में 1acre ज़मीन खरीद वेबसाइट खोलें",
     "More checks": "और जाँचें",
     "Check this record": "यह रिकॉर्ड जाँचें",
     "Fill in: {field}": "भरें: {field}",
