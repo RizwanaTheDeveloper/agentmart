@@ -8,6 +8,57 @@ type BotText = Record<BotLang, string>;
 // A key matches whole words; a two-word key counts double.
 export type BotTopic = { id: string; keys: string[]; text: BotText };
 
+// "What documents should I verify before buying?" gets a step-by-step checklist: the papers every purchase needs, then the ones for
+// the kind of property asked about (all three kinds when none is named), the red flags, and where to get help.
+const botChecklistText: Record<'intro' | 'core' | 'plot' | 'flat' | 'house' | 'flags' | 'tip' | 'app', BotText> = {
+  intro: {
+    en: 'Here are the documents to verify before you buy, and why each one matters:',
+    te: 'కొనే ముందు చూడాల్సిన పత్రాలు, ఒక్కొక్కటి ఎందుకు ముఖ్యమో:',
+    hi: 'खरीदने से पहले जाँचने वाले दस्तावेज़, और हर एक क्यों ज़रूरी है:',
+  },
+  core: {
+    en: '1. Title deed and link documents: the seller\'s registered sale deed and the earlier deeds for about 30 years. They prove the seller owns it and the chain of owners is unbroken. Get certified copies at the Sub-Registrar office.\n2. Encumbrance Certificate (EC) for the same 30 years: shows any registered loan, mortgage or earlier sale. Free on the state registration website (IGRS AP or Telangana Registration).\n3. Revenue records: patta or pattadar passbook, 1B and Adangal (AP) or Pahani and Dharani (Telangana). The owner\'s name and survey number must match the deed.\n4. Property tax receipts and mutation: the latest tax paid in the seller\'s name, with no dues.\n5. Seller\'s identity: Aadhaar and PAN that match the deed. If someone signs for the owner, a registered GPA; for family property, the consent of all legal heirs.',
+    te: '1. టైటిల్ డీడ్, లింక్ డాక్యుమెంట్లు: అమ్మకందారు రిజిస్టర్డ్ సేల్ డీడ్, సుమారు 30 ఏళ్ల పాత దస్తావేజులు. అమ్మకందారే యజమాని అని, యజమానుల గొలుసు తెగలేదని ఇవి నిరూపిస్తాయి. సర్టిఫైడ్ కాపీలు సబ్-రిజిస్ట్రార్ ఆఫీసులో తీసుకోండి.\n2. అదే 30 ఏళ్లకు ఎన్‌కంబ్రెన్స్ సర్టిఫికేట్ (ఈసీ): రిజిస్టర్ అయిన రుణం, తనఖా లేదా ముందటి అమ్మకం ఉంటే చూపిస్తుంది. రాష్ట్ర రిజిస్ట్రేషన్ వెబ్‌సైట్‌లో (IGRS AP లేదా తెలంగాణ రిజిస్ట్రేషన్) ఉచితం.\n3. రెవెన్యూ రికార్డులు: పట్టా లేదా పట్టాదార్ పాస్‌బుక్, 1B, అడంగల్ (AP) లేదా పహాణీ, ధరణి (తెలంగాణ). యజమాని పేరు, సర్వే నంబర్ దస్తావేజుతో సరిపోలాలి.\n4. ఆస్తి పన్ను రసీదులు, మ్యుటేషన్: అమ్మకందారు పేరుపై తాజా పన్ను కట్టి ఉండాలి, బకాయిలు ఉండకూడదు.\n5. అమ్మకందారు గుర్తింపు: దస్తావేజుతో సరిపోలే ఆధార్, పాన్. యజమాని తరఫున వేరెవరైనా సంతకం చేస్తే రిజిస్టర్డ్ GPA; కుటుంబ ఆస్తి అయితే వారసులందరి అంగీకారం.',
+    hi: '1. टाइटल डीड और लिंक डॉक्यूमेंट: विक्रेता की रजिस्टर्ड सेल डीड और लगभग 30 साल के पुराने दस्तावेज़। इनसे साबित होता है कि विक्रेता ही मालिक है और मालिकों की कड़ी टूटी नहीं है। प्रमाणित प्रतियाँ सब-रजिस्ट्रार ऑफिस से लें।\n2. उन्हीं 30 साल का एन्कम्ब्रेंस सर्टिफिकेट (ईसी): कोई रजिस्टर्ड कर्ज़, गिरवी या पिछली बिक्री दिखाता है। राज्य की रजिस्ट्रेशन वेबसाइट (IGRS AP या तेलंगाना रजिस्ट्रेशन) पर मुफ़्त।\n3. राजस्व रिकॉर्ड: पट्टा या पट्टादार पासबुक, 1B और अडंगल (AP) या पहाणी और धरणी (तेलंगाना)। मालिक का नाम और सर्वे नंबर डीड से मिलना चाहिए।\n4. प्रॉपर्टी टैक्स रसीदें और दाखिल-खारिज: विक्रेता के नाम पर ताज़ा टैक्स भरा हो, कोई बकाया न हो।\n5. विक्रेता की पहचान: डीड से मिलते आधार और पैन। अगर मालिक की ओर से कोई और हस्ताक्षर करे तो रजिस्टर्ड GPA; पारिवारिक प्रॉपर्टी हो तो सभी कानूनी वारिसों की सहमति।',
+  },
+  plot: {
+    en: 'For a plot or land:\n• Layout approval (DTCP, HMDA, CRDA or VMRDA) with an LP number, or LRS proof if it was regularised\n• Survey sketch (FMB), and the boundaries checked on the ground\n• NALA conversion if it was farmland: a house cannot be built on agricultural land without it\n• Not on the restricted land list (Section 22A in AP, the prohibited list in Telangana)',
+    te: 'ప్లాట్ లేదా భూమికి:\n• LP నంబర్‌తో లేఅవుట్ అనుమతి (DTCP, HMDA, CRDA లేదా VMRDA), లేదా క్రమబద్ధీకరిస్తే LRS రుజువు\n• సర్వే స్కెచ్ (FMB), భూమిపై సరిహద్దుల పరిశీలన\n• వ్యవసాయ భూమి అయితే NALA మార్పిడి: అది లేకుండా వ్యవసాయ భూమిలో ఇల్లు కట్టలేరు\n• నిషేధిత భూముల జాబితాలో లేకపోవడం (AP లో సెక్షన్ 22A, తెలంగాణలో నిషేధిత జాబితా)',
+    hi: 'प्लॉट या ज़मीन के लिए:\n• LP नंबर के साथ लेआउट मंज़ूरी (DTCP, HMDA, CRDA या VMRDA), या नियमित हुआ हो तो LRS का प्रमाण\n• सर्वे नक्शा (FMB), और ज़मीन पर सीमाओं की जाँच\n• खेती की ज़मीन रही हो तो NALA रूपांतरण: इसके बिना कृषि भूमि पर घर नहीं बन सकता\n• प्रतिबंधित ज़मीन की सूची में न हो (AP में धारा 22A, तेलंगाना में निषिद्ध सूची)',
+  },
+  flat: {
+    en: 'For a flat or a new project:\n• RERA registration of the project\n• Sanctioned building plan, and the Occupancy Certificate (OC) for a finished building\n• UDS (your share of the land) written in the sale deed\n• The builder\'s agreement of sale; for a resale flat, the society or association NOC',
+    te: 'ఫ్లాట్ లేదా కొత్త ప్రాజెక్టుకు:\n• ప్రాజెక్టు రెరా రిజిస్ట్రేషన్\n• మంజూరైన బిల్డింగ్ ప్లాన్, పూర్తైన భవనానికి ఆక్యుపెన్సీ సర్టిఫికేట్ (OC)\n• సేల్ డీడ్‌లో UDS (భూమిలో మీ వాటా) రాసి ఉండాలి\n• బిల్డర్ అగ్రిమెంట్ ఆఫ్ సేల్; రీసేల్ ఫ్లాట్ అయితే సొసైటీ లేదా అసోసియేషన్ NOC',
+    hi: 'फ़्लैट या नए प्रोजेक्ट के लिए:\n• प्रोजेक्ट का रेरा रजिस्ट्रेशन\n• स्वीकृत बिल्डिंग प्लान, और तैयार इमारत का ऑक्यूपेंसी सर्टिफिकेट (OC)\n• सेल डीड में UDS (ज़मीन में आपका हिस्सा) लिखा हो\n• बिल्डर का एग्रीमेंट ऑफ़ सेल; रीसेल फ़्लैट हो तो सोसाइटी या एसोसिएशन की NOC',
+  },
+  house: {
+    en: 'For an independent house:\n• Sanctioned building plan, and the OC or completion certificate\n• Electricity, water and tax bills in the seller\'s name\n• The built area matches the plan (extra floors may need BRS)',
+    te: 'ఇండిపెండెంట్ ఇంటికి:\n• మంజూరైన బిల్డింగ్ ప్లాన్, OC లేదా కంప్లీషన్ సర్టిఫికేట్\n• అమ్మకందారు పేరుపై కరెంటు, నీటి, పన్ను బిల్లులు\n• కట్టిన విస్తీర్ణం ప్లాన్‌తో సరిపోలాలి (అదనపు అంతస్తులకు BRS అవసరం కావచ్చు)',
+    hi: 'स्वतंत्र मकान के लिए:\n• स्वीकृत बिल्डिंग प्लान, और OC या कंप्लीशन सर्टिफिकेट\n• विक्रेता के नाम पर बिजली, पानी और टैक्स के बिल\n• बना हुआ क्षेत्र नक्शे से मेल खाए (अतिरिक्त मंज़िलों के लिए BRS लग सकता है)',
+  },
+  flags: {
+    en: 'Red flags: a price far below the market, a seller in a hurry for cash, only a GPA or an unregistered agreement, a different name in the revenue records, or an unapproved layout.',
+    te: 'జాగ్రత్త సంకేతాలు: మార్కెట్ కంటే చాలా తక్కువ ధర, నగదు కోసం తొందరపెట్టే అమ్మకందారు, కేవలం GPA లేదా రిజిస్టర్ కాని ఒప్పందం, రెవెన్యూ రికార్డుల్లో వేరే పేరు, అనుమతి లేని లేఅవుట్.',
+    hi: 'ख़तरे के संकेत: बाज़ार से बहुत कम कीमत, नकद के लिए जल्दी करता विक्रेता, सिर्फ़ GPA या बिना रजिस्ट्री का एग्रीमेंट, राजस्व रिकॉर्ड में अलग नाम, या बिना मंज़ूरी का लेआउट।',
+  },
+  tip: {
+    en: 'A property lawyer can verify all of this for a modest fee. This is general information, not legal advice.',
+    te: 'ఆస్తి న్యాయవాది తక్కువ ఫీజుతో వీటన్నిటినీ పరిశీలించగలరు. ఇది సాధారణ సమాచారం మాత్రమే, న్యాయ సలహా కాదు.',
+    hi: 'प्रॉपर्टी वकील थोड़ी फ़ीस में यह सब जाँच सकता है। यह सामान्य जानकारी है, कानूनी सलाह नहीं।',
+  },
+  app: {
+    en: 'In this app, tap "Check risks" under a property to see its RERA, restricted-land and land-record checks.',
+    te: 'ఈ యాప్‌లో ఆస్తి కింద "Check risks" నొక్కితే దాని రెరా, నిషేధిత భూమి, భూ రికార్డు తనిఖీలు కనిపిస్తాయి.',
+    hi: 'इस ऐप में प्रॉपर्टी के नीचे "Check risks" दबाकर उसका रेरा, प्रतिबंधित ज़मीन और भूमि रिकॉर्ड जाँच देखें।',
+  },
+};
+
+export function botChecklist(type: string | undefined, lang: BotLang, role: 'buyer' | 'seller' = 'buyer') {
+  const c = botChecklistText;
+  const kinds = type === 'Plot' || type === 'Farm land' ? [c.plot] : type === 'Apartment' ? [c.flat] : type === 'House' ? [c.house] : [c.plot, c.flat, c.house];
+  return [c.intro, c.core, ...kinds, c.flags, c.tip, ...(role === 'buyer' ? [c.app] : [])].map(part => part[lang]).join('\n\n');
+}
+
 export const botTopics: BotTopic[] = [
   { id: 'ec', keys: ['ec', 'encumbrance', 'encumbrance certificate'], text: {
     en: 'An Encumbrance Certificate (EC) lists the registered transactions on a property, such as sales, gifts and mortgages, over a chosen period. It shows whether the property is free of registered loans or claims. Get it from the Sub-Registrar office or the state registration website, ideally for the last 30 years. In this app, open a property and tap "Get the Encumbrance Certificate".',
@@ -93,7 +144,7 @@ export const botTopics: BotTopic[] = [
     en: 'Agricultural land cannot be used for houses or layouts until its use is officially converted to non-agricultural, through the revenue department (often called NALA conversion in Andhra Pradesh and Telangana). Plots in a layout on unconverted farm land can face legal problems, so check the conversion order and the layout approval before buying.',
     te: 'వ్యవసాయ భూమి వాడకాన్ని రెవెన్యూ శాఖ ద్వారా అధికారికంగా వ్యవసాయేతరంగా మార్చే వరకు (ఆంధ్రప్రదేశ్, తెలంగాణలో తరచుగా నాలా మార్పిడి అంటారు) దాన్ని ఇళ్లకు లేదా లేఅవుట్లకు వాడలేరు. మార్పిడి చేయని పొలంలో వేసిన లేఅవుట్ ప్లాట్లకు న్యాయ సమస్యలు రావచ్చు; కొనే ముందు మార్పిడి ఉత్తర్వు, లేఅవుట్ అనుమతి చూడండి.',
     hi: 'खेती की ज़मीन पर घर या लेआउट तब तक नहीं बन सकते जब तक राजस्व विभाग से उसका इस्तेमाल आधिकारिक रूप से गैर-कृषि में न बदला जाए (आंध्र प्रदेश और तेलंगाना में इसे अक्सर नाला कन्वर्जन कहते हैं)। बिना कन्वर्जन वाली खेती की ज़मीन पर बने लेआउट के प्लॉट में कानूनी दिक्कतें आ सकती हैं, इसलिए खरीदने से पहले कन्वर्जन आदेश और लेआउट मंज़ूरी देखें।' } },
-  { id: 'checklist', keys: ['which documents', 'what documents', 'documents to check', 'documents needed', 'documents required', 'checklist', 'due diligence', 'before buying', 'legal documents'], text: {
+  { id: 'checklist', keys: ['which documents', 'what documents', 'documents to check', 'documents needed', 'documents required', 'checklist', 'due diligence', 'before buying', 'legal documents', 'documents to verify', 'verify documents', 'papers to check', 'documents should i', 'before purchasing', 'legal verification'], text: {
     en: 'Before buying, check: the title deed and link documents (about 30 years), an EC for the same period, the layout or building plan approval (DTCP, HMDA, CRDA and so on), RERA registration for new projects, the OC for built homes, the latest property tax receipts, mutation and passbook records for land, the survey sketch, and the seller\'s ID. A property lawyer can review these for a modest fee.',
     te: 'కొనే ముందు ఇవి చూడండి: టైటిల్ డీడ్, లింక్ డాక్యుమెంట్లు (సుమారు 30 ఏళ్లు), అదే కాలానికి ఈసీ, లేఅవుట్ లేదా బిల్డింగ్ ప్లాన్ అనుమతి (DTCP, HMDA, CRDA మొదలైనవి), కొత్త ప్రాజెక్టులకు రెరా రిజిస్ట్రేషన్, కట్టిన ఇళ్లకు OC, తాజా ఆస్తి పన్ను రసీదులు, భూమికి మ్యుటేషన్, పాస్‌బుక్ రికార్డులు, సర్వే స్కెచ్, అమ్మకందారు గుర్తింపు కార్డు. ఆస్తి న్యాయవాది తక్కువ ఫీజుతో వీటిని పరిశీలించగలరు.',
     hi: 'खरीदने से पहले जाँचें: टाइटल डीड और लिंक डॉक्यूमेंट (लगभग 30 साल), उसी अवधि का ईसी, लेआउट या बिल्डिंग प्लान की मंज़ूरी (DTCP, HMDA, CRDA आदि), नए प्रोजेक्ट का रेरा रजिस्ट्रेशन, बने घरों का OC, ताज़ा प्रॉपर्टी टैक्स रसीदें, ज़मीन के दाखिल-खारिज और पासबुक रिकॉर्ड, सर्वे नक्शा और विक्रेता का पहचान पत्र। प्रॉपर्टी वकील थोड़ी फ़ीस में इनकी जाँच कर सकता है।' } },

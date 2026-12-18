@@ -7,7 +7,7 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
 const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{seller:async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller")}:null,accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -91,6 +91,12 @@ function registerAnswer(request, url) {
   if (route === '/plot/P0123456789ABCDEF') return Response.json({ plot_no: '123/2A', holders: [{ name: 'Test Holder', relation: 'S/o Test Parent', share: '1/1', area: { value: 0.5, unit: 'acre' }, contacts_masked: '98XXXX4321' }],
     mutations: [{ type: 'Sale', date: '2020-01-02' }], deeds: [{ deed_type: 'Sale deed', doc_date: '2019-12-30', parties: ['PRIVATE PERSON'] }], charges: [], court_cases: register.case ? [{ title: 'PRIVATE PERSON vs State', court: 'Civil Court, Guntur', status: 'PENDING', next_hearing: '2027-01-04' }] : [], restricted_land: [{ kind: 'prohibited_22a', name: 'PRIVATE PERSON' }], freshness: { read_on: '2026-11-01' }, url: '/plot/P0123456789ABCDEF' });
   if (route === '/auctions' && q.get('district') === '505') return Response.json({ auctions: [{ id: 'baanknet:1', title: 'House at Brodipet', reserve_price_inr: 2500000, emd_inr: 250000, auction_date: '2026-12-30', issuer: 'Test Bank' }] });
+  // Answers for the "All government records" tools, with people's details that must never reach the apps.
+  if (route === '/rera/projects' && q.get('district') === '505') return Response.json({ projects: [{ reg_no: 'P02200012345', name: 'Test Towers', promoter: { name: 'Test Builders' }, contact_person: 'PRIVATE PERSON', contact_phone: '9876543210', district: guntur }] });
+  if (route === '/village/589123' && q.get('geometry') === 'geojson') return Response.json({ lgd: 589123, name: 'Rayapudi', pincode: '522237', boundary: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[80.5, 16.5], [80.6, 16.5], [80.6, 16.6], [80.5, 16.5]]] } } });
+  if (route === '/deeds/lookup' && q.get('ref') === 'SVN-1-01673-2016-17') return Response.json({ deed: { doc_no: '1673', year: 2016, deed_type: 'Sale', consideration_inr: 500000, parties: [{ name: 'PRIVATE PERSON', role: 'claimant' }], executant: 'PRIVATE PERSON', remarks: 'Sold by PRIVATE PERSON S/o PRIVATE PARENT', schedule: { survey_no: '123/2A', village: 'Rayapudi' } } });
+  if (route === '/account') return Response.json({ account: { email: 'private@example.test', name: 'PRIVATE PERSON' }, balance_inr: 100, calls_remaining: 250 });
+  if (route === '/refresh' && request.method === 'POST') { register.posts = [...(register.posts || []), route]; return Response.json({ id: 'r_1', status: 'queued' }); }
   return Response.json({ error: 'not_found' }, { status: 404 });
 }
 const startHarness = () => createHarness(persist + '/test.sqlite', script, outbound);
@@ -797,4 +803,43 @@ test('government records: RERA, land rates, the listed plot and auctions come fr
   assert.ok(!JSON.stringify([rera.data, rates.data, land.data, auctions.data]).includes('test-register-key'));
   assert.equal(await db.prepare("SELECT COUNT(*) AS n FROM seller_records WHERE workspace_id='seller-one' AND kind='register'").first().then(r => r.n), 0, 'saved answers stay out of the seller workspace');
   await db.prepare("DELETE FROM seller_records WHERE id IN ('register-one','register-unknown')").run();
+});
+
+test('government records tools: every tool runs for signed-in people, names places, keeps answers and never passes on people', async () => {
+  const buyer = (await call('auth/register', { method: 'POST', body: { name: 'Tools Buyer', email: 'tools@example.test', password: 'a-long-test-password-789' } })).data.token;
+  const tool = (id, query = {}, options = { token: buyer }) => call('register/tool?' + new URLSearchParams({ tool: id, state: 'Andhra Pradesh', ...query }), options);
+  assert.equal((await tool('rera-projects', { district: 'Guntur' }, {})).status, 401, 'signed-in people only');
+
+  const projects = await tool('rera-projects', { district: 'Guntur' });
+  assert.equal(projects.status, 200);
+  assert.equal(projects.data.data.projects[0].name, 'Test Towers');
+  assert.ok(register.calls.includes('/rera/projects?state=28&district=505'), 'the district name becomes its code');
+  assert.equal(projects.data.data.projects[0].promoter.name, 'Test Builders', 'the builder company stays');
+  assert.doesNotMatch(JSON.stringify(projects.data), /PRIVATE|9876543210/, 'contact people and phone numbers are removed');
+  const paid = register.calls.length;
+  await tool('rera-projects', { district: 'Guntur' });
+  assert.equal(register.calls.length, paid, 'a repeated question is free');
+
+  const village = await tool('village', { lgd: 'Rayapudi', geometry: '1' });
+  assert.deepEqual(village.data.choices.options.map(o => o.value), ['111', '589123'], 'a name with two villages asks which one');
+  const chosen = await tool('village', { lgd_code: '589123', geometry: '1' });
+  assert.equal(chosen.data.data.boundary.geometry.type, 'Polygon', 'outlines come back for the map');
+
+  const deed = (await tool('deed-lookup', { ref: 'SVN-1-01673-2016-17' })).data.data.deed;
+  assert.deepEqual([deed.consideration_inr, deed.schedule.survey_no, deed.remarks, deed.parties, deed.executant], [500000, '123/2A', '[hidden]', undefined, undefined], 'parties and text naming them are removed');
+  const kept = (await db.prepare("SELECT payload FROM seller_records WHERE kind='register'").all()).results.map(x => x.payload).join();
+  assert.doesNotMatch(kept, /PRIVATE|9876543210/, 'nothing about people is kept either');
+
+  assert.equal((await tool('account')).status, 403, 'the wallet is for Seller Studio owners and managers');
+  await db.prepare("INSERT OR IGNORE INTO seller_members(workspace_id,user_id,email,name,role,active,joined) VALUES('seller-one','owner-one','owner@example.test','Owner One','owner',1,'2030-01-01T00:00:00Z')").run();
+  const wallet = await tool('account', {}, { headers: { 'x-test-seller': 'owner-one' } });
+  assert.deepEqual([wallet.status, wallet.data.data.balance_inr, JSON.stringify(wallet.data).includes('private@example.test')], [200, 100, false]);
+
+  const refresh = await tool('refresh', { ipr_id: 'P0123456789ABCDEF' });
+  assert.deepEqual([refresh.data.data.status, register.posts], ['queued', ['/refresh']], 'a fresh read is sent as POST');
+
+  for (const bad of [{ tool: 'owners-search' }, { tool: 'pincode', pin: 'abc' }, { tool: 'plot', ipr_id: '123' }, { tool: 'rera-projects', state: 'Atlantis' }, { tool: 'search', q: '<script>' }, { tool: 'village', lgd_code: 'a;b' }])
+    assert.equal((await tool(bad.tool, bad)).status, 400, JSON.stringify(bad));
+  assert.ok(!JSON.stringify([projects.data, chosen.data, deed, wallet.data]).includes('test-register-key'));
+  await db.prepare("DELETE FROM seller_records WHERE kind='register'").run();
 });

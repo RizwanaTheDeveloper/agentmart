@@ -70,9 +70,8 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
           <View style={s.logoPlate}><BrandLockup width={170} /></View>
           {drawer && <Pressable accessibilityRole="button" accessibilityLabel="Close buyer navigation" onPress={() => setOpen(false)} style={s.iconButton}><Ionicons name="close-outline" color="#FFFFFF" size={26} /></Pressable>}
         </View>
-        <Text numberOfLines={1} style={s.profileName}>{user?.name || t('Welcome to iSmart Realty')}</Text>
+        {!!user?.name && <Text numberOfLines={1} style={s.profileName}>{user.name}</Text>}
         {!!user?.email && <Text numberOfLines={1} style={s.profileEmail}>{user.email}</Text>}
-        {!user && <Pressable accessibilityRole="button" accessibilityLabel={t('Sign in')} onPress={() => { setOpen(false); router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }); }}><Text style={s.profileLink}>{t('Sign in')}</Text></Pressable>}
       </View>
       <ScrollView showsVerticalScrollIndicator={false} style={s.sidebarScroll} contentContainerStyle={s.sidebarContent}>
         {destinations.filter(item => item.path !== '/auctions' || auctions).map(item => {
@@ -126,7 +125,6 @@ const s = themed(() => StyleSheet.create({
   avatar: { width: 64, height: 64, borderRadius: 18, backgroundColor: '#E1F0FA', overflow: 'hidden' },
   profileName: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   profileEmail: { color: 'rgba(255,255,255,0.82)', fontSize: 13 },
-  profileLink: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', marginTop: 4 },
   sidebarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, gap: 10 },
   brand: { color: colors.ink, fontSize: 19, fontWeight: '800', letterSpacing: -1 },
   eyebrow: { color: '#c6cdd5', fontSize: 8, letterSpacing: 1.5, marginTop: 4 },

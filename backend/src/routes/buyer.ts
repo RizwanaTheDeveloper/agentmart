@@ -6,6 +6,8 @@ import {
 import { recordPropertyView } from "../lib/property-views";
 import { legalCheck, legalMissing, readLayers, registerCache, restrictedFor } from "../lib/legal-check";
 import { recordLookup } from "../lib/record-lookup";
+import { runTool } from "../lib/register-tools";
+import { isAdmin } from "../lib/access";
 import type { LookupKind } from "../../../frontend/shared/record-lookup";
 // Request/Response handler shared by the Worker route and the HTTP integration tests.
 // Only the explicit public listing projection below may leave the seller workspace.
@@ -532,39 +534,47 @@ export function createBuyerHandler(
           | undefined;
         let legacy: PropertyRow[] = [];
         if (pg?.query) {
-          const tables = await pg.query(
-            "SELECT to_regclass('public.\"Property\"') IS NOT NULL AS has_property, to_regclass('public.\"User\"') IS NOT NULL AS has_user",
-          );
-          if (tables.rows[0]?.has_property) {
-            const people = tables.rows[0].has_user
-              ? 'LEFT JOIN public."User" u ON u.id=p."ownerId"'
-              : "LEFT JOIN (SELECT NULL::text AS id, NULL::text AS name) u ON false";
-            const old = await pg.query(
-              `SELECT p.id,p.title,p.type,p.purpose,p.city,p.village,p.price,p.area,p.unit,p.facing,p.road,p.bhk,p.description,p.published,p."createdAt",u.name AS seller_name FROM public."Property" p ${people} WHERE p.published=true ORDER BY p."createdAt" DESC,p.id`,
+          // The legacy table's columns have changed over time (type → typeCode, bhk → bedrooms, village → locality).
+          // Whole rows are read as JSON so a renamed column cannot break the query, and a failure here never hides
+          // the workspace listings.
+          try {
+            const tables = await pg.query(
+              "SELECT to_regclass('public.\"Property\"') IS NOT NULL AS has_property, to_regclass('public.\"User\"') IS NOT NULL AS has_user",
             );
-            legacy = old.rows.map((p) => ({
-              id: p.id,
-              workspace_id: "",
-              updated: new Date(p.createdAt).toISOString(),
-              payload: JSON.stringify({
-                title: p.title,
-                type: p.type,
-                purpose: p.purpose,
-                city: p.city,
-                village: p.village,
-                price: p.price,
-                area: p.area,
-                unit: p.unit,
-                facing: p.facing,
-                road: p.road,
-                bhk: p.bhk,
-                published: p.published,
-                status: "Available",
-                description: p.description,
-                seller: p.seller_name || "",
-                createdAt: p.createdAt,
-              }),
-            }));
+            if (tables.rows[0]?.has_property) {
+              const people = tables.rows[0].has_user
+                ? 'LEFT JOIN public."User" u ON u.id=p."ownerId"'
+                : "LEFT JOIN (SELECT NULL::text AS id, NULL::text AS name) u ON false";
+              const old = await pg.query(
+                `SELECT to_jsonb(p) AS p,u.name AS seller_name FROM public."Property" p ${people} WHERE p.published=true ORDER BY p."createdAt" DESC,p.id`,
+              );
+              legacy = old.rows.map(({ p, seller_name }) => ({
+                id: String(p.id),
+                workspace_id: "",
+                updated: new Date(p.createdAt).toISOString(),
+                payload: JSON.stringify({
+                  title: p.title,
+                  type: p.type ?? p.typeCode,
+                  purpose: p.purpose,
+                  city: p.city,
+                  village: p.village ?? p.locality,
+                  locality: p.locality,
+                  price: p.price,
+                  area: p.area,
+                  unit: p.unit,
+                  facing: p.facing,
+                  road: p.road,
+                  bhk: p.bhk ?? p.bedrooms,
+                  published: p.published,
+                  status: "Available",
+                  description: p.description,
+                  seller: seller_name || "",
+                  createdAt: p.createdAt,
+                }),
+              }));
+            }
+          } catch (error) {
+            console.error("Legacy Property listings skipped:", error);
           }
         }
         const byId = new Map<string, PropertyRow>();
@@ -657,6 +667,7 @@ export function createBuyerHandler(
             reply: ai.reply,
             listings: [],
             total: 0,
+            stats: undefined,
             query: context,
             ai: true,
           });
@@ -995,6 +1006,45 @@ export function createBuyerHandler(
             await recordLookup(
               { kind: kind as LookupKind, state: state!, number },
               { call, cached, now },
+            ),
+          );
+        }
+        if (path === "register/tool") {
+          // Any India Property Register tool (frontend/shared/register-tools.ts) for a signed-in buyer or seller. Only answers that are
+          // not already kept count against the limits: 60 a day per person, and REGISTER_TOOLS_DAILY_LIMIT (default 300) for everyone.
+          const seller = req.headers.get("authorization")
+            ? null
+            : await options.seller?.();
+          const person = seller
+            ? `seller:${seller.userId}`
+            : `buyer:${(await session()).user.id}`;
+          const roles = seller
+            ? (
+                await database
+                  .prepare("SELECT role FROM seller_members WHERE user_id=?")
+                  .bind(seller.userId)
+                  .all<{ role: string }>()
+              ).results
+            : [];
+          const most = Number(process.env.REGISTER_TOOLS_DAILY_LIMIT || 300);
+          return json(
+            await runTool(
+              url.searchParams.get("tool") || "",
+              url.searchParams,
+              {
+                call: (route, params = {}, method = "GET") =>
+                  iprCall(route, params, { ...register, method }),
+                cached,
+                count: async () => {
+                  await limit(`register-tool:${person}`, 60, registerDay);
+                  await limit(
+                    "register-tool-all",
+                    Number.isInteger(most) && most >= 0 ? most : 300,
+                    registerDay,
+                  );
+                },
+              },
+              { sellerAdmin: roles.some((r) => isAdmin(r.role)) },
             ),
           );
         }
