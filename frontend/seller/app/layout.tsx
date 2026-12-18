@@ -8,6 +8,7 @@ import "./reference-theme.css";
 import "./seller-assistant.css";
 import "./editor-modern.css";
 import "./calculators.css";
+import "./seller-ad.css";
 import Appearance from "./appearance";
 
 // Applies the saved theme and language before the first paint, so a dark-theme seller never sees a white flash
