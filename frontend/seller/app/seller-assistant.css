@@ -9,7 +9,7 @@
 .sa-head div { flex: 1; display: grid; }
 .sa-head small { color: #fff; font-size: 15px; }
 .sa-avatar { width: 46px; height: 46px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #6534DC; }
-.sa-bot { width: 34px; height: 34px; flex: none; align-self: flex-end; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(105deg, #6534DC, #C923C3); color: #fff; }
+.sa-bot { width: 34px; height: 34px; flex: none; align-self: flex-start; margin-top: 14px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(105deg, #6534DC, #C923C3); color: #fff; }
 .sa-close { border: 0; background: none; color: inherit; cursor: pointer; padding: 4px; }
 .sa-back { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .18); color: #fff; cursor: pointer; padding: 0; }
 .sa-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 18px max(14px, calc((100% - 860px) / 2)); display: flex; flex-direction: column; gap: 14px; }

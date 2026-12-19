@@ -1,7 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { useSellerLanguage, useSellerTheme, useSystemPrefersDark } from '../lib/seller-preferences';
-import { translateText } from '../lib/seller-i18n';
+import { loadTranslations, translateText } from '../lib/seller-i18n';
 
 // Keeps <html data-theme> and <html lang> in step with the seller's Settings, and shows Seller Studio in the chosen language.
 //
@@ -76,22 +76,26 @@ export default function Appearance() {
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    translateTree(document.body, lang);
-    if (lang === 'en' && !document.body.dataset.translated) return;
-    document.body.dataset.translated = '1';
-    // Translate whatever React (or the map) adds or changes from now on, once per frame.
-    const pending = new Set<Node>();
-    let frame = 0;
-    const flush = () => { frame = 0; for (const node of pending) if (node.isConnected) translateTree(node, lang); pending.clear(); };
-    const observer = new MutationObserver(records => {
-      for (const record of records) {
-        if (record.type === 'childList') record.addedNodes.forEach(node => pending.add(node));
-        else pending.add(record.target);
-      }
-      if (!frame) frame = requestAnimationFrame(flush);
+    let active = true, observer: MutationObserver | null = null, frame = 0;
+    // The chosen language's dictionary is downloaded on demand; English shows at once and is replaced when it arrives.
+    loadTranslations(lang).then(() => {
+      if (!active) return;
+      translateTree(document.body, lang);
+      if (lang === 'en' && !document.body.dataset.translated) return;
+      document.body.dataset.translated = '1';
+      // Translate whatever React (or the map) adds or changes from now on, once per frame.
+      const pending = new Set<Node>();
+      const flush = () => { frame = 0; for (const node of pending) if (node.isConnected) translateTree(node, lang); pending.clear(); };
+      observer = new MutationObserver(records => {
+        for (const record of records) {
+          if (record.type === 'childList') record.addedNodes.forEach(node => pending.add(node));
+          else pending.add(record.target);
+        }
+        if (!frame) frame = requestAnimationFrame(flush);
+      });
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES });
     });
-    observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRIBUTES });
-    return () => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); };
+    return () => { active = false; observer?.disconnect(); if (frame) cancelAnimationFrame(frame); };
   }, [lang]);
 
   return null;

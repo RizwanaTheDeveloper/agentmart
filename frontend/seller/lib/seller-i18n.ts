@@ -1,29 +1,34 @@
 import { tr } from './translations';
-import { uiTranslations } from './ui-translations';
-import { ta } from './lang/ta';
-import { kn } from './lang/kn';
-import { bn } from './lang/bn';
-import { ml } from './lang/ml';
-import { gu } from './lang/gu';
-import { mr } from './lang/mr';
-import { pa } from './lang/pa';
-import { or } from './lang/or';
-import { as_ } from './lang/as';
-import { ur } from './lang/ur';
-import { sa } from './lang/sa';
 
-// One dictionary per language: the dashboard translations used by t() in studio.tsx, plus the full screen text.
-const dictionaries: Record<string, Record<string, string>> = {
-  te: { ...uiTranslations.te, ...tr.te },
-  hi: { ...uiTranslations.hi, ...tr.hi },
-  ta, kn, bn, ml, gu, mr, pa, or, as: as_, ur, sa,
+// Each language's dictionary is loaded only when the seller picks that language, so the first page load does not
+// download all thirteen. English needs no dictionary. Until a language has loaded, translateText returns null and the
+// English text stays on screen; the page is translated again once the dictionary arrives (see app/appearance.tsx).
+type Dictionary = Record<string, string>;
+type Pattern = { match: RegExp; replace: string };
+
+const loaders: Record<string, () => Promise<Dictionary>> = {
+  te: () => import('./ui-translations').then(m => ({ ...m.uiTranslations.te, ...tr.te })),
+  hi: () => import('./ui-translations').then(m => ({ ...m.uiTranslations.hi, ...tr.hi })),
+  ta: () => import('./lang/ta').then(m => m.ta),
+  kn: () => import('./lang/kn').then(m => m.kn),
+  bn: () => import('./lang/bn').then(m => m.bn),
+  ml: () => import('./lang/ml').then(m => m.ml),
+  gu: () => import('./lang/gu').then(m => m.gu),
+  mr: () => import('./lang/mr').then(m => m.mr),
+  pa: () => import('./lang/pa').then(m => m.pa),
+  or: () => import('./lang/or').then(m => m.or),
+  as: () => import('./lang/as').then(m => m.as_),
+  ur: () => import('./lang/ur').then(m => m.ur),
+  sa: () => import('./lang/sa').then(m => m.sa),
 };
 
-// Entries such as "New enquiry from {name}" match text that includes a name or number.
-type Pattern = { match: RegExp; replace: string };
+const dictionaries: Record<string, Dictionary> = {};
 const patterns: Record<string, Pattern[]> = {};
-for (const [lang, dictionary] of Object.entries(dictionaries)) {
-  patterns[lang] = Object.entries(dictionary).filter(([key]) => /\{\w+\}/.test(key)).map(([key, value]) => {
+const loading: Record<string, Promise<void>> = {};
+
+// Entries such as "New enquiry from {name}" match text that includes a name or number.
+function buildPatterns(dictionary: Dictionary): Pattern[] {
+  return Object.entries(dictionary).filter(([key]) => /\{\w+\}/.test(key)).map(([key, value]) => {
     const names: string[] = [];
     const source = key.split(/(\{\w+\})/).map(part => {
       const name = /^\{(\w+)\}$/.exec(part)?.[1];
@@ -36,7 +41,18 @@ for (const [lang, dictionary] of Object.entries(dictionaries)) {
   });
 }
 
-// Returns the text in the chosen language, keeping its surrounding spaces, or null when there is no translation.
+// Loads the dictionary for a language once. English, and unknown languages, need nothing.
+export function loadTranslations(lang: string): Promise<void> {
+  if (!loaders[lang] || dictionaries[lang]) return Promise.resolve();
+  loading[lang] ??= loaders[lang]().then(dictionary => {
+    dictionaries[lang] = dictionary;
+    patterns[lang] = buildPatterns(dictionary);
+  });
+  return loading[lang];
+}
+
+// Returns the text in the chosen language, keeping its surrounding spaces, or null when there is no translation
+// (or the language has not loaded yet).
 export function translateText(text: string, lang: string): string | null {
   const dictionary = dictionaries[lang];
   if (!dictionary) return null;
