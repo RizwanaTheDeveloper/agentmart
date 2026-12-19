@@ -614,8 +614,10 @@ export function createBuyerHandler(
         });
       }
       if (path === "transcribe" && req.method === "POST") {
-        // Airaa's voice typing: a short recording becomes text with Google Gemini, so it works in Expo Go too. Signed-in buyers only, limited per account.
-        const { user } = await session();
+        // Airaa's voice typing: a short recording becomes text with Google Gemini, so it works in Expo Go too. Signed-in buyers and sellers only, limited per account.
+        // Buyers send their app token; Seller Studio pages (on this server) use the seller's sign-in instead, as the legal check does.
+        const seller = req.headers.get("authorization") ? null : await options.seller?.();
+        const person = seller ? `seller:${seller.userId}` : `buyer:${(await session()).user.id}`;
         const key = botAiKeys().gemini || "";
         if (!key) fail("Voice typing is not set up on the server yet.", 503);
         const b = await body(req);
@@ -626,7 +628,7 @@ export function createBuyerHandler(
         if (!audio || audio.length > 2_800_000) fail("The recording is empty or too long. Keep it under about 30 seconds.", 400);
         if (!/^[A-Za-z0-9+/=]+$/.test(audio)) fail("Invalid recording.", 400);
         const spoken = b.lang === "te" ? "Telugu" : b.lang === "hi" ? "Hindi" : "English";
-        await limit(`voice:${user.id}`, 120);
+        await limit(`voice:${person}`, 120);
         const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
           method: "POST",
           headers: { "content-type": "application/json", "x-goog-api-key": key },
