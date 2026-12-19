@@ -13,7 +13,8 @@ export default function NativePropertyPush() {
   const { prefs, ready } = useNotificationPrefs(session?.user.id || '');
   const token = session?.token;
   useEffect(() => {
-    if (!token || !ready || !prefs.listings || Constants.executionEnvironment === 'storeClient') return;
+    // Register this phone for push when either kind of property alert is on.
+    if (!token || !ready || !(prefs.listings || prefs.promotions) || Constants.executionEnvironment === 'storeClient') return;
     let active = true, cleanup = () => {};
     const start = async () => {
       const Notifications = await import('expo-notifications');
@@ -33,7 +34,7 @@ export default function NativePropertyPush() {
       // Handle taps before waiting for device registration or a sleeping listings server.
       const previous = await Notifications.getLastNotificationResponseAsync();
       if (previous && active) open(previous);
-      if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('property-alerts', { name: 'New matching properties', importance: Notifications.AndroidImportance.HIGH });
+      if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('property-alerts', { name: 'New properties', importance: Notifications.AndroidImportance.HIGH });
       let permission = await Notifications.getPermissionsAsync();
       if (!permission.granted && permission.canAskAgain) permission = await Notifications.requestPermissionsAsync();
       if (!active || !permission.granted) return;
@@ -45,6 +46,6 @@ export default function NativePropertyPush() {
     };
     void start().catch(() => { /* OS permission or push credentials unavailable; in-app alerts still work. */ });
     return () => { active = false; cleanup(); };
-  }, [token, ready, prefs.listings, refreshEnquiries]);
+  }, [token, ready, prefs.listings, prefs.promotions, refreshEnquiries]);
   return null;
 }

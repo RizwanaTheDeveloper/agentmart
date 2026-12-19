@@ -7,7 +7,7 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/seller-activity.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
 const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{seller:async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller")}:null,accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -672,8 +672,10 @@ test('new published listings notify only matching history/preferences, once, wit
   assert.equal((await call('property-interest', { method: 'POST', token: viewer.token, body: { propertyId: 'alert-viewed' } })).status, 200);
   const later = await workspaceRecord('alert-viewed'); assert.equal(later.views, 3); assert.equal(later.viewers, 2);
   assert.equal((await workspaceRecord('alert-wrong-city')).views, 0);
-  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: preferred.token, body: { city: 'vijayawada', type: 'plot', maxPrice: 2000000, enabled: true } })).status, 200);
-  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: disabled.token, body: { enabled: false } })).status, 200);
+  // Promotional notifications (every new listing) have their own test below; here they are off so only matching is checked.
+  for (const user of [viewer, unrelated]) assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: user.token, body: { enabled: true, promotions: false } })).status, 200);
+  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: preferred.token, body: { city: 'vijayawada', type: 'plot', maxPrice: 2000000, enabled: true, promotions: false } })).status, 200);
+  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: disabled.token, body: { enabled: false, promotions: false } })).status, 200);
   assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: viewer.token, body: { enabled: true, maxPrice: -1 } })).status, 400);
   // Make the event ordering deterministic without sleeping.
   await db.prepare("UPDATE buyer_interests SET started='2026-01-01T00:00:00Z'").run();
@@ -899,4 +901,113 @@ test('bank loan: the seller-stated loan availability and lending banks reach buy
   } finally {
     await db.batch(ids.map(id => db.prepare('DELETE FROM seller_records WHERE id=?').bind(id)));
   }
+});
+
+test('promotional notifications: every new listing reaches buyers who leave promotions on, by inbox and phone, never twice', async () => {
+  const register = async name => (await call('auth/register', { method: 'POST', body: { ...credentials, name, email: name + '@promo.test' } })).data;
+  const on = await register('promo-on'), off = await register('promo-off'), oldApp = await register('promo-old-app'), matched = await register('promo-matched'), late = await register('promo-late');
+  const seed = async (id, values = {}) => db.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,'seller-one','property',?,1,?,?)")
+    .bind(id, JSON.stringify({ title: 'Promo plot', type: 'Plot', city: 'Guntur', village: 'Promo village', purpose: 'Sale', status: 'Available', published: false, price: 1500000, area: 200, unit: 'sq yd', phone: '9876543210', ...values }), '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z').run();
+  const publish = async id => {
+    const row = await db.prepare('SELECT version FROM seller_records WHERE id=?').bind(id).first();
+    const response = await mf.dispatchFetch('http://localhost:5173/api/workspace', { method: 'POST', headers: { 'x-test-seller': 'owner-one', 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'publish', id, version: row.version, published: true, authorized: true }) });
+    assert.equal(response.status, 200, await response.text());
+  };
+  const inbox = async user => (await call('listing-alerts', { token: user.token })).data.alerts.filter(a => a.propertyId.startsWith('promo-'));
+  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: on.token, body: { enabled: true, promotions: true } })).status, 200);
+  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: off.token, body: { enabled: true, promotions: false } })).status, 200);
+  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: oldApp.token, body: { enabled: true } })).status, 200, 'older apps that do not send the switch still work');
+  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: on.token, body: { enabled: true, promotions: 'yes' } })).status, 400);
+  // A buyer whose interests match gets the matching alert, not a second promotional one.
+  await seed('promo-interest', { published: true });
+  assert.equal((await call('property-interest', { method: 'POST', token: matched.token, body: { propertyId: 'promo-interest' } })).status, 200);
+  await db.prepare("UPDATE buyer_interests SET started='2026-01-01T00:00:00Z' WHERE user_id=?").bind(matched.user.id).run();
+  for (const user of [on, off]) assert.equal((await call('push-device', { method: 'POST', token: user.token, body: { token: `ExpoPushToken[${user.user.name}]` } })).status, 200);
+  // Someone who joins after the listing went live is not told about it.
+  await seed('promo-new');
+  await db.prepare("UPDATE buyer_users SET created='2999-01-01T00:00:00.000Z' WHERE id=?").bind(late.user.id).run();
+  await publish('promo-new');
+
+  const [first] = await inbox(on);
+  assert.equal(first?.propertyId, 'promo-new'); assert.equal(first.kind, 'promotions');
+  assert.match(first.title, /^Just listed: plot in Guntur$/); assert.match(first.body, /Promo plot is now available for sale/);
+  assert.deepEqual(await inbox(off), [], 'promotions turned off: nothing');
+  assert.deepEqual((await inbox(oldApp)).map(a => [a.propertyId, a.kind]), [['promo-new', 'promotions']]);
+  assert.deepEqual((await inbox(matched)).map(a => [a.propertyId, a.kind]), [['promo-new', 'listings']], 'one alert per buyer and property');
+  assert.deepEqual(await inbox(late), []);
+  await publish('promo-new');
+  assert.equal((await inbox(on)).length, 1, 'publishing again never repeats it');
+
+  // Phone delivery: queued for the buyer with promotions on, never for the one who turned them off.
+  const jobs = async user => (await db.prepare('SELECT * FROM buyer_push_jobs WHERE token=?').bind(`ExpoPushToken[${user.user.name}]`).all()).results;
+  assert.equal((await jobs(on)).length, 1); assert.equal((await jobs(off)).length, 0);
+  await db.prepare("UPDATE buyer_push_jobs SET next_at=0 WHERE token=?").bind('ExpoPushToken[promo-on]').run();
+  await mf.dispatchFetch('http://localhost:5173/_test/push');
+  const sent = pushStub.messages.find(m => m.to === 'ExpoPushToken[promo-on]');
+  assert.ok(sent, 'the promotional push is sent');
+  assert.equal(sent.data.propertyId, 'promo-new'); assert.equal(sent.title, 'Just listed: plot in Guntur');
+  // Turning promotions off stops pushes that are still waiting.
+  await seed('promo-second');
+  await publish('promo-second');
+  assert.equal((await jobs(on)).length, 2);
+  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: on.token, body: { enabled: true, promotions: false } })).status, 200);
+  await db.prepare("UPDATE buyer_push_jobs SET next_at=0 WHERE token=? AND done=0").bind('ExpoPushToken[promo-on]').run();
+  const before = pushStub.messages.length;
+  await mf.dispatchFetch('http://localhost:5173/_test/push');
+  assert.ok(!pushStub.messages.slice(before).some(m => m.to === 'ExpoPushToken[promo-on]' && m.data?.propertyId === 'promo-second'), 'no push after the buyer turned promotions off');
+  assert.ok((await jobs(on)).every(j => j.done === 1 || j.ticket), 'the waiting push is dropped');
+});
+
+test('seller notices: buyers opening and saving a published property reach its seller, without naming the buyer, once each', async () => {
+  const register = async name => (await call('auth/register', { method: 'POST', body: { ...credentials, name, email: name + '@activity.test' } })).data;
+  const buyer = await register('activity-buyer'), second = await register('activity-second');
+  const seed = (id, workspace, values = {}) => db.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,?,'property',?,1,?,?)")
+    .bind(id, workspace, JSON.stringify({ title: 'Activity house ' + id, type: 'House', city: 'Tenali', village: 'Activity village', purpose: 'Sale', status: 'Available', published: true, price: 4000000, area: 150, unit: 'sq yd', ...values }), '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z').run();
+  await seed('act-one', 'seller-one');
+  await seed('act-draft', 'seller-one', { published: false });
+  await seed('act-elsewhere', 'other-workspace');
+  const workspace = async () => (await (await mf.dispatchFetch('http://localhost:5173/api/workspace', { headers: { 'x-test-seller': 'owner-one' } })).json());
+  const mine = async () => (await workspace()).activity.filter(a => a.propertyId.startsWith('act-'));
+  const save = async (user, saved) => {
+    const state = (await call('state', { token: user.token })).data;
+    const response = await call('state', { method: 'PUT', token: user.token, body: { saved, compared: [], drafts: [], version: state.version } });
+    assert.equal(response.status, 200, JSON.stringify(response.data));
+  };
+
+  // Opening: one notice per counted view; a refresh within 30 minutes is not repeated.
+  assert.equal((await call('property-interest', { method: 'POST', token: buyer.token, body: { propertyId: 'act-one' } })).status, 200);
+  assert.equal((await call('property-interest', { method: 'POST', token: buyer.token, body: { propertyId: 'act-one' } })).status, 200);
+  assert.equal((await call('property-interest', { method: 'POST', token: buyer.token, body: { propertyId: 'act-elsewhere' } })).status, 200);
+  let list = await mine();
+  assert.deepEqual(list.map(a => [a.kind, a.propertyId]), [['view', 'act-one']], 'another firm\'s property never shows up here');
+  assert.ok(Number.isFinite(Date.parse(list[0].at)));
+
+  // Saving: a notice the first time, the card count follows the shortlist, and unsaving then saving again is not announced twice.
+  await save(buyer, ['act-one', 'act-draft', 'sample-12']);
+  list = await mine();
+  assert.deepEqual(list.filter(a => a.kind === 'save').map(a => a.propertyId), ['act-one'], 'drafts and sample listings are not announced');
+  const card = async id => (await workspace()).records.find(r => r.id === id);
+  assert.equal((await card('act-one')).saves, 1);
+  await save(second, ['act-one']);
+  assert.equal((await card('act-one')).saves, 2);
+  await save(buyer, []);
+  assert.equal((await card('act-one')).saves, 1, 'unsaving lowers the count');
+  await save(buyer, ['act-one']);
+  assert.equal((await card('act-one')).saves, 2);
+  assert.equal((await mine()).filter(a => a.kind === 'save').length, 2, 'one save notice per buyer, ever');
+
+  // The seller never receives who the buyer is.
+  const raw = JSON.stringify(await workspace());
+  for (const secret of [buyer.user.id, buyer.user.email, second.user.id, 'activity-buyer']) assert.ok(!raw.includes(secret), 'buyer identity must not reach the seller: ' + secret);
+
+  // A failed shortlist save (stale version) records nothing.
+  const stale = await call('state', { method: 'PUT', token: second.token, body: { saved: [], compared: [], drafts: [], version: 0 } });
+  assert.equal(stale.status, 409);
+  assert.equal((await card('act-one')).saves, 2);
+
+  // Deleting the account removes the buyer from notices and counts.
+  assert.equal((await call('auth/delete', { method: 'POST', token: buyer.token })).status, 200);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM seller_activity WHERE buyer_id=?').bind(buyer.user.id).first()).n, 0);
+  assert.equal((await card('act-one')).saves, 1);
+  assert.deepEqual((await mine()).map(a => a.kind), ['save']);
 });

@@ -7,6 +7,8 @@ const alertSchema = [
   "CREATE TABLE IF NOT EXISTS buyer_listing_alerts (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES buyer_users(id) ON DELETE CASCADE, property_id TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, created TEXT NOT NULL, UNIQUE(user_id,property_id))",
   "CREATE TABLE IF NOT EXISTS buyer_push_devices (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES buyer_users(id) ON DELETE CASCADE, session_hash TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS buyer_push_jobs (id TEXT PRIMARY KEY, alert_id TEXT NOT NULL REFERENCES buyer_listing_alerts(id) ON DELETE CASCADE, token TEXT NOT NULL REFERENCES buyer_push_devices(token) ON DELETE CASCADE, ticket TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 0, next_at BIGINT NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0, UNIQUE(alert_id,token))",
+  // Promotional notifications: every newly published property, for buyers who leave the switch on (on unless turned off).
+  "CREATE TABLE IF NOT EXISTS buyer_promo_preferences (user_id TEXT PRIMARY KEY REFERENCES buyer_users(id) ON DELETE CASCADE, enabled INTEGER NOT NULL DEFAULT 1, started TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS buyer_interests_match ON buyer_interests(city,property_type,purpose)",
   "CREATE INDEX IF NOT EXISTS buyer_listing_alerts_user ON buyer_listing_alerts(user_id,created)",
   "CREATE INDEX IF NOT EXISTS buyer_push_jobs_pending ON buyer_push_jobs(done,next_at)",
@@ -41,7 +43,13 @@ export async function saveListingAlertPreferences(db: Database, userId: string, 
   if (!Number.isFinite(max) || max < 0 || max > 1e12 || typeof value.enabled !== 'boolean') throw Object.assign(Error('Invalid property alert preferences.'), { status: 400 });
   await db.prepare('INSERT INTO buyer_alert_preferences(user_id,enabled,city,property_type,max_price,started) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled,city=excluded.city,property_type=excluded.property_type,max_price=excluded.max_price,started=CASE WHEN buyer_alert_preferences.city=excluded.city AND buyer_alert_preferences.property_type=excluded.property_type THEN buyer_alert_preferences.started ELSE excluded.started END')
     .bind(userId, value.enabled ? 1 : 0, city, type, max, new Date().toISOString()).run();
+  // Older apps do not send this switch; their buyers keep the default.
+  if (value.promotions !== undefined && typeof value.promotions !== 'boolean') throw Object.assign(Error('Invalid property alert preferences.'), { status: 400 });
+  if (typeof value.promotions === 'boolean')
+    await db.prepare('INSERT INTO buyer_promo_preferences(user_id,enabled,started) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled,started=CASE WHEN buyer_promo_preferences.enabled=excluded.enabled THEN buyer_promo_preferences.started ELSE excluded.started END')
+      .bind(userId, value.promotions ? 1 : 0, new Date().toISOString()).run();
 }
+export const isPromotion = (alertId: string) => alertId.startsWith('promo:');
 export async function publishListingAlerts(db: Database, propertyId: string, p: Record<string, unknown>) {
   await ensureListingAlerts(db);
   if (!p.published || p.status !== 'Available' || typeof p.firstPublishedAt !== 'string') return;
@@ -61,11 +69,21 @@ export async function publishListingAlerts(db: Database, propertyId: string, p: 
     const devices = await db.prepare('SELECT token FROM buyer_push_devices WHERE user_id=?').bind(user.id).all<{ token: string }>();
     if (devices.results.length) await db.batch(devices.results.map(device => db.prepare('INSERT OR IGNORE INTO buyer_push_jobs(id,alert_id,token) VALUES(?,?,?)').bind(id + ':' + device.token, id, device.token)));
   }
+  // Promotional notice for every other buyer who has not turned promotions off (and who joined before the listing went live).
+  // A buyer already told about this property because it matches their interests is not told twice (one alert per buyer and property).
+  const promoTitle = 'Just listed: ' + String(p.type).toLowerCase() + ' in ' + String(p.city);
+  const promoBody = String(p.title || 'A new property') + (p.purpose === 'Rent' ? ' is now available for rent.' : ' is now available for sale.');
+  await db.prepare(
+    "INSERT OR IGNORE INTO buyer_listing_alerts(id,user_id,property_id,title,body,created) SELECT 'promo:' || u.id || ':' || CAST(? AS TEXT), u.id, CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT), CAST(? AS TEXT) FROM buyer_users u LEFT JOIN buyer_promo_preferences g ON g.user_id=u.id WHERE (g.enabled IS NULL OR g.enabled=1) AND u.created<?",
+  ).bind(propertyId, propertyId, promoTitle.slice(0, 200), promoBody.slice(0, 400), at, at).run();
+  await db.prepare(
+    "INSERT OR IGNORE INTO buyer_push_jobs(id,alert_id,token) SELECT a.id || ':' || d.token, a.id, d.token FROM buyer_listing_alerts a JOIN buyer_push_devices d ON d.user_id=a.user_id WHERE a.property_id=? AND a.id LIKE 'promo:%'",
+  ).bind(propertyId).run();
   // Jobs are durable before handing them to the push service. The worker retries transient failures.
   if (process.env.AGENTMART_DISABLE_PUSH_WORKER !== '1') void drainListingPush(db).catch(() => undefined);
 }
 
-type PushJob = { id: string; token: string; ticket: string; attempts: number; user_id: string; property_id: string; title: string; body: string };
+type PushJob = { id: string; alert_id: string; token: string; ticket: string; attempts: number; user_id: string; property_id: string; title: string; body: string };
 export async function drainListingPush(db: Database) {
   if (draining.has(db)) return;
   draining.add(db);
@@ -76,7 +94,10 @@ export async function drainListingPush(db: Database) {
       // A lease prevents two server processes from sending the same job concurrently.
       const claimed = await db.prepare('UPDATE buyer_push_jobs SET next_at=?,attempts=attempts+1 WHERE id=? AND done=0 AND next_at<=? RETURNING id').bind(now + 120000, job.id, now).first();
       if (!claimed) continue;
-      const valid = await db.prepare("SELECT d.token FROM buyer_push_devices d JOIN buyer_sessions s ON s.token_hash=d.session_hash AND s.expires>? LEFT JOIN buyer_alert_preferences f ON f.user_id=d.user_id WHERE d.token=? AND d.user_id=? AND (f.enabled IS NULL OR f.enabled=1)").bind(Date.now(), job.token, job.user_id).first();
+      // The buyer's switch for this kind of alert decides: Promotional notifications, or New property recommendations.
+      const valid = await db.prepare(isPromotion(job.alert_id)
+        ? "SELECT d.token FROM buyer_push_devices d JOIN buyer_sessions s ON s.token_hash=d.session_hash AND s.expires>? LEFT JOIN buyer_promo_preferences f ON f.user_id=d.user_id WHERE d.token=? AND d.user_id=? AND (f.enabled IS NULL OR f.enabled=1)"
+        : "SELECT d.token FROM buyer_push_devices d JOIN buyer_sessions s ON s.token_hash=d.session_hash AND s.expires>? LEFT JOIN buyer_alert_preferences f ON f.user_id=d.user_id WHERE d.token=? AND d.user_id=? AND (f.enabled IS NULL OR f.enabled=1)").bind(Date.now(), job.token, job.user_id).first();
       const property = await db.prepare("SELECT id FROM seller_records WHERE id=? AND kind='property' AND json_extract(payload,'$.published')=1 AND json_extract(payload,'$.status')='Available'").bind(job.property_id).first();
       if (!valid || !property) { await db.prepare('UPDATE buyer_push_jobs SET done=1 WHERE id=?').bind(job.id).run(); continue; }
       try {

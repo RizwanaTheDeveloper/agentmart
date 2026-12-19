@@ -5,8 +5,10 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 // Each switch controls something Seller Studio really shows today:
 //   newEnquiries: the count of new (Pending) buyer enquiries next to Enquiries in the menu.
 //   followUps:    the dot on the bell when a buyer follow-up is due.
-export type SellerPrefs = { newEnquiries: boolean; followUps: boolean };
-export const defaultSellerPrefs: SellerPrefs = { newEnquiries: true, followUps: true };
+//   views:        a notice (and pop-up) when a buyer opens one of your published properties.
+//   saves:        a notice (and pop-up) when a buyer saves one of your published properties.
+export type SellerPrefs = { newEnquiries: boolean; followUps: boolean; views: boolean; saves: boolean };
+export const defaultSellerPrefs: SellerPrefs = { newEnquiries: true, followUps: true, views: true, saves: true };
 export const sellerLanguages = [
   { value: 'en', label: 'English', native: 'English' },
   { value: 'te', label: 'Telugu', native: 'తెలుగు' },
@@ -53,6 +55,8 @@ function parse(raw: string): SellerPrefs {
     return {
       newEnquiries: typeof stored.newEnquiries === 'boolean' ? stored.newEnquiries : defaultSellerPrefs.newEnquiries,
       followUps: typeof stored.followUps === 'boolean' ? stored.followUps : defaultSellerPrefs.followUps,
+      views: typeof stored.views === 'boolean' ? stored.views : defaultSellerPrefs.views,
+      saves: typeof stored.saves === 'boolean' ? stored.saves : defaultSellerPrefs.saves,
     };
   } catch { return defaultSellerPrefs; }
 }
@@ -68,6 +72,14 @@ export function useSellerPrefs(userId: string) {
     setError(saved ? '' : 'Could not save this setting on your device. It applies until Seller Studio is reloaded.');
   }
   return { prefs, set, error, ready: !!userId };
+}
+
+// When the seller last opened their notifications, so the bell and the count show only buyer activity that came after.
+const activitySeenKey = (userId: string) => `seller-activity-seen-v1:${userId}`;
+export function useActivitySeen(userId: string) {
+  const seenAt = useSyncExternalStore(subscribe, () => userId ? readRaw(activitySeenKey(userId)) : '', () => '');
+  const markSeen = (newest: string) => { if (userId && newest && newest > seenAt) write(activitySeenKey(userId), newest); };
+  return [seenAt, markSeen] as const;
 }
 
 function readLanguage() {

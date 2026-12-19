@@ -20,8 +20,10 @@ export function ensurePropertyViews(db: Database) {
 export async function recordPropertyView(db: Database, propertyId: string, viewerId: string, now = new Date()) {
   await ensurePropertyViews(db);
   const at = now.toISOString(), before = new Date(now.getTime() - VIEW_GAP_MS).toISOString();
-  await db.prepare('INSERT INTO property_views(property_id,viewer_id,first_at,last_at,count) VALUES(?,?,?,?,1) ON CONFLICT(property_id,viewer_id) DO UPDATE SET last_at=excluded.last_at,count=property_views.count+1 WHERE property_views.last_at<?')
+  // True when this visit counted as a new view (not a repeat within VIEW_GAP_MS).
+  const result = await db.prepare('INSERT INTO property_views(property_id,viewer_id,first_at,last_at,count) VALUES(?,?,?,?,1) ON CONFLICT(property_id,viewer_id) DO UPDATE SET last_at=excluded.last_at,count=property_views.count+1 WHERE property_views.last_at<?')
     .bind(propertyId, viewerId, at, at, before).run();
+  return result.meta.changes > 0;
 }
 
 export type ViewStats = { views: number; viewers: number; lastViewedAt: string };

@@ -34,7 +34,7 @@ export function useNotifications({ poll = false }: { poll?: boolean } = {}) {
   const [, bump] = useState(0);
   // Only the kinds the buyer left switched on in Settings.
   const { prefs } = useNotificationPrefs(userId);
-  const notices = useMemo(() => (userId ? [...buildNotices(store.enquiries), ...store.listingAlerts.map(n => ({ ...n, kind: 'listings' as const }))].filter(n => prefs[n.kind]).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : []), [userId, store.enquiries, store.listingAlerts, prefs]);
+  const notices = useMemo(() => (userId ? [...buildNotices(store.enquiries), ...store.listingAlerts.map((n): Notice => ({ id: n.id, propertyId: n.propertyId, title: n.title, body: n.body, at: n.at, kind: n.kind === 'promotions' ? 'promotions' : 'listings' }))].filter(n => prefs[n.kind]).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : []), [userId, store.enquiries, store.listingAlerts, prefs]);
 
   useEffect(() => { const listener = () => bump(value => value + 1); listeners.add(listener); return () => { listeners.delete(listener); }; }, []);
   useEffect(() => {

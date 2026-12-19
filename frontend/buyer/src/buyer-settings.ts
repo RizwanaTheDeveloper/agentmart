@@ -3,8 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 
 // Which in-app notifications the buyer wants, saved per account on this device.
 // Each key matches a kind of notice built in notifications.ts.
-export type NotificationPrefs = { replies: boolean; status: boolean; followUps: boolean; listings: boolean };
-export const defaultNotificationPrefs: NotificationPrefs = { replies: true, status: true, followUps: true, listings: true };
+// promotions: every newly listed property on the app, not only ones matching the buyer's interests.
+export type NotificationPrefs = { replies: boolean; status: boolean; followUps: boolean; listings: boolean; promotions: boolean };
+export const defaultNotificationPrefs: NotificationPrefs = { replies: true, status: true, followUps: true, listings: true, promotions: true };
 
 const key = (userId: string) => `agentmart-buyer-notification-prefs-v1:${userId}`;
 // Shared by every screen, so turning a switch off in Settings updates the bell badge straight away.
@@ -18,7 +19,7 @@ function parse(raw: string | null): NotificationPrefs {
   try {
     const value = JSON.parse(raw);
     const read = (name: keyof NotificationPrefs) => (typeof value?.[name] === 'boolean' ? value[name] : defaultNotificationPrefs[name]);
-    return { replies: read('replies'), status: read('status'), followUps: read('followUps'), listings: read('listings') };
+    return { replies: read('replies'), status: read('status'), followUps: read('followUps'), listings: read('listings'), promotions: read('promotions') };
   } catch { return defaultNotificationPrefs; }
 }
 

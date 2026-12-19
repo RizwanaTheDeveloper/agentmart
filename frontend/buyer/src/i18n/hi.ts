@@ -384,6 +384,7 @@ export const hi: Record<string, string> = {
   "Project name": "प्रोजेक्ट का नाम",
   "Promotional imagery. Explore opens 1acre.in in your browser.": "प्रचार चित्र। Explore आपके ब्राउज़र में 1acre.in खोलता है।",
   "Promotional notifications": "प्रचार सूचनाएँ",
+  "Every new property listed on the app, wherever it is": "ऐप पर लिस्ट होने वाली हर नई प्रॉपर्टी, चाहे वह कहीं भी हो",
   "Property conversation": "संपत्ति बातचीत",
   "Property details": "संपत्ति विवरण",
   "Property details (survey / door no.) — coming soon": "संपत्ति विवरण (सर्वे / मकान नं.) — जल्द आ रहा है",

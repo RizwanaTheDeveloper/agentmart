@@ -1,6 +1,8 @@
 export type Item = {id:string;kind:string;version:number;created:string;updated:string;[key:string]:any};
 export type Member = {userId:string;name:string;email:string;role:string;active:number};
-export type WorkspaceData = {workspace:{id:string;name:string};user:Member;members:Member[];records:Item[];demo?:boolean};
+// activity: buyers opening ("view") or saving ("save") the seller's published properties, newest first. Buyers are never named.
+export type Activity = {id:string;kind:'view'|'save';propertyId:string;at:string};
+export type WorkspaceData = {workspace:{id:string;name:string};user:Member;members:Member[];records:Item[];activity?:Activity[];demo?:boolean};
 export const types=['Plot','Apartment','House','Commercial','Farm land'];
 export { stages } from '../../../backend/src/lib/constants';
 export const checks=['Plot identity & boundaries','Seller authority and title documents','Encumbrance records','Revenue / mutation records','Land use and approvals','Taxes, dues and disputes','Independent professional review'];

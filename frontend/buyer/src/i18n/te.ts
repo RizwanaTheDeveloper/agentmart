@@ -384,6 +384,7 @@ export const te: Record<string, string> = {
   "Project name": "ప్రాజెక్ట్ పేరు",
   "Promotional imagery. Explore opens 1acre.in in your browser.": "ప్రచార చిత్రాలు. Explore మీ బ్రౌజర్‌లో 1acre.in ను తెరుస్తుంది.",
   "Promotional notifications": "ప్రచార నోటిఫికేషన్‌లు",
+  "Every new property listed on the app, wherever it is": "యాప్‌లో జాబితా అయ్యే ప్రతి కొత్త ఆస్తి, అది ఎక్కడ ఉన్నా",
   "Property conversation": "ఆస్తి సంభాషణ",
   "Property details": "ఆస్తి వివరాలు",
   "Property details (survey / door no.) — coming soon": "ఆస్తి వివరాలు (సర్వే / డోర్ నం.) — త్వరలో",

@@ -113,9 +113,8 @@ export default function BuyerSettings() {
       {toggle('replies', 'Seller responses', 'When a seller replies to your enquiry', 'chatbubble-ellipses-outline')}
       {toggle('status', 'Enquiry updates', 'When an enquiry is accepted or declined', 'checkmark-done-outline')}
       {toggle('followUps', 'Site visit and follow-up reminders', 'When a seller plans a follow-up with you', 'calendar-outline')}
-      <Row icon="trending-down-outline" label="Price drop alerts" soon />
       {toggle('listings', 'New property recommendations', 'New listings matching properties you viewed and your preferred location', 'sparkles-outline')}
-      <Row icon="megaphone-outline" label="Promotional notifications" soon />
+      {toggle('promotions', 'Promotional notifications', 'Every new property listed on the app, wherever it is', 'megaphone-outline')}
       {!noticeUserId ? <Note text="Sign in to choose which notifications you get." /> : notify.error ? <Note text={notify.error} error /> : null}
     </Section>
 

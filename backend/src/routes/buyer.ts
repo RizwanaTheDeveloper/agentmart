@@ -1,9 +1,11 @@
 import {
   ensureListingAlerts,
+  isPromotion,
   recordListingInterest,
   saveListingAlertPreferences,
 } from "../lib/listing-alerts";
 import { propertyViewStats, recordPropertyView } from "../lib/property-views";
+import { forgetBuyerActivity, recordSellerActivity, recordShortlistChange } from "../lib/seller-activity";
 import { legalCheck, legalMissing, readLayers, registerCache, restrictedFor } from "../lib/legal-check";
 import { recordLookup } from "../lib/record-lookup";
 import { runTool, toolRedact } from "../lib/register-tools";
@@ -1471,7 +1473,10 @@ export function createBuyerHandler(
           JSON.parse(property!.payload),
         );
         // Opening a published property counts as one view for its seller (once per buyer per 30 minutes).
-        await recordPropertyView(database, propertyId, user.id).catch(() => undefined);
+        // A counted view also becomes a notice for the seller ("A buyer opened ...").
+        const counted = await recordPropertyView(database, propertyId, user.id).catch(() => false);
+        if (counted)
+          await recordSellerActivity(database, { propertyId, buyerId: user.id, kind: "view" }).catch(() => undefined);
         return json({ ok: true });
       }
       if (path === "listing-alert-preferences" && req.method === "PUT") {
@@ -1531,6 +1536,8 @@ export function createBuyerHandler(
         return json({
           alerts: alerts.results.map((a) => ({
             id: a.id,
+            // "promotions": a new listing sent to everyone with Promotional notifications on; "listings": one matching the buyer's interests.
+            kind: isPromotion(a.id) ? "promotions" : "listings",
             propertyId: a.property_id,
             title: a.title,
             body: a.body,
@@ -1576,6 +1583,8 @@ export function createBuyerHandler(
           .bind(user.id)
           .all<{ id: string; payload: string }>();
         const updated = new Date(now).toISOString();
+        // Sellers' "opened" and "saved" notices and save counts no longer include this buyer.
+        await forgetBuyerActivity(database, user.id);
         await database.batch([
           // Document requests and view logs stay in the seller's records without the buyer's name or email, and any open access ends.
           ...docRows.results.map((row) =>
@@ -1648,6 +1657,10 @@ export function createBuyerHandler(
           state = validateState(b);
         if (!Number.isInteger(b.version) || Number(b.version) < 0)
           fail("State version is required.");
+        const previous = await database
+          .prepare("SELECT payload FROM buyer_state WHERE user_id=? AND version=?")
+          .bind(user.id, b.version)
+          .first<{ payload: string }>();
         const result = await database
           .prepare(
             "UPDATE buyer_state SET payload=?,version=version+1 WHERE user_id=? AND version=?",
@@ -1659,6 +1672,15 @@ export function createBuyerHandler(
             "Your account changed on another device. Refresh before saving.",
             409,
           );
+        // Newly saved properties are announced to their sellers, and the save counts on their property cards follow the shortlist.
+        let before: string[] = [];
+        try {
+          const old = JSON.parse(previous?.payload || "{}");
+          if (Array.isArray(old.saved)) before = old.saved.filter((id: unknown) => typeof id === "string");
+        } catch { /* an unreadable old shortlist counts as empty */ }
+        await recordShortlistChange(database, user.id, before, state.saved).catch((error) =>
+          console.error("Seller save notices skipped:", error),
+        );
         return json({ ...state, version: Number(b.version) + 1 });
       }
       // ---- Original documents: a buyer asks the seller team, and can only view while an approval is active. ----

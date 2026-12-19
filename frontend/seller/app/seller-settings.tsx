@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import {
-  ArrowLeft, Bell, Briefcase, Building2, ChevronRight, CircleHelp, Clock, Contrast, Eye, EyeOff, FileLock2, Gauge, Globe, IndianRupee, Info, KeyRound, Lock, LogOut, MessagesSquare, PackageCheck, Pencil, Smartphone, Trash2, UserCog, CircleCheck,
+  ArrowLeft, Bell, BellRing, Bookmark, Briefcase, Building2, ChevronRight, CircleHelp, Clock, Contrast, Eye, EyeOff, FileLock2, Gauge, Globe, IndianRupee, Info, KeyRound, Lock, LogOut, MessagesSquare, PackageCheck, Pencil, Smartphone, Trash2, UserCog, CircleCheck,
 } from 'lucide-react';
 import type { Item, WorkspaceData } from '../lib/model';
 import { useBackLayer } from '../lib/back-stack';
 import { sellerLegalUpdated, sellerTerms } from '../lib/seller-legal';
 import { freshAppToken } from '../lib/app-token';
-import { dateLocale, sellerLanguages, sellerDistances, sellerThemes, useSellerDistance, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
+import { dateLocale, sellerLanguages, sellerDistances, sellerThemes, useActivitySeen, useSellerDistance, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
 import { currencies, symbolOf, useSellerCurrency } from '../lib/seller-currency';
 import { EditableAvatar } from './profile-photo';
 
@@ -27,11 +27,16 @@ type Props = {
   propertyTitle: (id: string) => string | undefined;
   onNav: (page: string, filter?: string) => void;
   onOpenEnquiry: (enquiry: Item) => void;
+  onOpenProperty: (propertyId: string) => void;
+  // Goes up by one each time the bell asks Settings to show the notifications page.
+  openNotices?: number;
   onRename: (name: string) => Promise<unknown>;
   onSignOut: () => void;
 };
 
 const version = process.env.NEXT_PUBLIC_SELLER_VERSION || '';
+// The last bell request already answered, kept across visits to Settings so coming back later does not reopen the notifications.
+let handledNoticeAsk = 0;
 const roleLabel = (role: string) => role ? role.slice(0, 1).toUpperCase() + role.slice(1) : 'Seller';
 const shortDate = (iso?: string) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }) : ''; };
 
@@ -57,10 +62,26 @@ export default function SellerSettings(p: Props) {
   const pending = p.enquiries.filter(e => e.status === 'Pending');
   const published = p.properties.filter(x => x.published);
   const available = p.properties.filter(x => x.status === 'Available');
-  const notices = [
-    ...pending.map(e => ({ id: 'new:' + e.id, e, title: `New enquiry from ${e.name || 'a buyer'}`, at: e.created as string })),
-    ...p.due.map(e => ({ id: 'due:' + e.id, e, title: `Follow-up due with ${e.name || 'a buyer'}`, at: e.nextAt as string })),
+  // Buyers opening or saving a published property, as each switch below allows. Buyers are never named.
+  const [activitySeen, markActivitySeen] = useActivitySeen(user.userId);
+  const activity = (data.activity || []).filter(a => a.kind === 'save' ? p.prefs.prefs.saves : p.prefs.prefs.views);
+  const unreadActivity = activity.filter(a => a.at > activitySeen).length;
+  type Notice = { id: string; title: string; at: string; e?: Item; propertyId?: string; kind: 'new' | 'due' | 'view' | 'save' };
+  const notices: Notice[] = [
+    ...pending.map(e => ({ id: 'new:' + e.id, kind: 'new' as const, e, title: `New enquiry from ${e.name || 'a buyer'}`, at: e.created as string })),
+    ...p.due.map(e => ({ id: 'due:' + e.id, kind: 'due' as const, e, title: `Follow-up due with ${e.name || 'a buyer'}`, at: e.nextAt as string })),
+    ...activity.map(a => ({ id: a.id, kind: a.kind, propertyId: a.propertyId, title: a.kind === 'save' ? 'A buyer saved your property' : 'A buyer opened your property', at: a.at })),
   ].sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
+  // Opening the notifications page marks the buyer activity in it as seen.
+  useEffect(() => { if (sheet === 'notifications' && activity[0]) markActivitySeen(activity[0].at); }, [sheet, activity[0]?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The bell opens this page straight at the notifications.
+  const [shownFor, setShownFor] = useState(handledNoticeAsk);
+  if ((p.openNotices || 0) !== shownFor) { setShownFor(p.openNotices || 0); setSheet('notifications'); }
+  useEffect(() => { handledNoticeAsk = shownFor; }, [shownFor]);
+  // Pop-up alerts on this computer or phone browser, for buyer activity that arrives while Seller Studio is in the background.
+  const canAlert = typeof window !== 'undefined' && 'Notification' in window && !(window as { ReactNativeWebView?: unknown }).ReactNativeWebView;
+  const [alertPermission, setAlertPermission] = useState(() => canAlert ? Notification.permission : 'denied');
+  const askAlerts = () => { void Notification.requestPermission().then(setAlertPermission).catch(() => undefined); };
   const go = (page: string, filter?: string) => { setSheet(''); p.onNav(page, filter); };
   const language = sellerLanguages.find(item => item.value === p.lang) || sellerLanguages[0];
   const [theme, setTheme] = useSellerTheme();
@@ -107,9 +128,13 @@ export default function SellerSettings(p: Props) {
     </Section>
 
     <Section t={t} title="Notifications">
-      <Row t={t} icon={Bell} label="Open notifications" count={notices.length} onClick={() => setSheet('notifications')} />
+      <Row t={t} icon={Bell} label="Open notifications" count={pending.length + p.due.length + unreadActivity} onClick={() => setSheet('notifications')} />
       {toggle('newEnquiries', 'New buyer enquiries', 'Show the count of new enquiries next to Enquiries in the menu', MessagesSquare)}
       {toggle('followUps', 'Follow-up reminders', 'Show a dot on the bell when a follow-up with a buyer is due', Clock)}
+      {toggle('views', 'Property views', 'When a buyer opens one of your published properties', Eye)}
+      {toggle('saves', 'Property saves', 'When a buyer saves one of your published properties', Bookmark)}
+      {canAlert && alertPermission === 'default' && <Row t={t} icon={BellRing} label="Allow pop-up alerts" caption="Get an alert on this device when buyers open or save your properties" onClick={askAlerts} />}
+      {canAlert && alertPermission === 'denied' && <Note t={t} text="Pop-up alerts are blocked for Seller Studio in this browser. Allow notifications in the browser's site settings to get them." />}
       {!!p.prefs.error && <Note t={t} error text={p.prefs.error} />}
     </Section>
 
@@ -181,11 +206,11 @@ export default function SellerSettings(p: Props) {
     </Page>}
 
     {sheet === 'notifications' && <Page t={t} title="Notifications" onClose={() => setSheet('')}>
-      {notices.length ? <div className="ss-card">{notices.slice(0, 50).map(n => <button type="button" key={n.id} className="ss-row ss-press" onClick={() => { setSheet(''); p.onOpenEnquiry(n.e); }}>
-        <span className="ss-row-icon">{n.id.startsWith('due:') ? <Clock size={19} /> : <MessagesSquare size={19} />}</span>
-        <span className="ss-row-body"><b>{n.title}</b><small>{[p.propertyTitle(String(n.e.propertyId || '')) || t('Property enquiry'), shortDate(n.at)].filter(Boolean).join(' · ')}</small></span>
+      {notices.length ? <div className="ss-card">{notices.slice(0, 50).map(n => <button type="button" key={n.id} className={'ss-row ss-press' + ((n.kind === 'view' || n.kind === 'save') && n.at > activitySeen ? ' ss-fresh' : '')} onClick={() => { setSheet(''); if (n.e) p.onOpenEnquiry(n.e); else if (n.propertyId) p.onOpenProperty(n.propertyId); }}>
+        <span className="ss-row-icon">{n.kind === 'due' ? <Clock size={19} /> : n.kind === 'save' ? <Bookmark size={19} /> : n.kind === 'view' ? <Eye size={19} /> : <MessagesSquare size={19} />}</span>
+        <span className="ss-row-body"><b>{t(n.title)}</b><small>{[p.propertyTitle(String(n.e?.propertyId || n.propertyId || '')) || t(n.e ? 'Property enquiry' : 'Property'), shortDate(n.at)].filter(Boolean).join(' · ')}</small></span>
         <ChevronRight size={18} className="ss-chevron" />
-      </button>)}</div> : <div className="ss-card ss-empty"><Bell size={26} /><strong>{t('You are all caught up')}</strong><p>{t('New buyer enquiries and follow-ups that are due will appear here.')}</p></div>}
+      </button>)}</div> : <div className="ss-card ss-empty"><Bell size={26} /><strong>{t('You are all caught up')}</strong><p>{t('New buyer enquiries, follow-ups that are due, and buyers opening or saving your properties will appear here.')}</p></div>}
     </Page>}
 
     {sheet === 'language' && <Page t={t} title="Language" onClose={() => setSheet('')}>
