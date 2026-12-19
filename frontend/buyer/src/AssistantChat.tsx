@@ -280,14 +280,14 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
                 </View>)}
               </View>)}
               {busy && <View style={s.bubbleRow}><View style={s.botIcon}><MaterialCommunityIcons name="robot-outline" size={20} color="white" /></View><View style={[s.bubble, s.botBubble]}><ActivityIndicator size="small" color={colors.green} /></View></View>}
-              {fresh && <View style={{ gap: 10, marginTop: 8 }}>
-                <Text style={s.tryTitle}>{t('Try asking')}</Text>
-                <View style={s.starters}>{suggestions.map((x, i) => <Pressable key={x} accessibilityRole="button" onPress={() => void send(x)} style={({ pressed }) => [s.starter, pressed && { opacity: 0.7 }]}>
-                  <View style={s.starterIcon}><Ionicons name={starterIcons[i % starterIcons.length]} size={20} color={colors.green} /></View>
-                  <Text style={s.starterText}>{x}</Text>
-                </Pressable>)}</View>
-              </View>}
             </ScrollView>
+            {fresh && <View style={[s.column, s.tryDock]}>
+              <Text style={s.tryTitle}>{t('Try asking')}</Text>
+              <View style={s.starters}>{suggestions.map((x, i) => <Pressable key={x} accessibilityRole="button" onPress={() => void send(x)} style={({ pressed }) => [s.starter, pressed && { opacity: 0.7 }]}>
+                <View style={s.starterIcon}><Ionicons name={starterIcons[i % starterIcons.length]} size={20} color={colors.green} /></View>
+                <Text style={s.starterText}>{x}</Text>
+              </Pressable>)}</View>
+            </View>}
             {!fresh && suggestions.length > 0 && <View style={s.column}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
               {suggestions.map(x => <Pressable key={x} accessibilityRole="button" disabled={busy} onPress={() => void send(x)} style={({ pressed }) => [s.chip, pressed && { opacity: 0.7 }]}><Text style={s.chipText}>{x}</Text></Pressable>)}
             </ScrollView></View>}
@@ -321,6 +321,8 @@ const s = themed(() => StyleSheet.create({
   bubbleRow: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   botIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: brand, backgroundImage: gradients.primary },
   tryTitle: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  // "Try asking" sits right above the typing box.
+  tryDock: { gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.background },
   starters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   starter: { flexGrow: 1, flexBasis: '46%', minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.gold },
   starterIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },

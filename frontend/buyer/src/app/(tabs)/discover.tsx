@@ -32,7 +32,7 @@ export default function Discover() {
   const narrowed = activeFilterCount(adv) > 0 || search.trim() !== '' || sort !== 'Recommended';
   const ctx = useMemo(() => buildContext(listings), [listings]);
   const lists = useMemo(() => ({ locations: listings.map(p => ({ state: stateOf(p), district: String(field(p, 'district') || '').trim(), village: localityOf(p) })), microMarkets: distinct(listings, p => field(p, 'microMarket')) }), [listings]);
-  const filtered = useMemo(() => listings.filter(p => p.purpose === purpose && matchesFilters(p, adv, ctx) && `${p.title} ${p.city} ${p.locality}`.toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => sort === 'Price: low' ? a.price - b.price : sort === 'Price: high' ? b.price - a.price : 0), [listings, purpose, search, sort, adv, ctx]);
+  const filtered = useMemo(() => listings.filter(p => (purpose === 'All' || p.purpose === purpose) && matchesFilters(p, adv, ctx) && `${p.title} ${p.city} ${p.locality}`.toLowerCase().includes(search.trim().toLowerCase())).sort((a, b) => sort === 'Price: low' ? a.price - b.price : sort === 'Price: high' ? b.price - a.price : 0), [listings, purpose, search, sort, adv, ctx]);
   return <Screen>
     {/* Buy / Rent and the number found on the left; search and filters on the right. Reset sits inside the count, only while something narrows the list.
         Scrolls sideways only if a long translation needs the room. */}

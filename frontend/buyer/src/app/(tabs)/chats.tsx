@@ -235,7 +235,7 @@ const c = themed(() => StyleSheet.create({
   title: { fontSize: 28, fontWeight: '800', color: colors.ink },
   actions: { flexDirection: 'row', gap: 4 },
   iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  search: { marginHorizontal: 16, backgroundColor: colors.background, borderRadius: 12, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10 },
+  search: { marginHorizontal: 16, marginBottom: 14, backgroundColor: colors.background, borderRadius: 12, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10 },
   searchInput: { flex: 1, minWidth: 0, minHeight: 46, fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
   filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
   filter: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 36, borderRadius: 20, backgroundColor: colors.background },
