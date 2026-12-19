@@ -9,8 +9,6 @@ export type RegisterRate = { use: string; zone?: string; locality?: string; rate
 export type RegisterRates = { level: 'village' | 'district' | null; place: string | null; rates: RegisterRate[]; fetchedAt?: string; source: string };
 export type RegisterEvent = { title: string; date?: string; status?: string };
 export type RegisterLand = { survey: string; village: string; fetchedAt?: string; source: string; record: null | { plotNo: string; village: string; area?: string; holders: { name: string; relation?: string; share?: string; area?: string }[]; mutations: RegisterEvent[]; deeds: RegisterEvent[]; charges: RegisterEvent[]; courtCases: RegisterEvent[]; asOf?: string; note?: string; url?: string } };
-export type RegisterAuction = { id: string; title: string; reserve?: number; emd?: number; date?: string; issuer?: string; place?: string; kind?: string; url?: string };
-export type RegisterAuctions = { auctions: RegisterAuction[]; area: string; fetchedAt?: string; source: string };
 
 // Asked once per app session; a failed check is asked again next time.
 let status: Promise<boolean> | null = null;
@@ -38,4 +36,3 @@ export const registerVerifySeller = (propertyId: string, name: string, token: st
 // Every record for a listing's plot, village and district in one answer, without people's names. 5 new reports a day per buyer.
 export type RegisterReport = { title: string; place: string; matched: boolean; parts: { id: string; title: string; data?: unknown; error?: string; fetchedAt?: string }[]; source: string };
 export const registerReport = (propertyId: string, token: string) => buyerApi<RegisterReport>(`register/report?${id(propertyId)}`, { token });
-export const registerAuctions = (city: string) => buyerApi<RegisterAuctions>(`register/auctions?city=${encodeURIComponent(city)}`);

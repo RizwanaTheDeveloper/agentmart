@@ -668,7 +668,7 @@ export const te: Record<string, string> = {
   "2 BHK flats under 60 lakhs": "60 లక్షల లోపు 2 BHK ఫ్లాట్లు",
   "Plots for sale": "అమ్మకానికి ప్లాట్లు",
   "How do I check the EC?": "ఈసీ ఎలా చూడాలి?",
-  // Government records and bank auctions (India Property Register).
+  // Government records (India Property Register).
   "Government records": "ప్రభుత్వ రికార్డులు",
   "RERA registration": "రెరా రిజిస్ట్రేషన్",
   "Found in the {state} RERA register": "{state} రెరా రిజిస్టర్‌లో ఉంది",
@@ -703,19 +703,6 @@ export const te: Record<string, string> = {
   "Source: India Property Register (an independent service, not a government website){date}. These records are not proof of title: check the original documents and the EC before you pay.": "మూలం: India Property Register (స్వతంత్ర సేవ, ప్రభుత్వ వెబ్‌సైట్ కాదు){date}. ఈ రికార్డులు యాజమాన్యానికి రుజువు కావు: డబ్బు చెల్లించే ముందు అసలు పత్రాలు, ఈసీ పరిశీలించండి.",
   "checked": "తనిఖీ",
   "Could not load this record. Try again later.": "ఈ రికార్డు లోడ్ కాలేదు. తర్వాత ప్రయత్నించండి.",
-  "Bank auctions": "బ్యాంక్ వేలాలు",
-  "Upcoming bank, tribunal and government property auctions near you.": "మీ దగ్గర రాబోయే బ్యాంక్, ట్రైబ్యునల్, ప్రభుత్వ ఆస్తి వేలాలు.",
-  "Not available yet": "ఇంకా అందుబాటులో లేదు",
-  "Bank auctions are not set up on this server.": "ఈ సర్వర్‌లో బ్యాంక్ వేలాలు ఇంకా సెటప్ కాలేదు.",
-  "City or district": "నగరం లేదా జిల్లా",
-  "Upcoming auctions in {area}": "{area}లో రాబోయే వేలాలు",
-  "No upcoming auctions": "రాబోయే వేలాలు లేవు",
-  "Try another city or district.": "వేరే నగరం లేదా జిల్లా ప్రయత్నించండి.",
-  "Reserve price": "రిజర్వ్ ధర",
-  "EMD": "EMD (ధరావతు)",
-  "Auction on": "వేలం తేదీ",
-  "Source: India Property Register. Check the auction notice from the bank, inspect the property and verify its title before you bid.": "మూలం: India Property Register. వేలంలో పాల్గొనే ముందు బ్యాంక్ వేలం నోటీసు చూసి, ఆస్తిని పరిశీలించి, యాజమాన్యాన్ని నిర్ధారించుకోండి.",
-  "Could not load auctions. Try again later.": "వేలాలు లోడ్ కాలేదు. తర్వాత ప్రయత్నించండి.",
   // Encumbrance Certificate guide (app/ec.tsx).
   "Encumbrance Certificate (EC)": "ఎన్‌కంబ్రెన్స్ సర్టిఫికేట్ (ఈసీ)",
   "An EC lists the registered transactions on a property, such as sales, gifts and mortgages. It shows whether there are registered loans or claims on it. You can search it yourself, free, on the state registration website.": "ఈసీ ఒక ఆస్తిపై జరిగిన రిజిస్టర్డ్ లావాదేవీలను (అమ్మకాలు, దానాలు, తనఖాలు) చూపిస్తుంది. దానిపై రిజిస్టర్ అయిన రుణాలు లేదా హక్కులు ఉన్నాయో తెలుస్తుంది. రాష్ట్ర రిజిస్ట్రేషన్ వెబ్‌సైట్‌లో మీరే ఉచితంగా వెతకవచ్చు.",

@@ -668,7 +668,7 @@ export const hi: Record<string, string> = {
   "2 BHK flats under 60 lakhs": "60 लाख से कम 2 BHK फ्लैट",
   "Plots for sale": "बिक्री के लिए प्लॉट",
   "How do I check the EC?": "ईसी कैसे देखें?",
-  // Government records and bank auctions (India Property Register).
+  // Government records (India Property Register).
   "Government records": "सरकारी रिकॉर्ड",
   "RERA registration": "रेरा रजिस्ट्रेशन",
   "Found in the {state} RERA register": "{state} रेरा रजिस्टर में मिला",
@@ -703,19 +703,6 @@ export const hi: Record<string, string> = {
   "Source: India Property Register (an independent service, not a government website){date}. These records are not proof of title: check the original documents and the EC before you pay.": "स्रोत: India Property Register (एक स्वतंत्र सेवा, सरकारी वेबसाइट नहीं){date}। ये रिकॉर्ड मालिकाना हक़ का प्रमाण नहीं हैं: भुगतान से पहले मूल दस्तावेज़ और ईसी जाँचें।",
   "checked": "जाँचा गया",
   "Could not load this record. Try again later.": "यह रिकॉर्ड लोड नहीं हुआ। बाद में कोशिश करें।",
-  "Bank auctions": "बैंक नीलामी",
-  "Upcoming bank, tribunal and government property auctions near you.": "आपके पास होने वाली बैंक, ट्रिब्यूनल और सरकारी प्रॉपर्टी नीलामियाँ।",
-  "Not available yet": "अभी उपलब्ध नहीं",
-  "Bank auctions are not set up on this server.": "इस सर्वर पर बैंक नीलामी अभी सेट नहीं है।",
-  "City or district": "शहर या ज़िला",
-  "Upcoming auctions in {area}": "{area} में आने वाली नीलामियाँ",
-  "No upcoming auctions": "कोई आने वाली नीलामी नहीं",
-  "Try another city or district.": "कोई दूसरा शहर या ज़िला आज़माएँ।",
-  "Reserve price": "आरक्षित मूल्य",
-  "EMD": "EMD (बयाना राशि)",
-  "Auction on": "नीलामी की तारीख",
-  "Source: India Property Register. Check the auction notice from the bank, inspect the property and verify its title before you bid.": "स्रोत: India Property Register। बोली लगाने से पहले बैंक का नीलामी नोटिस देखें, प्रॉपर्टी जाँचें और उसका मालिकाना हक़ पक्का करें।",
-  "Could not load auctions. Try again later.": "नीलामियाँ लोड नहीं हुईं। बाद में कोशिश करें।",
   // Encumbrance Certificate guide (app/ec.tsx).
   "Encumbrance Certificate (EC)": "एन्कम्ब्रेंस सर्टिफिकेट (ईसी)",
   "An EC lists the registered transactions on a property, such as sales, gifts and mortgages. It shows whether there are registered loans or claims on it. You can search it yourself, free, on the state registration website.": "ईसी किसी प्रॉपर्टी पर हुए रजिस्टर्ड लेन-देन (बिक्री, दान, गिरवी) दिखाता है। इससे पता चलता है कि उस पर कोई रजिस्टर्ड कर्ज़ या दावा है या नहीं। आप इसे राज्य की रजिस्ट्रेशन वेबसाइट पर खुद मुफ़्त में खोज सकते हैं।",

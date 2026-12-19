@@ -1,19 +1,22 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Stack, router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Redirect, Stack, router } from 'expo-router';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import BuyerNavigation from '../../BuyerNavigation';
+import { useAuth } from '../../auth/AuthProvider';
 import { colors, fonts } from '../../theme';
 import { t } from '../../i18n';
 
 export default function BuyerLayout() {
+  // There is no guest mode: every buyer page needs a signed-in account.
+  const auth = useAuth();
+  if (auth.restoring) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}><ActivityIndicator color={colors.green} /></View>;
+  if (!auth.session) return <Redirect href={{ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }} />;
   return <BuyerNavigation><Stack screenOptions={{ headerShown: false, headerTitleStyle: { fontFamily: fonts.heading }, contentStyle: { backgroundColor: colors.background } }}>
     <Stack.Screen name="discover" />
     <Stack.Screen name="saved" />
     <Stack.Screen name="compare" />
     <Stack.Screen name="calculators" />
-    <Stack.Screen name="auctions" />
     <Stack.Screen name="legal" />
-    <Stack.Screen name="drafts" />
     <Stack.Screen name="chats" />
     <Stack.Screen name="notifications" />
     <Stack.Screen name="tools" />

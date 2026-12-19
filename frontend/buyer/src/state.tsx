@@ -8,12 +8,11 @@ import { useAuth } from './auth/AuthProvider';
 import { authClient } from './auth/client';
 
 type Draft = { id: string; propertyId: string; message: string; created: string };
+// The Drafts feature was removed, but the server's saved state still has a drafts list, so it is kept and passed back unchanged.
 type Data = { saved: string[]; compared: string[]; drafts: Draft[] };
 type RemoteState = Data & { version: number };
 type Store = Data & {
-  ready: boolean; notice: string; dismiss: () => void; save: (id: string) => void; compare: (id: string) => void;
-  addDraft: (id: string, message: string) => Promise<void>; deleteDraft: (id: string) => void;
-  listings: BuyerListing[]; live: boolean; loading: boolean; connectionError: string; session: BuyerSession | null;
+  ready: boolean; notice: string; dismiss: () => void; save: (id: string) => void; compare: (id: string) => void;  listings: BuyerListing[]; live: boolean; loading: boolean; connectionError: string; session: BuyerSession | null;
   listingAlerts: ListingAlert[]; enquiries: BuyerEnquiry[]; refresh: () => Promise<void>; refreshEnquiries: () => Promise<void>; browse: (live: boolean) => void;
   authenticate: (create: boolean, name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>; sendEnquiry: (propertyId: string, message: string, requestId: string) => Promise<string>;
@@ -21,18 +20,9 @@ type Store = Data & {
 };
 const initial = (): Data => ({ saved: [], compared: [], drafts: [] });
 const demoKey = 'agentmart-buyer-expo-v1';
-// Properties saved while signed out are kept on this device, and moved into the account at the next sign-in.
-const guestKey = 'agentmart-buyer-guest-v1';
+// Saves made while signed out were once kept here for a guest. There is no guest mode now, so the old copy is cleared.
+const oldGuestKey = 'agentmart-buyer-guest-v1';
 const listingsKey = 'agentmart-buyer-listings-v1';
-const readGuest = (raw: string | null): Data => {
-  const empty = initial();
-  if (!raw) return empty;
-  try {
-    const d = JSON.parse(raw), ids = (value: unknown) => (Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 100) : []);
-    return { saved: [...new Set(ids(d.saved))].slice(0, 200), compared: [...new Set(ids(d.compared))].slice(0, 3),
-      drafts: Array.isArray(d.drafts) ? d.drafts.filter((x: Draft) => x && typeof x.id === 'string' && typeof x.propertyId === 'string' && typeof x.message === 'string' && typeof x.created === 'string').slice(0, 100) : [] };
-  } catch { return empty; }
-};
 const Context = createContext<Store | null>(null);
 
 export function BuyerProvider({ children }: { children: ReactNode }) {
@@ -43,16 +33,16 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
   const [enquiries, setEnquiries] = useState<BuyerEnquiry[]>([]), [hydrated, setHydrated] = useState(false);
   const [listingAlerts, setListingAlerts] = useState<ListingAlert[]>([]);
   const dataRef = useRef(data), version = useRef(0), generation = useRef(0);
-  const queue = useRef(Promise.resolve()), demoData = useRef<Data>(initial()), guestData = useRef<Data>(initial()), pending = useRef(0);
+  const queue = useRef(Promise.resolve()), demoData = useRef<Data>(initial()), pending = useRef(0);
   const apply = useCallback((next: Data) => { dataRef.current = next; setData(next); }, []);
   const invalidate = useCallback(() => { generation.current++; }, []);
 
   useEffect(() => {
     let active = true;
     warmBuyerApi();
-    Promise.all([AsyncStorage.getItem(demoKey), sessionStorage.get(), AsyncStorage.getItem(guestKey).catch(() => null)]).then(([raw, savedSession, guestRaw]) => {
+    void AsyncStorage.removeItem(oldGuestKey).catch(() => undefined);
+    Promise.all([AsyncStorage.getItem(demoKey), sessionStorage.get()]).then(([raw, savedSession]) => {
       if (!active) return;
-      guestData.current = readGuest(guestRaw);
       if (raw) {
         try {
           const d = JSON.parse(raw), valid = (id: unknown): id is string => typeof id === 'string' && samples.some(p => p.id === id);
@@ -108,23 +98,12 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
       void listings.then(list => { if (current === generation.current) setCatalogue(list); }).catch(() => undefined);
       const [properties, state, incoming] = await Promise.all([
         listings,
-        session ? buyerApi<RemoteState>('state', { token: session.token }) : Promise.resolve({ ...guestData.current, version: 0 }),
+        session ? buyerApi<RemoteState>('state', { token: session.token }) : Promise.resolve({ ...initial(), version: 0 }),
         session ? buyerApi<{ enquiries: BuyerEnquiry[] }>('enquiries', { token: session.token }) : Promise.resolve({ enquiries: [] }),
       ]);
       if (current !== generation.current) return;
-      let account = state;
-      const guest = guestData.current;
-      if (session && (guest.saved.length || guest.compared.length || guest.drafts.length)) {
-        // Signing in: bring over what was saved on this device while signed out.
-        const merged: Data = { saved: [...new Set([...state.saved, ...guest.saved])].slice(0, 200), compared: [...new Set([...state.compared, ...guest.compared])].slice(0, 3), drafts: [...state.drafts, ...guest.drafts.filter(d => !state.drafts.some(x => x.id === d.id))].slice(0, 100) };
-        try {
-          account = await buyerApi<RemoteState>('state', { method: 'PUT', token: session.token, body: { ...merged, version: state.version } });
-          guestData.current = initial(); await AsyncStorage.removeItem(guestKey).catch(() => undefined);
-          if (current !== generation.current) return;
-        } catch { /* Keep the device copy and try again next time. */ }
-      }
-      setCatalogue(properties); apply(account);
-      try { const text = JSON.stringify(properties); if (text.length < 3_000_000) void AsyncStorage.setItem(listingsKey, text).catch(() => undefined); } catch { /* The cache is optional. */ } version.current = account.version; setEnquiries(incoming.enquiries); setReady(true);
+      setCatalogue(properties); apply(state);
+      try { const text = JSON.stringify(properties); if (text.length < 3_000_000) void AsyncStorage.setItem(listingsKey, text).catch(() => undefined); } catch { /* The cache is optional. */ } version.current = state.version; setEnquiries(incoming.enquiries); setReady(true);
     } catch (error) {
       if (current !== generation.current) return;
       setConnectionError((error as Error).message);
@@ -146,6 +125,13 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
   // behind, one at a time and in order. If a save fails, the screen goes back to how it was and the reason is shown.
   function change(transform: (previous: Data) => Data): Promise<void> {
     if (!ready) return Promise.resolve();
+    if (live && !session) {
+      // No guest saves: a signed-in account whose buyer workspace is still connecting links now, and the buyer tries again.
+      // Checked before anything changes on screen, so a signed-out tap never looks saved.
+      if (account.session) { void ensureSession().catch(() => undefined); setNotice('Connecting your account. Try again in a moment.'); }
+      else setNotice('Sign in to save properties.');
+      return Promise.resolve();
+    }
     const current = generation.current, before = dataRef.current;
     let next: Data;
     try {
@@ -163,7 +149,6 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
         // Take the server's copy only when no later tap is waiting, so a quick second tap is not undone on screen.
         if (pending.current === 1) apply(saved);
       } else if (!live) { await AsyncStorage.setItem(demoKey, JSON.stringify(next)); demoData.current = next; }
-      else { await AsyncStorage.setItem(guestKey, JSON.stringify(next)); guestData.current = next; }
     }).catch(error => {
       if (current !== generation.current) return;
       setNotice((error as Error).message);
@@ -243,10 +228,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 7000); return () => clearTimeout(timer); }, [notice]);
   return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, listingAlerts, enquiries, refresh, refreshEnquiries, browse, authenticate, signOut, sendEnquiry, ensureSession, deleteData,
     save: id => change(old => ({ ...old, saved: old.saved.includes(id) ? old.saved.filter(x => x !== id) : [...old.saved, id] })),
-    compare: id => change(old => { if (!old.compared.includes(id) && old.compared.length >= 3) throw Error('Compare up to three properties. Remove one first.'); return { ...old, compared: old.compared.includes(id) ? old.compared.filter(x => x !== id) : [...old.compared, id] }; }),
-    addDraft: (propertyId, message) => { if (!message.trim()) return Promise.resolve(); return change(old => ({ ...old, drafts: [{ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, propertyId, message: message.trim().slice(0, 2000), created: new Date().toISOString() }, ...old.drafts] })); },
-    deleteDraft: id => change(old => ({ ...old, drafts: old.drafts.filter(d => d.id !== id) })),
-  }}>{children}</Context.Provider>;
+    compare: id => change(old => { if (!old.compared.includes(id) && old.compared.length >= 3) throw Error('Compare up to three properties. Remove one first.'); return { ...old, compared: old.compared.includes(id) ? old.compared.filter(x => x !== id) : [...old.compared, id] }; }),  }}>{children}</Context.Provider>;
 }
 export function useBuyer() { const store = useContext(Context); if (!store) throw Error('BuyerProvider is missing'); return store; }
 

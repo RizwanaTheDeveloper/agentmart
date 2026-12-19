@@ -93,7 +93,7 @@ export default function BuyerSettings() {
 
     {/* Profile */}
     <View style={[st.card, st.profile]}>
-      {auth.restoring ? <ActivityIndicator color={colors.green} accessibilityLabel={t('Loading your account')} /> : user ? <>
+      {auth.restoring || !user ? <ActivityIndicator color={colors.green} accessibilityLabel={t('Loading your account')} /> : <>
         <View style={st.identity}>
           <ProfileAvatar userId={user.id} name={user.name || user.email} size={60} backgroundColor={colors.green} textColor="white" />
           <View style={st.details}>
@@ -103,13 +103,6 @@ export default function BuyerSettings() {
           </View>
         </View>
         <Pressable accessibilityRole="button" onPress={() => setSheet('profile')} style={({ pressed }) => [st.outline, pressed && st.pressed]}><Ionicons name="create-outline" size={18} color={colors.green} /><Text style={st.outlineText}>{t('Edit profile')}</Text></Pressable>
-      </> : <>
-        <View style={st.identity}>
-          <View style={[st.avatar, { backgroundColor: colors.sage }]}><Ionicons name="person-outline" size={26} color={colors.green} /></View>
-          <View style={st.details}><Text numberOfLines={1} style={st.name}>{t('Guest')}</Text></View>
-        </View>
-        {/* Sign out ends the guest session and opens the login / sign-up screen. */}
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => void signOut()} style={({ pressed }) => [st.solid, (pressed || busy) && st.pressed]}><Text style={st.solidText}>{busy ? t('Logging out…') : t('Sign out')}</Text></Pressable>
       </>}
     </View>
 
@@ -126,7 +119,6 @@ export default function BuyerSettings() {
 
     <Section tight title="AI agent & enquiries">
       <Row icon="chatbubbles-outline" label="Conversation history" caption="Your enquiries and replies" onPress={() => router.navigate('/chats')} />
-      <Row icon="document-text-outline" label="Enquiry drafts" count={buyer.drafts.length} onPress={() => router.navigate('/drafts')} />
     </Section>
 
     <Section tight title="App preferences">
