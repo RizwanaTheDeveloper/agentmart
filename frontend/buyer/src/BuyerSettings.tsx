@@ -86,7 +86,9 @@ export default function BuyerSettings() {
   const confirmDelete = () => setConfirmDeleteOpen(true);
 
   const toggle = (name: keyof NotificationPrefs, label: string, caption: string, icon: IconName) => <Row icon={icon} label={label} caption={caption}
-    right={<Switch style={!noticeUserId || !notify.ready ? { opacity: 0.45 } : undefined} accessibilityLabel={label} value={notify.prefs[name]} disabled={!noticeUserId || !notify.ready} onValueChange={on => notify.set(name, on)} trackColor={{ true: colors.green, false: colors.line }} thumbColor="white" ios_backgroundColor={colors.line} />} />;
+    right={<Switch style={!noticeUserId || !notify.ready ? { opacity: 0.45 } : undefined} accessibilityLabel={label} value={notify.prefs[name]} disabled={!noticeUserId || !notify.ready} onValueChange={on => notify.set(name, on)} trackColor={{ true: colors.green, false: colors.line }} thumbColor="white" ios_backgroundColor={colors.line}
+      /* On the web the "on" knob has its own colour (teal by default), so it is set to white like on phones. */
+      {...(Platform.OS === 'web' ? { activeThumbColor: 'white', activeTrackColor: colors.green } : {})} />} />;
 
   return <ScrollView style={st.screen} contentContainerStyle={st.content} showsVerticalScrollIndicator={false}>
     <Text accessibilityRole="header" style={st.title}>{t('Settings')}</Text>
