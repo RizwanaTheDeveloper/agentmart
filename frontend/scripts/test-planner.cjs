@@ -144,13 +144,13 @@ test('bedroom and bathroom counts change the room list', async () => {
   }
 });
 
-test('the plan follows the requirements: style, bedrooms, pooja and utility change the rooms, and the entry stays on the road side', async () => {
+test('the plan follows the requirements: style, bedrooms and pooja change the rooms, there is never a utility room, and the entry stays on the road side', async () => {
   const e = await load(), i = { ...e.defaultInput(), width: 40, depth: 60 };
   const area = (p, re) => p.floors[0].rooms.filter(r => re.test(r.name)).reduce((a, r) => a + r.area, 0);
   const open = e.buildPlan({ ...i, style: 'open' }), bal = e.buildPlan({ ...i, style: 'balanced' });
   assert.ok(area(open, /living/i) >= area(bal, /living/i));
   assert.ok(!e.buildPlan({ ...i, pooja: false }).floors[0].rooms.some(r => r.kind === 'pooja'));
-  assert.ok(!e.buildPlan({ ...i, utility: false }).floors[0].rooms.some(r => r.name === 'Utility'));
+  for (const levels of [1, 2]) assert.ok(!e.buildPlan({ ...i, levels, utility: true }).floors.some(f => f.rooms.some(r => /^(Utility|Linen)/.test(r.name)))); // the utility room was removed from the planner
   for (const facing of FACINGS) { const p = e.buildPlan({ ...i, facing }); assert.equal(p.entrance, p.checks ? p.entrance : null); assert.ok(p.floors[0].doors.some(d => d.entry)); }
 });
 
@@ -249,6 +249,6 @@ test('saving and reopening keeps the project: old saves get defaults and a JSON 
   const again = e.normalizeInput(JSON.parse(JSON.stringify(i)));
   assert.deepEqual(again, i); assert.deepEqual(e.buildPlan(again), e.buildPlan(i));
   const old = e.normalizeInput({ name: 'Old', width: 30, depth: 40, facing: 'East' });
-  assert.equal(old.levels, 1); assert.equal(old.contingency, 8); assert.equal(old.utility, true);
+  assert.equal(old.levels, 1); assert.equal(old.contingency, 8); assert.equal(old.utility, false);
   assert.equal(e.normalizeInput({ ...i, front: NaN }).front, 4);
 });

@@ -26,7 +26,7 @@ export const QUALITY_RATES: Record<Quality, number> = { economy: 1800, standard:
 export const defaultInput = (): PlanInput => ({
   name: 'My family home', city: '', unit: 'ft', width: 30, depth: 40, facing: 'East',
   front: 4, rear: 3, left: 2, right: 2, levels: 1, bedrooms: 2, bathrooms: 2,
-  parking: false, pooja: true, utility: true, style: 'balanced',
+  parking: false, pooja: true, utility: false, style: 'balanced',
   quality: 'standard', rate: QUALITY_RATES.standard, land: 0, external: 150000, interiors: 0, contingency: 8, budget: 3000000,
 });
 
@@ -35,6 +35,7 @@ export function normalizeInput(raw: Partial<PlanInput> | null | undefined): Plan
   const d = defaultInput(), r = (raw || {}) as Partial<PlanInput>, out = { ...d, ...r } as PlanInput;
   for (const k of ['width', 'depth', 'front', 'rear', 'left', 'right', 'rate', 'land', 'external', 'interiors', 'contingency', 'budget', 'bedrooms', 'bathrooms'] as const) if (!Number.isFinite(out[k])) out[k] = d[k] as never;
   if (![1, 2, 3].includes(out.levels)) out.levels = 1;
+  out.utility = false; // the planner no longer offers a utility room; old saves that asked for one open without it
   return out;
 }
 
@@ -201,20 +202,23 @@ function layoutLocal(i: PlanInput, cfg: PlanConfig, W: number, D: number, v: Var
   // Public column, as bands from the road to the back.
   const dEntry = v.serviceRear ? 8 : 10, kitchenNeed = cfg.minClear.kitchen + te + ti / 2 + 0.6;
   const bands: { parts: Part[]; depth?: number }[] = [];
+  // The pooja room always sits in the kitchen row at the back, right beside the kitchen, never at the entrance; it narrows on tight plots so the kitchen keeps its minimum width.
+  const poojaSize = Math.min(5, Math.max(3.5, wu - kitchenNeed)), poojaW = i.pooja ? poojaSize : 0;
+  const kitchenRowFits = wu >= kitchenNeed + poojaW + 5.5;
   if (!ground) bands.push({ depth: dEntry, parts: [{ name: 'Balcony', kind: 'room' }] });
   else if (v.serviceRear) {
-    // Entry foyer at the road, with the pooja room in the outer corner beside it (and the utility room too when the kitchen row is too narrow for it).
-    const kitchenRowFits = wu >= kitchenNeed + 5.5;
-    bands.push({ depth: dEntry, parts: [...(i.pooja ? [{ name: 'Pooja', kind: 'pooja' as RoomKind, size: 5 }] : []), ...(i.utility && !kitchenRowFits ? [{ name: 'Utility', kind: 'room' as RoomKind, size: 5 }] : []), { name: 'Foyer / verandah', kind: 'room' }] });
+    // Entry foyer at the road, with the utility room in the outer corner beside it when the kitchen row is too narrow for it.
+    bands.push({ depth: dEntry, parts: [...(i.utility && !kitchenRowFits ? [{ name: 'Utility', kind: 'room' as RoomKind, size: 5 }] : []), { name: 'Foyer / verandah', kind: 'room' }] });
   }
   else bands.push({ depth: dEntry, parts: [{ name: 'Kitchen', kind: 'kitchen' }, ...(i.utility && wu >= kitchenNeed + 12.5 ? [{ name: 'Utility', kind: 'room' as RoomKind, size: 5 }] : []), { name: 'Foyer', kind: 'room', size: 7.5 }] });
   if (stairs) bands.push({ depth: 10, parts: [{ name: 'Stairs', kind: 'stairs', size: 8 }, { name: ground && !open ? 'Dining' : 'Lounge', kind: 'living' }] });
   // Rear bands, decided first so the living room gets what is left.
   const rear: { parts: Part[]; depth?: number }[] = [];
   if (!ground) rear.push({ depth: 9, parts: [{ name: 'Study', kind: 'room' }, ...(i.utility ? [{ name: 'Linen store', kind: 'room' as RoomKind, size: 5.5 }] : [])] });
-  else if (v.serviceRear) rear.push({ depth: 9.5, parts: [{ name: 'Kitchen', kind: 'kitchen' }, ...(i.utility && wu >= kitchenNeed + 5.5 ? [{ name: 'Utility', kind: 'room' as RoomKind, size: 5.5 }] : [])] });
+  // The kitchen row gets shallower (never below the kitchen's minimum) so the back bedroom still has a door-wide wall on the hall in front of it.
+  else if (v.serviceRear) rear.push({ depth: Math.min(9.5, Math.max(kitchenNeed, D - Math.max(...rooms.filter(r => r.kind === 'bed').map(r => r.y)) - 4.5)), parts: [...(i.pooja ? [{ name: 'Pooja', kind: 'pooja' as RoomKind, size: poojaSize }] : []), { name: 'Kitchen', kind: 'kitchen' }, ...(i.utility && kitchenRowFits ? [{ name: 'Utility', kind: 'room' as RoomKind, size: 5.5 }] : [])] });
   else {
-    const small: Part[] = [...(i.pooja ? [{ name: 'Pooja', kind: 'pooja' as RoomKind, size: 5 }] : []), ...(i.utility && !(wu >= kitchenNeed + 12.5) ? [{ name: 'Utility', kind: 'room' as RoomKind, size: 5.5 }] : [])];
+    const small: Part[] = [...(i.utility && !(wu >= kitchenNeed + 12.5) ? [{ name: 'Utility', kind: 'room' as RoomKind, size: 5.5 }] : [])];
     rear.push({ depth: 9, parts: [{ name: open ? 'Study' : 'Dining', kind: open ? 'room' : 'living' }, ...small] });
   }
   const used = bands.reduce((n, b) => n + (b.depth || 0), 0) + rear.reduce((n, b) => n + (b.depth || 0), 0);
@@ -421,8 +425,10 @@ function setbacksOf(i: PlanInput) { return setbackSides(i.facing, i); }
 // Builds every variant and keeps the one with the fewest problems and the best Vastu result (the first wins a tie).
 const planScore = (p: Plan) => p.issues.filter(x => x.level === 'error').length * 100 + p.issues.filter(x => x.level === 'warn').length * 2 + p.checks.reduce((n, c) => n + (c.status === 'fail' ? 6 : c.status === 'warn' ? 2 : 0), 0);
 export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
+  i = { ...i, utility: false }; // no utility room (or upstairs linen store) in the 2D design
   let best: Plan | null = null, bestScore = Infinity;
-  for (const v of VARIANTS) { const p = buildOnce(i, cfg, v), sc = planScore(p); if (sc < bestScore - 1e-9) { best = p; bestScore = sc; } }
+  // With a pooja room the kitchen stays at the back, so the pooja room beside it never lands at the entrance.
+  for (const v of VARIANTS.filter(v => !i.pooja || v.serviceRear)) { const p = buildOnce(i, cfg, v), sc = planScore(p); if (sc < bestScore - 1e-9) { best = p; bestScore = sc; } }
   const plan = best!;
   if (plan.issues.some(x => x.level === 'error') && !(cfg as PlanConfig & { _probe?: boolean })._probe) {
     const alternative = findAlternative(i, cfg);

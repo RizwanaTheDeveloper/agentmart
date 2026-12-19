@@ -108,7 +108,7 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   // A value from the lookup (or an older project) that is not in the lists is still shown, as an extra choice.
   const choices = (list: string[], current: string | undefined, none: string): Option[] => [{ label: none, value: '' }, ...(current && !list.includes(current) ? [current, ...list] : list).map(x => ({ label: x, value: x }))];
   // States without a district and mandal list: the person types them.
-  const typedField = (label: string, value: string, onChange: (v: string) => void) => <View key={label} style={{ flex: 1, flexBasis: 140, minWidth: 0, gap: 3 }}><Text style={st.label}>{label}</Text><TextInput accessibilityLabel={label} value={value} onChangeText={onChange} placeholder={label} style={st.inputBox2} placeholderTextColor={colors.muted} /></View>;
+  const typedField = (label: string, value: string, onChange: (v: string) => void) => <View key={label} style={{ flex: 1, flexBasis: 140, minWidth: 0, gap: 3 }}><Text style={st.label}>{label}</Text><TextInput accessibilityLabel={label} value={value} onChangeText={onChange} placeholder={label} style={st.placeField} placeholderTextColor={colors.muted} /></View>;
   const pickState = (v: string) => setI(old => ({ ...old, state: v, city: '', mandal: '' }));
   const pickDistrict = (v: string) => setI(old => ({ ...old, city: v, mandal: '' }));
   const typeVillage = (v: string) => {
@@ -159,7 +159,7 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
           </View>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
           {i.state && !listed ? typedField("Mandal / taluk", i.mandal || "", v => set("mandal", v)) : <Dropdown title="Mandal" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(mandals, i.mandal, 'Select mandal')} value={i.mandal || ''} onChange={v => set('mandal', v)} />}
-          <View style={{ flex: 1, flexBasis: 140, minWidth: 0, gap: 3 }}><Text style={st.label}>Village / town</Text><TextInput accessibilityLabel="Village or town" value={i.village || ''} onChangeText={typeVillage} placeholder="e.g. Mangalagiri" style={st.inputBox2} placeholderTextColor={colors.muted} /></View>
+          <View style={{ flex: 1, flexBasis: 140, minWidth: 0, gap: 3 }}><Text style={st.label}>Village / town</Text><TextInput accessibilityLabel="Village or town" value={i.village || ''} onChangeText={typeVillage} placeholder="e.g. Mangalagiri" style={st.placeField} placeholderTextColor={colors.muted} /></View>
           </View>
           {(locating || !!locationNote) && <Text style={st.note}>{locating ? 'Finding mandal, city and state…' : locationNote}</Text>}
         </View>
@@ -184,7 +184,6 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
         <SectionTitle icon="star-outline" title="Everyday essentials" />
         <Toggle label="Car parking" hint="Outdoor bay; needs a 15 ft front margin" value={i.parking} onChange={v => set('parking', v)} />
         <Toggle label="Pooja room / corner" hint="North-east placement required" value={i.pooja} onChange={v => set('pooja', v)} />
-        <Toggle label="Utility space" hint="A place for laundry and storage" value={i.utility} onChange={v => set('utility', v)} />
       </View>
       <View style={st.card}>
         <SectionTitle icon="color-palette-outline" title="Choose a layout style" /><Segments value={i.style} options={[{ value: 'balanced', label: 'Balanced' }, { value: 'open', label: 'Open living' }]} onChange={v => set('style', v)} />
@@ -286,7 +285,7 @@ function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }
 
     {tab === 3 && <>
       <View style={st.card}><SectionTitle icon="document-text-outline" title="Project overview" />
-        <Text style={st.sub}>{`A ${input.bedrooms}-bedroom concept per floor${input.city ? ' in ' + input.city : ''}, on a ${input.width} × ${input.depth} ft ${input.facing.toLowerCase()}-facing plot. ${input.levels} level${input.levels > 1 ? 's' : ''} with ${input.bathrooms} bathroom${input.bathrooms > 1 ? 's' : ''} per floor${input.pooja ? ', a north-east pooja space' : ''}${input.utility ? ' and utility space' : ''}.`}</Text>
+        <Text style={st.sub}>{`A ${input.bedrooms}-bedroom concept per floor${input.city ? ' in ' + input.city : ''}, on a ${input.width} × ${input.depth} ft ${input.facing.toLowerCase()}-facing plot. ${input.levels} level${input.levels > 1 ? 's' : ''} with ${input.bathrooms} bathroom${input.bathrooms > 1 ? 's' : ''} per floor${input.pooja ? ' and a pooja space beside the kitchen' : ''}.`}</Text>
         {([['Plot area', `${(Math.round(plan.plotArea * 10) / 10).toLocaleString('en-IN')} sq ft / ${sqftToSqyd(plan.plotArea).toFixed(1)} sq yd / ${sqftToSqm(plan.plotArea).toFixed(1)} sq m`], ['Buildable area (after setbacks)', `${Math.round(plan.build.w * 10) / 10} × ${Math.round(plan.build.h * 10) / 10} ft = ${Math.round(plan.footprint)} sq ft`], ...plan.floors.map(f => [`${f.label} floor area`, `${Math.round(f.area.gross)} sq ft (${Math.round(f.area.usable)} rooms + ${Math.round(f.area.circulation)} circulation + ${Math.round(f.area.walls)} walls)`] as [string, string]), ['Gross built-up', `${Math.round(plan.grossBuiltUp)} sq ft`], ['Open plot area', `${Math.round(plan.openArea)} sq ft`], ['Setbacks (F / R / L / R)', `${Math.round(input.front * 10) / 10} / ${Math.round(input.rear * 10) / 10} / ${Math.round(input.left * 10) / 10} / ${Math.round(input.right * 10) / 10} ft`], ['Facing', input.facing], ['Vastu checks', allPass ? 'Selected rules passed' : `${failed} failed · ${warned} to review`], ['Construction rate', `${inr(input.rate)} / sq ft`], ['Build budget', inr(est.subtotal)], ['Land', inr(est.land)], ['All-in estimate', inr(est.total)]] as [string, string][]).map(([l, v], k) => <View key={l} style={[st.rowBetween, { paddingVertical: 8 }, k > 0 && { borderTopWidth: 1, borderTopColor: colors.line }]}><Text style={st.sub}>{l}</Text><Text style={[st.label, { textAlign: 'right', flexShrink: 1 }]}>{v}</Text></View>)}</View>
       <View style={st.card}><View style={st.rowBetween}><SectionTitle icon="checkbox-outline" title="Before you build" /><View style={st.pill}><Text style={st.pillText}>{(input.checklist || []).filter(k => CHECKLIST.some(c => c.key === k)).length} / {CHECKLIST.length}</Text></View></View>
         {CHECKLIST.map(c => { const on = (input.checklist || []).includes(c.key); return <Pressable key={c.key} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggleStep(c.key)} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 6 }}><Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? colors.green : colors.muted} /><View style={{ flex: 1 }}><Text style={[st.label, on && { textDecorationLine: 'line-through', color: colors.muted }]}>{c.label}</Text><Text style={st.note}>{c.hint}</Text></View></Pressable>; })}
@@ -320,6 +319,7 @@ const st = themed(() => StyleSheet.create({
   stepDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }, stepLabel: { fontSize: 13, color: colors.muted },
   inputBox: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   inputBox2: { minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, color: colors.ink, fontSize: 15 },
+  placeField: { minHeight: 38, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, color: colors.ink, fontSize: 14 }, // same size as the Dropdown field beside it
   input: { flex: 1, color: colors.ink, fontSize: 15, minWidth: 0 }, suffix: { color: colors.muted, fontSize: 12 },
   areaBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, backgroundColor: colors.soft }, areaMain: { fontSize: 17, fontWeight: '800', color: colors.ink },
   seg: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 2 }, segOn: { borderColor: colors.green, backgroundColor: colors.soft }, segText: { fontSize: 14, fontWeight: '700', color: colors.ink },
