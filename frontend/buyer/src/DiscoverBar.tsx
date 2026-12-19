@@ -68,7 +68,6 @@ export function ResultCount({ count, onReset }: { count: number; onReset?: () =>
   return <View style={[st.count, onReset && { paddingRight: 4 }]}>
     <View accessible accessibilityLabel={t(count === 1 ? '{count} property' : '{count} properties', { count })} style={st.countText}>
       <Text style={st.countNumber}>{count.toLocaleString('en-IN')}</Text>
-      <Text style={st.countLabel}>{t('found')}</Text>
     </View>
     {onReset ? <Pressable accessibilityRole="button" accessibilityLabel={t('Reset filters')} {...{ title: t('Reset filters') }} hitSlop={8} onPress={reset}
       style={({ pressed }) => [st.reset, pressed && { transform: [{ scale: 0.88 }] }]}>
@@ -93,5 +92,4 @@ const st = themed(() => StyleSheet.create({
   countText: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   reset: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: '0 1px 4px rgba(101,52,220,0.18)' },
   countNumber: { fontSize: 16, fontWeight: '800', color: colors.green },
-  countLabel: { fontSize: 12, fontWeight: '700', color: colors.green },
 }));
