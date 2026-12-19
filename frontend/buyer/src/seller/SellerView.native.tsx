@@ -11,6 +11,8 @@ import { authClient } from '../auth/client';
 import { hostedSellerUrl, openPropertyId, sellerPreviewAddress } from './config';
 import { styles as s } from './theme';
 import { startVoice, voiceAvailable, voiceRequest, type VoiceSession } from '../voice-input';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from 'expo-audio';
+import { File } from 'expo-file-system';
 import { speakAvailable, speakRequest, startSpeaking, type SpeakSession } from '../speak';
 import SellerUnavailable from './SellerUnavailable';
 import { beginRoleSwitch, useRoleSwitch } from '../role-switch';
@@ -103,6 +105,42 @@ export default function SellerView({ demo = false }: { demo?: boolean }) {
   const voice = useRef<{ id: number; session: VoiceSession } | null>(null);
   function cancelVoice() { voice.current?.session.cancel(); voice.current = null; }
   useEffect(() => () => { voice.current?.session.cancel(); voice.current = null; }, []);
+  // Phones without built-in speech recognition (Expo Go): the app records, and the page sends the recording to the server.
+  const recordingOptions: RecordingOptions = Platform.OS === 'android' ? { ...RecordingPresets.HIGH_QUALITY, android: { ...RecordingPresets.HIGH_QUALITY.android, extension: '.aac', outputFormat: 'aac_adts', audioEncoder: 'aac' } } : RecordingPresets.HIGH_QUALITY;
+  const recorder = useAudioRecorder(recordingOptions);
+  const recordingId = useRef<number | null>(null);
+  function replyVoice(id: number, detail: { text?: string; end?: boolean; error?: string; audio?: string; mime?: string }) {
+    browser.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('agentmart:voice',{detail:${JSON.stringify({ id, ...detail })}}));true;`);
+  }
+  function cancelRecording() {
+    if (recordingId.current === null) return;
+    recordingId.current = null;
+    void recorder.stop().catch(() => undefined);
+    void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
+  }
+  useEffect(() => () => { cancelRecording(); }, []);
+  async function beginRecording(id: number) {
+    try {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) return replyVoice(id, { end: true, error: 'permission' });
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      recordingId.current = id;
+    } catch { replyVoice(id, { end: true, error: 'failed' }); }
+  }
+  async function finishRecording(id: number) {
+    if (recordingId.current !== id) return;
+    recordingId.current = null;
+    try {
+      await recorder.stop();
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      const uri = recorder.uri;
+      if (!uri) return replyVoice(id, { end: true, error: 'no-speech' });
+      const audio = await new File(uri).base64();
+      replyVoice(id, { audio, mime: Platform.OS === 'android' ? 'audio/aac' : 'audio/mp4' });
+    } catch { replyVoice(id, { end: true, error: 'failed' }); }
+  }
   // Returns true when the message was about voice. Only Seller Studio's own pages may turn the microphone on.
   function voiceMessage(message: string, from: string) {
     const request = voiceRequest(message);
@@ -110,9 +148,14 @@ export default function SellerView({ demo = false }: { demo?: boolean }) {
     const { id, action, lang } = request;
     if (action === 'start' && lang) {
       try { if (new URL(from).origin !== new URL(address.url).origin) return true; } catch { return true; }
-      cancelVoice();
-      const reply = (detail: { text?: string; end?: boolean; error?: string }) => browser.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('agentmart:voice',{detail:${JSON.stringify({ id, ...detail })}}));true;`);
-      voice.current = { id, session: startVoice(lang, { onText: text => reply({ text }), onEnd: error => { if (voice.current?.id === id) voice.current = null; reply({ end: true, error }); } }) };
+      cancelVoice(); cancelRecording();
+      if (voiceAvailable()) {
+        voice.current = { id, session: startVoice(lang, { onText: text => replyVoice(id, { text }), onEnd: error => { if (voice.current?.id === id) voice.current = null; replyVoice(id, { end: true, error }); } }) };
+      } else {
+        void beginRecording(id);
+      }
+    } else if (recordingId.current === id) {
+      if (action === 'stop') void finishRecording(id); else cancelRecording();
     } else if (voice.current?.id === id) {
       if (action === 'stop') voice.current.session.stop(); else cancelVoice();
     }
@@ -139,7 +182,7 @@ export default function SellerView({ demo = false }: { demo?: boolean }) {
   if (!address.url) return <SellerUnavailable />;
   if (stored && !token) return <View style={[s.screen, s.loading]}><ActivityIndicator color="#273749" size="large" /><Text style={s.text}>Opening Seller Studio…</Text></View>;
   // The status bar area is iSmart Realty green, above Seller Studio's green iSmart Realty band, as on the Buyer screens.
-  return <View style={[s.screen, { paddingTop: insets.top, backgroundColor: colors.green }]}><StatusBar style="light" />{canGoBack && <View style={s.toolbar}><Pressable accessibilityRole="button" onPress={() => browser.current?.goBack()} style={s.button}><Text style={s.buttonText}>Back</Text></Pressable></View>}<View style={s.content}><WebView<object> key={token || 'guest'} ref={browser} source={{ uri: address.url }} injectedJavaScriptBeforeContentLoaded={`window.__AGENTMART_VOICE__=${voiceAvailable()};window.__AGENTMART_SPEAK__=${speakAvailable()};${token ? `window.__AGENTMART_TOKEN__=${JSON.stringify(token)};` : ''}true;`} style={{ flex: 1 }} originWhitelist={['http://*', 'https://*']} sharedCookiesEnabled geolocationEnabled onMessage={event => { if (voiceMessage(event.nativeEvent.data, event.nativeEvent.url) || speakMessage(event.nativeEvent.data)) return; const listing = openPropertyId(event.nativeEvent.data); if (listing) router.push({ pathname: '/property/[id]', params: { id: listing } }); else if (event.nativeEvent.data === 'agentmart:signout') void signedOut(); else if (event.nativeEvent.data === 'agentmart:switch-buyer') void switchToBuyer(); else if (event.nativeEvent.data === 'agentmart:back') backAnswered(false); else if (event.nativeEvent.data === 'agentmart:back-handled') backAnswered(true); else if (event.nativeEvent.data === 'agentmart:token-request') sendFreshToken(); }} cacheEnabled cacheMode="LOAD_DEFAULT" domStorageEnabled javaScriptEnabled androidLayerType="hardware" setSupportMultipleWindows={false} textZoom={100} setBuiltInZoomControls={false} setDisplayZoomControls={false} scalesPageToFit={false} overScrollMode="never" onNavigationStateChange={state => setCanGoBack(state.canGoBack)} onLoadStart={event => { if (!event.nativeEvent.loading) return; cancelVoice(); stopSpeaking(); setLoading(true); setError(''); }} onLoadProgress={event => { if (event.nativeEvent.progress >= 0.7) setLoading(false); }} onLoadEnd={() => setLoading(false)} onError={event => { setLoading(false); setError(event.nativeEvent.description || 'Could not load Seller Studio.'); }} onHttpError={event => { if (event.nativeEvent.statusCode >= 400) { setLoading(false); setError(`Seller Studio returned HTTP ${event.nativeEvent.statusCode}. Check the connection or sign-in.`); } }} onShouldStartLoadWithRequest={request => {
+  return <View style={[s.screen, { paddingTop: insets.top, backgroundColor: colors.green }]}><StatusBar style="light" />{canGoBack && <View style={s.toolbar}><Pressable accessibilityRole="button" onPress={() => browser.current?.goBack()} style={s.button}><Text style={s.buttonText}>Back</Text></Pressable></View>}<View style={s.content}><WebView<object> key={token || 'guest'} ref={browser} source={{ uri: address.url }} injectedJavaScriptBeforeContentLoaded={`window.__AGENTMART_VOICE__=true;window.__AGENTMART_SPEAK__=${speakAvailable()};${token ? `window.__AGENTMART_TOKEN__=${JSON.stringify(token)};` : ''}true;`} style={{ flex: 1 }} originWhitelist={['http://*', 'https://*']} sharedCookiesEnabled geolocationEnabled onMessage={event => { if (voiceMessage(event.nativeEvent.data, event.nativeEvent.url) || speakMessage(event.nativeEvent.data)) return; const listing = openPropertyId(event.nativeEvent.data); if (listing) router.push({ pathname: '/property/[id]', params: { id: listing } }); else if (event.nativeEvent.data === 'agentmart:signout') void signedOut(); else if (event.nativeEvent.data === 'agentmart:switch-buyer') void switchToBuyer(); else if (event.nativeEvent.data === 'agentmart:back') backAnswered(false); else if (event.nativeEvent.data === 'agentmart:back-handled') backAnswered(true); else if (event.nativeEvent.data === 'agentmart:token-request') sendFreshToken(); }} cacheEnabled cacheMode="LOAD_DEFAULT" domStorageEnabled javaScriptEnabled androidLayerType="hardware" setSupportMultipleWindows={false} textZoom={100} setBuiltInZoomControls={false} setDisplayZoomControls={false} scalesPageToFit={false} overScrollMode="never" onNavigationStateChange={state => setCanGoBack(state.canGoBack)} onLoadStart={event => { if (!event.nativeEvent.loading) return; cancelVoice(); stopSpeaking(); setLoading(true); setError(''); }} onLoadProgress={event => { if (event.nativeEvent.progress >= 0.7) setLoading(false); }} onLoadEnd={() => setLoading(false)} onError={event => { setLoading(false); setError(event.nativeEvent.description || 'Could not load Seller Studio.'); }} onHttpError={event => { if (event.nativeEvent.statusCode >= 400) { setLoading(false); setError(`Seller Studio returned HTTP ${event.nativeEvent.statusCode}. Check the connection or sign-in.`); } }} onShouldStartLoadWithRequest={request => {
       // Google Maps links leave the app: the phone's Maps app (or browser) opens them, not this embedded page.
       if (/^https?:\/\/((www|maps)\.)?google\.[a-z.]+\/maps|^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(request.url)) {
         void Linking.openURL(request.url).catch(() => setError('No application could open this map link.'));

@@ -29,12 +29,26 @@ export function startVoice(lang:VoiceLang,handlers:Handlers):VoiceSession{
   return page().ReactNativeWebView?startInApp(lang,handlers):startInBrowser(lang,handlers);
 }
 
+// Sends the recording to the same server as the buyer app's voice typing; the browser sends this page's sign-in cookie with it.
+async function transcribe(audio:string,mime:string,lang:VoiceLang):Promise<string>{
+  const response=await fetch('/api/buyer/transcribe',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({audio,mime,lang})});
+  if(!response.ok)throw Error('transcribe failed');
+  const result=await response.json() as {text?:string};
+  return (result.text||'').trim();
+}
+
 function startInApp(lang:VoiceLang,{onText,onEnd}:Handlers):VoiceSession{
   const app=page().ReactNativeWebView!,id=nextSession++;let done=false;
   const close=()=>{done=true;window.removeEventListener('agentmart:voice',receive)};
   function receive(event:Event){
-    const detail=(event as CustomEvent<{id:number;text?:string;end?:boolean;error?:VoiceError}>).detail;
+    const detail=(event as CustomEvent<{id:number;text?:string;end?:boolean;error?:VoiceError;audio?:string;mime?:string}>).detail;
     if(done||detail?.id!==id)return;
+    // The phone recorded the question (no built-in speech recognition): the page sends it to the server, which returns the words.
+    if(detail.audio){
+      const audio=detail.audio,mime=detail.mime||'audio/aac';
+      transcribe(audio,mime,lang).then(text=>{if(done)return;close();if(text){onText(text);onEnd()}else onEnd('no-speech')},()=>{if(done)return;close();onEnd('failed')});
+      return;
+    }
     if(detail.text)onText(detail.text);
     if(detail.end){close();onEnd(detail.error)}
   }

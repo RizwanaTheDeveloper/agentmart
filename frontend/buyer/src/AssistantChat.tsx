@@ -322,7 +322,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
             {fresh && <View style={[s.column, s.tryDock]}>
               <Text style={s.tryTitle}>{t('Try asking')}</Text>
               <View style={s.starters}>{suggestions.map((x, i) => <Pressable key={x} accessibilityRole="button" onPress={() => void send(x)} style={({ pressed }) => [s.starter, pressed && { opacity: 0.7 }]}>
-                <View style={s.starterIcon}><Ionicons name={starterIcons[i % starterIcons.length]} size={20} color={colors.green} /></View>
+                <View style={s.starterIcon}><Ionicons name={starterIcons[i % starterIcons.length]} size={15} color={colors.green} /></View>
                 <Text style={s.starterText}>{x}</Text>
               </Pressable>)}</View>
             </View>}
@@ -366,9 +366,9 @@ const s = themed(() => StyleSheet.create({
   // "Try asking" sits right above the typing box.
   tryDock: { gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.background },
   starters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  starter: { flexGrow: 1, flexBasis: '46%', minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.gold },
-  starterIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
-  starterText: { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: '600', color: colors.ink },
+  starter: { flexGrow: 1, flexBasis: '46%', minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.gold },
+  starterIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  starterText: { flex: 1, fontSize: 13, lineHeight: 17, fontWeight: '600', color: colors.ink },
   speaker: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   speakerOn: { backgroundColor: colors.green },
   botBubble: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderBottomLeftRadius: 4 },
