@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AppText as Text } from './AppText';
 import { colors, themed } from './theme';
 import { t } from './i18n';
 
@@ -50,7 +51,8 @@ export default function ChatButton({ area, bottomOffset, onPress }: { area: { wi
       // Browsers also report a click at the end of a drag; that one does not open the chat.
       onPress={() => { if (moved.current) moved.current = false; else onPress(); }}
       style={({ pressed }) => [s.button, pressed && !dragging && { opacity: 0.85 }, dragging && { transform: [{ scale: 1.08 }] }]}>
-      <MaterialCommunityIcons name="robot-outline" size={40} color="white" />
+      <MaterialCommunityIcons name="robot-outline" size={32} color="white" />
+      <Text style={s.name}>Airaa</Text>
     </Pressable>
   </View>;
 }
@@ -60,4 +62,5 @@ const webDrag = { touchAction: 'none', userSelect: 'none' } as object;
 const s = themed(() => StyleSheet.create({
   holder: { position: 'absolute', width: size, height: size, zIndex: 50 },
   button: { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
+  name: { color: 'white', fontSize: 11, fontWeight: '800', marginTop: -2, letterSpacing: 0.3 },
 }));

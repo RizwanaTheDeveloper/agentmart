@@ -60,7 +60,7 @@ function ChatButton({label,onOpen}:{label:string;onOpen:()=>void}){
     onPointerDown={e=>{if(e.button)return;moved.current=false;drag.current={x:e.clientX,y:e.clientY,...place()};e.currentTarget.setPointerCapture(e.pointerId)}}
     onPointerMove={e=>{const from=drag.current;if(!from)return;const dx=e.clientX-from.x,dy=e.clientY-from.y;if(!moved.current&&Math.abs(dx)+Math.abs(dy)<=8)return;moved.current=true;setDragging(true);setSpot({right:from.right-dx,bottom:from.bottom-dy})}}
     onPointerUp={finish} onPointerCancel={finish}
-    onClick={()=>{if(moved.current)moved.current=false;else onOpen()}}><Bot size={40}/></button>;
+    onClick={()=>{if(moved.current)moved.current=false;else onOpen()}}><Bot size={30}/><span className="sa-fab-name">Airaa</span></button>;
 }
 
 // isOwn tells whether a listing is in this seller's workspace; onOpenProperty opens it in Properties.
@@ -179,8 +179,8 @@ export default function SellerAssistant({isOwn,onOpenProperty,userId}:{isOwn?:(i
             </div></div>})}
         </div>)}
         {busy&&<div className="sa-line"><span className="sa-bot" aria-hidden="true"><Bot size={20}/></span><p className="sa-bubble bot sa-typing" aria-label={copy.typing}><span/><span/><span/></p></div>}
-        {fresh&&<div className="sa-try"><strong>{copy.tryAsking}</strong><div>{(suggestions||copy.starters).map((x,i)=>{const Icon=starterIcons[i%starterIcons.length];return <button type="button" key={x} onClick={()=>void send(x)}><span aria-hidden="true"><Icon size={20}/></span>{x}</button>})}</div></div>}
       </div>
+      {fresh&&<div className="sa-try sa-try-dock"><strong>{copy.tryAsking}</strong><div>{(suggestions||copy.starters).map((x,i)=>{const Icon=starterIcons[i%starterIcons.length];return <button type="button" key={x} onClick={()=>void send(x)}><span aria-hidden="true"><Icon size={20}/></span>{x}</button>})}</div></div>}
       {!fresh&&<div className="sa-chips">{(suggestions||copy.starters).map(x=><button type="button" key={x} disabled={busy} onClick={()=>void send(x)}>{x}</button>)}</div>}
       {voiceNote&&<p className="sa-voice-note" role="alert">{copy.voice.errors[voiceNote]}</p>}
       {speakNote&&<p className="sa-voice-note" role="alert">{speakNote}</p>}
