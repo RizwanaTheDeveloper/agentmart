@@ -15,6 +15,8 @@ import { colors, themed } from './theme';
 import { t } from './i18n';
 import { getAppPrefs } from './app-preferences';
 import { startVoice, voiceAvailable, type VoiceError, type VoiceLang, type VoiceSession } from './voice-input';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from 'expo-audio';
+import { File } from 'expo-file-system';
 import { speakAvailable, startSpeaking, type SpeakSession } from './speak';
 import { spokenLang } from '../../shared/spoken-text';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -37,6 +39,7 @@ const starterIcons = ['home-outline', 'map-outline', 'chatbubbles-outline', 'doc
 const brand = '#6534DC';
 
 // The mic listens in the app's language until another one is picked with the small button beside it.
+// Airaa's switch: English, Telugu and Hindi. It sets both the voice and the language of Airaa's replies.
 const voiceLangs: { value: VoiceLang; short: string; name: string }[] = [{ value: 'en', short: 'EN', name: 'English' }, { value: 'te', short: 'తె', name: 'తెలుగు' }, { value: 'hi', short: 'हि', name: 'हिन्दी' }];
 const voiceErrors: Record<VoiceError, string> = {
   permission: 'Allow microphone access in your settings to ask by voice.',
@@ -104,6 +107,10 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   }
   const voice = useRef<VoiceSession | null>(null);
   const [canSpeak] = useState(voiceAvailable);
+  // Recording (for phones without built-in speech recognition): Android records AAC, iOS records M4A.
+  const recordingOptions: RecordingOptions = Platform.OS === 'android' ? { ...RecordingPresets.HIGH_QUALITY, android: { ...RecordingPresets.HIGH_QUALITY.android, extension: '.aac', outputFormat: 'aac_adts', audioEncoder: 'aac' } } : RecordingPresets.HIGH_QUALITY;
+  const recorder = useAudioRecorder(recordingOptions);
+  const [recording, setRecording] = useState(false), [transcribing, setTranscribing] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceNote, setVoiceNote] = useState('');
   // The message being read aloud.
@@ -165,6 +172,37 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     });
   }
 
+  // Recording for phones without built-in speech recognition (Expo Go): the clip goes to the server, which returns the text for the box.
+  async function toggleRecording() {
+    if (transcribing) return;
+    if (!recording) {
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) { setVoiceNote(t(voiceErrors.permission)); return; }
+      stopSpeaking(); setVoiceNote('');
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setRecording(true);
+      return;
+    }
+    setRecording(false); setTranscribing(true);
+    try {
+      await recorder.stop();
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      const uri = recorder.uri;
+      const token = store.session?.token;
+      if (!uri) throw Error(t("I didn't hear anything. Please try again."));
+      if (!token) throw Error(t('Sign in to use voice typing.'));
+      const audio = await new File(uri).base64();
+      const result = await buyerApi<{ text: string }>('transcribe', { method: 'POST', token, body: { audio, mime: Platform.OS === 'android' ? 'audio/aac' : 'audio/mp4', lang: voiceLang.value } });
+      const heard = result.text.trim();
+      if (!heard) setVoiceNote(t("I didn't hear anything. Please try again."));
+      else setDraft(before => (before.trim() ? `${before.trim()} ` : '') + heard);
+    } catch (error) {
+      setVoiceNote(error instanceof Error ? error.message : t('Something went wrong. Please try again.'));
+    } finally { setTranscribing(false); }
+  }
+
   async function send(text: string) {
     const message = text.trim().slice(0, 500);
     if (!message || busy) return;
@@ -177,7 +215,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     // The last few messages let the AI backup follow the conversation. The welcome is left out.
     const history = messages.filter(m => m.id).slice(-6).map(m => ({ from: m.from, text: m.text }));
     try {
-      const answer = await buyerApi<BotAnswer>('chat', { method: 'POST', body: { message, role: 'buyer', lang: getAppPrefs().language, context: context.current, history } });
+      const answer = await buyerApi<BotAnswer>('chat', { method: 'POST', body: { message, role: 'buyer', lang: voiceLang.value, context: context.current, history } });
       context.current = answer.query;
       if (answer.listings?.length) focus.current = answer.listings[0].id;
       setMessages(list => [...list, { id: nextId.current++, from: 'bot', text: answer.reply, ai: answer.ai, listings: answer.listings, stats: answer.listings?.length ? answer.stats : undefined }]);
@@ -240,7 +278,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
               {messages.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={t(confirmClear ? 'Tap again to clear the chat' : 'Clear chat')} disabled={busy} hitSlop={6} onPress={clearChat} style={({ pressed }) => [confirmClear ? s.clearConfirm : s.back, (pressed || busy) && { opacity: 0.7 }]}>
                 {confirmClear ? <Text style={s.clearText}>{t('Clear?')}</Text> : <Ionicons name="trash-outline" size={20} color="white" />}
               </Pressable>}
-              {canSpeak && <Pressable accessibilityRole="button" accessibilityLabel={`${t('Voice language')}: ${voiceLang.name}`} disabled={listening} hitSlop={6} onPress={() => { setVoiceNote(''); setPickedLang(voiceLangs[(voiceLangs.indexOf(voiceLang) + 1) % voiceLangs.length].value); }} style={[s.voiceLang, listening && { opacity: 0.5 }]}><Text style={s.voiceLangText}>{voiceLang.short}</Text></Pressable>}
+              <Pressable accessibilityRole="button" accessibilityLabel={`${t('Voice language')}: ${voiceLang.name}`} disabled={listening} hitSlop={6} onPress={() => { setVoiceNote(''); setPickedLang(voiceLangs[(voiceLangs.indexOf(voiceLang) + 1) % voiceLangs.length].value); }} style={[s.voiceLang, listening && { opacity: 0.5 }]}><Text style={s.voiceLangText}>{voiceLang.short}</Text></Pressable>
             </View></View>
             <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[s.column, s.messages]} keyboardShouldPersistTaps="handled">
               {messages.map(m => <View key={m.id} style={{ alignItems: m.from === 'user' ? 'flex-end' : 'flex-start', gap: 8 }}>
@@ -291,10 +329,14 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
             {!fresh && suggestions.length > 0 && <View style={s.column}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}>
               {suggestions.map(x => <Pressable key={x} accessibilityRole="button" disabled={busy} onPress={() => void send(x)} style={({ pressed }) => [s.chip, pressed && { opacity: 0.7 }]}><Text style={s.chipText}>{x}</Text></Pressable>)}
             </ScrollView></View>}
+            {(recording || transcribing) && <View accessibilityLiveRegion="polite" style={[s.column, s.statusRow]}>
+              {transcribing ? <ActivityIndicator size="small" color={colors.green} /> : <View style={s.recordDot} />}
+              <Text style={s.statusText}>{recording ? t('Recording… tap the red stop button when you finish') : t('Turning your voice into text…')}</Text>
+            </View>}
             {!!voiceNote && <Text accessibilityRole="alert" style={[s.column, s.voiceNote]}>{voiceNote}</Text>}
             <View style={s.inputBar}><View style={[s.column, s.inputRow]}>
-              <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} editable={!listening} placeholder={t(listening ? 'Listening…' : 'Ask about properties or the app')} placeholderTextColor={colors.ink + 'C7'} accessibilityLabel={t('Message to Airaa')} maxLength={500} returnKeyType="send" submitBehavior="submit" style={s.input} />
-              {canSpeak && <Pressable accessibilityRole="button" accessibilityLabel={t(listening ? 'Stop listening' : 'Ask by voice')} accessibilityState={{ selected: listening }} disabled={busy} onPress={toggleVoice} style={[s.mic, listening && s.micOn, busy && { opacity: 0.5 }]}><Ionicons name={listening ? 'stop' : 'mic'} size={22} color={listening ? 'white' : colors.green} /></Pressable>}
+              <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} editable={!listening && !recording && !transcribing} placeholder={t(listening ? 'Listening…' : recording ? 'Recording… tap the stop button' : transcribing ? 'Turning your voice into text…' : 'Ask about properties or the app')} placeholderTextColor={colors.ink + 'C7'} accessibilityLabel={t('Message to Airaa')} maxLength={500} returnKeyType="send" submitBehavior="submit" style={s.input} />
+              {(canSpeak || !!store.session?.token) && <Pressable accessibilityRole="button" accessibilityLabel={t(canSpeak ? (listening ? 'Stop listening' : 'Ask by voice') : (recording ? 'Stop recording' : 'Record voice'))} accessibilityState={{ selected: listening || recording }} disabled={busy || transcribing} onPress={canSpeak ? toggleVoice : () => void toggleRecording()} style={[s.mic, (listening || recording) && s.micOn, (busy || transcribing) && { opacity: 0.5 }]}>{transcribing ? <ActivityIndicator color={colors.green} /> : <Ionicons name={listening || recording ? 'stop' : 'mic'} size={22} color={listening || recording ? 'white' : colors.green} />}</Pressable>}
               {/* With a mic, Send appears once something is typed, which leaves room for the whole hint on phones. */}
               {(!canSpeak || !!draft.trim()) && <Pressable accessibilityRole="button" accessibilityLabel={t('Send message')} disabled={!draft.trim() || busy} onPress={() => void send(draft)} style={[s.send, (!draft.trim() || busy) && { opacity: 0.6 }]}><Ionicons name="send" size={20} color="white" /></Pressable>}
             </View></View>
@@ -357,6 +399,9 @@ const s = themed(() => StyleSheet.create({
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 12 },
   aiNote: { maxWidth: '85%', marginTop: -4, marginLeft: 42, fontSize: 12, color: colors.ink },
   voiceNote: { paddingHorizontal: 14, paddingVertical: 6, fontSize: 14, color: colors.ink },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 8 },
+  statusText: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.ink },
+  recordDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#C62828' },
   voiceLang: { minWidth: 36, height: 36, paddingHorizontal: 6, borderRadius: 18, borderWidth: 1, borderColor: 'white', alignItems: 'center', justifyContent: 'center' },
   voiceLangText: { fontSize: 13, fontWeight: '700', color: 'white' },
   mic: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
