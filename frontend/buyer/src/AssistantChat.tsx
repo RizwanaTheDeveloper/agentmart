@@ -37,6 +37,7 @@ const starterIcons = ['home-outline', 'map-outline', 'chatbubbles-outline', 'doc
 const brand = '#6534DC';
 
 // The mic listens in the app's language until another one is picked with the small button beside it.
+// Airaa's switch: English, Telugu and Hindi. It sets both the voice and the language of Airaa's replies.
 const voiceLangs: { value: VoiceLang; short: string; name: string }[] = [{ value: 'en', short: 'EN', name: 'English' }, { value: 'te', short: 'తె', name: 'తెలుగు' }, { value: 'hi', short: 'हि', name: 'हिन्दी' }];
 const voiceErrors: Record<VoiceError, string> = {
   permission: 'Allow microphone access in your settings to ask by voice.',
@@ -177,7 +178,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     // The last few messages let the AI backup follow the conversation. The welcome is left out.
     const history = messages.filter(m => m.id).slice(-6).map(m => ({ from: m.from, text: m.text }));
     try {
-      const answer = await buyerApi<BotAnswer>('chat', { method: 'POST', body: { message, role: 'buyer', lang: getAppPrefs().language, context: context.current, history } });
+      const answer = await buyerApi<BotAnswer>('chat', { method: 'POST', body: { message, role: 'buyer', lang: voiceLang.value, context: context.current, history } });
       context.current = answer.query;
       if (answer.listings?.length) focus.current = answer.listings[0].id;
       setMessages(list => [...list, { id: nextId.current++, from: 'bot', text: answer.reply, ai: answer.ai, listings: answer.listings, stats: answer.listings?.length ? answer.stats : undefined }]);
@@ -240,7 +241,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
               {messages.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={t(confirmClear ? 'Tap again to clear the chat' : 'Clear chat')} disabled={busy} hitSlop={6} onPress={clearChat} style={({ pressed }) => [confirmClear ? s.clearConfirm : s.back, (pressed || busy) && { opacity: 0.7 }]}>
                 {confirmClear ? <Text style={s.clearText}>{t('Clear?')}</Text> : <Ionicons name="trash-outline" size={20} color="white" />}
               </Pressable>}
-              {canSpeak && <Pressable accessibilityRole="button" accessibilityLabel={`${t('Voice language')}: ${voiceLang.name}`} disabled={listening} hitSlop={6} onPress={() => { setVoiceNote(''); setPickedLang(voiceLangs[(voiceLangs.indexOf(voiceLang) + 1) % voiceLangs.length].value); }} style={[s.voiceLang, listening && { opacity: 0.5 }]}><Text style={s.voiceLangText}>{voiceLang.short}</Text></Pressable>}
+              <Pressable accessibilityRole="button" accessibilityLabel={`${t('Voice language')}: ${voiceLang.name}`} disabled={listening} hitSlop={6} onPress={() => { setVoiceNote(''); setPickedLang(voiceLangs[(voiceLangs.indexOf(voiceLang) + 1) % voiceLangs.length].value); }} style={[s.voiceLang, listening && { opacity: 0.5 }]}><Text style={s.voiceLangText}>{voiceLang.short}</Text></Pressable>
             </View></View>
             <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[s.column, s.messages]} keyboardShouldPersistTaps="handled">
               {messages.map(m => <View key={m.id} style={{ alignItems: m.from === 'user' ? 'flex-end' : 'flex-start', gap: 8 }}>

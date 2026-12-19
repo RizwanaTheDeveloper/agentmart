@@ -60,6 +60,9 @@ html[data-theme="dark"] .sa-speaker.on { background: var(--rd-navy); color: #191
 .sa-ai-note { max-width: 85%; margin-left: 42px; font-size: 13px; color: #514A66; }
 html[data-theme="dark"] .sa-ai-note { color: var(--rd-muted); }
 /* Voice typing: the language button, the mic, and the note shown when it cannot listen. */
+/* The Airaa language switch in the header: English, Telugu, Hindi. It sets the voice and the language of Airaa's replies. */
+.sa-head .sa-voice-lang { min-width: 40px; height: 40px; flex: none; padding: 0 8px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .18); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.sa-head .sa-voice-lang:disabled { opacity: .5; cursor: default; }
 .sa-input .sa-voice-lang { width: 36px; height: 36px; align-self: center; border: 1px solid #6534DC; background: none; color: var(--primary, #6534DC); font-size: 13px; font-weight: 700; }
 .sa-input .sa-mic { background: var(--secondary, #EFE7FB); color: var(--primary, #6534DC); }
 .sa-input .sa-mic.on { background: #C62828; color: #fff; }

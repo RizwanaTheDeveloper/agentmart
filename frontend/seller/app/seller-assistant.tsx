@@ -105,8 +105,8 @@ export default function SellerAssistant({isOwn,onOpenProperty,userId}:{isOwn?:(i
     focus.current=p;stopSpeaking();setBusy(true);
     setSuggestions([action==='risk'?more.askRate:more.askRisk]);
     try{
-      if(action==='risk'){const checks=await sellerRiskCheck(p.id,lang);setMessages(m=>[...m,{id:nextId.current++,from:'bot',text:chatWord(lang,'intro',{title:p.title}),checks}])}
-      else{const text=await sellerAreaRate(p,lang);setMessages(m=>[...m,{id:nextId.current++,from:'bot',text}])}
+      if(action==='risk'){const checks=await sellerRiskCheck(p.id,voiceLang.value);setMessages(m=>[...m,{id:nextId.current++,from:'bot',text:chatWord(lang,'intro',{title:p.title}),checks}])}
+      else{const text=await sellerAreaRate(p,voiceLang.value);setMessages(m=>[...m,{id:nextId.current++,from:'bot',text}])}
     }finally{setBusy(false);input.current?.focus()}
   }
   useEffect(()=>{if(open)list.current?.scrollTo({top:list.current.scrollHeight,behavior:'smooth'})},[messages,open]);
@@ -140,7 +140,7 @@ export default function SellerAssistant({isOwn,onOpenProperty,userId}:{isOwn?:(i
     // The last few messages let the AI backup follow the conversation. The welcome is left out.
     const history=messages.filter(m=>m.id).slice(-6).map(m=>({from:m.from,text:m.text}));
     try{
-      const r=await fetch('/api/buyer/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message,role:'seller',lang,context:context.current,history})});
+      const r=await fetch('/api/buyer/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message,role:'seller',lang:voiceLang.value,context:context.current,history})});
       const answer=await r.json() as BotAnswer&{error?:string};
       if(!r.ok)throw Error(answer.error||copy.unavailable);
       context.current=answer.query;
@@ -155,7 +155,7 @@ export default function SellerAssistant({isOwn,onOpenProperty,userId}:{isOwn?:(i
   return <>
     {!open&&<ChatButton label={copy.open} onOpen={()=>setOpen(true)}/>}
     {open&&<section className="sa-panel" aria-label={copy.title}>
-      <header className="sa-head"><button type="button" className="sa-back" aria-label={copy.back} onClick={()=>setOpen(false)}><ArrowLeft size={22}/></button><span className="sa-avatar" aria-hidden="true"><Bot size={28}/></span><div><strong>{copy.title}</strong><small>iSmart Realty assistant</small></div>{messages.length>1&&<button type="button" className={'sa-clear'+(confirmClear?' on':'')} disabled={busy} aria-label={confirmClear?more.confirm:more.clear} title={more.clear} onClick={clearChat}>{confirmClear?more.confirm:<Trash2 size={20}/>}</button>}</header>
+      <header className="sa-head"><button type="button" className="sa-back" aria-label={copy.back} onClick={()=>setOpen(false)}><ArrowLeft size={22}/></button><span className="sa-avatar" aria-hidden="true"><Bot size={28}/></span><div><strong>{copy.title}</strong><small>iSmart Realty assistant</small></div><button type="button" className="sa-voice-lang" disabled={listening} aria-label={`${copy.voice.language}: ${voiceLang.name}`} title={voiceLang.name} onClick={()=>{setVoiceNote(null);setPickedLang(voiceLangs[(voiceLangs.indexOf(voiceLang)+1)%voiceLangs.length].value)}}>{voiceLang.short}</button>{messages.length>1&&<button type="button" className={'sa-clear'+(confirmClear?' on':'')} disabled={busy} aria-label={confirmClear?more.confirm:more.clear} title={more.clear} onClick={clearChat}>{confirmClear?more.confirm:<Trash2 size={20}/>}</button>}</header>
       <div className="sa-messages" ref={list} aria-live="polite">
         {messages.map(m=><div key={m.id} className={'sa-row '+m.from}>
           <div className="sa-line">{m.from==='bot'&&<span className="sa-bot" aria-hidden="true"><Bot size={20}/></span>}<p className={'sa-bubble '+m.from}>{m.id===0?copy.welcome:m.text}</p>{m.from==='bot'&&speakAvailable()&&<button type="button" className={'sa-speaker'+(speakingId===m.id?' on':'')} aria-pressed={speakingId===m.id} aria-label={speakingId===m.id?copy.speaker.stop:copy.speaker.read} title={speakingId===m.id?copy.speaker.stop:copy.speaker.read} onClick={()=>toggleSpeaker(m.id,m.id===0?copy.welcome:m.text)}>{speakingId===m.id?<Square size={14} fill="currentColor"/>:<Volume2 size={18}/>}</button>}</div>
@@ -184,7 +184,7 @@ export default function SellerAssistant({isOwn,onOpenProperty,userId}:{isOwn?:(i
       {!fresh&&<div className="sa-chips">{(suggestions||copy.starters).map(x=><button type="button" key={x} disabled={busy} onClick={()=>void send(x)}>{x}</button>)}</div>}
       {voiceNote&&<p className="sa-voice-note" role="alert">{copy.voice.errors[voiceNote]}</p>}
       {speakNote&&<p className="sa-voice-note" role="alert">{speakNote}</p>}
-      <form className="sa-input" onSubmit={e=>{e.preventDefault();void send(draft)}}><input ref={input} value={draft} maxLength={500} onChange={e=>setDraft(e.target.value)} readOnly={listening} placeholder={listening?copy.voice.listening:copy.placeholder} aria-label={copy.message}/>{voiceAvailable()&&<><button type="button" className="sa-voice-lang" disabled={listening} aria-label={`${copy.voice.language}: ${voiceLang.name}`} title={voiceLang.name} onClick={()=>{setVoiceNote(null);setPickedLang(voiceLangs[(voiceLangs.indexOf(voiceLang)+1)%voiceLangs.length].value)}}>{voiceLang.short}</button><button type="button" className={'sa-mic'+(listening?' on':'')} disabled={busy} aria-pressed={listening} aria-label={listening?copy.voice.stop:copy.voice.speak} onClick={toggleVoice}>{listening?<Square size={17} fill="currentColor"/>:<Mic size={20}/>}</button></>}<button type="submit" disabled={!draft.trim()||busy} aria-label={copy.send} onMouseDown={e=>e.preventDefault()}><Send size={19}/></button></form>
+      <form className="sa-input" onSubmit={e=>{e.preventDefault();void send(draft)}}><input ref={input} value={draft} maxLength={500} onChange={e=>setDraft(e.target.value)} readOnly={listening} placeholder={listening?copy.voice.listening:copy.placeholder} aria-label={copy.message}/>{voiceAvailable()&&<><button type="button" className={'sa-mic'+(listening?' on':'')} disabled={busy} aria-pressed={listening} aria-label={listening?copy.voice.stop:copy.voice.speak} onClick={toggleVoice}>{listening?<Square size={17} fill="currentColor"/>:<Mic size={20}/>}</button></>}<button type="submit" disabled={!draft.trim()||busy} aria-label={copy.send} onMouseDown={e=>e.preventDefault()}><Send size={19}/></button></form>
     </section>}
   </>;
 }

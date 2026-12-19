@@ -4,11 +4,11 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
-export type VoiceLang = 'en' | 'te' | 'hi';
+export type VoiceLang = 'en' | 'te' | 'hi' | 'ta' | 'kn' | 'bn' | 'ml' | 'gu' | 'mr' | 'pa' | 'or' | 'as' | 'ur';
 export type VoiceError = 'permission' | 'no-speech' | 'network' | 'language' | 'failed';
 export type VoiceSession = { stop: () => void; cancel: () => void };
 
-const locales: Record<VoiceLang, string> = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' };
+const locales: Record<VoiceLang, string> = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', kn: 'kn-IN', bn: 'bn-IN', ml: 'ml-IN', gu: 'gu-IN', mr: 'mr-IN', pa: 'pa-IN', or: 'or-IN', as: 'as-IN', ur: 'ur-IN' };
 type SpeechPackage = typeof import('expo-speech-recognition');
 let loaded: SpeechPackage['ExpoSpeechRecognitionModule'] | null | undefined;
 
