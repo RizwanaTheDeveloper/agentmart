@@ -1,4 +1,4 @@
-// Aira's property actions in Seller Studio: a risk check and the area rate for one listing, with the same per-listing
+// Airaa's property actions in Seller Studio: a risk check and the area rate for one listing, with the same per-listing
 // government-record calls as the buyer property page (/api/buyer/register/*). The server keeps each answer, so a paid lookup is shared
 // by everyone who asks about the same listing. The land record (owner names, court cases, loans) stays on the buyer page, for signed-in buyers.
 export type CheckPoint = { level: 'ok' | 'warn' | 'info'; text: string };

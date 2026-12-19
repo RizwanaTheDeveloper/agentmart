@@ -1,4 +1,4 @@
-// Aira, the iSmart Realty assistant: a free, rule-based chatbot. No AI service and no API key here; a message these rules do not understand
+// Airaa, the iSmart Realty assistant: a free, rule-based chatbot. No AI service and no API key here; a message these rules do not understand
 // is marked `unknown`, and chatbot-ai.ts may then answer it if the server has an AI key.
 // It reads a message, picks out what the person is looking for (city, BHK, budget, type, rent or sale, facing),
 // searches the published listings it is given, and answers app questions from the FAQ lists below.

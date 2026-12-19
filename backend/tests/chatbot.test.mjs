@@ -78,7 +78,7 @@ test('answers averages, FAQs for each role, greetings and unknown messages', () 
   assert.equal(bot.botReply({ message: 'forgot password', role: 'seller', listings }).faq, 'password');
   assert.equal(bot.botReply({ message: 'How do I add photos?', role: 'seller', listings }).faq, 'photos');
   assert.equal(bot.botReply({ message: 'How do I add a property?', role: 'seller', listings }).faq, 'add');
-  assert.match(bot.botReply({ message: 'help', listings }).reply, /Aira, your iSmart Realty assistant/);
+  assert.match(bot.botReply({ message: 'help', listings }).reply, /Airaa, your iSmart Realty assistant/);
   // A greeting gets a short hello, not the welcome the chat already shows.
   for (const m of ['hi', 'HI', 'Hi!', 'hii', 'hello', 'hi there', 'hello bot', 'hey assistant', 'hlo', 'hai', 'yo', 'hi sir', 'namaste']) assert.match(bot.botReply({ message: m, listings }).reply, /^Hello! 👋 How can I help you today\?/, m);
   assert.match(bot.botReply({ message: 'good morning', listings }).reply, /^Good morning! 👋/);
@@ -152,12 +152,12 @@ test('understands everyday Telugu and Hindi phrases typed in English letters, ho
   for (const m of ['who are you', '2 bhk flats in Vijayawada under 50 lakhs', 'how do I save a property?']) assert.equal(bot.botNormalize(m).text, m);
 });
 
-test('answers to its name, Aira', () => {
+test('answers to its name, Airaa', () => {
   const ask = message => bot.botReply({ message, listings });
-  for (const m of ['Aira', 'aira?', 'who is Aira', 'what is your name', 'aira evaru', 'ఐరా ఎవరు', 'आयरा कौन है']) assert.match(ask(m).reply, /Aira/, m);
-  for (const m of ['hi aira', 'Hello Aira!', 'good morning aira']) assert.match(ask(m).reply, /^(Hello|Good morning)! /, m);
+  for (const m of ['Airaa', 'aira?', 'who is Airaa', 'what is your name', 'aira evaru', 'ఐరా ఎవరు', 'आयरा कौन है']) assert.match(ask(m).reply, /Airaa/, m);
+  for (const m of ['hi aira', 'Hello Airaa!', 'good morning aira']) assert.match(ask(m).reply, /^(Hello|Good morning)! /, m);
   assert.match(ask('హాయ్ ఐరా').reply, /^నమస్కారం! /); assert.match(ask('नमस्ते आयरा').reply, /^नमस्ते! /);
-  for (const m of ['aira show me plots in Guntur', 'Aira, plots in Guntur']) assert.deepEqual(ask(m).listings.map(l => l.id), ['c', 'd'], m);
+  for (const m of ['aira show me plots in Guntur', 'Airaa, plots in Guntur']) assert.deepEqual(ask(m).listings.map(l => l.id), ['c', 'd'], m);
 });
 
 test('tells "emi" (what, in Telugu) from a loan EMI', () => {
@@ -193,7 +193,7 @@ test('answers in the app language for English text, and every starter and chip i
 
 test('answers general questions: small talk, real-estate terms, EMI and land areas', () => {
   const ask = (message, extra = {}) => bot.botReply({ message, listings, ...extra });
-  assert.match(ask('who are you?').reply, /Aira, your iSmart Realty assistant/);
+  assert.match(ask('who are you?').reply, /Airaa, your iSmart Realty assistant/);
   assert.match(ask('are you a human?').reply, /not a person/);
   assert.match(ask('how are you').reply, /doing well/);
   assert.match(ask('tell me a joke').reply, /window pains/);
@@ -227,8 +227,8 @@ test('answers general questions: small talk, real-estate terms, EMI and land are
   assert.match(ask('1 एकड़ में कितने गज?').reply, /^1 एकड़ = 4,840 वर्ग गज/);
   assert.match(ask('40 లక్షలకు 8.5% వడ్డీతో 20 ఏళ్ల EMI').reply, /₹34,713/);
   assert.match(ask('40 लाख के लोन पर 8.5% ब्याज, 20 साल की EMI').reply, /₹34,713/);
-  assert.match(ask('నువ్వు ఎవరు?').reply, /Aira.*అసిస్టెంట్/);
-  assert.match(ask('आप कौन हैं?').reply, /Aira.*असिस्टेंट/);
+  assert.match(ask('నువ్వు ఎవరు?').reply, /Airaa.*అసిస్టెంట్/);
+  assert.match(ask('आप कौन हैं?').reply, /Airaa.*असिस्टेंट/);
   // Every general chip is understood in its own language.
   for (const lang of ['en', 'te', 'hi']) for (const chip of bot.botGeneralChips(lang)) assert.ok(ask(chip, { lang }).topic, `${lang}: ${chip}`);
   for (const lang of ['te', 'hi']) for (const t of bot.botTopics) assert.ok(t.text[lang], `${lang} ${t.id}`);

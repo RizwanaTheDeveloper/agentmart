@@ -1,4 +1,4 @@
-// Aira, the iSmart Realty assistant, searches published listings and answers app FAQs using server-side rules, with an optional AI backup on the
+// Airaa, the iSmart Realty assistant, searches published listings and answers app FAQs using server-side rules, with an optional AI backup on the
 // server for messages the rules do not understand.
 // It opens full screen on every screen size with a back arrow; the Android back button also closes it.
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -30,7 +30,7 @@ type Message = { id: number; from: 'user' | 'bot'; text: string; ai?: boolean; l
 const followUps: Record<ChatAction, string> = { risk: 'Is this property safe?', rates: 'What is the rate here?', save: 'Save this property' };
 const checkIcons = { ok: ['checkmark-circle', '#1E8E3E'], warn: ['warning', '#B26A00'], info: ['information-circle', '#6534DC'] } as const;
 
-const welcome = "Hi! I'm Aira, your iSmart Realty assistant. Tell me what you're looking for, like \"2 BHK flat in Guntur under 60 lakhs\", or ask how something in the app works.";
+const welcome = "Hi! I'm Airaa, your iSmart Realty assistant. Tell me what you're looking for, like \"2 BHK flat in Guntur under 60 lakhs\", or ask how something in the app works.";
 const starters = ['2 BHK flats under 60 lakhs', 'Plots for sale', 'How do I contact a seller?', 'How do I check the EC?'];
 const starterIcons = ['home-outline', 'map-outline', 'chatbubbles-outline', 'document-text-outline'] as const;
 // White text stays readable on this purple in both the light and the dark theme.
@@ -234,7 +234,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
               <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={6} onPress={() => setOpen(false)} style={({ pressed }) => [s.back, pressed && { opacity: 0.7 }]}><Ionicons name="arrow-back" size={22} color="white" /></Pressable>
               <View style={s.avatar}><MaterialCommunityIcons name="robot-outline" size={28} color={brand} /></View>
               <View style={{ flex: 1 }}>
-                <Text accessibilityRole="header" style={s.title}>{t('Aira')}</Text>
+                <Text accessibilityRole="header" style={s.title}>{t('Airaa')}</Text>
                 <Text style={s.subtitle}>{t('Find properties and get help')}</Text>
               </View>
               {messages.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={t(confirmClear ? 'Tap again to clear the chat' : 'Clear chat')} disabled={busy} hitSlop={6} onPress={clearChat} style={({ pressed }) => [confirmClear ? s.clearConfirm : s.back, (pressed || busy) && { opacity: 0.7 }]}>
@@ -293,7 +293,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
             </ScrollView></View>}
             {!!voiceNote && <Text accessibilityRole="alert" style={[s.column, s.voiceNote]}>{voiceNote}</Text>}
             <View style={s.inputBar}><View style={[s.column, s.inputRow]}>
-              <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} editable={!listening} placeholder={t(listening ? 'Listening…' : 'Ask about properties or the app')} placeholderTextColor={colors.ink + 'C7'} accessibilityLabel={t('Message to Aira')} maxLength={500} returnKeyType="send" submitBehavior="submit" style={s.input} />
+              <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} editable={!listening} placeholder={t(listening ? 'Listening…' : 'Ask about properties or the app')} placeholderTextColor={colors.ink + 'C7'} accessibilityLabel={t('Message to Airaa')} maxLength={500} returnKeyType="send" submitBehavior="submit" style={s.input} />
               {canSpeak && <Pressable accessibilityRole="button" accessibilityLabel={t(listening ? 'Stop listening' : 'Ask by voice')} accessibilityState={{ selected: listening }} disabled={busy} onPress={toggleVoice} style={[s.mic, listening && s.micOn, busy && { opacity: 0.5 }]}><Ionicons name={listening ? 'stop' : 'mic'} size={22} color={listening ? 'white' : colors.green} /></Pressable>}
               {/* With a mic, Send appears once something is typed, which leaves room for the whole hint on phones. */}
               {(!canSpeak || !!draft.trim()) && <Pressable accessibilityRole="button" accessibilityLabel={t('Send message')} disabled={!draft.trim() || busy} onPress={() => void send(draft)} style={[s.send, (!draft.trim() || busy) && { opacity: 0.6 }]}><Ionicons name="send" size={20} color="white" /></Pressable>}

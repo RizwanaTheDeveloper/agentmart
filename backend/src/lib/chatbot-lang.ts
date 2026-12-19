@@ -1,4 +1,4 @@
-// Telugu and Hindi for Aira, the iSmart Realty assistant (chatbot.ts).
+// Telugu and Hindi for Airaa, the iSmart Realty assistant (chatbot.ts).
 // 1. botNormalize turns Telugu or Hindi words (native script or typed in English letters) into the English words the
 //    parser in chatbot.ts already understands: "గుంటూరులో 50 లక్షల లోపు ఇళ్లు" → "Guntur under 50 lakhs house".
 // 2. botCopy holds every reply in English, Telugu and Hindi.
@@ -269,8 +269,8 @@ type BotCopy = {
 export const botCopy: Record<BotLang, BotCopy> = {
   en: {
     welcome: {
-      buyer: "Hi! I'm Aira, your iSmart Realty assistant. Tell me what you're looking for, like \"3 BHK house in Vijayawada under 1 crore\", or ask me how something in the app works.",
-      seller: "Hi! I'm Aira, your iSmart Realty assistant. I can answer questions about Seller Studio and compare prices of published listings. What would you like to know?",
+      buyer: "Hi! I'm Airaa, your iSmart Realty assistant. Tell me what you're looking for, like \"3 BHK house in Vijayawada under 1 crore\", or ask me how something in the app works.",
+      seller: "Hi! I'm Airaa, your iSmart Realty assistant. I can answer questions about Seller Studio and compare prices of published listings. What would you like to know?",
     },
     thanks: 'Happy to help! Ask me anything else whenever you need.',
     human: 'For a question about a specific property, open it and tap "Start chat with seller". The seller replies in Chats.',
@@ -295,8 +295,8 @@ export const botCopy: Record<BotLang, BotCopy> = {
   },
   te: {
     welcome: {
-      buyer: 'నమస్కారం! నేను Aira, మీ iSmart Realty అసిస్టెంట్‌ని. మీకు ఏం కావాలో చెప్పండి, ఉదాహరణకు "విజయవాడలో 1 కోటి లోపు 3 BHK ఇల్లు", లేదా యాప్‌లో ఏదైనా ఎలా చేయాలో అడగండి.',
-      seller: 'నమస్కారం! నేను Aira, మీ iSmart Realty అసిస్టెంట్‌ని. Seller Studio గురించి మీ ప్రశ్నలకు సమాధానం ఇస్తాను, ప్రచురించిన లిస్టింగ్‌ల ధరలను పోల్చి చూపిస్తాను. ఏం తెలుసుకోవాలనుకుంటున్నారు?',
+      buyer: 'నమస్కారం! నేను Airaa, మీ iSmart Realty అసిస్టెంట్‌ని. మీకు ఏం కావాలో చెప్పండి, ఉదాహరణకు "విజయవాడలో 1 కోటి లోపు 3 BHK ఇల్లు", లేదా యాప్‌లో ఏదైనా ఎలా చేయాలో అడగండి.',
+      seller: 'నమస్కారం! నేను Airaa, మీ iSmart Realty అసిస్టెంట్‌ని. Seller Studio గురించి మీ ప్రశ్నలకు సమాధానం ఇస్తాను, ప్రచురించిన లిస్టింగ్‌ల ధరలను పోల్చి చూపిస్తాను. ఏం తెలుసుకోవాలనుకుంటున్నారు?',
     },
     thanks: 'సహాయం చేయడం సంతోషం! ఇంకేమైనా కావాలంటే ఎప్పుడైనా అడగండి.',
     human: 'ఒక ఆస్తి గురించి ప్రశ్న ఉంటే, దాన్ని తెరిచి "అమ్మకందారుతో చాట్ ప్రారంభించండి" నొక్కండి. అమ్మకందారు సమాధానం చాట్‌లలో వస్తుంది.',
@@ -321,8 +321,8 @@ export const botCopy: Record<BotLang, BotCopy> = {
   },
   hi: {
     welcome: {
-      buyer: 'नमस्ते! मैं Aira हूँ, आपका iSmart Realty असिस्टेंट। बताइए आप क्या ढूंढ रहे हैं, जैसे "विजयवाड़ा में 1 करोड़ से कम 3 BHK मकान", या पूछिए कि ऐप में कोई काम कैसे करें।',
-      seller: 'नमस्ते! मैं Aira हूँ, आपका iSmart Realty असिस्टेंट। मैं Seller Studio से जुड़े सवालों के जवाब देता हूँ और प्रकाशित लिस्टिंग की कीमतों की तुलना करता हूँ। आप क्या जानना चाहते हैं?',
+      buyer: 'नमस्ते! मैं Airaa हूँ, आपका iSmart Realty असिस्टेंट। बताइए आप क्या ढूंढ रहे हैं, जैसे "विजयवाड़ा में 1 करोड़ से कम 3 BHK मकान", या पूछिए कि ऐप में कोई काम कैसे करें।',
+      seller: 'नमस्ते! मैं Airaa हूँ, आपका iSmart Realty असिस्टेंट। मैं Seller Studio से जुड़े सवालों के जवाब देता हूँ और प्रकाशित लिस्टिंग की कीमतों की तुलना करता हूँ। आप क्या जानना चाहते हैं?',
     },
     thanks: 'मदद करके खुशी हुई! कुछ और जानना हो तो कभी भी पूछिए।',
     human: 'किसी प्रॉपर्टी के बारे में सवाल हो तो उसे खोलें और "विक्रेता से चैट शुरू करें" दबाएँ। विक्रेता का जवाब चैट में आएगा।',

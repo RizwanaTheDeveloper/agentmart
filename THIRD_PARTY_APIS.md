@@ -10,7 +10,7 @@ No key values are stored in this file. Keys live in `backend/.env` and `frontend
 
 No third-party API and no key. It calls the AgentMart server at `/api/buyer/listings`, which reads the seller-published properties from the local database. The address is `EXPO_PUBLIC_API_URL`, or the seller server on port 5173 in development.
 
-## Aira (chatbot)
+## Airaa (chatbot)
 
 The buyer app and Seller Studio call `POST /api/buyer/chat`. The code-based engine in [chatbot.ts](backend/src/lib/chatbot.ts) matches keywords, searches published listings and answers app questions from its buyer and seller FAQ lists. These rules use no AI model or API key. Add or change answers in `botBuyerFaqs` and `botSellerFaqs`.
 
@@ -34,13 +34,13 @@ In Seller Studio, tapping a listing card opens the seller's own listing in Prope
 
 ## Listing photo and video check
 
-Seller Studio checks listing photos for nudity, violence, abusive content, weapons and drugs ([photo-check.ts](backend/src/lib/photo-check.ts)). It uses the same keys, models and order as the Aira AI backup above, then OpenAI's Moderation API as the last backup. It is on whenever one of these keys is set and off otherwise.
+Seller Studio checks listing photos for nudity, violence, abusive content, weapons and drugs ([photo-check.ts](backend/src/lib/photo-check.ts)). It uses the same keys, models and order as the Airaa AI backup above, then OpenAI's Moderation API as the last backup. It is on whenever one of these keys is set and off otherwise.
 
 | Key | Service | Cost |
 |---|---|---|
 | `OPENAI_API_KEY` (last backup) | OpenAI Moderation, `omni-moderation-latest` | Free; rate limits depend on the OpenAI account's usage tier |
 
-For images OpenAI Moderation judges only sexual content, violence and self-harm. A photo that only it has checked has not been checked for abusive words, weapons or drugs. Aira does not use this key.
+For images OpenAI Moderation judges only sexual content, violence and self-harm. A photo that only it has checked has not been checked for abusive words, weapons or drugs. Airaa does not use this key.
 
 - **When picked:** refused photos are not added and the seller sees why.
 - **When saved:** the server checks again, so the app cannot be bypassed. If no AI service answers, the private draft is still saved.
