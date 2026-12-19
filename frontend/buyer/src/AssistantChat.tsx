@@ -244,7 +244,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
             </View></View>
             <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[s.column, s.messages]} keyboardShouldPersistTaps="handled">
               {messages.map(m => <View key={m.id} style={{ alignItems: m.from === 'user' ? 'flex-end' : 'flex-start', gap: 8 }}>
-                <View style={[s.bubbleRow, m.from === 'user' && { justifyContent: 'flex-end' }]}>
+                <View style={[s.bubbleRow, m.from === 'user' && { justifyContent: 'flex-end' }, m.from === 'bot' && { alignItems: 'flex-start' }]}>
                   {m.from === 'bot' && <View style={s.botIcon}><MaterialCommunityIcons name="robot-outline" size={20} color="white" /></View>}
                   <View style={[s.bubble, { flexShrink: 1 }, m.from === 'user' ? s.userBubble : s.botBubble]}><Text selectable style={m.from === 'user' ? s.userText : s.botText}>{m.text}</Text></View>
                   {m.from === 'bot' && canReadAloud && <Pressable accessibilityRole="button" accessibilityLabel={t(speakingId === m.id ? 'Stop reading' : 'Read aloud')} accessibilityState={{ selected: speakingId === m.id }} hitSlop={6} onPress={() => toggleSpeaker(m)} style={({ pressed }) => [s.speaker, speakingId === m.id && s.speakerOn, pressed && { opacity: 0.7 }]}><Ionicons name={speakingId === m.id ? 'stop' : 'volume-high'} size={18} color={speakingId === m.id ? 'white' : colors.green} /></Pressable>}
