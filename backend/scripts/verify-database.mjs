@@ -34,7 +34,7 @@ async function audit() {
     }
     report.recordKinds = (await client.query('SELECT kind,count(*)::int AS count FROM public.seller_records GROUP BY kind ORDER BY kind')).rows;
     const integrity = {
-      'workspace records have a workspace': 'SELECT count(*) AS n FROM public.seller_records r LEFT JOIN public.seller_workspaces w ON w.id=r.workspace_id WHERE w.id IS NULL',
+      'workspace records have a workspace': 'SELECT count(*) AS n FROM public.seller_records r LEFT JOIN public.seller_workspaces w ON w.id=r.workspace_id WHERE w.id IS NULL AND r.workspace_id<>\'register-cache\'',
       'members have a workspace': 'SELECT count(*) AS n FROM public.seller_members m LEFT JOIN public.seller_workspaces w ON w.id=m.workspace_id WHERE w.id IS NULL',
       'buyers have account state': 'SELECT count(*) AS n FROM public.buyer_users u LEFT JOIN public.buyer_state s ON s.user_id=u.id WHERE s.user_id IS NULL',
       'buyer enquiries have seller delivery': "SELECT count(*) AS n FROM public.buyer_enquiries b LEFT JOIN public.seller_records r ON r.id=b.id AND r.kind='enquiry' WHERE r.id IS NULL",

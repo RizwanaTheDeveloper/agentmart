@@ -3,7 +3,7 @@ import {dateLocale} from '../lib/seller-preferences';
 import {useEffect,useRef,useState, type ReactNode} from 'react';
 import {X,MapPin,Building2,Eye,Play,MessageCircle,Bookmark} from 'lucide-react';
 import {money,type Item} from '../lib/model';
-export function SummaryCard({value,label,icon,note,onClick}:{value:ReactNode;label:string;icon:ReactNode;note?:string;onClick?:()=>void}) {
+export function SummaryCard({value,label,icon,note,onClick}:{value:ReactNode;label:ReactNode;icon:ReactNode;note?:string;onClick?:()=>void}) {
   const content = <><span className="metric-icon" aria-hidden="true">{icon}</span><strong>{value}</strong><span className="metric-copy"><span className="metric-label">{label}</span>{note&&<small>{note}</small>}</span></>;
   return onClick ? <button type="button" className="metric" onClick={onClick}>{content}</button> : <div className="metric">{content}</div>;
 }
