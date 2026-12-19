@@ -25,7 +25,8 @@
           "microphonePermission": "iSmart Realty uses the microphone so you can ask Airaa by voice.",
           "speechRecognitionPermission": "iSmart Realty turns what you say into text for Airaa."
         }
-      ]
+      ],
+      "expo-audio"
     ],
     "version": "1.1.0",
     "orientation": "default",

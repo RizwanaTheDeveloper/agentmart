@@ -613,6 +613,37 @@ export function createBuyerHandler(
             combined.length > offset + limitValue ? offset + limitValue : null,
         });
       }
+      if (path === "transcribe" && req.method === "POST") {
+        // Airaa's voice typing: a short recording becomes text with Google Gemini, so it works in Expo Go too. Signed-in buyers only, limited per account.
+        const { user } = await session();
+        const key = botAiKeys().gemini || "";
+        if (!key) fail("Voice typing is not set up on the server yet.", 503);
+        const b = await body(req);
+        const mime = typeof b.mime === "string" && /^audio\/(mp4|m4a|aac|wav|mpeg|webm|ogg)$/.test(b.mime) ? b.mime : "";
+        if (!mime) fail("Unsupported recording type.", 400);
+        const audio = typeof b.audio === "string" ? b.audio : "";
+        // About 2 MB of base64 is roughly 30 seconds of compressed speech.
+        if (!audio || audio.length > 2_800_000) fail("The recording is empty or too long. Keep it under about 30 seconds.", 400);
+        if (!/^[A-Za-z0-9+/=]+$/.test(audio)) fail("Invalid recording.", 400);
+        const spoken = b.lang === "te" ? "Telugu" : b.lang === "hi" ? "Hindi" : "English";
+        await limit(`voice:${user.id}`, 120);
+        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify({
+            contents: [{ parts: [
+              { text: `Transcribe this ${spoken} speech exactly. Reply with only the transcript, in its own script, with no notes, quotes or labels. If there is no speech, reply with an empty string.` },
+              { inline_data: { mime_type: mime, data: audio } },
+            ] }],
+            generationConfig: { temperature: 0, maxOutputTokens: 400 },
+          }),
+          signal: AbortSignal.timeout(20000),
+        }).catch(() => null);
+        if (!response?.ok) fail("Could not transcribe that recording. Try again.", 502);
+        const result = (await response!.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: string }[] } }[] } | null;
+        const transcript = (result?.candidates?.[0]?.content?.parts ?? []).map(p => p.text || "").join("").trim().slice(0, 500);
+        return json({ text: transcript });
+      }
       if (path === "chat" && req.method === "POST") {
         // Airaa, the iSmart Realty assistant: free rule-based chatbot over the same public listing projection. No account.
         // Only a message the rules do not understand goes to the AI backup (chatbot-ai.ts), and only when a key is set.
