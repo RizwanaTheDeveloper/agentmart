@@ -9,6 +9,7 @@ export const propertyDetailLabels: Record<string, string> = {
   landmark: 'Nearby landmark', builderGrade: 'Builder grade (A or B)', listingKind: 'New booking or resale', microMarket: 'Micro market / zone', localityRating: 'Locality rating (1-4 stars)', localityCategory: 'Locality category (Affordable, Mid segment, Premium)', categories: 'Tags (Luxury, Trending, New Launch, Fast Selling)',
   furnishing: 'Furnishing', ownership: 'Ownership type', soil: 'Soil type', irrigation: 'Irrigation', cultivation: 'Cultivation status', commercialType: 'Commercial use', ceilingHeight: 'Ceiling height', frontage: 'Frontage', mortgage: 'Mortgage / charges', disputes: 'Disputes',
   garden: 'Garden', boundaryWall: 'Boundary wall', landType: 'Land type', approvalStatus: 'Approval status', plotArea: 'Plot area (sq ft)', washrooms: 'Washrooms', businessSuitability: 'Suitable for', landClassification: 'Land classification', roadAccess: 'Road access',
+  bankLoan: 'Bank loan available', loanBanks: 'Banks offering a loan',
 };
 
 export const numericPropertyDetails = new Set(['localityRating', 'carpetArea', 'builtUpArea', 'superArea', 'baths', 'balconies', 'floor', 'totalFloors', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'lengthM', 'widthM', 'expectedRent', 'ceilingHeight', 'frontage', 'plotArea', 'washrooms']);
@@ -16,7 +17,7 @@ export const numericPropertyDetails = new Set(['localityRating', 'carpetArea', '
 export const propertyDetailGroups = [
   { title: 'Project and building', keys: ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'areaBasis', 'carpetArea', 'builtUpArea', 'superArea', 'floor', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'furnishing', 'plotArea', 'garden', 'washrooms', 'businessSuitability'] },
   { title: 'Plot and utilities', keys: ['lengthM', 'widthM', 'landUse', 'roadStatus', 'water', 'power', 'drainage', 'boundary', 'soil', 'irrigation', 'cultivation', 'commercialType', 'ceilingHeight', 'frontage', 'landType', 'landClassification', 'roadAccess', 'boundaryWall'] },
-  { title: 'Seller-stated references', keys: ['rera', 'oc', 'cc', 'ownership', 'mortgage', 'disputes', 'expectedRent', 'approvalStatus'] },
+  { title: 'Seller-stated references', keys: ['rera', 'oc', 'cc', 'ownership', 'mortgage', 'disputes', 'expectedRent', 'approvalStatus', 'bankLoan', 'loanBanks'] },
 ];
 
 // Which detail fields make sense for each property type (the form only shows these).
@@ -35,6 +36,8 @@ export const typesWithBedrooms = new Set(['Apartment', 'House']);
 export function propertyDetailGroupsFor(type: string, purpose: string) {
   const allowed = new Set(propertyDetailKeysByType[type] || propertyDetailKeysByType['Plot']);
   if (purpose === 'Rent') allowed.add('expectedRent');
+  // A home loan only applies to a purchase, so every property type listed for sale can say whether banks will finance it.
+  else { allowed.add('bankLoan'); allowed.add('loanBanks'); }
   const rename = (title: string) => title === 'Project and building' ? (type === 'Commercial' ? 'Project and space' : type === 'House' ? 'House and construction' : title) : title === 'Plot and utilities' ? (type === 'Farm land' ? 'Land and utilities' : type === 'Plot' ? title : 'Site and utilities') : title;
   return propertyDetailGroups.map(g => ({ title: rename(g.title), keys: g.keys.filter(k => allowed.has(k)) })).filter(g => g.keys.length);
 }
@@ -73,7 +76,13 @@ export const propertyDetailOptions: Record<string, string[]> = {
   oc: ['Available', 'Applied for', 'Not available'], cc: ['Available', 'Applied for', 'Not available'],
   areaBasis: ['Carpet area', 'Built-up area', 'Super built-up area'], builderGrade: ['A', 'B'], listingKind: ['New booking', 'Resale'],
   localityCategory: ['Affordable', 'Mid segment', 'Premium'],
+  bankLoan: yesNo,
 };
+
+/** True when the seller says banks will finance this property; only shown on listings for sale that are still available. */
+export function bankLoanAvailable(p: { purpose?: string; status?: string; insights?: Record<string, unknown> }) {
+  return p.purpose !== 'Rent' && p.status !== 'Sold' && p.status !== 'Rented' && p.insights?.bankLoan === 'Yes';
+}
 
 // A seller-entered value counts only when it says something. Empty text, null, and old placeholder words never count.
 const PLACEHOLDERS = new Set(['', 'none', 'n/a', 'na', 'null', 'undefined', 'not supplied', 'not specified', 'not provided', 'not available', 'not applicable', 'unknown', '-', '—']);

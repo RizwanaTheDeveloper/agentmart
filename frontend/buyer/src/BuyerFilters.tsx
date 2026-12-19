@@ -5,6 +5,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { Chip } from './components';
+import { CountBadge, RoundButton } from './DiscoverBar';
 import Dropdown from './Dropdown';
 import { MANDALS } from '../../shared/mandals';
 import { OTHER_DISTRICTS } from '../../shared/districts';
@@ -49,10 +50,9 @@ export default function BuyerFilters({ value, onChange, lists, sort, onSort }: {
   const section = (title: string, body: React.ReactNode) => <View style={st.section}><Text style={st.sectionTitle}>{t(title)}</Text>{body}</View>;
   return <>
     {/* Only the icon shows; the name stays for screen readers and as the tooltip on computers, and a badge counts the filters in use. */}
-    <Pressable accessibilityRole="button" accessibilityLabel={active ? `${t('More filters')} (${active})` : t('More filters')} {...{ title: t('More filters') }} hitSlop={6} onPress={() => { setDraft(value); setDraftSort(sort); setOpen(true); }} style={st.button}>
-      <Ionicons name="options-outline" size={20} color={colors.green} />
-      {active > 0 && <View style={st.badge}><Text style={st.badgeText}>{active}</Text></View>}
-    </Pressable>
+    <RoundButton icon="options-outline" label={active ? `${t('More filters')} (${active})` : t('More filters')} onPress={() => { setDraft(value); setDraftSort(sort); setOpen(true); }}>
+      <CountBadge count={active} />
+    </RoundButton>
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
       <SafeAreaProvider>
       <SheetFrame>
@@ -82,9 +82,6 @@ export default function BuyerFilters({ value, onChange, lists, sort, onSort }: {
 }
 
 const st = themed(() => StyleSheet.create({
-  button: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  badge: { position: 'absolute', top: -6, right: -6, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green },
-  badgeText: { color: 'white', fontWeight: '700', fontSize: 11 },
   screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },
   headerText: { fontSize: 20, fontWeight: '700', color: colors.ink },

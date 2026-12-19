@@ -43,7 +43,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
   const [enquiries, setEnquiries] = useState<BuyerEnquiry[]>([]), [hydrated, setHydrated] = useState(false);
   const [listingAlerts, setListingAlerts] = useState<ListingAlert[]>([]);
   const dataRef = useRef(data), version = useRef(0), generation = useRef(0);
-  const queue = useRef(Promise.resolve()), demoData = useRef<Data>(initial()), guestData = useRef<Data>(initial());
+  const queue = useRef(Promise.resolve()), demoData = useRef<Data>(initial()), guestData = useRef<Data>(initial()), pending = useRef(0);
   const apply = useCallback((next: Data) => { dataRef.current = next; setData(next); }, []);
   const invalidate = useCallback(() => { generation.current++; }, []);
 
@@ -142,24 +142,35 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     return () => { active = false; invalidate(); };
   }, [hydrated, refresh, apply, invalidate]);
 
-  function change(transform: (previous: Data) => Data) {
+  // Save, Compare and drafts change on screen the moment they are tapped; the save to the server or the phone follows
+  // behind, one at a time and in order. If a save fails, the screen goes back to how it was and the reason is shown.
+  function change(transform: (previous: Data) => Data): Promise<void> {
     if (!ready) return Promise.resolve();
-    const current = generation.current;
+    const current = generation.current, before = dataRef.current;
+    let next: Data;
+    try {
+      next = transform(before);
+      if (next.saved.length > 200 || next.drafts.length > 100) throw Error('Your saved properties or drafts limit has been reached.');
+    } catch (error) { setNotice((error as Error).message); return Promise.resolve(); }
+    apply(next);
+    pending.current++;
     const result = queue.current.then(async () => {
       if (current !== generation.current) return;
-      const next = transform(dataRef.current);
-      if (next.saved.length > 200 || next.drafts.length > 100) throw Error('Your saved properties or drafts limit has been reached.');
       if (live && session) {
-        const result = await buyerApi<RemoteState>('state', { method: 'PUT', token: session.token, body: { ...next, version: version.current } });
+        const saved = await buyerApi<RemoteState>('state', { method: 'PUT', token: session.token, body: { ...next, version: version.current } });
         if (current !== generation.current) return;
-        version.current = result.version; apply(result);
-      } else {
-        if (!live) { await AsyncStorage.setItem(demoKey, JSON.stringify(next)); demoData.current = next; }
-        else { await AsyncStorage.setItem(guestKey, JSON.stringify(next)); guestData.current = next; }
-        if (current === generation.current) apply(next);
-      }
-    });
-    queue.current = result.catch(error => { if (current === generation.current) { setNotice((error as Error).message); if (error instanceof ApiError && error.status === 409) void refresh(); } });
+        version.current = saved.version;
+        // Take the server's copy only when no later tap is waiting, so a quick second tap is not undone on screen.
+        if (pending.current === 1) apply(saved);
+      } else if (!live) { await AsyncStorage.setItem(demoKey, JSON.stringify(next)); demoData.current = next; }
+      else { await AsyncStorage.setItem(guestKey, JSON.stringify(next)); guestData.current = next; }
+    }).catch(error => {
+      if (current !== generation.current) return;
+      setNotice((error as Error).message);
+      if (error instanceof ApiError && error.status === 409) void refresh();
+      else if (pending.current === 1) apply(before);
+    }).finally(() => { pending.current--; });
+    queue.current = result;
     return result;
   }
   async function authenticate(create: boolean, name: string, email: string, password: string) {

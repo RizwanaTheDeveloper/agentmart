@@ -876,3 +876,27 @@ test('government records tools: every tool runs for signed-in people, names plac
   assert.ok(!JSON.stringify([projects.data, chosen.data, deed, wallet.data]).includes('test-register-key'));
   await db.prepare("DELETE FROM seller_records WHERE kind='register'").run();
 });
+
+test('bank loan: the seller-stated loan availability and lending banks reach buyers with the listing', async () => {
+  const base = { title: 'Loan plot', type: 'Plot', purpose: 'Sale', price: 2500000, area: 180, unit: 'sq yd', city: 'Guntur', village: 'Loan village', published: true, status: 'Available' };
+  const put = (id, payload) => db.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,'seller-one','property',?,1,?,?)").bind(id, JSON.stringify(payload), '2026-11-21T00:00:00Z', '2026-11-21T00:00:00Z').run();
+  const ids = ['loan-yes', 'loan-no', 'loan-unset', 'loan-blank'];
+  await put('loan-yes', { ...base, insights: { bankLoan: 'Yes', loanBanks: 'Test Bank, Sample Bank' } });
+  await put('loan-no', { ...base, insights: { bankLoan: 'No' } });
+  await put('loan-unset', { ...base, insights: {} });
+  await put('loan-blank', { ...base, insights: { bankLoan: '', loanBanks: 'Not specified' } });
+  try {
+    const listings = (await call('listings?limit=100')).data.listings;
+    const byId = Object.fromEntries(listings.filter(p => ids.includes(p.id)).map(p => [p.id, p]));
+    assert.deepEqual(Object.keys(byId).sort(), [...ids].sort());
+    assert.equal(byId['loan-yes'].insights.bankLoan, 'Yes');
+    assert.equal(byId['loan-yes'].insights.loanBanks, 'Test Bank, Sample Bank');
+    assert.equal(byId['loan-no'].insights.bankLoan, 'No', 'a "No" answer is still passed on, so the property page can say so');
+    assert.equal(byId['loan-no'].insights.loanBanks, undefined);
+    assert.equal(byId['loan-unset'].insights.bankLoan, undefined, 'nothing is invented when the seller left it out');
+    assert.equal(byId['loan-blank'].insights.bankLoan, undefined, 'empty answers are dropped');
+    assert.equal(byId['loan-blank'].insights.loanBanks, undefined, 'placeholder words are dropped');
+  } finally {
+    await db.batch(ids.map(id => db.prepare('DELETE FROM seller_records WHERE id=?').bind(id)));
+  }
+});

@@ -30,5 +30,7 @@ export function themed<T extends object>(make: () => T): T {
 // CSS gradient syntax is supported by the web and React Native 0.88 used by this app.
 export const gradients = themed(() => ({
   primary: darkMode ? 'linear-gradient(105deg, #7445BA, #A83CA4)' : 'linear-gradient(105deg, #6534DC, #C923C3)',
+  // A light, cheerful tint of the primary gradient, for pills that should stand out without shouting.
+  soft: darkMode ? 'linear-gradient(105deg, #3B2B58, #4C2649)' : 'linear-gradient(105deg, #EDE2FF, #FFDDF1)',
   page: darkMode ? 'linear-gradient(180deg, #251D35, #19131F)' : 'radial-gradient(ellipse at 1% 0%, #C9E1FB 0%, transparent 60%), radial-gradient(ellipse at 100% 20%, #FFE4CC 0%, transparent 55%), linear-gradient(180deg, #E8E8FA 0%, #FDEBF2 55%, #FFF2F7 100%)',
 }));
