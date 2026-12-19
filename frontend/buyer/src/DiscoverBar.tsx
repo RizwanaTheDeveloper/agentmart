@@ -93,5 +93,5 @@ const st = themed(() => StyleSheet.create({
   countText: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   reset: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: '0 1px 4px rgba(101,52,220,0.18)' },
   countNumber: { fontSize: 16, fontWeight: '800', color: colors.green },
-  countLabel: { fontSize: 12, fontWeight: '700', color: colors.green, opacity: 0.75 },
+  countLabel: { fontSize: 12, fontWeight: '700', color: colors.green },
 }));

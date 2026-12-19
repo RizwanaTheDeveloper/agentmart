@@ -58,7 +58,8 @@ export default function AuthScreen() {
   }
   // Say what is missing instead of leaving the Create account button silently greyed out.
   const hints = resetting ? [!phoneOk && t('Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.'), phoneOk && !phoneVerified && t('Verify your mobile number with the OTP'), password.length < 10 && t('Password needs at least 10 characters ({count}/10)', { count: password.length }), password.length >= 10 && confirm !== password && t('Passwords do not match')].filter(Boolean) as string[] : create ? [!name.trim() && t('Enter your name'), !email.includes('@') && t('Enter a valid email address'), !phoneOk && t('Enter a valid 10-digit mobile number starting with 6, 7, 8 or 9.'), phoneOk && !phoneVerified && t('Verify your mobile number with the OTP'), password.length < 10 && t('Password needs at least 10 characters ({count}/10)', { count: password.length }), password.length >= 10 && confirm !== password && t('Passwords do not match')].filter(Boolean) as string[] : [];
-  const disabled = resetting ? busy || !phoneOtpAvailable || !phoneOk || !proof || password.length < 10 || confirm !== password : busy || auth.restoring || !email.trim() || !password || (create && (!name.trim() || !email.includes('@') || !phoneOk || !phoneVerified || password.length < 10 || confirm !== password));
+  // Sign in stays tappable once the page has loaded: empty fields are reported on press (see submit), so browser autofill never leaves it greyed out.
+  const disabled = resetting ? busy || !phoneOtpAvailable || !phoneOk || !proof || password.length < 10 || confirm !== password : create ? busy || auth.restoring || !name.trim() || !email.includes('@') || !phoneOk || !phoneVerified || password.length < 10 || confirm !== password : busy || auth.restoring;
 
   const openWorkspace = useCallback((next: 'BUYER' | 'SELLER') => {
     if (next === 'SELLER') router.replace('/seller');
@@ -88,6 +89,7 @@ export default function AuthScreen() {
   async function submit() {
     if (resetting) return reset();
     if (disabled) return;
+    if (!create && (!email.trim() || !password)) { setError(t('Enter your email or mobile number and your password.')); return; }
     setBusy(true); setError('');
     try {
       // The selected tab must match the account type, so a buyer cannot sign in on the Seller tab.
