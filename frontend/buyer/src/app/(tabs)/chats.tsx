@@ -120,15 +120,16 @@ export default function Chats() {
         <Pressable accessibilityRole="button" accessibilityLabel={t('Refresh chats')} disabled={loading || !token} onPress={() => void refresh()} style={c.iconButton}><Ionicons name="refresh-outline" size={22} color={colors.green} /></Pressable>
       </View></View>
       <View style={c.search}><Ionicons name="search-outline" size={19} color={colors.muted} /><TextInput accessibilityLabel={t('Search chats')} placeholder={t('Search chats')} placeholderTextColor={colors.muted} value={search} onChangeText={setSearch} style={c.searchInput} /></View>
-      <View style={c.filters}>{(['All', 'Unread', 'Read'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityLabel={t(`${item} chats`)} accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} style={[c.filter, item === filter && c.filterActive]}><Text style={[c.filterText, item === filter && c.filterTextActive]}>{t(item)}<Text style={{ marginLeft: 10 }}>{"   "}{counts[item]}</Text></Text></Pressable>)}</View>
+      <View style={c.filters}>{(['All', 'Unread', 'Read'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityLabel={t(`${item} chats`)} accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} style={[c.filter, item === filter && c.filterActive]}><Text style={[c.filterText, item === filter && c.filterTextActive]}>{t(item)}</Text><Text style={[c.filterCount, item === filter && c.filterCountActive]}>{counts[item]}</Text></Pressable>)}</View>
       {!!error && <View style={c.error}><Text accessibilityRole="alert" style={c.errorText}>{error}</Text><Pressable accessibilityRole="button" onPress={() => void refresh()}><Text style={c.link}>{t('Retry')}</Text></Pressable></View>}
-      <ScrollView keyboardShouldPersistTaps="handled" style={c.list} contentContainerStyle={!filtered.length ? c.emptyList : undefined}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={c.list} contentContainerStyle={!filtered.length ? c.emptyList : c.listContent}>
         {filtered.length ? filtered.map(e => {
           const last = e.messages?.at(-1);
           return <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Open chat about ${title(e)}`} accessibilityState={{ selected: e.id === id }} onPress={() => router.push({ pathname: '/chats', params: { id: e.id } })} style={({ pressed }) => [c.chatRow, (e.id === id || pressed) && c.selectedRow]}>
             <Avatar name={seller(e)} />
-            <View style={c.chatSummary}><View style={c.row}><Text numberOfLines={1} style={c.chatName}>{seller(e)}</Text><Text style={c.time}>{chatDate(e.updated || e.created)}</Text>{isUnread(e) && <View accessibilityLabel={`${unreadCount(e, read)} new messages`} style={c.unreadBadge}><Text style={c.unreadBadgeText}>{Math.min(unreadCount(e, read), 99)}</Text></View>}</View>
-              <Text numberOfLines={1} style={c.property}>{title(e)}</Text><Text numberOfLines={1} style={[c.preview, isUnread(e) && { color: colors.ink, fontWeight: '700' }]}>{last?.from === 'buyer' ? `${t('You')}: ` : ''}{last?.body || e.message}</Text>
+            <View style={c.chatSummary}><View style={c.row}><Text numberOfLines={1} style={c.chatName}>{seller(e)}</Text><Text style={[c.time, isUnread(e) && c.timeUnread]}>{chatDate(e.updated || e.created)}</Text></View>
+              <View style={c.row}><Text numberOfLines={1} style={[c.preview, { flex: 1, minWidth: 0 }, isUnread(e) && c.previewUnread]}>{last?.from === 'buyer' ? `${t('You')}: ` : ''}{last?.body || e.message}</Text>{isUnread(e) && <View accessibilityLabel={`${unreadCount(e, read)} new messages`} style={c.unreadBadge}><Text style={c.unreadBadgeText}>{Math.min(unreadCount(e, read), 99)}</Text></View>}</View>
+              <View style={c.propertyPill}><Text numberOfLines={1} style={c.property}>{title(e)}</Text></View>
             </View>
           </Pressable>;
         }) : <View style={c.empty}>
@@ -236,24 +237,30 @@ const c = themed(() => StyleSheet.create({
   iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   search: { marginHorizontal: 16, backgroundColor: colors.background, borderRadius: 12, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10 },
   searchInput: { flex: 1, minWidth: 0, minHeight: 46, fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
-  filters: { flexDirection: 'row', gap: 8, padding: 16 },
-  filter: { paddingHorizontal: 16, minHeight: 36, justifyContent: 'center', borderRadius: 20, backgroundColor: colors.background },
-  filterActive: { backgroundColor: '#E2D9F1' },
-  filterText: { color: colors.muted, fontSize: 14 },
-  filterTextActive: { color: colors.green, fontWeight: '700' },
+  filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
+  filter: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 36, borderRadius: 20, backgroundColor: colors.background },
+  filterActive: { backgroundColor: colors.green },
+  filterText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
+  filterTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  filterCount: { minWidth: 22, textAlign: 'center', overflow: 'hidden', borderRadius: 11, paddingHorizontal: 6, paddingVertical: 1, fontSize: 12, fontWeight: '700', color: colors.green, backgroundColor: '#E2D9F1' },
+  filterCountActive: { color: colors.green, backgroundColor: '#FFFFFF' },
   list: { flex: 1 },
+  listContent: { paddingTop: 4, paddingBottom: 96 },
   emptyList: { flexGrow: 1 },
-  chatRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  chatRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 10, marginVertical: 3, paddingHorizontal: 14, paddingVertical: 14, borderRadius: 16, backgroundColor: colors.surface, boxShadow: '0 1px 2px rgba(11,20,26,0.08)' },
   selectedRow: { backgroundColor: colors.soft },
+  propertyPill: { alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: '#EFE9F7', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
   avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#D7CDE8', alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: colors.green, fontSize: 21, fontWeight: '700' },
   chatSummary: { flex: 1, minWidth: 0, gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chatName: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 16, fontWeight: '700' },
   time: { fontSize: 11, color: colors.muted },
+  timeUnread: { color: '#25D366', fontWeight: '700' },
+  previewUnread: { color: colors.ink, fontWeight: '700' },
   unreadBadge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
   unreadBadgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
-  property: { fontSize: 12, color: colors.green },
+  property: { fontSize: 12, fontWeight: '600', color: colors.green },
   preview: { fontSize: 14, color: colors.muted },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 28 },
   emptyTitle: { fontSize: 22, fontWeight: '700', color: colors.ink, textAlign: 'center' },
