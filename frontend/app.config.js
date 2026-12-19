@@ -26,7 +26,7 @@ module.exports = {
     ['expo-splash-screen', { image: './buyer/assets/brand-mark.png', imageWidth: 180, backgroundColor: '#FDECF3', dark: { image: './buyer/assets/brand-mark.png', imageWidth: 180, backgroundColor: '#FDECF3' } }],
     'expo-notifications', 'expo-secure-store', 'expo-web-browser', ['expo-build-properties', { android: { minSdkVersion: 24, targetSdkVersion: 35, kotlinVersion: '2.4.0' } }],
     // Voice typing in the assistant: microphone and speech recognition permissions.
-    ['expo-speech-recognition', { microphonePermission: 'iSmart Realty uses the microphone so you can ask Aira by voice.', speechRecognitionPermission: 'iSmart Realty turns what you say into text for Aira.' }],
+    ['expo-speech-recognition', { microphonePermission: 'iSmart Realty uses the microphone so you can ask Airaa by voice.', speechRecognitionPermission: 'iSmart Realty turns what you say into text for Airaa.' }],
     ...(firebase ? ['@react-native-firebase/app', '@react-native-firebase/auth'] : [])],
   // Seller Studio's "Use GPS" runs browser geolocation inside the WebView, which needs the app's own location permission.
   ios: {

@@ -1,4 +1,4 @@
-// Aira's property actions: a risk check, the area rate and saving, for one listing. They run in the app with the same
+// Airaa's property actions: a risk check, the area rate and saving, for one listing. They run in the app with the same
 // government-record calls as the property page (register.ts), so every answer is cached on the server and paid lookups are shared.
 // Nothing here says a property is safe: each point says what was checked, and the report ends with what to confirm in person.
 import type { BuyerListing } from './data/listings';

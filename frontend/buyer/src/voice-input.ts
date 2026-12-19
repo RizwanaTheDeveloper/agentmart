@@ -1,4 +1,4 @@
-// Voice typing for Aira, the iSmart Realty assistant: the phone's (or browser's) own speech recognition turns speech into text.
+// Voice typing for Airaa, the iSmart Realty assistant: the phone's (or browser's) own speech recognition turns speech into text.
 // No API key. The phone or browser may send the audio to its speech provider (usually Google or Apple).
 // Used by AssistantChat.tsx, and by SellerView.native.tsx for Seller Studio, whose web page cannot use the microphone itself.
 import { requireOptionalNativeModule } from 'expo';

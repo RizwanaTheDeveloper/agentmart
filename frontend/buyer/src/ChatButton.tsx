@@ -46,7 +46,7 @@ export default function ChatButton({ area, bottomOffset, onPress }: { area: { wi
     });
   }, []);
   return <View {...drag.panHandlers} style={[s.holder, shown, Platform.OS === 'web' && webDrag]}>
-    <Pressable accessibilityRole="button" accessibilityLabel={t('Open Aira')} onPressIn={() => { moved.current = false; }}
+    <Pressable accessibilityRole="button" accessibilityLabel={t('Open Airaa')} onPressIn={() => { moved.current = false; }}
       // Browsers also report a click at the end of a drag; that one does not open the chat.
       onPress={() => { if (moved.current) moved.current = false; else onPress(); }}
       style={({ pressed }) => [s.button, pressed && !dragging && { opacity: 0.85 }, dragging && { transform: [{ scale: 1.08 }] }]}>

@@ -1,4 +1,4 @@
-// Aira's follow-up questions about the property just shown, for the buyer app and Seller Studio: "is this safe?" (risk),
+// Airaa's follow-up questions about the property just shown, for the buyer app and Seller Studio: "is this safe?" (risk),
 // "what is the rate here?" (rates) and "save this" (save). Without a pointing word the message goes to the normal assistant,
 // so "is it safe to buy land online?" still gets the general answer.
 export type ChatAction = 'risk' | 'rates' | 'save';

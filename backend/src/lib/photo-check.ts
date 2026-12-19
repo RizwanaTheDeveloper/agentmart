@@ -1,4 +1,4 @@
-// Checks listing photos for inappropriate content with the same AI services as Aira (chatbot-ai.ts), then OpenAI's free Moderation API
+// Checks listing photos for inappropriate content with the same AI services as Airaa (chatbot-ai.ts), then OpenAI's free Moderation API
 // (OPENAI_API_KEY) if none of them answers. The check is off when no key is set.
 // Photos are checked when the seller picks them, again when the listing is saved, and any still unchecked when it is published.
 import { botAiKeys, botAiServices, type BotAiFetch, type BotAiKeys } from './chatbot-ai';
