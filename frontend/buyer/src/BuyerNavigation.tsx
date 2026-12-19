@@ -12,7 +12,6 @@ import { useBuyer } from './state';
 import { useAuth } from './auth/AuthProvider';
 import { colors, themed } from './theme';
 import { t } from './i18n';
-import { registerEnabled } from './register';
 import AssistantChat from './AssistantChat';
 
 const destinations = [
@@ -24,10 +23,8 @@ const destinations = [
   { path: '/saved', label: 'Saved', icon: 'heart-outline' },
   { path: '/compare', label: 'Compare', icon: 'git-compare-outline' },
   { path: '/calculators', label: 'Calculator', icon: 'calculator-outline' },
-  { path: '/auctions', label: 'Bank auctions', icon: 'hammer-outline' },
   { path: '/notifications', label: 'Notifications', icon: 'notifications-outline' },
   { path: '/chats', label: 'Chats', icon: 'chatbubbles-outline' },
-  { path: '/drafts', label: 'Drafts', icon: 'document-text-outline' },
   { path: '/tools?view=home', label: 'Settings', icon: 'settings-outline' },
   { path: '/profile', label: 'Profile', icon: 'person-circle-outline' },
 ] as const;
@@ -39,9 +36,6 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
   const { width, fontScale } = useWindowDimensions();
   const desktop = width / Math.max(fontScale, 1) >= 1000;
   const [open, setOpen] = useState(false);
-  // Bank auctions come from India Property Register, so the menu shows them only when the server has its key.
-  const [auctions, setAuctions] = useState(false);
-  useEffect(() => { let active = true; void registerEnabled().then(on => { if (active) setAuctions(on); }); return () => { active = false; }; }, []);
   // The bottom bar must not ride up above the keyboard while typing.
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
@@ -74,9 +68,9 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
         {!!user?.email && <Text numberOfLines={1} style={s.profileEmail}>{user.email}</Text>}
       </View>
       <ScrollView showsVerticalScrollIndicator={false} style={s.sidebarScroll} contentContainerStyle={s.sidebarContent}>
-        {destinations.filter(item => item.path !== '/auctions' || auctions).map(item => {
+        {destinations.map(item => {
           const selected = item.path === activePath || (item.path === '/discover' && pathname.startsWith('/property/'));
-          const count = item.path === '/saved' ? store.saved.length : item.path === '/compare' ? store.compared.length : item.path === '/drafts' ? store.drafts.length : item.path === '/notifications' ? unread : 0;
+          const count = item.path === '/saved' ? store.saved.length : item.path === '/compare' ? store.compared.length : item.path === '/notifications' ? unread : 0;
           return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Buyer ${item.label}`} accessibilityState={{ selected }} aria-pressed={selected} onPress={() => { setOpen(false); router.navigate(item.path); }} style={({ pressed }) => [s.item, selected && s.selected, pressed && s.pressed]}>
             <Ionicons name={item.icon} size={22} color={selected ? '#FFFFFF' : 'rgba(255,255,255,0.88)'} />
             <Text style={[s.itemText, selected && s.selectedText]}>{t(item.label)}</Text>
