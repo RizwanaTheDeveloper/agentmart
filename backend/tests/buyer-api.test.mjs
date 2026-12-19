@@ -63,7 +63,9 @@ function registerAnswer(request, url) {
   if (request.headers.get('authorization') !== 'Bearer test-register-key') return Response.json({ error: 'api_key_required' }, { status: 401 });
   const route = url.pathname.replace('/api/v1', ''), q = url.searchParams;
   register.calls.push(`${route}${url.search}`);
-  const ap = { lgd: 28, name: 'Andhra Pradesh' }, guntur = { lgd: 505, name: 'Guntur' };
+  // Like the real API: a call with a place code in its path refuses any parameter it does not know, such as the state.
+  if (/^\/(village|district|tehsil|city)\//.test(route) && q.has('state')) return Response.json({ error: 'unknown_parameter', message: 'Unknown parameter(s): state.' }, { status: 400 });
+  const ap ={ lgd: 28, name: 'Andhra Pradesh' }, guntur = { lgd: 505, name: 'Guntur' };
   if (route === '/search' && q.get('q') === 'Rayapudi') return Response.json({ q: 'Rayapudi', villages: [
     { lgd: 111, name: 'Rayapudi', tehsil: 'Elsewhere', district: 'Krishna', state: 'Andhra Pradesh' },
     { lgd: 589123, name: 'Rayapudi', tehsil: 'Thullur', district: 'Guntur', state: 'Andhra Pradesh', pincode: '522237' }] });
@@ -761,6 +763,24 @@ test('government records: RERA, land rates, the listed plot and auctions come fr
   assert.equal((await call('register/verify-seller?id=register-unknown&name=Test%20Holder', { token: buyer })).status, 404);
   for (let i = 0; i < 7; i++) assert.equal((await verify('Test Holder')).status, 200); // 3 names above + 7 = 10
   assert.equal((await verify('Test Holder')).status, 429, 'at most 10 names a day');
+
+  // The full government report: every record for the plot, village and district in one answer, without people's names.
+  assert.equal((await call('register/report?id=register-one')).status, 401, 'the report needs a signed-in buyer');
+  const govReport = await call('register/report?id=register-one', { token: buyer });
+  assert.equal(govReport.status, 200);
+  assert.equal(govReport.data.matched, true); assert.match(govReport.data.place, /^Rayapudi, Thullur, Guntur, Andhra Pradesh$/);
+  const parts = Object.fromEntries(govReport.data.parts.map(x => [x.id, x]));
+  assert.deepEqual(Object.keys(parts), ['land', 'rera', 'layers', 'acquisitions', 'rates', 'cases', 'mutations', 'village', 'houses', 'rera-projects', 'auctions', 'plans', 'sources'], 'plot first, then village, then district, then state');
+  assert.ok(register.calls.some(c => c.startsWith('/rera/projects?') && c.includes('village=589123')), 'RERA projects of the village, not the whole district');
+  assert.equal(parts['rera-projects'].data.projects[0].name, 'Test Towers');
+  assert.equal(parts.layers.error, undefined, 'a village call sends no state, which the API refuses');
+  assert.equal(parts.land.data.plotNo, '123/2A'); assert.equal(parts.rates.data.rates[0].rate_inr, 12000);
+  assert.ok(parts.village.data.boundary, 'the village outline for the map'); assert.equal(parts.auctions.data.auctions[0].title, 'House at Brodipet');
+  assert.equal(parts.cases.error, 'No record found.', 'a missing part is reported, not fatal');
+  const reportText = JSON.stringify(govReport.data);
+  for (const secret of ['Test Holder', 'Test Parent', 'PRIVATE PERSON', '9876543210', '98XXXX']) assert.ok(!reportText.includes(secret), `no ${secret} in the report`);
+  for (let i = 0; i < 4; i++) assert.equal((await call('register/report?id=register-one', { token: buyer })).status, 200);
+  assert.equal((await call('register/report?id=register-one', { token: buyer })).status, 429, 'at most 5 reports a day');
 
   const auctions = await call('register/auctions?city=Guntur');
   assert.deepEqual({ area: auctions.data.area, title: auctions.data.auctions[0].title, reserve: auctions.data.auctions[0].reserve, date: auctions.data.auctions[0].date }, { area: 'Guntur, Andhra Pradesh', title: 'House at Brodipet', reserve: 2500000, date: '2026-12-30' });

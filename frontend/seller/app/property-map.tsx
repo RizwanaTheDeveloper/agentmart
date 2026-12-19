@@ -6,7 +6,7 @@ import SegmentedSelector from './segmented-selector';
 
 const LEAFLET='1.9.4';
 let loader:Promise<any>|null=null;
-function loadLeaflet():Promise<any>{
+export function loadLeaflet():Promise<any>{
   if(typeof window==='undefined')return Promise.reject();
   if((window as any).L)return Promise.resolve((window as any).L);
   if(loader)return loader;

@@ -238,3 +238,18 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
   }}>{children}</Context.Provider>;
 }
 export function useBuyer() { const store = useContext(Context); if (!store) throw Error('BuyerProvider is missing'); return store; }
+
+// For features that need a signed-in buyer: signed in to the iSmart Realty account counts, even before the buyer session is linked.
+// getToken links it on the spot when needed, and throws with the reason (such as a Seller account) when it cannot.
+export type BuyerAuth = { signedIn: boolean; getToken: () => Promise<string> };
+export function useBuyerAuth(): BuyerAuth {
+  const store = useBuyer(), account = useAuth();
+  return {
+    signedIn: !!store.session || !!account.session,
+    getToken: async () => {
+      const active = store.session ?? await store.ensureSession();
+      if (!active) throw new ApiError('Sign in to your iSmart Realty account first.', 401);
+      return active.token;
+    },
+  };
+}

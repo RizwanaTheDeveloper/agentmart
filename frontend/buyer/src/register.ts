@@ -35,4 +35,7 @@ export const registerToolRun = (toolId: string, query: Record<string, string>, t
 export type RegisterVerify = { result: 'match' | 'partial' | 'nomatch' | 'unknown' | 'norecord'; survey: string; village: string; owners: number; fetchedAt?: string; source: string };
 export const registerVerifySeller = (propertyId: string, name: string, token: string) =>
   buyerApi<RegisterVerify>(`register/verify-seller?${id(propertyId)}&name=${encodeURIComponent(name)}`, { token });
+// Every record for a listing's plot, village and district in one answer, without people's names. 5 new reports a day per buyer.
+export type RegisterReport = { title: string; place: string; matched: boolean; parts: { id: string; title: string; data?: unknown; error?: string; fetchedAt?: string }[]; source: string };
+export const registerReport = (propertyId: string, token: string) => buyerApi<RegisterReport>(`register/report?${id(propertyId)}`, { token });
 export const registerAuctions = (city: string) => buyerApi<RegisterAuctions>(`register/auctions?city=${encodeURIComponent(city)}`);

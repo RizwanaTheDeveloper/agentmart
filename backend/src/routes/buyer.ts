@@ -3,10 +3,10 @@ import {
   recordListingInterest,
   saveListingAlertPreferences,
 } from "../lib/listing-alerts";
-import { recordPropertyView } from "../lib/property-views";
+import { propertyViewStats, recordPropertyView } from "../lib/property-views";
 import { legalCheck, legalMissing, readLayers, registerCache, restrictedFor } from "../lib/legal-check";
 import { recordLookup } from "../lib/record-lookup";
-import { runTool } from "../lib/register-tools";
+import { runTool, toolRedact } from "../lib/register-tools";
 import { isAdmin } from "../lib/access";
 import type { LookupKind } from "../../../frontend/shared/record-lookup";
 // Request/Response handler shared by the Worker route and the HTTP integration tests.
@@ -600,8 +600,13 @@ export function createBuyerHandler(
           fail("Invalid pagination.");
         const combined = await publishedRows(limitValue + offset + 1, true);
         const page = combined.slice(offset, offset + limitValue);
+        // How many times buyers opened each property (the same count the seller sees), shown on the buyer cards too.
+        const views = await propertyViewStats(database, page.map((row) => row.id)).catch((error) => {
+          console.error("Property view counts skipped:", error);
+          return new Map<string, { views: number }>();
+        });
         return json({
-          listings: page.map((row) => listing(row, url.origin)),
+          listings: page.map((row) => ({ ...listing(row, url.origin), views: views.get(row.id)?.views ?? 0 })),
           nextOffset:
             combined.length > offset + limitValue ? offset + limitValue : null,
         });
@@ -1295,6 +1300,94 @@ export function createBuyerHandler(
             village: place,
             owners: holders.length,
             fetchedAt: result.fetchedAt,
+            source: registerSource,
+          });
+        }
+        if (path === "register/report") {
+          // The full government report of one listing: every record India Property Register has for its plot, village and district,
+          // in one answer. Each part runs through the same tool runner as "All government records", so people's names and contacts
+          // are removed and answers are kept. A signed-in buyer can open 5 new reports a day; paid parts also count against the
+          // "All government records" limits.
+          const { user } = await session();
+          await limit(`register-report:${user.id}`, 5, registerDay);
+          const most = Number(process.env.REGISTER_TOOLS_DAILY_LIMIT || 300);
+          const tools = {
+            call: (route: string, params: Record<string, string | number | undefined> = {}, method: "GET" | "POST" = "GET") =>
+              iprCall(route, params, { ...register, method }),
+            cached,
+            count: async () => {
+              await limit(`register-tool:buyer:${user.id}`, 60, registerDay);
+              await limit("register-tool-all", Number.isInteger(most) && most >= 0 ? most : 300, registerDay);
+            },
+          };
+          const place = await village();
+          const area = place?.districtLgd
+            ? { lgd: place.districtLgd, name: place.district || "" }
+            : await district(String(place?.district || p.district || p.city || ""), state).catch(() => null);
+          const stateName = iprStateNames[state];
+          const reraNo = String(p.insights?.rera ?? "").trim();
+          type Part = { id: string; title: string; data?: unknown; error?: string; fetchedAt?: string };
+          const part = async (id: string, title: string, tool: string, query: Record<string, string>): Promise<Part> => {
+            try {
+              const answer = await runTool(tool, new URLSearchParams({ state: stateName, ...query }), tools, { sellerAdmin: false });
+              // "answer_part" is the API's paging note: not a record, so it is left out of the report.
+              const data = answer.data && typeof answer.data === "object" && !Array.isArray(answer.data)
+                ? Object.fromEntries(Object.entries(answer.data).filter(([k]) => k !== "answer_part"))
+                : answer.data;
+              return data == null ? { id, title, error: "No record found." } : { id, title, data, fetchedAt: answer.fetchedAt };
+            } catch (error) {
+              const e = error as { status?: number; message?: string };
+              if (e.status === 429) throw error; // Over a daily limit: say so instead of a half-empty report.
+              return { id, title, error: e.status === 404 ? "No record found." : e.message || "Could not be loaded." };
+            }
+          };
+          const village_code = place ? String(place.lgd) : "",
+            district_code = area ? String(area.lgd) : "";
+          const jobs: Promise<Part>[] = [];
+          if (village_code) {
+            jobs.push(part("village", "Village", "village", { lgd_code: village_code, geometry: "1" }));
+            jobs.push(part("layers", "Restricted and planning lists", "village-layers", { lgd_code: village_code }));
+            jobs.push(part("rates", "Government land rates", "village-rates", { lgd_code: village_code }));
+            jobs.push(part("mutations", "Recent land transfers (mutations) in the village", "village-mutations", { lgd_code: village_code }));
+            jobs.push(part("cases", "Revenue court cases in the village", "village-cases", { lgd_code: village_code }));
+            jobs.push(part("houses", "Village house-tax register", "village-houses", { lgd_code: village_code }));
+            // Projects of the listing's own village, not the whole district (a city district has thousands).
+            jobs.push(part("rera-projects", "RERA projects in the village", "rera-projects", { district_code, village: village_code }));
+          }
+          if (district_code) {
+            if (!village_code) {
+              jobs.push(part("rates", "Government land rates", "district-rates", { district_code }));
+              jobs.push(part("rera-projects", "RERA projects in the district", "rera-projects", { district_code }));
+            }
+            jobs.push(part("acquisitions", "Land acquisition notices in the district", "acquisitions", { district_code }));
+            jobs.push(part("auctions", "Upcoming auctions in the district", "auctions", { district_code, upcoming: "1" }));
+          }
+          jobs.push(part("plans", "Master plans and zoning in the state", "plan-documents", {}));
+          jobs.push(part("sources", "Official sources to check these records", "sources", {}));
+          // What the map holds at the listing's pin, when the seller confirmed the pin.
+          // (latitude and longitude are only set for a confirmed pin.)
+          if (p.latitude !== undefined && p.longitude !== undefined)
+            jobs.push(part("locate", "What the land map shows at this listing's pin", "locate", { lat: p.latitude.toFixed(6), lon: p.longitude.toFixed(6) }));
+          if (/^[A-Za-z0-9][A-Za-z0-9/\-. _()&,:]{3,119}$/.test(reraNo))
+            jobs.push(part("rera", "This listing's RERA registration", "rera-project", { reg_no: reraNo }));
+          // The plot's own land record, without names (they are on "View land record").
+          if (/\d/.test(String(p.survey || "")) && place)
+            jobs.push(
+              landRecord(tools.count)
+                .then(({ result }) => ({ id: "land", title: `Land record of survey no. ${p.survey}`, data: toolRedact(result.data), fetchedAt: result.fetchedAt }))
+                .catch((error: { status?: number; message?: string }) => {
+                  if (error.status === 429) throw error;
+                  return { id: "land", title: `Land record of survey no. ${p.survey}`, error: error.message || "Could not be loaded." };
+                }),
+            );
+          const parts = await Promise.all(jobs);
+          const order = ["land", "rera", "locate", "layers", "acquisitions", "rates", "cases", "mutations", "village", "houses", "rera-projects", "auctions", "plans", "sources"];
+          parts.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+          return json({
+            title: p.title,
+            place: [place?.name, place?.tehsil, area?.name || place?.district, stateName].filter(Boolean).join(", "),
+            matched: !!place,
+            parts,
             source: registerSource,
           });
         }

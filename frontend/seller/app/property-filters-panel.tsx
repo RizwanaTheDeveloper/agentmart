@@ -9,7 +9,8 @@ import {
 // Every search filter for the Properties page. The seller's own records are searched, so lists come from the inventory itself.
 export function FilterToggle({ value, onClick }: { value: PropertyFilters; onClick: () => void }) {
   const n = activeFilterCount(value);
-  return <button type="button" className="filter-toggle" onClick={onClick} aria-label="More filters"><SlidersHorizontal size={17} />More filters{n ? ` (${n})` : ''}</button>;
+  // Only the icon shows; the name is the tooltip and the screen-reader label, and a badge counts the filters in use.
+  return <button type="button" className="filter-toggle filter-icon" onClick={onClick} aria-label={n ? `More filters (${n})` : 'More filters'} title="More filters"><SlidersHorizontal size={19} />{n>0&&<span className="filter-badge" aria-hidden="true">{n}</span>}</button>;
 }
 
 export function FilterPanel({ value: applied, onChange: apply, onClose, properties, t }: { value: PropertyFilters; onChange: (next: PropertyFilters) => void; onClose: () => void; properties: any[]; t: (text: string) => string }) {

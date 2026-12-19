@@ -10,8 +10,7 @@ import { Intro, Screen } from '../../components';
 import Dropdown from '../../Dropdown';
 import { t } from '../../i18n';
 import { registerEnabled, registerLegal, registerLookup } from '../../register';
-import RecordTools from '../../RecordTools';
-import { useBuyer } from '../../state';
+import { useBuyerAuth, type BuyerAuth } from '../../state';
 import { colors, themed } from '../../theme';
 
 const looks: Record<LegalSection['tone'], { icon: 'alert-circle' | 'checkmark-circle' | 'information-circle'; color: string }> = {
@@ -23,16 +22,16 @@ const stateOptions = () => indianStates.map(name => ({ label: t(name), value: na
 
 // Legal: checks a plot against government lists and records (India Property Register), and links to the official searches.
 export default function Legal() {
-  const token = useBuyer().session?.token;
+  const auth = useBuyerAuth();
   const [enabled, setEnabled] = useState(false);
   const [state, setState] = useState('Andhra Pradesh'), [village, setVillage] = useState(''), [survey, setSurvey] = useState(''), [rera, setRera] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [answer, setAnswer] = useState<LegalAnswer | null>(null);
   useEffect(() => { void registerEnabled().then(setEnabled); }, []);
   const check = async (lgd?: number) => {
-    if (!token || busy) return;
+    if (busy) return;
     if (village.trim().length < 3) { setError(t('Enter the revenue village name in English.')); return; }
     setBusy(true); setError(''); setAnswer(null);
-    try { setAnswer(await registerLegal({ state, village: village.trim(), survey: survey.trim(), rera: rera.trim(), lgd }, token)); }
+    try { setAnswer(await registerLegal({ state, village: village.trim(), survey: survey.trim(), rera: rera.trim(), lgd }, await auth.getToken())); }
     catch (e) { setError(loadError(e)); }
     finally { setBusy(false); }
   };
@@ -49,7 +48,7 @@ export default function Legal() {
       {input(t('Revenue village'), village, setVillage, 'Rayapudi')}
       {input(t('Survey number'), survey, setSurvey, '123/2A')}
       {input(t('RERA number (optional)'), rera, setRera, 'P06210177400')}
-      {token
+      {auth.signedIn
         ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void check()} style={[st.button, busy && { opacity: 0.6 }]}><Ionicons name="shield-checkmark-outline" size={18} color="white" /><Text style={st.buttonText}>{busy ? t('Checking records…') : t('Check this plot')}</Text></Pressable>
         : <SignIn />}
       {busy && <ActivityIndicator color={colors.green} />}
@@ -68,8 +67,7 @@ export default function Legal() {
       <Text style={st.small}>{t(legalDisclaimer)}</Text>
       <Text style={st.small}>{report.source}{report.fetchedAt ? ` · ${report.fetchedAt.slice(0, 10)}` : ''}</Text>
     </View>}
-    {enabled && <MoreChecks token={token} />}
-    {enabled && <RecordTools token={token} />}
+    {enabled && <MoreChecks auth={auth} />}
     <Pressable accessibilityRole="button" onPress={() => router.navigate('/tools?view=legal')} style={[st.card, st.row]}>
       <Ionicons name="library-outline" size={22} color={colors.green} /><Text style={[st.choiceText, { fontWeight: '700' }]}>{t('Official record searches and legal notes')}</Text><Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
@@ -90,17 +88,17 @@ function Section({ section: x }: { section: LegalSection | LookupSection }) {
 }
 
 // One record by its number: a RERA agent, a building plan, a property-tax record, or the housing societies of a city.
-function MoreChecks({ token }: { token?: string }) {
+function MoreChecks({ auth }: { auth: BuyerAuth }) {
   const [kind, setKind] = useState<LookupKind>('agent'), [state, setState] = useState('Andhra Pradesh'), [number, setNumber] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [answer, setAnswer] = useState<LookupAnswer | null>(null);
   const chosen = lookupKinds.find(x => x.kind === kind)!;
   const clear = () => { setAnswer(null); setError(''); };
   const check = async () => {
-    if (!token || busy) return;
+    if (busy) return;
     clear();
     if (number.trim().length < 3) { setError(t('Fill in: {field}', { field: t(chosen.field) })); return; }
     setBusy(true);
-    try { setAnswer(await registerLookup({ kind, state, number: number.trim() }, token)); }
+    try { setAnswer(await registerLookup({ kind, state, number: number.trim() }, await auth.getToken())); }
     catch (e) { setError(loadError(e)); }
     finally { setBusy(false); }
   };
@@ -112,7 +110,7 @@ function MoreChecks({ token }: { token?: string }) {
       <Text style={st.label}>{t(chosen.field)}</Text>
       <TextInput accessibilityLabel={t(chosen.field)} value={number} onChangeText={setNumber} onSubmitEditing={() => void check()} placeholder={chosen.example} placeholderTextColor={colors.muted} autoCorrect={false} returnKeyType="search" style={st.input} />
     </View>
-    {token ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void check()} style={[st.button, busy && { opacity: 0.6 }]}><Ionicons name="search-outline" size={18} color="white" /><Text style={st.buttonText}>{busy ? t('Checking records…') : t('Check this record')}</Text></Pressable> : <SignIn />}
+    {auth.signedIn ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void check()} style={[st.button, busy && { opacity: 0.6 }]}><Ionicons name="search-outline" size={18} color="white" /><Text style={st.buttonText}>{busy ? t('Checking records…') : t('Check this record')}</Text></Pressable> : <SignIn />}
     {!!error && <Text accessibilityRole="alert" style={st.error}>{error}</Text>}
     {answer && <><Section section={lookupSection(answer)} /><Text style={st.small}>{answer.source}{answer.fetchedAt ? ` · ${answer.fetchedAt.slice(0, 10)}` : ''}</Text></>}
   </View>;
