@@ -1,4 +1,4 @@
-const { existsSync } = require('fs');
+const { existsSync, readFileSync } = require('fs');
 const { join } = require('path');
 const { expo } = require('./buyer/app.json');
 
@@ -6,18 +6,25 @@ const { expo } = require('./buyer/app.json');
 // (frontend/google-services.json from the AGENT MART Firebase project), so builds without it keep working.
 const googleServicesFile = join(__dirname, 'google-services.json');
 const firebase = existsSync(googleServicesFile);
+const androidPackage = expo.android?.package || 'com.agentmart.app';
+if (firebase) {
+  const services = JSON.parse(readFileSync(googleServicesFile, 'utf8'));
+  if (!services.client?.some(client => client.client_info?.android_client_info?.package_name === androidPackage)) {
+    throw new Error(`google-services.json has no Android client for ${androidPackage}. Download the matching Firebase configuration before building.`);
+  }
+}
 
 // The combined AgentMart app can be launched directly from frontend/.
 // Its existing source and assets stay in buyer/ to preserve existing scripts.
 module.exports = {
   ...expo,
   slug: 'agentmart',
-  owner: 'kavyasri-allam',
+  owner: 'kavyasri03s-team',
   extra: {
     ...expo.extra,
     eas: {
       ...expo.extra?.eas,
-      projectId: '0cc5c2ef-759e-4d90-80cc-753f0c4f41ab',
+      projectId: '1c799eca-c053-47cb-96e5-e23eacfb7ef1',
     },
   },
   icon: './buyer/assets/icon.png',
@@ -40,7 +47,7 @@ module.exports = {
     ...expo.android,
     permissions: [...new Set([...(expo.android?.permissions || []), 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'])],
     ...(firebase ? { googleServicesFile: './google-services.json' } : {}),
-    package: expo.android?.package || 'com.agentmart.app',
+    package: androidPackage,
     adaptiveIcon: {
       ...expo.android.adaptiveIcon,
       foregroundImage: './buyer/assets/android-icon-foreground.png',
