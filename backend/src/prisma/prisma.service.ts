@@ -3,6 +3,23 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
+// Hosted PostgreSQL (Render) serves a certificate the default pg verification rejects, which fails every query with Prisma error P1011.
+// sslmode=require/prefer/allow means encrypt without verifying the certificate; verify-ca/verify-full keep full verification.
+function poolConfig(url: string) {
+  const parsed = new URL(url);
+  const mode = parsed.searchParams.get('sslmode');
+  const config: { connectionString: string; connectionTimeoutMillis: number; ssl?: { rejectUnauthorized: boolean } | false } = { connectionString: url, connectionTimeoutMillis: 30_000 };
+  if (mode && ['require', 'prefer', 'allow', 'no-verify'].includes(mode)) {
+    parsed.searchParams.delete('sslmode');
+    parsed.searchParams.delete('sslrootcert');
+    config.connectionString = parsed.toString();
+    config.ssl = { rejectUnauthorized: false };
+  } else if (mode === 'disable') {
+    config.ssl = false;
+  }
+  return config;
+}
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   readonly configured: boolean;
