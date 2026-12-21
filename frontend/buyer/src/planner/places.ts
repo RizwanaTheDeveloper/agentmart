@@ -69,7 +69,6 @@ async function photon(q: string, signal: AbortSignal | undefined, preferStates: 
   if (!hit) return null;
   return { village: hit.name || '', mandal: clean(hit.county), state: hit.state || '' };
 }
-
 // Returns the mandal and state (and the district when the second service had to be used).
 export async function lookupPlace(query: string, signal?: AbortSignal, preferStates: string[] = []): Promise<(PlaceDetails & { district?: string }) | null> {
   const q = query.trim();
