@@ -1014,3 +1014,11 @@ html[data-theme="dark"] .overview-page > .empty{background-color:hsl(280 18% 15.
 
 /* Tighter gap between the top navigation bar and the page content (charts/cards). */
 html .main-shell main, html[data-in-app] .main-shell main { padding-top: 8px !important; }
+
+/* Phone chat: fill the whole screen down to the bottom edge, so no empty strip is left under the message bar. The measured visible height is only used
+   while the keyboard is open (a text box has focus), when the panel has to shrink to sit above the keyboard. */
+@media (max-width: 760px) {
+  html.chat-open .chat-page { top: 0; bottom: 0; height: auto; }
+  html.chat-open body:has(.chat-page textarea:focus) .chat-page { top: var(--cvt, 0px); bottom: auto; height: var(--cvh, 100dvh); }
+  html.chat-open .chat-page > form:has(> textarea[name="body"]) { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+}
