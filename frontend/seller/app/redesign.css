@@ -1022,3 +1022,7 @@ html .main-shell main, html[data-in-app] .main-shell main { padding-top: 8px !im
   html.chat-open body:has(.chat-page textarea:focus) .chat-page { top: var(--cvt, 0px); bottom: auto; height: var(--cvh, 100dvh); }
   html.chat-open .chat-page > form:has(> textarea[name="body"]) { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
 }
+
+/* Inside the Buyer app the screen is already padded above the phone's navigation bar, so the message bar adds no extra bottom space of its own. */
+html[data-in-app].chat-open .chat-page > form:has(> textarea[name="body"]),
+html[data-in-app].chat-open body:has(.chat-page textarea:focus) .chat-page > form:has(> textarea[name="body"]) { padding-bottom: 6px; }
