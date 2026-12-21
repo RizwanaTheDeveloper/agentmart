@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useSyncExternalStore } from 'react';
 import { currencies, formatMoney as formatWith, type Rates } from '../../shared/currency-math';
+import { EXCHANGE_RATES_INR_URL } from './constants';
 
 // The currency Seller Studio shows prices in, same as the Buyer app's Currency setting. Prices are stored in rupees; this only changes how
 // they are shown. Rates are the Buyer app's: free daily rates (open.er-api.com), kept on the device for 12 hours so the page opens at once
@@ -40,7 +41,7 @@ function savedRates(): Rates | null {
 async function download(): Promise<Rates> {
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);
   try {
-    const response = await fetch('https://open.er-api.com/v6/latest/INR', { signal: controller.signal });
+    const response = await fetch(EXCHANGE_RATES_INR_URL, { signal: controller.signal });
     if (!response.ok) throw Error(`HTTP ${response.status}`);
     const data = await response.json() as { result?: string; rates?: Record<string, unknown> };
     if (data.result !== 'success' || !data.rates) throw Error('Unexpected response');

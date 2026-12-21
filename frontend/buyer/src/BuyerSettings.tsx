@@ -189,10 +189,10 @@ export default function BuyerSettings() {
         {auth.session ? <MobileNumberForm /> : <Note text="Sign in with your iSmart Realty account to add a mobile number." />}
       </View>}
     </Sheet>
-    <Sheet visible={sheet === 'password'} title="Change password" onClose={() => setSheet('')}>
+    <Sheet instant visible={sheet === 'password'} title="Change password" onClose={() => setSheet('')}>
       {sheet === 'password' && <ChangePasswordForm onDone={() => setSheet('')} />}
     </Sheet>
-    <Sheet visible={sheet === 'help'} title="Help centre & FAQs" onClose={() => setSheet('')}>
+    <Sheet instant visible={sheet === 'help'} title="Help centre & FAQs" onClose={() => setSheet('')}>
       <View style={st.card}>{faqs.map((item, index) => {
         const open = openFaq === index;
         return <View key={item.question} style={st.faq}>
@@ -204,7 +204,7 @@ export default function BuyerSettings() {
         </View>;
       })}</View>
     </Sheet>
-    <Sheet visible={sheet === 'legal'} title="Terms & privacy policy" onClose={() => setSheet('')}>
+    <Sheet instant visible={sheet === 'legal'} title="Terms & privacy policy" onClose={() => setSheet('')}>
       <View accessibilityRole="tablist" style={st.tabs}>{([['terms', 'Terms of use'], ['privacy', 'Privacy policy']] as const).map(([tab, label]) => {
         const active = legalTab === tab;
         return <Pressable key={tab} accessibilityRole="tab" accessibilityState={{ selected: active }} onPress={() => setLegalTab(tab)} style={[st.tab, active && st.tabActive]}><Text style={[st.tabText, active && st.tabTextActive]}>{t(label)}</Text></Pressable>;
@@ -215,11 +215,11 @@ export default function BuyerSettings() {
         {section.body.map((line, index) => <Text key={index} style={st.legalBody}>{line}</Text>)}
       </View>)}
     </Sheet>
-    <Sheet visible={sheet === 'about'} title="About iSmart Realty" onClose={() => setSheet('')}>
+    <Sheet instant visible={sheet === 'about'} title="About iSmart Realty" onClose={() => setSheet('')}>
       <Text style={st.body}>{t('iSmart Realty helps you discover plots, homes and rentals, research them with maps and CRDA records, and send enquiries to sellers.')}</Text>
       {!!version && <Text style={st.meta}>{t('Version {version}', { version })}</Text>}
     </Sheet>
-    {picker !== '' && <Sheet visible title={choices[picker].title} onClose={() => setPicker('')}>
+    {picker !== '' && <Sheet instant visible title={choices[picker].title} onClose={() => setPicker('')}>
       <View style={st.card}>{(choices[picker].options as { value: string; label: string; caption?: string }[]).map(option => {
         const selected = prefs[picker] === option.value;
         return <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => void choose(picker, option.value as never)} style={({ pressed }) => [st.row, pressed && { backgroundColor: colors.soft }]}>
@@ -264,8 +264,10 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 // Each Settings item opens as its own full page: a header with a back arrow, then the content. Android's back button closes it too.
-function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
-  return <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+// instant: opens at once with no slide, like Seller Studio's settings pages.
+function Sheet({ visible, title, onClose, children, instant }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; instant?: boolean }) {
+  // Translucent bars so the modal covers the status bar: otherwise Android starts it below the bar and the top inset is added twice.
+  return <Modal visible={visible} animationType={instant ? 'none' : 'slide'} statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
     <SafeAreaProvider><View style={st.pageRoot}>
       <SafeAreaView edges={['top', 'left', 'right']} style={st.pageTop}>
         <View style={st.pageHead}>

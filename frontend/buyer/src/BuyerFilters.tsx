@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from './AppText';
-import { Chip } from './components';
 import { CountBadge, RoundButton } from './DiscoverBar';
 import Dropdown from './Dropdown';
 import { MANDALS } from '../../shared/mandals';
@@ -45,9 +44,10 @@ export default function BuyerFilters({ value, onChange, lists, sort, onSort }: {
   const villages = [...new Set(lists.locations.filter(item => (!draft.state || item.state === draft.state) && (!draft.district || item.district === draft.district)).map(item => (item.village || '').trim()).filter(Boolean).map(name => name.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase())))].sort((a, b) => a.localeCompare(b));
   const input = (key: keyof PropertyFilters, placeholder: string, numeric?: boolean) => <TextInput accessibilityLabel={t(placeholder)} placeholder={t(placeholder)} placeholderTextColor={colors.muted} value={String(draft[key])} onChangeText={next => set(key, (numeric ? next.replace(/[^\d.]/g, '') : next) as never)} keyboardType={numeric ? 'numeric' : 'default'} style={st.input} />;
 
-  const chips = (key: 'types' | 'bhk' | 'categories', list: string[]) => <View style={st.wrap}>{list.map(item => <Chip small key={item} label={t(item)} active={draft[key].includes(item)} onPress={() => toggle(key, item)} />)}</View>;
-  const single = (key: keyof PropertyFilters, title: string, list: string[], compact = true, more: { none?: string; searchable?: boolean } = {}) => <Dropdown compact={compact} searchable={more.searchable} title={t(title)} options={pick(list, more.none)} value={String(draft[key])} onChange={next => key === 'district' ? setDraft(old => ({ ...old, district: next, locality: '' })) : set(key, next as never)} />;
-  const section = (title: string, body: React.ReactNode) => <View style={st.section}><Text style={st.sectionTitle}>{t(title)}</Text>{body}</View>;
+  const chips = (key: 'types' | 'bhk' | 'categories', list: string[]) => <View style={st.wrap}>{list.map(item => { const on = draft[key].includes(item); return <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => toggle(key, item)} style={({ pressed }) => [st.chip, on && st.chipOn, pressed && { transform: [{ scale: 0.95 }] }]}>{on && <Ionicons name="checkmark" size={14} color="white" />}<Text style={[st.chipText, on && st.chipTextOn]}>{t(item)}</Text></Pressable>; })}</View>;
+  const single = (key: keyof PropertyFilters, title: string, list: string[], compact = true, more: { none?: string; searchable?: boolean } = {}) => <Dropdown soft labelStyle={st.fieldLabel} compact={compact} searchable={more.searchable} title={t(title)} options={pick(list, more.none)} value={String(draft[key])} onChange={next => key === 'district' ? setDraft(old => ({ ...old, district: next, locality: '' })) : set(key, next as never)} />;
+  const section = (icon: React.ComponentProps<typeof Ionicons>['name'], title: string, body: React.ReactNode) => <View style={st.section}><View style={st.sectionHead}><View style={st.sectionIcon}><Ionicons name={icon} size={16} color={colors.green} /></View><Text accessibilityRole="header" style={st.sectionTitle}>{t(title)}</Text></View>{body}</View>;
+  const draftCount = activeFilterCount(draft) + (draftSort !== 'Recommended' ? 1 : 0);
   return <>
     {/* Only the icon shows; the name stays for screen readers and as the tooltip on computers, and a badge counts the filters in use. */}
     <RoundButton icon="options-outline" label={active ? `${t('More filters')} (${active})` : t('More filters')} onPress={() => { setDraft(value); setDraftSort(sort); setOpen(true); }}>
@@ -56,24 +56,28 @@ export default function BuyerFilters({ value, onChange, lists, sort, onSort }: {
     <Modal visible={open} animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={() => setOpen(false)}>
       <SafeAreaProvider>
       <SheetFrame>
-        <View style={st.header}><Text accessibilityRole="header" style={st.headerText}>{t('Filters')}</Text><Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={() => setOpen(false)} style={{ padding: 8 }}><Ionicons name="close" size={26} color={colors.ink} /></Pressable></View>
-        <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
-          {section('Sort by', <Dropdown compact hideLabel title={t('Sort by')} options={['Recommended', 'Price: low', 'Price: high'].map(v => ({ label: t(v), value: v }))} value={draftSort} onChange={setDraftSort} />)}
-          {section('Location', <View style={{ gap: 6 }}><Dropdown compact searchable title={t('State')} options={pick(states, 'Select state')} value={draft.state || ''} onChange={state => setDraft(old => ({ ...old, state, district: '', locality: '' }))} />{single('district', 'District', districts, true, { none: 'Select district', searchable: true })}{single('locality', 'Village', villages, true, { none: villages.length ? 'Select village' : 'No villages with properties here', searchable: true })}</View>)}
+        <View style={st.header}>
+          <View style={st.headerIcon}><Ionicons name="options-outline" size={20} color="white" /></View>
+          <View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" style={st.headerText}>{t('Filters')}</Text><Text numberOfLines={1} style={st.headerSub}>{draftCount ? t(draftCount === 1 ? '{count} filter selected' : '{count} filters selected', { count: draftCount }) : t('Find exactly what you need')}</Text></View>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Close')} onPress={() => setOpen(false)} hitSlop={6} style={({ pressed }) => [st.close, pressed && { opacity: 0.7 }]}><Ionicons name="close" size={20} color={colors.green} /></Pressable>
+        </View>
+        <ScrollView contentContainerStyle={{ padding: 14, gap: 12, paddingBottom: 20 }} keyboardShouldPersistTaps="handled">
+          {section('swap-vertical-outline', 'Sort by', <Dropdown soft compact hideLabel title={t('Sort by')} options={['Recommended', 'Price: low', 'Price: high'].map(v => ({ label: t(v), value: v }))} value={draftSort} onChange={setDraftSort} />)}
+          {section('location-outline', 'Location', <View style={{ gap: 6 }}><Dropdown soft labelStyle={st.fieldLabel} compact searchable title={t('State')} options={pick(states, 'Select state')} value={draft.state || ''} onChange={state => setDraft(old => ({ ...old, state, district: '', locality: '' }))} />{single('district', 'District', districts, true, { none: 'Select district', searchable: true })}{single('locality', 'Village', villages, true, { none: villages.length ? 'Select village' : 'No villages with properties here', searchable: true })}</View>)}
 
-          {section('Property type', chips('types', typeOptions))}
-          {section('BHK configuration', chips('bhk', bhkOptions))}
-          {section('Budget (₹)', <View style={st.pair}>{input('minPrice', 'Minimum price', true)}{input('maxPrice', 'Maximum price', true)}</View>)}
-          {section('Possession', <>{single('possession', 'Possession status', possessionOptions)}{single('timeline', 'Possession timeline', timelineOptions)}</>)}
-          {section('Builder / developer', <>{input('builder', 'Search builder name')}{single('builderGrade', 'Builder grade', builderGradeOptions)}</>)}
-          {section('Property categories', chips('categories', categoryOptions))}
-          {section('Locality', <>{single('localityCategory', 'Locality category', localityCategoryOptions)}{lists.microMarkets.length > 0 && single('microMarket', 'Micro market', lists.microMarkets)}{single('rating', 'Locality rating', ratingOptions)}{single('priceSegment', 'Price segment', priceSegmentOptions)}</>)}
-          {section('Property size (sq ft)', <View style={st.pair}>{input('minArea', 'Minimum area', true)}{input('maxArea', 'Maximum area', true)}</View>)}
-          {section('New booking / resale', single('booking', 'Listing type', bookingOptions))}
+          {section('business-outline', 'Property type', chips('types', typeOptions))}
+          {section('bed-outline', 'BHK configuration', chips('bhk', bhkOptions))}
+          {section('cash-outline', 'Budget (₹)', <View style={st.pair}>{input('minPrice', 'Minimum price', true)}{input('maxPrice', 'Maximum price', true)}</View>)}
+          {section('calendar-outline', 'Possession', <>{single('possession', 'Possession status', possessionOptions)}{single('timeline', 'Possession timeline', timelineOptions)}</>)}
+          {section('construct-outline', 'Builder / developer', <>{input('builder', 'Search builder name')}{single('builderGrade', 'Builder grade', builderGradeOptions)}</>)}
+          {section('sparkles-outline', 'Property categories', chips('categories', categoryOptions))}
+          {section('map-outline', 'Locality', <>{single('localityCategory', 'Locality category', localityCategoryOptions)}{lists.microMarkets.length > 0 && single('microMarket', 'Micro market', lists.microMarkets)}{single('rating', 'Locality rating', ratingOptions)}{single('priceSegment', 'Price segment', priceSegmentOptions)}</>)}
+          {section('resize-outline', 'Property size (sq ft)', <View style={st.pair}>{input('minArea', 'Minimum area', true)}{input('maxArea', 'Maximum area', true)}</View>)}
+          {section('pricetag-outline', 'New booking / resale', single('booking', 'Listing type', bookingOptions))}
         </ScrollView>
         <FooterBar>
-          <Pressable accessibilityRole="button" onPress={() => { setDraft({ ...emptyFilters, search: value.search }); setDraftSort('Recommended'); }} style={st.clear}><Text style={st.clearText}>{t('Clear all')}</Text></Pressable>
-          <Pressable accessibilityRole="button" onPress={() => { onChange(draft); onSort(draftSort); setOpen(false); }} style={st.apply}><Text style={st.applyText}>{t('Show results')}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => { setDraft({ ...emptyFilters, search: value.search }); setDraftSort('Recommended'); }} style={({ pressed }) => [st.clear, pressed && { transform: [{ scale: 0.97 }] }]}><Ionicons name="refresh-outline" size={17} color={colors.green} /><Text style={st.clearText}>{t('Clear all')}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => { onChange(draft); onSort(draftSort); setOpen(false); }} style={({ pressed }) => [st.apply, pressed && { transform: [{ scale: 0.97 }] }]}><Text style={st.applyText}>{t('Show results')}</Text></Pressable>
         </FooterBar>
       </SheetFrame>
       </SafeAreaProvider>
@@ -83,16 +87,26 @@ export default function BuyerFilters({ value, onChange, lists, sort, onSort }: {
 
 const st = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },
-  headerText: { fontSize: 20, fontWeight: '700', color: colors.ink },
-  section: { gap: 6 },
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.surface, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, boxShadow: '0 10px 24px -16px rgba(101,52,220,0.45)' },
+  headerIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 6px 14px -6px rgba(201,35,195,0.6)' },
+  headerText: { fontSize: 20, fontWeight: '800', color: colors.ink },
+  headerSub: { fontSize: 12, color: colors.muted, marginTop: 1 },
+  close: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  section: { gap: 10, padding: 13, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 3px 12px -8px rgba(101,52,220,0.3)' },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  sectionIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  fieldLabel: { fontWeight: '600', marginLeft: 4 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 36, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.soft },
+  chipOn: { borderColor: 'transparent', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 5px 12px -6px rgba(201,35,195,0.6)' },
+  chipText: { fontSize: 13, fontWeight: '600', color: colors.green },
+  chipTextOn: { color: 'white' },
   pair: { flexDirection: 'row', gap: 10 },
-  input: { flex: 1, minHeight: 44, paddingHorizontal: 12, fontSize: 15, color: colors.ink, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  footer: { flexDirection: 'row', gap: 12, padding: 16, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line },
-  clear: { flex: 1, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  clearText: { color: colors.ink, fontWeight: '700', fontSize: 15 },
-  apply: { flex: 2, minHeight: 48, borderRadius: 12, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
-  applyText: { color: 'white', fontWeight: '700', fontSize: 15 },
+  input: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 15, fontSize: 15, color: colors.ink, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.soft },
+  footer: { flexDirection: 'row', gap: 12, padding: 16, backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, boxShadow: '0 -10px 24px -16px rgba(101,52,220,0.4)' },
+  clear: { flex: 1, flexDirection: 'row', gap: 7, minHeight: 50, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  clearText: { color: colors.green, fontWeight: '700', fontSize: 15 },
+  apply: { flex: 2, minHeight: 50, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 22px -10px rgba(201,35,195,0.75)' },
+  applyText: { color: 'white', fontWeight: '800', fontSize: 15 },
 }));

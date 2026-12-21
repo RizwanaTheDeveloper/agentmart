@@ -8,6 +8,7 @@
 // wants properties it replies "SEARCH: ..." so the rules run the real search.
 import { botDetectLang, type BotLang } from './chatbot-lang';
 import { botFaqFacts, type BotRole } from './chatbot';
+import { GEMINI_CHAT_URL, HUGGINGFACE_CHAT_URL, OPENROUTER_CHAT_URL } from '../config/external-services';
 
 export type BotTurn = { from: 'user' | 'bot'; text: string };
 export type BotAiKeys = { gemini?: string; openrouter?: string; huggingface?: string };
@@ -23,9 +24,9 @@ export function botAiServices(keys: BotAiKeys): BotAiService[] {
   const services: BotAiService[] = [];
   // Flash-Lite answers in a few seconds; the larger Gemini models often took longer than the 12 second limit on the free tier.
   // Gemini may think before it answers, so it gets a low setting and room for both the thinking and the answer.
-  if (keys.gemini) services.push({ name: 'Google Gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: keys.gemini, model: botAiEnv('GEMINI_MODEL') || 'gemini-3.5-flash-lite', extra: { reasoning_effort: 'low', max_tokens: 2000 } });
-  if (keys.openrouter) services.push({ name: 'OpenRouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: keys.openrouter, model: botAiEnv('OPENROUTER_MODEL') || 'google/gemma-4-31b-it:free', extra: { reasoning: { enabled: false } } });
-  if (keys.huggingface) services.push({ name: 'Hugging Face', url: 'https://router.huggingface.co/v1/chat/completions', key: keys.huggingface, model: botAiEnv('HF_MODEL') || 'google/gemma-4-31B-it', extra: {} });
+  if (keys.gemini) services.push({ name: 'Google Gemini', url: GEMINI_CHAT_URL, key: keys.gemini, model: botAiEnv('GEMINI_MODEL') || 'gemini-3.5-flash-lite', extra: { reasoning_effort: 'low', max_tokens: 2000 } });
+  if (keys.openrouter) services.push({ name: 'OpenRouter', url: OPENROUTER_CHAT_URL, key: keys.openrouter, model: botAiEnv('OPENROUTER_MODEL') || 'google/gemma-4-31b-it:free', extra: { reasoning: { enabled: false } } });
+  if (keys.huggingface) services.push({ name: 'Hugging Face', url: HUGGINGFACE_CHAT_URL, key: keys.huggingface, model: botAiEnv('HF_MODEL') || 'google/gemma-4-31B-it', extra: {} });
   return services;
 }
 

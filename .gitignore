@@ -67,3 +67,6 @@ frontend/android/
 
 # Local database backups (can hold real data)
 backend/backups/
+
+# Local logs
+*.log

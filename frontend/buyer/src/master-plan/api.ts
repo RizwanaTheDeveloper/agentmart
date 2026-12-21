@@ -1,4 +1,6 @@
-const root = 'https://gis.apcrda.org/server/rest/services/';
+import { APCRDA_GIS_SERVICES } from '../constants';
+
+const root = APCRDA_GIS_SERVICES;
 // APCRDA retired its LSP19Aug2026 plots service. The open plot layer is APCRDAGIS/LPS_Plot: it has the plot code, number, village and category
 // but no land-use or area fields, so those are left out. Owner and registration fields in the layer are never requested.
 const plotFields = ['plot_code', 'plot_no', 'lpsvillage', 'plot_categ', 'township', 'sector', 'colony', 'block', 'plot_code_old'];
