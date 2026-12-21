@@ -1,6 +1,7 @@
 'use client';
 // The buyer app's advertisement slideshow (frontend/buyer/src/BuyerAd.tsx) for Seller Studio: the same banners, link, timing and spacing.
 import { useEffect, useRef, useState } from 'react';
+import { ONE_ACRE_BUY_LAND_URL } from '../lib/constants';
 
 const banners = [
   { image: '/ads/apartments-banner.jpg', title: 'Find your next home' },
@@ -8,7 +9,7 @@ const banners = [
   { image: '/ads/plots-banner.jpg', title: 'Land for your plans' },
   { image: '/ads/commercial-banner.jpg', title: 'Room for your business' },
 ] as const;
-const advertiserUrl = 'https://1acre.in/buy-land';
+const advertiserUrl = ONE_ACRE_BUY_LAND_URL;
 const slideMs = 4000;
 
 // Cards between banners: 4, then 6, 6, and 8 each time after that, as in the buyer app. So banners follow cards 4, 10, 16, 24, 32 and so on.
