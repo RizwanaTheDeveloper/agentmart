@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -9,7 +10,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   constructor(config: ConfigService) {
     const url = config.get<string>('database.url');
-    super(url ? { datasources: { db: { url } } } : {});
+    // Preserve Prisma's schema selection: pg does not interpret the URL's schema parameter.
+    const schema = url ? new URL(url).searchParams.get('schema') || 'public' : 'public';
+    super(url ? {
+      adapter: new PrismaPg({ connectionString: url, connectionTimeoutMillis: 30_000 }, { schema }),
+    } : {});
     this.configured = Boolean(url);
   }
 

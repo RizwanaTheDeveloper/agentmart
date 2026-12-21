@@ -53,7 +53,7 @@ export function ResultCount({ count, onReset }: { count: number; onReset?: () =>
   const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   return <View style={[st.count, onReset && { paddingRight: 4 }]}>
     <View accessible accessibilityLabel={t(count === 1 ? '{count} property' : '{count} properties', { count })} style={st.countText}>
-      <Text style={st.countNumber}>({count.toLocaleString('en-IN')})</Text>
+      <View style={st.countCircle}><Text style={st.countNumber}>{count.toLocaleString('en-IN')}</Text></View>
     </View>
     {onReset ? <Pressable accessibilityRole="button" accessibilityLabel={t('Reset filters')} {...{ title: t('Reset filters') }} hitSlop={8} onPress={reset}
       style={({ pressed }) => [st.reset, pressed && { transform: [{ scale: 0.88 }] }]}>
@@ -76,5 +76,6 @@ const st = themed(() => StyleSheet.create({
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 40, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'transparent', borderWidth: 0, justifyContent: 'center' },
   countText: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   reset: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: '0 1px 4px rgba(101,52,220,0.18)' },
+  countCircle: { minWidth: 32, height: 32, borderRadius: 16, paddingHorizontal: 6, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   countNumber: { fontSize: 16, fontWeight: '800', color: colors.green },
 }));
