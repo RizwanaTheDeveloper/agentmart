@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./seller.css";
 import "./redesign.css";
 import "./seller-settings.css";
+import "./property-toolbar.css";
 import "./dark-theme.generated.css";
 import "./dark-theme.css";
 import "./reference-theme.css";

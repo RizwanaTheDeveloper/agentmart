@@ -397,6 +397,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid #187D68; outline-offs
 .overview-page .workspace-actions, .overview-page .drafts-review { margin-bottom: 6px; }
 .overview-page .due-banner { margin-bottom: 0; }
 .overview-page .overview-columns, .overview-page .property-grid { row-gap: 6px; }
+.overview-page .property-grid { margin-bottom: 16px; }
 .overview-page .recent-heading { margin: 8px 0 6px; }
 .overview-page .workspace-footer { margin-top: 8px; }
 .properties-view-all { display: flex; justify-content: flex-end; margin-top: 4px; }

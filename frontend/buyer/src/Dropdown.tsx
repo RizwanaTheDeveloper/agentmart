@@ -12,7 +12,8 @@ export type CustomEntry = { placeholder: string; preview?: (amount: number) => s
 
 // A labelled drop-down: tap the field, choose one option from the list. Works the same on web, Android and iOS.
 // searchable puts a search box at the top of the list; the first option (e.g. "All") always stays visible below it.
-export default function Dropdown({ title, options, value, onChange, inline, custom, searchable, compact, labelStyle, hideLabel }: { title: string; options: Option[]; value: string; onChange: (next: string) => void; inline?: boolean; custom?: CustomEntry; searchable?: boolean; compact?: boolean; labelStyle?: object; hideLabel?: boolean }) {
+// soft: a lavender pill field and a rounded list whose chosen row is tinted (used by the Filters sheet).
+export default function Dropdown({ title, options, value, onChange, inline, custom, searchable, compact, labelStyle, hideLabel, soft }: { title: string; options: Option[]; value: string; onChange: (next: string) => void; inline?: boolean; custom?: CustomEntry; searchable?: boolean; compact?: boolean; labelStyle?: object; hideLabel?: boolean; soft?: boolean }) {
   const [open, setOpen] = useState(false), [editing, setEditing] = useState(false), [text, setText] = useState(''), [query, setQuery] = useState('');
   const current = options.find(option => option.value === value);
   const needle = query.trim().toLowerCase();
@@ -23,13 +24,13 @@ export default function Dropdown({ title, options, value, onChange, inline, cust
   const applyCustom = () => { if (amount > 0) choose(String(amount)); };
   return <View style={[st.wrap, compact && { flexGrow: 0, flexBasis: 'auto' }, inline && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '24%', minWidth: 0, overflow: 'hidden' }]}>
     {!hideLabel && <Text numberOfLines={1} style={[s.filterLabel, { fontSize: inline ? 11 : 12, marginBottom: 3 }, labelStyle]}>{title}</Text>}
-    <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${current?.label ?? value}. Change`} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={st.field}>
-      <Text numberOfLines={1} style={st.value}>{current?.label ?? value}</Text>
-      <Ionicons name="chevron-down" size={18} color={colors.muted} />
+    <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${current?.label ?? value}. Change`} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={[st.field, soft && st.softField, soft && open && st.softFieldOpen]}>
+      <Text numberOfLines={1} style={[st.value, soft && st.softValue]}>{current?.label ?? value}</Text>
+      <Ionicons name="chevron-down" size={18} color={soft ? colors.green : colors.muted} />
     </Pressable>
     <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
       <Pressable accessibilityLabel={t('Close list')} style={st.backdrop} onPress={close}>
-        <Pressable accessible={false} style={st.sheet}>
+        <Pressable accessible={false} style={[st.sheet, soft && st.softSheet]}>
           <View style={st.sheetHead}>
             <Text numberOfLines={1} style={[st.sheetTitle, { flex: 1 }]}>{title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={t('Close list')} onPress={close} hitSlop={10} style={st.closeBtn}><Ionicons name="close" size={22} color={colors.ink} /></Pressable>
@@ -42,9 +43,9 @@ export default function Dropdown({ title, options, value, onChange, inline, cust
           <ScrollView keyboardShouldPersistTaps="handled">
             {shown.map(option => {
               const selected = option.value === value;
-              return <Pressable key={option.value} accessibilityRole="menuitem" accessibilityState={{ selected }} onPress={() => choose(option.value)} style={[st.option, selected && st.optionOn]}>
+              return <Pressable key={option.value} accessibilityRole="menuitem" accessibilityState={{ selected }} onPress={() => choose(option.value)} style={[st.option, selected && st.optionOn, soft && st.softOption, soft && selected && st.softOptionOn]}>
                 <Text style={[st.optionText, selected && st.optionTextOn]}>{option.label}</Text>
-                {selected && <Ionicons name="checkmark" size={20} color={colors.green} />}
+                {selected && (soft ? <View style={st.softCheck}><Ionicons name="checkmark" size={15} color="white" /></View> : <Ionicons name="checkmark" size={20} color={colors.green} />)}
               </Pressable>;
             })}
             {needle && shown.length <= 1 ? <Text style={st.customPreview}>{t('No matches for “{query}”', { query: query.trim() })}</Text> : null}
@@ -85,4 +86,11 @@ const st = themed(() => StyleSheet.create({
   customApply: { minHeight: 44, paddingHorizontal: 16, borderRadius: 10, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   customApplyText: { color: 'white', fontSize: 15, fontWeight: '700' },
   customPreview: { color: colors.muted, fontSize: 13, paddingHorizontal: 18, paddingBottom: 8 },
+  softField: { minHeight: 44, paddingHorizontal: 15, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.soft },
+  softFieldOpen: { borderColor: colors.green },
+  softValue: { fontWeight: '600', color: colors.ink },
+  softSheet: { borderRadius: 24, paddingVertical: 10, paddingHorizontal: 4, boxShadow: '0 18px 40px -14px rgba(101,52,220,0.45)' },
+  softOption: { marginHorizontal: 6, borderRadius: 14, paddingHorizontal: 14 },
+  softOptionOn: { backgroundColor: 'transparent', backgroundImage: gradients.soft },
+  softCheck: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary },
 }));

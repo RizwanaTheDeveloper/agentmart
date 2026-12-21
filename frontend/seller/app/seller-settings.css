@@ -49,6 +49,8 @@
 /* Full-page settings items (back arrow + content), above the bottom navigation */
 .ss-page { position: fixed; inset: 0; z-index: 60; background: var(--rd-page, #FDECF3); display: flex; flex-direction: column; --ss-danger: #B4473A; --ss-danger-soft: #FBECEA; }
 .ss-page-head { display: flex; align-items: center; gap: 8px; min-height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 8px 0; background: var(--primary-gradient, linear-gradient(105deg, #6534DC, #C923C3)); border-bottom: 0; }
+/* Inside the phone app the native shell already keeps the page below the status bar (same as .topbar). */
+html[data-in-app] .ss-page-head { min-height: 56px; padding-top: 0; }
 .ss-page-head h2 { margin: 0; font: 700 1.1875rem system-ui; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-back { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; }
 .ss-back:hover { background: rgba(255,255,255,.2); }
