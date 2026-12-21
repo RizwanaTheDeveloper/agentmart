@@ -137,6 +137,9 @@ function text(value: unknown, label: string, max: number, min = 1) {
     fail(`${label} must contain ${min}–${max} characters.`);
   return (value as string).trim();
 }
+// Languages the app can show, and translations kept in this server's memory so a repeated text is not translated twice.
+const translateLanguages: Record<string, string> = { te: "Telugu", hi: "Hindi", ta: "Tamil", kn: "Kannada", bn: "Bengali", ml: "Malayalam", gu: "Gujarati", mr: "Marathi", pa: "Punjabi", or: "Odia", as: "Assamese", ur: "Urdu", sa: "Sanskrit" };
+const translationCache = new Map<string, string>();
 async function body(req: Request): Promise<Record<string, unknown>> {
   if (!req.headers.get("content-type")?.startsWith("application/json"))
     fail("Use application/json.", 415);
@@ -645,6 +648,50 @@ export function createBuyerHandler(
         const result = (await response!.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: string }[] } }[] } | null;
         const transcript = (result?.candidates?.[0]?.content?.parts ?? []).map(p => p.text || "").join("").trim().slice(0, 500);
         return json({ text: transcript });
+      }
+      if (path === "translate" && req.method === "POST") {
+        // Screen text that has no stored translation yet (new screens, property descriptions, replies) is translated with Google Gemini
+        // and remembered, so every screen follows the chosen language. Signed-in buyers and sellers only, limited per account.
+        const seller = req.headers.get("authorization") ? null : await options.seller?.();
+        const person = seller ? `seller:${seller.userId}` : `buyer:${(await session()).user.id}`;
+        const key = botAiKeys().gemini || "";
+        if (!key) fail("Translation is not set up on the server yet.", 503);
+        const b = await body(req);
+        const target = typeof b.lang === "string" ? translateLanguages[b.lang] : undefined;
+        if (!target) fail("Unsupported language.", 400);
+        const texts = Array.isArray(b.texts) ? b.texts.filter((x): x is string => typeof x === "string" && x.trim().length > 0 && x.length <= 800) : [];
+        if (!texts.length || texts.length > 40) fail("Send between 1 and 40 short texts.", 400);
+        const result: Record<string, string> = {};
+        const missing: string[] = [];
+        for (const text of texts) {
+          const kept = translationCache.get(`${b.lang}\u0000${text}`);
+          if (kept !== undefined) result[text] = kept; else missing.push(text);
+        }
+        if (missing.length) {
+          await limit(`translate:${person}`, 400);
+          const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-goog-api-key": key },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `Translate each text in this JSON array of app screen texts from English into ${target}, in its own script. Keep placeholders such as {count} or {name}, numbers, currency symbols, brand names (iSmart Realty, Airaa) and abbreviations such as EMI, RERA, EC unchanged. Reply with only a JSON array of strings: the same length and order as the input.\n${JSON.stringify(missing)}` }] }],
+              generationConfig: { temperature: 0, maxOutputTokens: 8000, responseMimeType: "application/json" },
+            }),
+            signal: AbortSignal.timeout(25000),
+          }).catch(() => null);
+          if (!response?.ok) fail("Could not translate right now.", 502);
+          const data = (await response!.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: string }[] } }[] } | null;
+          let translated: unknown;
+          try { translated = JSON.parse((data?.candidates?.[0]?.content?.parts ?? []).map((p) => p.text || "").join("")); } catch { translated = null; }
+          if (!Array.isArray(translated) || translated.length !== missing.length) fail("Could not translate right now.", 502);
+          missing.forEach((text, index) => {
+            const value = (translated as unknown[])[index];
+            if (typeof value !== "string" || !value.trim()) return;
+            result[text] = value;
+            if (translationCache.size >= 20000) translationCache.delete(translationCache.keys().next().value as string);
+            translationCache.set(`${b.lang}\u0000${text}`, value);
+          });
+        }
+        return json({ translations: result });
       }
       if (path === "chat" && req.method === "POST") {
         // Airaa, the iSmart Realty assistant: free rule-based chatbot over the same public listing projection. No account.

@@ -1,4 +1,5 @@
 import { getAppPrefs, type Language } from './app-preferences';
+import { runtimeTranslation } from './runtime-translate';
 import { hi } from './i18n/hi';
 import { te } from './i18n/te';
 import { ta } from './i18n/ta';
@@ -20,7 +21,7 @@ const dictionaries: Record<Exclude<Language, 'en'>, Record<string, string>> = { 
 
 export function t(text: string, values?: Record<string, string | number>) {
   const language = getAppPrefs().language;
-  let result = language === 'en' ? text : dictionaries[language][text] ?? text;
+  let result = language === 'en' ? text : dictionaries[language][text] ?? runtimeTranslation(text) ?? text;
   if (values) result = result.replace(/\{(\w+)\}/g, (match, name: string) => (name in values ? String(values[name]) : match));
   return result;
 }

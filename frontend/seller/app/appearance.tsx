@@ -1,7 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { useSellerLanguage, useSellerTheme, useSystemPrefersDark } from '../lib/seller-preferences';
-import { loadTranslations, translateText } from '../lib/seller-i18n';
+import { loadTranslations, requestTranslation, translateText } from '../lib/seller-i18n';
 
 // Keeps <html data-theme> and <html lang> in step with the seller's Settings, and shows Seller Studio in the chosen language.
 //
@@ -12,6 +12,14 @@ import { loadTranslations, translateText } from '../lib/seller-i18n';
 const ATTRIBUTES = ['placeholder', 'aria-label', 'title', 'alt'];
 // Elements whose text is never translated (their attributes still are, except inside translate="no").
 const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'CODE', 'PRE']);
+
+// Called when the server has translated new text: the page is translated again.
+let refresh = () => {};
+function translateOrAsk(original: string, lang: string) {
+  const hit = translateText(original, lang);
+  if (hit === null) requestTranslation(original, lang, refresh);
+  return hit;
+}
 
 const textOriginal = new WeakMap<Text, string>(), textShown = new WeakMap<Text, string>();
 const attrOriginal = new WeakMap<Element, Map<string, string>>(), attrShown = new WeakMap<Element, Map<string, string>>();
@@ -28,7 +36,7 @@ function translateNode(node: Text, lang: string) {
   // Text that differs from what we last showed was written by React (or never seen): it is the new English original.
   if (textShown.get(node) !== current) textOriginal.set(node, current);
   const original = textOriginal.get(node) ?? current;
-  const next = lang === 'en' ? original : translateText(original, lang) ?? original;
+  const next = lang === 'en' ? original : translateOrAsk(original, lang) ?? original;
   if (next !== current) node.nodeValue = next;
   textShown.set(node, next);
 }
@@ -41,7 +49,7 @@ function translateAttributes(element: Element, lang: string) {
     attrOriginal.set(element, originals); attrShown.set(element, shown);
     if (shown.get(name) !== current) originals.set(name, current);
     const original = originals.get(name) ?? current;
-    const next = lang === 'en' ? original : translateText(original, lang) ?? original;
+    const next = lang === 'en' ? original : translateOrAsk(original, lang) ?? original;
     if (next !== current) element.setAttribute(name, next);
     shown.set(name, next);
   }
@@ -80,6 +88,7 @@ export default function Appearance() {
     // The chosen language's dictionary is downloaded on demand; English shows at once and is replaced when it arrives.
     loadTranslations(lang).then(() => {
       if (!active) return;
+      refresh = () => { if (active) translateTree(document.body, lang); };
       translateTree(document.body, lang);
       if (lang === 'en' && !document.body.dataset.translated) return;
       document.body.dataset.translated = '1';

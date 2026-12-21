@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { listings as samples, type BuyerListing } from './data/listings';
 import { ApiError, buyerApi, publishedListings, warmBuyerApi, type ListingAlert, type BuyerEnquiry, type BuyerSession } from './api';
 import { sessionStorage } from './session-storage';
+import { setTranslateToken } from './runtime-translate';
 import { useAuth } from './auth/AuthProvider';
 import { authClient } from './auth/client';
 
@@ -28,6 +29,7 @@ const Context = createContext<Store | null>(null);
 export function BuyerProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Data>(initial), [ready, setReady] = useState(false);
   const [notice, setNotice] = useState(''), [session, setSession] = useState<BuyerSession | null>(null);
+  useEffect(() => { setTranslateToken(session?.token); }, [session]);
   const [live, setLive] = useState(true), [catalogue, setCatalogue] = useState<BuyerListing[]>([]);
   const [loading, setLoading] = useState(false), [connectionError, setConnectionError] = useState('');
   const [enquiries, setEnquiries] = useState<BuyerEnquiry[]>([]), [hydrated, setHydrated] = useState(false);

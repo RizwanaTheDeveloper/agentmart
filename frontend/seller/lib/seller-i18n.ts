@@ -7,8 +7,8 @@ type Dictionary = Record<string, string>;
 type Pattern = { match: RegExp; replace: string };
 
 const loaders: Record<string, () => Promise<Dictionary>> = {
-  te: () => import('./ui-translations').then(m => ({ ...m.uiTranslations.te, ...tr.te })),
-  hi: () => import('./ui-translations').then(m => ({ ...m.uiTranslations.hi, ...tr.hi })),
+  te: () => Promise.all([import('./ui-translations'), import('./extra-ui-translations')]).then(([m, x]) => ({ ...x.extraUi.te, ...m.uiTranslations.te, ...tr.te })),
+  hi: () => Promise.all([import('./ui-translations'), import('./extra-ui-translations')]).then(([m, x]) => ({ ...x.extraUi.hi, ...m.uiTranslations.hi, ...tr.hi })),
   ta: () => import('./lang/ta').then(m => m.ta),
   kn: () => import('./lang/kn').then(m => m.kn),
   bn: () => import('./lang/bn').then(m => m.bn),
@@ -68,7 +68,58 @@ export function translateText(text: string, lang: string): string | null {
     const pattern = patterns[lang].find(p => p.match.test(key));
     if (pattern) hit = key.replace(pattern.match, pattern.replace);
   }
+  if (hit === undefined) hit = runtime[lang]?.[key];
   if (hit === undefined) return null;
   const start = text.length - text.trimStart().length, end = text.trimEnd().length;
   return text.slice(0, start) + hit + text.slice(end);
+}
+
+// Text with no stored translation (new screens, property descriptions, replies) is translated by the server with Gemini,
+// remembered on this device, and the page is translated again when the answers arrive.
+const runtime: Record<string, Record<string, string>> = {};
+const tried = new Set<string>();
+const queue = new Map<string, Set<string>>();
+let timer = 0, disabled = false;
+
+function runtimeFor(lang: string) {
+  if (!runtime[lang]) {
+    try { runtime[lang] = JSON.parse(localStorage.getItem('seller-rt-' + lang) || '{}'); } catch { runtime[lang] = {}; }
+  }
+  return runtime[lang];
+}
+
+// True when a text is worth translating: it has words, and is not an email address, link, code or number.
+function translatable(key: string) {
+  return key.length >= 2 && key.length <= 800 && /[A-Za-z]{2}/.test(key) && !/^[\w.+-]+@[\w.-]+$/.test(key) && !/^(https?:|www\.)/i.test(key) && !/^[A-Z0-9_-]{6,}$/.test(key);
+}
+
+export function requestTranslation(text: string, lang: string, onDone: () => void) {
+  if (disabled || !loaders[lang]) return;
+  const key = text.replace(/\s+/g, ' ').trim();
+  runtimeFor(lang);
+  const id = lang + '\u0000' + key;
+  if (!translatable(key) || tried.has(id) || runtime[lang][key] !== undefined) return;
+  tried.add(id);
+  (queue.get(lang) ?? queue.set(lang, new Set()).get(lang)!).add(key);
+  window.clearTimeout(timer);
+  timer = window.setTimeout(async () => {
+    let changed = false;
+    for (const [language, set] of [...queue]) {
+      queue.delete(language);
+      const all = [...set];
+      for (let i = 0; i < all.length && !disabled; i += 40) {
+        const texts = all.slice(i, i + 40);
+        try {
+          const response = await fetch('/api/buyer/translate', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lang: language, texts }) });
+          if (response.status === 503 || response.status === 401) { disabled = true; break; }
+          if (!response.ok) continue;
+          const data = await response.json() as { translations?: Record<string, string> };
+          Object.assign(runtimeFor(language), data.translations ?? {});
+          changed = true;
+        } catch { /* Offline: the English text stays. */ }
+      }
+      try { localStorage.setItem('seller-rt-' + language, JSON.stringify(runtimeFor(language))); } catch { /* Storage full or unavailable. */ }
+    }
+    if (changed) onDone();
+  }, 400);
 }

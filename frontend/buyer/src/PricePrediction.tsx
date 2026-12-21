@@ -3,7 +3,6 @@ import React, { useMemo, useState } from 'react';
 
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
@@ -22,6 +21,8 @@ import Svg, {
 } from 'react-native-svg';
 
 import Dropdown from './Dropdown';
+import { TranslatedText as Text } from './AppText';
+import { t } from './i18n';
 import type { BuyerListing } from './data/listings';
 import { money as appMoney } from './components';
 import { estimatePriceHistory } from './price-history';
@@ -57,8 +58,8 @@ const DEMO_PRICES = [
 ];
 
 // Years offered in the duration drop-downs (the forecast service supports 1 to 10 years).
-const YEAR_OPTIONS = Array.from({ length: 10 }, (_, i) => ({
-  label: `${i + 1} ${i === 0 ? 'Year' : 'Years'}`,
+const yearOptions = () => Array.from({ length: 10 }, (_, i) => ({
+  label: t(i === 0 ? '{count} Year' : '{count} Years', { count: i + 1 }),
   value: String(i + 1),
 }));
 
@@ -678,7 +679,7 @@ export default function PricePrediction({
         <View style={styles.durationRow}>
           <Dropdown
             title="Historical Price Duration"
-            options={YEAR_OPTIONS}
+            options={yearOptions()}
             value={String(pastYears)}
             onChange={value => setPastYears(Number(value))}
           />
@@ -687,7 +688,7 @@ export default function PricePrediction({
 
           <Dropdown
             title="Future Forecast Duration"
-            options={YEAR_OPTIONS}
+            options={yearOptions()}
             value={String(futureYears)}
             onChange={value => setFutureYears(Number(value))}
           />
@@ -702,11 +703,11 @@ export default function PricePrediction({
         <View style={styles.statsRow}>
           <View style={styles.stat}>
             <Text style={styles.caption}>
-              Price in {firstHistorical.year}
+              {t('Price in {year}', { year: firstHistorical.year })}
             </Text>
 
             <TextInput
-              accessibilityLabel={`Price in ${firstHistorical.year}, editable`}
+              accessibilityLabel={t('Price in {year}, editable', { year: firstHistorical.year })}
               keyboardType="numeric"
               value={draft ?? money(firstHistorical.price)}
               onFocus={() => setDraft(String(Math.round(firstHistorical.price)))}
@@ -738,7 +739,7 @@ export default function PricePrediction({
         <View style={styles.statsRow}>
           <View style={styles.stat}>
             <Text style={styles.caption}>
-              Past {pastYears}-Year Growth
+              {t('Past {years}-Year Growth', { years: pastYears })}
             </Text>
 
             <GrowthText value={pastGrowth} />

@@ -1,11 +1,30 @@
 import { StyleSheet, Text, type TextProps } from 'react-native';
 import { fonts } from './theme';
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
+import { t } from './i18n';
+import { subscribeTranslations, translationVersion } from './runtime-translate';
 
 /** Match the web brand fonts while retaining text scaling and accessibility. */
 // Small text is nudged up one or two points everywhere so labels, hints and captions stay easy to read.
 export const readable = (size?: number) => size === undefined ? undefined : size <= 11.5 ? size + 2 : size <= 13.5 ? size + 1.5 : size <= 15 ? size + 1 : size;
 
-export function AppText({ style, ...props }: TextProps) {
+// Plain English text passed to any screen's Text is shown in the chosen language when the dictionary has it.
+// Text already translated by t(), numbers and names are not in the dictionary, so they pass through unchanged.
+// Everything inside <KeepEnglish> stays in English whatever language is chosen (the Property price analysis section).
+const EnglishContext = createContext(false);
+export const KeepEnglish = ({ children }: { children: ReactNode }) => <EnglishContext.Provider value>{children}</EnglishContext.Provider>;
+const translateChild = (child: ReactNode, keep: boolean): ReactNode => typeof child === 'string' && !keep ? t(child) : child;
+
+// Text that only gets translated: it keeps the caller's own fonts and sizes (used by the Property price analysis section).
+export function TranslatedText({ children, ...rest }: TextProps) {
+  useSyncExternalStore(subscribeTranslations, translationVersion);
+  return <Text {...rest}>{Array.isArray(children) ? children.map(child => translateChild(child, false)) : translateChild(children, false)}</Text>;
+}
+
+export function AppText({ style, children, ...rest }: TextProps) {
+  useSyncExternalStore(subscribeTranslations, translationVersion);
+  const keep = useContext(EnglishContext);
+  const props = { ...rest, children: Array.isArray(children) ? children.map(child => translateChild(child, keep)) : translateChild(children, keep) } as TextProps;
   const resolved = StyleSheet.flatten(style);
   const weight = resolved?.fontWeight === 'bold' ? 700 : Number(resolved?.fontWeight || 400);
   const heading = props.accessibilityRole === 'header' || (resolved?.fontSize || 0) >= 20;
