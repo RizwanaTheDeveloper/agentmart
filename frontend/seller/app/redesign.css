@@ -1010,3 +1010,6 @@ html[data-theme="dark"] .overview-page > .empty{background-color:hsl(280 18% 15.
   .overview-page .metrics .metric-label{font-size:.8rem;line-height:1.3}
   .overview-page .metrics .metric-copy>small{font-size:.7rem;margin-top:2px}
 }
+
+/* Tighter gap between the top navigation bar and the page content (charts/cards). */
+html .main-shell main, html[data-in-app] .main-shell main { padding-top: 8px !important; }
