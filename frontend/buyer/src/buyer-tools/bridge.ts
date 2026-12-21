@@ -4,15 +4,16 @@ import { mapProvider } from './maps';
 import { router } from 'expo-router';
 import { planningRequest } from '../master-plan/api';
 import { publishedListings } from '../api';
+import { CRDA_PLOT_QUERY_URL, DEVELOPMENT_QUERY_URL, OVERPASS_URL } from '../constants';
 
 export const storageKey = 'agentmart-apk-buyer-tools-v45';
 type Message = { type: string; data: Record<string, unknown> };
 type Reply = (id: string, result: unknown) => void;
 
 const sources: Record<string, string> = {
-  '/crda-query': 'https://gis.apcrda.org/server/rest/services/LSP19Aug2026/MapServer/0/query',
-  '/development-query': 'https://gis.apcrda.org/server/rest/services/LPS_Portal/MapServer/13/query',
-  '/nearby-query': 'https://overpass-api.de/api/interpreter',
+  '/crda-query': CRDA_PLOT_QUERY_URL,
+  '/development-query': DEVELOPMENT_QUERY_URL,
+  '/nearby-query': OVERPASS_URL,
 };
 
 export function createToolsBridge(reply: Reply, onError: (message: string) => void) {

@@ -1,6 +1,8 @@
+import { OSM_TILE_ORIGIN } from '../constants';
+
 export const mapProvider = {
   name: 'OpenStreetMap',
-  origin: 'https://tile.openstreetmap.org',
+  origin: OSM_TILE_ORIGIN,
   copyright: 'https://www.openstreetmap.org/copyright',
 };
 

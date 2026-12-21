@@ -1,3 +1,5 @@
+import { ARCGIS_STREET_TILE_TEMPLATE } from './constants';
+
 // Map geometry for the nearby-landmarks map: which OpenStreetMap tiles to show and where each pin goes.
 // Pure functions only, so they can be tested without a screen.
 export const TILE = 256;
@@ -16,7 +18,7 @@ export type MapView = {
 
 // OpenStreetMap's own tile server blocks apps and CARTO's now needs a key, so the default is Esri's World Street Map, which needs none.
 // Set EXPO_PUBLIC_MAP_TILE_URL to use another provider; it must contain {z}, {x} and {y}.
-export const TILE_TEMPLATE = process.env.EXPO_PUBLIC_MAP_TILE_URL?.trim() || 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+export const TILE_TEMPLATE = process.env.EXPO_PUBLIC_MAP_TILE_URL?.trim() || ARCGIS_STREET_TILE_TEMPLATE;
 export function tileUrl(zoom: number, x: number, y: number, from = TILE_TEMPLATE) { return from.replace('{z}', String(zoom)).replace('{x}', String(x)).replace('{y}', String(y)); }
 
 // Google Maps: Google's Map Tiles API (2D roadmap). Needs EXPO_PUBLIC_GOOGLE_MAPS_API_KEY, with the Map Tiles API enabled and billing turned on in Google Cloud.
