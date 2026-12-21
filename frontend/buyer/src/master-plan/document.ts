@@ -2,9 +2,9 @@ import { mapImageUrl, planningLayers } from './api';
 import { colors } from '../palette';
 import { webTypography } from '../buyer-tools/web-theme';
 import { darkStyles } from '../buyer-tools/dark-css';
-import { masterPlanDictionary, pageTranslator } from './translate';
+import { pageTranslator } from './translate-page';
 
-export function masterPlanDocument(channel: string, center?: { lat: number; lon: number }) {
+export function masterPlanDocument(channel: string, center?: { lat: number; lon: number }, dictionary: Record<string, string> = {}) {
   const literal = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
   const located = center && Number.isFinite(center.lat) && Number.isFinite(center.lon) && Math.abs(center.lat) <= 85 && Math.abs(center.lon) <= 180;
   const homeCenter = located ? [center.lat, center.lon] : [16.52, 80.52];
@@ -88,5 +88,5 @@ button,input{border-color:${colors.line}}
     document.getElementById('search').onsubmit=event=>{event.preventDefault();void lookup('plot',{})};map.on('click',event=>{void lookup('identify',{lat:event.latlng.lat,lon:event.latlng.lng})});
     const resize=new ResizeObserver(()=>map.invalidateSize());resize.observe(document.getElementById('map'));draw();void legend();send('ready',{});
   }
-  </script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" onload="start()" onerror="message('Map library unavailable. Check your connection and reopen this page.',true)"></script><script>(${pageTranslator})(${literal(masterPlanDictionary())})</script></body></html>`);
+  </script><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" onload="start()" onerror="message('Map library unavailable. Check your connection and reopen this page.',true)"></script><script>(${pageTranslator})(${literal(dictionary)})</script></body></html>`);
 }

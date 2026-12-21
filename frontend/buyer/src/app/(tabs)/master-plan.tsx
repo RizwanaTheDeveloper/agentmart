@@ -4,12 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../../AppText';
 import ToolsView from '../../buyer-tools/ToolsView';
 import { masterPlanDocument } from '../../master-plan/document';
+import { masterPlanDictionary } from '../../master-plan/translate';
 import { colors, themed } from '../../theme';
 import { t } from '../../i18n';
 
 export default function MasterPlan() {
   const [channel] = useState(() => `master-plan-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-  const [html] = useState(() => masterPlanDocument(channel));
+  const [html] = useState(() => masterPlanDocument(channel, undefined, masterPlanDictionary()));
   const [error, setError] = useState('');
   const onError = useCallback((message: string) => setError(message), []);
   return <SafeAreaView edges={['left', 'right']} style={s.screen}>
