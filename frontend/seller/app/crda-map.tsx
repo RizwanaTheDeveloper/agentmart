@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { tileUrl } from '../lib/constants';
 import { masterPlanDocument } from '../../buyer/src/master-plan/document';
 import { planningRequest } from '../../buyer/src/master-plan/api';
 
@@ -22,7 +23,7 @@ export default function CrdaMap({ latitude, longitude }: { latitude: number; lon
         else {
           const { z, x, y } = data;
           if (![z, x, y].every(value => typeof value === 'number' && Number.isInteger(value)) || z < 0 || z > 19 || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) throw Error('Invalid map tile.');
-          const response = await fetch(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`, { signal: controller.signal, credentials: 'omit', cache: 'default' });
+          const response = await fetch(tileUrl(z, x, y), { signal: controller.signal, credentials: 'omit', cache: 'default' });
           if (!response.ok || !response.headers.get('content-type')?.startsWith('image/png')) throw Error('Map tile unavailable.');
           const bytes = new Uint8Array(await response.arrayBuffer());
           if (bytes.length > 512000) throw Error('Invalid map tile response.');

@@ -1,4 +1,5 @@
 'use client';
+import { ESRI_IMAGERY_TILE_TEMPLATE, OSM_TILE_TEMPLATE, PHOTON_SEARCH_URL } from '../lib/constants';
 // Picks the property's location on a map while the listing form is filled: search a place or landmark, then click the map or
 // drag the pin onto the property. Street map or satellite view (to find the plot itself). The pin fills the latitude and
 // longitude boxes; the seller still confirms it before it is shown to buyers.
@@ -17,7 +18,7 @@ type Hit={label:string;lat:number;lon:number};
 type PhotonFeature={geometry?:{coordinates?:number[]};properties?:Record<string,string|undefined>};
 // Photon (OpenStreetMap data) needs no key and no sign-in; the search is limited to India.
 async function searchPlaces(q:string,signal:AbortSignal):Promise<Hit[]>{
-  const response=await fetch('https://photon.komoot.io/api/?'+new URLSearchParams({q,limit:'6',lang:'en',bbox:'68,6,98,37'}),{signal});
+  const response=await fetch(PHOTON_SEARCH_URL+'?'+new URLSearchParams({q,limit:'6',lang:'en',bbox:'68,6,98,37'}),{signal});
   if(!response.ok)throw Error('busy');
   const data:{features?:PhotonFeature[]}=await response.json();
   return (data.features||[]).map(f=>{const p=f.properties||{},[lon,lat]=f.geometry?.coordinates||[];
@@ -48,8 +49,8 @@ export default function LocationPicker({lat,lon,hint,onPick}:{lat:number|string;
     loadLeaflet().then((L:Leaflet)=>{if(!live||!box.current||map.current)return;
       const {lat,lon}=start.current,has=valid(lat,lon);
       const m=L.map(box.current,{scrollWheelZoom:true}).setView(has?[Number(lat),Number(lon)]:[17.4,79.5],has?17:6);
-      const street=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(m);
-      const sky=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
+      const street=L.tileLayer(OSM_TILE_TEMPLATE,{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(m);
+      const sky=L.tileLayer(ESRI_IMAGERY_TILE_TEMPLATE,{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});
       leaflet.current=L;map.current=m;layers.current={street,sky};
       if(has)place(L.latLng(Number(lat),Number(lon)),'');
       m.on('click',e=>place(e.latlng,'Map'));

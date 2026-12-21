@@ -73,4 +73,4 @@ Native projects and bundles require physical-device validation and signing befor
 
 `npm run typecheck` checks the seller web app and both Expo apps. `npm run build` builds Seller Studio and exports buyer and seller Expo Android/iOS/web bundles. `npm run buyer:lint` and `npm run seller:expo:lint` check their Expo sources. With each application's local server running, use `npm run seller:verify` or `npm run buyer:verify` for browser checks. See the application READMEs for test URL configuration and native setup.
 
-Detailed guides: [frontend map](frontend/README.md), [seller](frontend/seller/README.md), [buyer](frontend/buyer/README.md), [VS Code](OPEN-IN-VISUAL-STUDIO-CODE.md).
+Detailed guides: [frontend map](frontend/README.md), [seller](frontend/seller/README.md), [buyer](frontend/buyer/README.md), [VS Code](docs/OPEN-IN-VISUAL-STUDIO-CODE.md).

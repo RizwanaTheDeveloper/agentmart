@@ -10,6 +10,7 @@ import { legalCheck, legalMissing, readLayers, registerCache, restrictedFor } fr
 import { recordLookup } from "../lib/record-lookup";
 import { runTool, toolRedact } from "../lib/register-tools";
 import { isAdmin } from "../lib/access";
+import { GEMINI_FLASH_LITE_GENERATE_URL } from "../config/external-services";
 import type { LookupKind } from "../../../frontend/shared/record-lookup";
 // Request/Response handler shared by the Worker route and the HTTP integration tests.
 // Only the explicit public listing projection below may leave the seller workspace.
@@ -632,7 +633,7 @@ export function createBuyerHandler(
         if (!/^[A-Za-z0-9+/=]+$/.test(audio)) fail("Invalid recording.", 400);
         const spoken = b.lang === "te" ? "Telugu" : b.lang === "hi" ? "Hindi" : "English";
         await limit(`voice:${person}`, 120);
-        const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+        const response = await fetch(GEMINI_FLASH_LITE_GENERATE_URL, {
           method: "POST",
           headers: { "content-type": "application/json", "x-goog-api-key": key },
           body: JSON.stringify({
@@ -669,7 +670,7 @@ export function createBuyerHandler(
         }
         if (missing.length) {
           await limit(`translate:${person}`, 400);
-          const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
+          const response = await fetch(GEMINI_FLASH_LITE_GENERATE_URL, {
             method: "POST",
             headers: { "content-type": "application/json", "x-goog-api-key": key },
             body: JSON.stringify({

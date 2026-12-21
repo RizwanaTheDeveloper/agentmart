@@ -3,16 +3,16 @@ import {useEffect,useRef,useState} from 'react';
 import {Badge,Empty} from './ui';
 import {money,type Item} from '../lib/model';
 import SegmentedSelector from './segmented-selector';
+import { ESRI_IMAGERY_TILE_TEMPLATE, GOOGLE_MAPS_SEARCH_URL, OSM_TILE_TEMPLATE, leafletUrl } from '../lib/constants';
 
-const LEAFLET='1.9.4';
 let loader:Promise<any>|null=null;
 export function loadLeaflet():Promise<any>{
   if(typeof window==='undefined')return Promise.reject();
   if((window as any).L)return Promise.resolve((window as any).L);
   if(loader)return loader;
   loader=new Promise((resolve,reject)=>{
-    const css=document.createElement('link');css.rel='stylesheet';css.href=`https://unpkg.com/leaflet@${LEAFLET}/dist/leaflet.css`;document.head.appendChild(css);
-    const js=document.createElement('script');js.src=`https://unpkg.com/leaflet@${LEAFLET}/dist/leaflet.js`;js.onload=()=>resolve((window as any).L);js.onerror=()=>{loader=null;reject(new Error('Map could not load'))};document.head.appendChild(js);
+    const css=document.createElement('link');css.rel='stylesheet';css.href=leafletUrl('leaflet.css');document.head.appendChild(css);
+    const js=document.createElement('script');js.src=leafletUrl('leaflet.js');js.onload=()=>resolve((window as any).L);js.onerror=()=>{loader=null;reject(new Error('Map could not load'))};document.head.appendChild(js);
   });
   return loader;
 }
@@ -27,7 +27,7 @@ export default function PropertyMap({properties,onOpen,onEdit,canEdit}:{properti
     let dead=false;
     loadLeaflet().then(L=>{
       if(dead||!box.current)return;
-      if(!map.current){map.current=L.map(box.current,{scrollWheelZoom:false}).setView([16.5,80.6],9);const street=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}),satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});street.addTo(map.current);L.control.layers({'Street':street,'Satellite':satellite},undefined,{position:'topright',collapsed:false}).addTo(map.current);layer.current=L.layerGroup().addTo(map.current)}
+      if(!map.current){map.current=L.map(box.current,{scrollWheelZoom:false}).setView([16.5,80.6],9);const street=L.tileLayer(OSM_TILE_TEMPLATE,{maxZoom:19,attribution:'© OpenStreetMap contributors'}),satellite=L.tileLayer(ESRI_IMAGERY_TILE_TEMPLATE,{maxZoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'});street.addTo(map.current);L.control.layers({'Street':street,'Satellite':satellite},undefined,{position:'topright',collapsed:false}).addTo(map.current);layer.current=L.layerGroup().addTo(map.current)}
       layer.current.clearLayers();
       const pts:any[]=[];
       pins.forEach(p=>{
@@ -35,7 +35,7 @@ export default function PropertyMap({properties,onOpen,onEdit,canEdit}:{properti
         const icon=L.divIcon({className:'',html:`<span class="map-pin ${p.published?'live':''}"></span>`,iconSize:[22,22],iconAnchor:[11,11]});
         const m=L.marker(ll,{icon,title:p.title}).addTo(layer.current);
         const esc=(v:any)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] as string));
-        m.bindPopup(`<div style="min-width:150px"><strong style="display:block;margin-bottom:6px;font-size:14px">${esc(p.title)}</strong><a href="https://www.google.com/maps/search/?api=1&query=${ll[0]},${ll[1]}" target="_blank" rel="noopener noreferrer" style="color:#6534DC;font-weight:600">Open in Google Maps</a></div>`);
+        m.bindPopup(`<div style="min-width:150px"><strong style="display:block;margin-bottom:6px;font-size:14px">${esc(p.title)}</strong><a href="${GOOGLE_MAPS_SEARCH_URL}${ll[0]},${ll[1]}" target="_blank" rel="noopener noreferrer" style="color:#6534DC;font-weight:600">Open in Google Maps</a></div>`);
       });
       if(pts.length)map.current.fitBounds(pts,{padding:[40,40],maxZoom:pts.length>1?15:13});
       setTimeout(()=>map.current&&map.current.invalidateSize(),50);
