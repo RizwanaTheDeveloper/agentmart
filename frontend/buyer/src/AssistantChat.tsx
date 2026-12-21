@@ -124,15 +124,17 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   // box is and lift the chat by however much of it is hidden, so what you type stays visible (the same approach as the Chats screen).
   const { height: windowHeight } = useWindowDimensions();
   const [lift, setLift] = useState(0);
+  const chatRoot = useRef<any>(null);
   useEffect(() => {
     if (Platform.OS !== 'android' || !open) return;
     const show = Keyboard.addListener('keyboardDidShow', event => {
-      const keyboardTop = windowHeight - event.endCoordinates.height;
-      setTimeout(() => (TextInput as any).State?.currentlyFocusedInput?.()?.measureInWindow?.((_x: number, y: number, _w: number, h: number) => {
-        const hidden = Math.round(y + h + 12 - keyboardTop);
-        setLift(current => Math.max(0, current + hidden));
+      const keyboardTop = event.endCoordinates.screenY || windowHeight - event.endCoordinates.height;
+      // Measure the bottom of the chat itself (not the focused input, which can be unavailable), and lift by exactly the part the keyboard covers.
+      setTimeout(() => chatRoot.current?.measureInWindow?.((_x: number, y: number, _w: number, h: number) => {
+        const hidden = Math.max(0, Math.round(y + h - keyboardTop));
+        setLift(hidden);
         setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
-      }), 120);
+      }), 100);
     });
     const hide = Keyboard.addListener('keyboardDidHide', () => setLift(0));
     return () => { show.remove(); hide.remove(); setLift(0); };
@@ -267,7 +269,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     const Root: any = Platform.OS === 'ios' ? KeyboardAvoidingView : View;
     // Before the first question the suggestions fill the empty page as large buttons; afterwards they are small ones above the typing box.
     const fresh = messages.length === 1 && !busy;
-    return <Root style={[{ flex: 1 }, Platform.OS === 'android' && { paddingBottom: lift }]} {...(Platform.OS === 'ios' ? { behavior: 'padding' } : {})}>
+    return <Root ref={chatRoot} style={[{ flex: 1 }, Platform.OS === 'android' && { paddingBottom: lift }]} {...(Platform.OS === 'ios' ? { behavior: 'padding' } : {})}>
             <View style={s.header}><View style={[s.column, s.headerRow]}>
               <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={6} onPress={() => setOpen(false)} style={({ pressed }) => [s.back, pressed && { opacity: 0.7 }]}><Ionicons name="arrow-back" size={22} color="white" /></Pressable>
               <View style={s.avatar}><MaterialCommunityIcons name="robot-outline" size={28} color={brand} /></View>
