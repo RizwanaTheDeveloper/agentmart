@@ -23,6 +23,8 @@ export default function BuyerLayout() {
     <Stack.Screen name="profile" />
     <Stack.Screen name="master-plan" />
     <Stack.Screen name="planner" />
+    {/* Record services from the Legal page slide in like a new page. */}
+    <Stack.Screen name="record/[id]" options={{ animation: 'ios_from_right' }} />
     {/* Compact header: the built-in one added extra status-bar space under the app's own top bars. */}
     <Stack.Screen name="property/[id]" options={{ headerShown: true, header: () => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.background }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))}><Ionicons name="arrow-back" size={24} color={colors.green} /></Pressable>

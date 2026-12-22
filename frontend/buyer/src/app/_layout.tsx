@@ -56,7 +56,7 @@ export default function RootLayout() {
       <Stack.Screen name="login" options={{ headerShown: false, title: 'iSmart Realty login' }} />
 
       <Stack.Screen name="oauthredirect" options={{ headerShown: false, animation: 'none' }} />
-      <Stack.Screen name="ec" options={{ headerShown: false, title: 'Encumbrance Certificate' }} />
+      <Stack.Screen name="ec" options={{ headerShown: false, title: 'Encumbrance Certificate', animation: 'ios_from_right' }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
     </Stack><Notice /></View></BuyerProvider></AuthProvider>;
   return <KeyboardProvider preload={false} statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge><View style={{ flex: 1, backgroundColor: colors.background }}>{app}{splash}</View></KeyboardProvider>;

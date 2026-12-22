@@ -99,7 +99,7 @@ export const registerTools: RegisterTool[] = [
   { id: 'societies', group: 'Cities and towns', label: 'Housing societies', help: 'Housing societies of a pCity, largest first.', path: '/city/{code}/societies', days: 30, params: [pState(), pCity, { name: 'area', label: 'Area', kind: 'text' }] },
   { id: 'society', group: 'Cities and towns', label: 'One housing society', help: 'The flats of one housing society with their property ids.', path: '/city/{code}/society/{slug}', days: 30, params: [pState(), pCity, pId('Society id (from Housing societies)', 'green-meadows', 'slug'), pPage] },
   { id: 'tax', group: 'Cities and towns', label: 'Property tax record', help: 'A property-tax record by its number, or a gram panchayat house in a village.', path: '/tax/lookup', days: 7,
-    params: [{ name: 'id', label: 'Property tax number (PTIN or assessment number)', kind: 'text', required: true, example: '1046000001' }, pState(), { name: 'city', label: 'City (optional)', kind: 'text' }, { name: 'village', label: 'Village (optional)', kind: 'text' }] },
+    params: [{ name: 'id', label: 'Property tax number (PTIN or assessment number)', kind: 'text', required: true, example: '1073101792' }, pState(), { name: 'city', label: 'City or town', kind: 'city', example: 'Vijayawada' }, { name: 'village', label: 'Village code (LGD)', kind: 'number' }] },
 
   // RERA
   { id: 'rera-projects', group: 'RERA', label: 'RERA projects near a place', help: 'Registered projects in a state, district, town, village or pincode, newest first.', path: '/rera/projects', days: 7,
@@ -112,7 +112,7 @@ export const registerTools: RegisterTool[] = [
 
   // Building plans
   { id: 'building-lookup', group: 'Building plans', label: 'Building plan by number', help: 'Building plans by request, permit or file number.', path: '/building-plans/lookup', days: 7,
-    params: [{ name: 'no', label: 'Permit or file number', kind: 'text', required: true, example: 'B.P. No. 359/2016' }, pState(false)] },
+    params: [{ name: 'no', label: 'Permit or file number', kind: 'text', required: true, example: 'VIJA/SOUTH/B/110926/3267984' }, pState(false)] },
   { id: 'building-plans', group: 'Building plans', label: 'Building plans of a district', help: 'Building-plan counts by district, or every plan of one district.', path: '/building-plans', days: 7, params: [pState(), pDistrict(), pPage] },
   { id: 'building-plan', group: 'Building plans', label: 'One building plan', help: 'One building plan or permission with its documents.', path: '/building-plan', days: 7, params: [pId('Building plan id', '1024')] },
 
@@ -121,7 +121,7 @@ export const registerTools: RegisterTool[] = [
   { id: 'deeds', group: 'Deeds', label: 'Deeds of an office', help: 'Registered deeds of a sub-registrar office or locality, newest first.', path: '/deeds', days: 1,
     params: [pState(), { name: 'office', label: 'Office code or name', kind: 'text', required: true }, { name: 'locality', label: 'Locality', kind: 'text' }, { name: 'type', label: 'Deed type', kind: 'text' }, pPage] },
   { id: 'deed-lookup', group: 'Deeds', label: 'Deed by document number', help: 'One deed by office, document number and year, or by its printed reference.', path: '/deeds/lookup', days: 7,
-    params: [pState(), { name: 'office', label: 'Office code or name', kind: 'text' }, { name: 'no', label: 'Document number', kind: 'text', example: '1673' }, { name: 'year', label: 'Year', kind: 'year', example: '2016' }, { name: 'ref', label: 'Printed reference', kind: 'text', example: 'SVN-1-01673-2016-17' }] },
+    params: [pState(), { name: 'office', label: 'Office code or name', kind: 'text', example: 'NARASARAOPET (R.O)' }, { name: 'no', label: 'Document number', kind: 'text', example: '23616' }, { name: 'year', label: 'Year', kind: 'year', example: '2026' }, { name: 'ref', label: 'Printed reference', kind: 'text', example: 'SVN-1-01673-2016-17' }] },
   { id: 'deed', group: 'Deeds', label: 'One deed', help: 'One registered deed: dates, amounts, property schedule and linked plots.', path: '/deed/{state}/{id}', days: 7, params: [pState(), pId('Deed id (from Deeds of an office)', '1024')] },
   { id: 'refresh', group: 'Deeds', label: 'Ask for a fresh read', help: 'Ask the government source again for one plot (Karnataka, Tamil Nadu) or one deed (Telangana, Andhra Pradesh, Kerala).', path: '/refresh', days: 0, post: true,
     params: [{ name: 'ipr_id', label: 'Plot ID (for a plot)', kind: 'id' }, pState(false), { name: 'office', label: 'Office (for a deed)', kind: 'text' }, { name: 'no', label: 'Document number (for a deed)', kind: 'text' }, { name: 'year', label: 'Year (for a deed)', kind: 'year' }] },

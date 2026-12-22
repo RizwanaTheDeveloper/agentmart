@@ -1,0 +1,221 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Redirect, router, type Href } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { registerTool, type ToolParam } from '../../shared/register-tools';
+import { indianStates } from '../../shared/states';
+import { AppText as Text } from './AppText';
+import Dropdown from './Dropdown';
+import { t } from './i18n';
+import { isDarkTheme } from './palette';
+import { registerEnabled, registerToolRun, type RegisterToolAnswer } from './register';
+import { useBuyerAuth } from './state';
+import { colors, gradients, themed } from './theme';
+
+// The property record services on the Legal page, as a grid of tiles in two tabs. Every tile is free for the buyer:
+// it opens an app screen, the free official EC site, or one of the government record tools (shared/register-tools.ts).
+type Icon = keyof typeof Ionicons.glyphMap;
+type Tone = 'violet' | 'pink' | 'sky' | 'orange' | 'green';
+type Tile = { id: string; label: string; icon: Icon; tone: Tone; help: string } & ({ tool: string; fields?: string[]; need?: string[]; missing?: string } | { href: Href });
+// fields: the tool's parameters shown, in order; need: those that must be filled in here; missing: what to say when nothing is found.
+type ToolTile = Tile & { tool: string; fields?: string[]; need?: string[]; missing?: string };
+const tabs: { name: string; tiles: Tile[] }[] = [
+  { name: 'Before buying', tiles: [
+    { id: 'land-record', label: 'Land record', icon: 'document-text-outline', tone: 'violet', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'The government land record of a survey number: area, land type and khata. Owner names are not shown.' },
+    { id: 'village-maps', label: 'Village maps', icon: 'map-outline', tone: 'sky', href: '/master-plan', help: 'Plot outlines and master plan layers on a map.' },
+    { id: 'city-tax', label: 'City property tax', icon: 'receipt-outline', tone: 'orange', tool: 'tax', fields: ['id', 'state', 'city'], missing: 'No property with that tax number. Only the towns India Property Register holds are covered: check the number on the latest tax receipt, and add the town.', help: 'Yearly property tax and unpaid dues by the tax number (PTIN or assessment number).' },
+    { id: 'panchayat-tax', label: 'Panchayat house tax', icon: 'home-outline', tone: 'pink', tool: 'village-houses', fields: ['state', 'lgd'], missing: 'No gram panchayat house register is held for this village.', help: 'The gram panchayat house-tax register of a village: door numbers, types and tax.' },
+    { id: 'disputed-land', label: 'Disputed land', icon: 'hammer-outline', tone: 'violet', tool: 'village-cases', fields: ['state', 'lgd'], missing: 'No revenue-court cases are listed for this village.', help: 'Revenue-court cases listed for a village, pending first.' },
+    { id: 'restricted-land', label: 'Restricted land', icon: 'warning-outline', tone: 'orange', tool: 'village-layers', fields: ['state', 'lgd'], missing: 'No restricted land or planning records are held for this village.', help: 'Restricted and notified land, land acquisition and master plan land use of a village.' },
+    { id: 'deeds', label: 'Deeds and mortgages', icon: 'documents-outline', tone: 'sky', tool: 'deed-lookup', fields: ['state', 'office', 'no', 'year'], need: ['office', 'no', 'year'], missing: 'No deed with that number. Check the office, document number and year on the deed. Some offices are not covered yet.', help: 'A registered deed by office, document number and year: dates, amounts, property and any loan on it.' },
+    { id: 'land-rates', label: 'Land rates', icon: 'cash-outline', tone: 'green', tool: 'village-rates', fields: ['state', 'lgd'], missing: 'No government land rates are held for this village.', help: 'Government land rates (guideline value) of a village.' },
+    { id: 'building-plan', label: 'Building plan', icon: 'business-outline', tone: 'pink', tool: 'building-lookup', fields: ['no', 'state'], missing: 'No building plan with that number. Check the number on the approval letter. Many towns are not covered.', help: 'Whether a building plan was approved, by its permit or file number.' },
+  ] },
+  { name: 'Buying', tiles: [
+    { id: 'saved', label: 'Saved properties', icon: 'heart-outline', tone: 'pink', href: '/saved', help: 'The properties you saved.' },
+    { id: 'ec', label: 'Encumbrance certificate', icon: 'shield-checkmark-outline', tone: 'violet', href: '/ec', help: 'Search the EC free on the state registration website.' },
+    { id: 'map', label: 'Search with map', icon: 'location-outline', tone: 'sky', href: '/tools?view=map', help: 'Published properties on the map.' },
+    { id: 'rera-project', label: 'RERA project', icon: 'ribbon-outline', tone: 'green', tool: 'rera-project', missing: 'No RERA project with that number in this state. Check the number on the RERA certificate.', help: 'A project by its RERA number: status, units and cases against the builder.' },
+    { id: 'rera-agent', label: 'RERA agent', icon: 'person-circle-outline', tone: 'orange', tool: 'rera-agents', fields: ['state', 'reg_no'], need: ['reg_no'], missing: 'No agent with that number in this state. Ask the agent for the RERA certificate.', help: 'Whether an agent is registered with RERA.' },
+  ] },
+];
+
+// A record tool tile by its id, for its own page (app/(tabs)/record/[id].tsx).
+const recordTile = (id: string) => tabs.flatMap(x => x.tiles).find((x): x is ToolTile => x.id === id && 'tool' in x);
+
+const tones = (): Record<Tone, { ink: string; tint: string }> => {
+  const dark = isDarkTheme();
+  return {
+    violet: { ink: dark ? '#CDB5FA' : '#6534DC', tint: dark ? '#37264B' : '#F1EBFE' },
+    pink: { ink: dark ? '#F0A6E2' : '#C923C3', tint: dark ? '#45263F' : '#FDEAF6' },
+    sky: { ink: dark ? '#9CC8F5' : '#3B8FE8', tint: dark ? '#22324A' : '#E6F1FD' },
+    orange: { ink: dark ? '#F3BE85' : '#D8731F', tint: dark ? '#43301F' : '#FFF1E0' },
+    green: { ink: dark ? '#7CCDB2' : '#187D68', tint: dark ? '#1F3A32' : '#E3F6EE' },
+  };
+};
+
+export default function RecordServices() {
+  const [tab, setTab] = useState(0), [enabled, setEnabled] = useState(false);
+  useEffect(() => { void registerEnabled().then(setEnabled); }, []);
+  // Record tools need the server's government-records key; without it only the app's own screens are shown.
+  const tiles = tabs[tab].tiles.filter(x => 'href' in x || enabled), look = tones();
+  return <View style={s.card}>
+    <View style={s.head}><Text accessibilityRole="header" style={s.title}>{t('Property records')}</Text><View style={s.free}><Text style={s.freeText}>{t('All free')}</Text></View></View>
+    <View style={s.tabs}>{tabs.map((x, i) => <Pressable key={x.name} accessibilityRole="tab" accessibilityState={{ selected: tab === i }} onPress={() => setTab(i)} style={[s.tab, tab === i && s.tabOn]}>
+      <Text style={[s.tabText, tab === i && s.tabTextOn]}>{t(x.name)}</Text>
+    </Pressable>)}</View>
+    <View style={s.grid}>{tiles.map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityHint={t(x.help)} onPress={() => router.push('href' in x ? x.href : { pathname: '/record/[id]', params: { id: x.id } })} style={({ pressed }) => [s.tile, pressed && s.pressed]}>
+      <View style={[s.icon, { backgroundColor: look[x.tone].tint }]}><Ionicons name={x.icon} size={26} color={look[x.tone].ink} /></View>
+      <Text style={s.tileText}>{t(x.label)}</Text>
+    </Pressable>)}</View>
+  </View>;
+}
+
+// One record tool on its own page: its fields, place choices when a name has several matches, and the answer.
+export function RecordTool({ id }: { id: string }) {
+  const tile = recordTile(id);
+  if (!tile) return <Redirect href="/legal" />;
+  return <ToolPage key={tile.id} tile={tile} />;
+}
+
+function ToolPage({ tile }: { tile: ToolTile }) {
+  const auth = useBuyerAuth(), tool = registerTool(tile.tool)!;
+  const params = (tile.fields ? tile.fields.map(name => tool.params.find(p => p.name === name)!).filter(Boolean) : tool.params).filter(p => !['page', 'toggle'].includes(p.kind));
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(params.filter(p => p.kind === 'state').map(p => [p.name, 'Andhra Pradesh'])));
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [answer, setAnswer] = useState<RegisterToolAnswer | null>(null);
+  const [plot, setPlot] = useState<{ busy: boolean; error?: string; answer?: RegisterToolAnswer } | null>(null);
+  const full = async (id: string) => {
+    if (plot?.busy) return;
+    setPlot({ busy: true });
+    try { setPlot({ busy: false, answer: await registerToolRun('plot', { ipr_id: id }, await auth.getToken()) }); }
+    catch (e) { setPlot({ busy: false, error: e instanceof Error ? e.message : t('Could not load this record. Try again later.') }); }
+  };
+  const set = (name: string, value: string) => { setValues(v => Object.fromEntries(Object.entries({ ...v, [name]: value }).filter(([k]) => !k.endsWith('_code')))); setAnswer(null); };
+  const run = async (extra: Record<string, string> = {}) => {
+    if (busy) return;
+    const missing = params.find(p => (p.required || tile.need?.includes(p.name)) && !(values[p.name] || '').trim());
+    if (missing) { setError(t('Fill in: {field}', { field: t(missing.label) })); return; }
+    const query = { ...values, ...extra };
+    // Listed answers (house registers, cases, agents) come in pages: the first page holds the entries.
+    const paged: Record<string, string> = tool.params.some(p => p.kind === 'page') ? { page: '1' } : {};
+    setBusy(true); setError(''); setAnswer(null); setPlot(null); setValues(query);
+    try { setAnswer(await registerToolRun(tool.id, { ...query, ...paged }, await auth.getToken())); }
+    catch (e) { setError(e instanceof Error ? e.message : t('Could not load this record. Try again later.')); }
+    finally { setBusy(false); }
+  };
+  const field = (p: ToolParam) => p.kind === 'state'
+    ? <Dropdown key={p.name} compact title={t(p.label)} searchable options={indianStates.map(name => ({ label: t(name), value: name }))} value={values[p.name] || ''} onChange={v => set(p.name, v)} />
+    : <View key={p.name} style={s.field}><Text style={s.label}>{t(p.label)}{p.required || tile.need?.includes(p.name) || /optional/i.test(p.label) ? '' : ` (${t('optional')})`}</Text>
+      <TextInput accessibilityLabel={t(p.label)} value={values[p.name] || ''} onChangeText={v => set(p.name, v)} onSubmitEditing={() => void run()} placeholder={p.example} placeholderTextColor={colors.muted}
+        autoCorrect={false} keyboardType={['number', 'year', 'pincode'].includes(p.kind) ? 'number-pad' : 'default'} returnKeyType="search" style={s.input} /></View>;
+  const look = tones()[tile.tone];
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/legal'));
+  return <SafeAreaView style={s.screen} edges={['left', 'right']}>
+    <View style={s.pageHead}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={back} style={s.close}><Ionicons name="arrow-back" size={20} color={colors.green} /></Pressable>
+      <View style={[s.iconSmall, { backgroundColor: look.tint }]}><Ionicons name={tile.icon} size={22} color={look.ink} /></View>
+      <Text accessibilityRole="header" style={s.sheetTitle}>{t(tile.label)}</Text>
+    </View>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.pageBody}>
+      <View style={s.page}>
+        <Text style={s.muted}>{t(tile.help)}</Text>
+        {params.map(field)}
+        {auth.signedIn
+          ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run()} style={[s.button, busy && { opacity: 0.6 }]}><Ionicons name="search-outline" size={18} color="white" /><Text style={s.buttonText}>{busy ? t('Checking records…') : t('Look up')}</Text></Pressable>
+          : <Pressable accessibilityRole="button" onPress={() => { router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }); }} style={s.button}><Text style={s.buttonText}>{t('Sign in as a buyer to look up records')}</Text></Pressable>}
+        {busy && <ActivityIndicator color={colors.green} />}
+        {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+        {answer?.choices && <View style={s.result}>
+          <Text style={s.resultTitle}>{t('Choose: {field}', { field: t(answer.choices.label) })}</Text>
+          {answer.choices.options.length ? answer.choices.options.map(o => <Pressable key={o.value} accessibilityRole="button" onPress={() => void run({ [answer.choices!.param + '_code']: o.value })} style={s.choice}>
+            <Text style={s.choiceText}>{o.label}</Text><Ionicons name="chevron-forward" size={18} color={colors.muted} />
+          </Pressable>) : <Text style={s.muted}>{t('Nothing matched. Check the spelling, or try the official name from the documents.')}</Text>}
+        </View>}
+        {answer && !answer.choices && <View style={s.result}>
+          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' ? id => void full(id) : undefined} />}
+            {plot && <View style={s.result}>
+              <Text style={s.resultTitle}>{t('Full land record')}</Text>
+              {plot.busy ? <ActivityIndicator color={colors.green} /> : plot.error ? <Text accessibilityRole="alert" style={s.error}>{plot.error}</Text> : empty(plot.answer?.data) ? <Text style={s.muted}>{t('No record was found.')}</Text> : <Readout value={plot.answer!.data} depth={0} />}
+            </View>}
+          <Text style={s.small}>{answer.source}{answer.fetchedAt ? ` · ${answer.fetchedAt.slice(0, 10)}` : ''}</Text>
+        </View>}
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
+}
+
+// The answers are plain government records of many shapes: shown as labelled lines, lists as small cards.
+const hidden = /^(geometry|geojson|polygon|coordinates|bbox|centroid|_|raw|meta|api|slug|ipr_id|source_id|state_lgd|lgd|page|page_size|has_more|answer_part|docs|owner_url|id)$/i;
+const heading = (key: string) => { const words = key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim(); return words.charAt(0).toUpperCase() + words.slice(1); };
+const empty = (v: unknown): boolean => v == null || v === '' || (Array.isArray(v) && (!v.length || v.every(empty))) || (typeof v === 'object' && !Array.isArray(v) && Object.entries(v as object).every(([k, x]) => hidden.test(k) || empty(x)));
+const plain = (v: unknown) => typeof v === 'boolean' ? (v ? t('Yes') : t('No')) : typeof v === 'number' ? v.toLocaleString('en-IN') : String(v);
+
+function Readout({ value, depth, onPlot }: { value: unknown; depth: number; onPlot?: (id: string) => void }) {
+  if (empty(value)) return null;
+  if (Array.isArray(value)) {
+    const shown = value.filter(x => !empty(x)).slice(0, 25);
+    if (shown.every(x => typeof x !== 'object')) return <Text style={s.text}>{shown.map(plain).join(', ')}</Text>;
+    return <View style={s.list}>
+      {shown.map((x, i) => <View key={i} style={s.entry}><Readout value={x} depth={depth + 1} onPlot={onPlot} /></View>)}
+      {value.length > shown.length && <Text style={s.small}>{t('Showing {shown} of {count}.', { shown: shown.length, count: value.length })}</Text>}
+    </View>;
+  }
+  if (typeof value !== 'object') return <Text style={s.text}>{plain(value)}</Text>;
+  const record = value as Record<string, unknown>, entries = Object.entries(record).filter(([k, v]) => !hidden.test(k) && !empty(v));
+  const plotId = onPlot && typeof record.ipr_id === 'string' ? record.ipr_id : '';
+  return <View style={s.lines}>{entries.map(([k, v]) => {
+    if (typeof v === 'string' && /^https:\/\//.test(v)) return <Pressable key={k} accessibilityRole="link" onPress={() => void Linking.openURL(v)} style={s.lineRow}><Text style={s.link}>{/^(url|page|link)$/i.test(k) ? t('View on India Property Register') : heading(k)}</Text><Ionicons name="open-outline" size={13} color={colors.green} /></Pressable>;
+    if (typeof v !== 'object') return <View key={k} style={s.lineRow}><Text style={s.key}>{heading(k)}</Text><Text style={s.value}>{plain(v)}</Text></View>;
+    if (depth >= 3) return null;
+    return <View key={k} style={s.group}><Text style={s.groupTitle}>{heading(k)}</Text><Readout value={v} depth={depth + 1} onPlot={onPlot} /></View>;
+  })}{!!plotId && <Pressable accessibilityRole="button" onPress={() => onPlot!(plotId)} style={s.more}><Ionicons name="document-text-outline" size={16} color={colors.green} /><Text style={s.link}>{t('See the full land record: deeds, loans and cases')}</Text></Pressable>}</View>;
+}
+
+const s = themed(() => StyleSheet.create({
+  card: { gap: 14, backgroundColor: colors.surface, borderRadius: 24, borderWidth: 1, borderColor: colors.line, padding: 18, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
+  title: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  tabs: { flexDirection: 'row', gap: 8 },
+  tab: { flex: 1, minHeight: 42, borderRadius: 999, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, backgroundColor: colors.surface },
+  tabOn: { borderColor: 'transparent', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 8px 18px -10px rgba(101,52,220,0.8)' },
+  tabText: { fontSize: 14, fontWeight: '700', color: colors.green },
+  tabTextOn: { color: '#FFFFFF' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 },
+  tile: { width: '33.33%', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  pressed: { opacity: 0.7, transform: [{ scale: 0.97 }] },
+  icon: { width: 64, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  free: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: colors.green, backgroundImage: gradients.primary },
+  freeText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
+  tileText: { fontSize: 13, lineHeight: 17, fontWeight: '600', color: colors.ink, textAlign: 'center' },
+  screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
+  pageHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
+  pageBody: { width: '100%', maxWidth: 640, alignSelf: 'center', padding: 16, paddingBottom: 40 },
+  page: { gap: 12, backgroundColor: colors.surface, borderRadius: 24, borderWidth: 1, borderColor: colors.line, padding: 18, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
+  iconSmall: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  sheetTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: colors.ink },
+  close: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
+  field: { gap: 4 },
+  label: { fontSize: 12, fontWeight: '700', color: colors.muted },
+  input: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 14, fontSize: 16, color: colors.ink },
+  button: { flexDirection: 'row', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  buttonText: { color: 'white', fontWeight: '700', fontSize: 15, textAlign: 'center' },
+  error: { fontSize: 14, color: colors.danger },
+  muted: { fontSize: 14, lineHeight: 20, color: colors.muted },
+  small: { fontSize: 11, lineHeight: 16, color: colors.muted },
+  result: { gap: 10, paddingTop: 12, borderTopWidth: 1, borderColor: colors.line },
+  resultTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, borderTopWidth: 1, borderColor: colors.line },
+  choiceText: { flex: 1, fontSize: 15, color: colors.ink },
+  list: { gap: 8 },
+  entry: { borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sage, padding: 12 },
+  lines: { gap: 6 },
+  lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  key: { width: '40%', fontSize: 13, lineHeight: 18, color: colors.muted },
+  value: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '600', color: colors.ink },
+  group: { gap: 6, marginTop: 4 },
+  groupTitle: { fontSize: 13, fontWeight: '800', color: colors.green },
+  text: { fontSize: 13, lineHeight: 18, color: colors.ink },
+  link: { color: colors.green, fontWeight: '700', fontSize: 13 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 4, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.soft },
+}));
