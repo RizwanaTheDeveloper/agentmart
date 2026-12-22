@@ -65,7 +65,7 @@ export const botKnowledge: BotKnowledge[] = [
   {
     id: 'buying-checks',
     source: 'Pre-purchase checks (common practice)',
-    keywords: ['checklist', 'documents', 'what to check', 'due diligence', 'before buying', 'verify', 'safe to buy', 'buying process', 'approved layout', 'building plan'],
+    keywords: ['checklist', 'documents', 'documnets', 'documets', 'what to check', 'need to verify', 'what to verify', 'due diligence', 'before buying', 'verify', 'safe to buy', 'buying process', 'approved layout', 'building plan'],
     text: 'Common checks before buying: the seller\'s title chain (sale deeds going back about 30 years is common practice), the Encumbrance Certificate, land records and mutation, the approved layout or building plan, RERA registration for new projects, and any court cases or acquisition notices. Verify these on the official portals and with a lawyer. Do not pay the full amount before the sale deed is registered.',
     verified: false,
   },
