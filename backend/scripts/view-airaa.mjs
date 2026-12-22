@@ -7,11 +7,11 @@ import pg from 'pg';
 
 const env = Object.fromEntries(readFileSync(new URL('../.env', import.meta.url), 'utf8').split(/\r?\n/).filter(l => /^\w+=/.test(l)).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^["']|["']$/g, '')]));
 const url = new URL(process.env.DATABASE_URL || env.DATABASE_URL);
-const schema = url.searchParams.get('schema') || 'public';
+// The app's tables live in the public schema: the ?schema= part of DATABASE_URL is only used by Prisma.
 url.searchParams.delete('schema'); url.searchParams.delete('sslmode');
 const client = new pg.Client({ connectionString: url.toString(), ssl: { rejectUnauthorized: false } });
 await client.connect();
-await client.query(`SET search_path TO "${schema.replace(/"/g, '')}"`);
+await client.query('SET search_path TO public');
 const arg = process.argv[2] || '50';
 try {
   const rows = arg === 'unanswered'
