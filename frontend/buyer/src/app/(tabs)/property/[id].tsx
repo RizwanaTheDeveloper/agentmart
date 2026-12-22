@@ -32,6 +32,7 @@ import {
 import { useAuth } from '../../../auth/AuthProvider';
 import { useBuyer } from '../../../state';
 import PropertyFacts from '../../../PropertyFacts';
+import MoveInCost from '../../../MoveInCost';
 import CurrencyConverter from '../../../CurrencyConverter';
 import PricePrediction from '../../../PricePrediction';
 import NearbyLandmarks from '../../../NearbyLandmarks';
@@ -257,6 +258,8 @@ export default function PropertyDetails() {
         </Text>
 
         {/* Property facts */}
+
+        <MoveInCost property={p} />
 
         <PropertyFacts property={p} />
 

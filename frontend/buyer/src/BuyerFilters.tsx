@@ -12,7 +12,7 @@ import { INDIAN_STATES } from './planner/places';
 import { colors, themed } from './theme';
 import { t } from './i18n';
 import {
-  type PropertyFilters, emptyFilters, activeFilterCount, bhkOptions, bookingOptions, builderGradeOptions, categoryOptions, localityCategoryOptions,
+  type PropertyFilters, advanceFilterOptions, emptyFilters, activeFilterCount, bhkOptions, bookingOptions, builderGradeOptions, categoryOptions, localityCategoryOptions,
   possessionOptions, priceSegmentOptions, ratingOptions, timelineOptions, typeOptions,
 } from '../../shared/property-filters';
 
@@ -65,6 +65,7 @@ export default function BuyerFilters({ value, onChange, lists, sort, onSort }: {
           {section('swap-vertical-outline', 'Sort by', <Dropdown soft compact hideLabel title={t('Sort by')} options={['Recommended', 'Price: low', 'Price: high'].map(v => ({ label: t(v), value: v }))} value={draftSort} onChange={setDraftSort} />)}
           {section('location-outline', 'Location', <View style={{ gap: 6 }}><Dropdown soft labelStyle={st.fieldLabel} compact searchable title={t('State')} options={pick(states, 'Select state')} value={draft.state || ''} onChange={state => setDraft(old => ({ ...old, state, district: '', locality: '' }))} />{single('district', 'District', districts, true, { none: 'Select district', searchable: true })}{single('locality', 'Village', villages, true, { none: villages.length ? 'Select village' : 'No villages with properties here', searchable: true })}</View>)}
 
+          {section('key-outline', 'Rentals: advance and move-in cost', <View style={{ gap: 6 }}>{single('maxAdvance', 'Advance up to (months of rent)', advanceFilterOptions, true, { none: 'Any' })}{input('maxMoveIn', 'Maximum move-in cost (rent + advance + commission)', true)}</View>)}
           {section('business-outline', 'Property type', chips('types', typeOptions))}
           {section('bed-outline', 'BHK configuration', chips('bhk', bhkOptions))}
           {section('cash-outline', 'Budget (₹)', <View style={st.pair}>{input('minPrice', 'Minimum price', true)}{input('maxPrice', 'Maximum price', true)}</View>)}

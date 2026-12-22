@@ -1,5 +1,6 @@
 import { MANDALS } from './mandals';
 import { OTHER_DISTRICTS } from './districts';
+import { moveInCost } from './property-fields';
 
 // Property search filters shared by the Buyer app and Seller Studio. Pure logic, no UI: both apps render their own controls
 // and call matchesFilters(). Seller-entered facts (builder, possession, project, ...) live in `insights` (Buyer) / `insights` or the
@@ -10,11 +11,13 @@ export type PropertyFilters = {
   types: string[]; bhk: string[]; minPrice: string; maxPrice: string;
   possession: string; timeline: string; builder: string; builderGrade: string; categories: string[];
   localityCategory: string; microMarket: string; rating: string; minArea: string; maxArea: string; booking: string; priceSegment: string;
+  maxAdvance: string; maxMoveIn: string;
 };
 export const emptyFilters: PropertyFilters = {
   search: '', state: '', district: '', city: '', locality: '', project: '', landmark: '', types: [], bhk: [], minPrice: '', maxPrice: '',
   possession: '', timeline: '', builder: '', builderGrade: '', categories: [],
   localityCategory: '', microMarket: '', rating: '', minArea: '', maxArea: '', booking: '', priceSegment: '',
+  maxAdvance: '', maxMoveIn: '',
 };
 
 export const typeOptions = ['Apartment / Flat', 'Independent House / Villa', 'Plot / Land', 'Builder Floor', 'Studio Apartment', 'Serviced Apartments', 'Commercial'];
@@ -26,6 +29,7 @@ export const categoryOptions = ['Luxury Homes', 'Trending', 'Ready to Move', 'Ne
 export const localityCategoryOptions = ['Affordable Localities', 'Mid Segment Localities', 'Premium Localities'];
 export const ratingOptions = ['4+ Star', '3+ Star', '2+ Star', '1+ Star'];
 export const bookingOptions = ['New Booking', 'Resale'];
+export const advanceFilterOptions = ['1', '2', '3', '6', '10'];
 export const priceSegmentOptions = ['Budget segment', 'Mid segment', 'Premium segment'];
 
 type Rec = Record<string, any>;
@@ -157,6 +161,13 @@ export function matchesFilters(p: Rec, f: PropertyFilters, ctx: FilterContext): 
   const sqft = areaSqFt(p), minArea = num(f.minArea), maxArea = num(f.maxArea);
   if (Number.isFinite(minArea) && !(sqft >= minArea)) return false;
   if (Number.isFinite(maxArea) && !(sqft <= maxArea)) return false;
+  if (f.maxAdvance || f.maxMoveIn) {
+    // Rental filters: advance in months of rent, and the total a tenant pays to move in. A listing that does not state its terms does not match.
+    const cost = p.purpose === 'Rent' ? moveInCost(Number(p.price), p.insights) : undefined, maxAdv = num(f.maxAdvance), maxIn = num(f.maxMoveIn);
+    if (!cost) return false;
+    if (Number.isFinite(maxAdv) && cost.advanceMonths > maxAdv) return false;
+    if (Number.isFinite(maxIn) && cost.total > maxIn) return false;
+  }
   if (f.booking) {
     const kind = lower(field(p, 'listingKind')), resale = /resale/.test(kind);
     if (f.booking === 'Resale' ? !resale : (resale || !kind)) return false;
