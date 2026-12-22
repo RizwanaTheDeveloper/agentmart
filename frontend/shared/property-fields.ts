@@ -52,7 +52,8 @@ export function propertyDetailGroupsFor(type: string, purpose: string) {
   // A home loan only applies to a purchase, so every property type listed for sale can say whether banks will finance it.
   else { allowed.add('bankLoan'); allowed.add('loanBanks'); }
   const rename = (title: string) => title === 'Project and building' ? (type === 'Commercial' ? 'Project and space' : type === 'House' ? 'House and construction' : title) : title === 'Plot and utilities' ? (type === 'Farm land' ? 'Land and utilities' : type === 'Plot' ? title : 'Site and utilities') : title;
-  return propertyDetailGroups.map(g => ({ title: rename(g.title), keys: g.keys.filter(k => allowed.has(k)) })).filter(g => g.keys.length);
+  // A rental has no 'Project and building' section (named 'House and construction' for houses): it is about the building as a buyer sees it.
+  return propertyDetailGroups.filter(g => !(purpose === 'Rent' && g.title === 'Project and building')).map(g => ({ title: rename(g.title), keys: g.keys.filter(k => allowed.has(k)) })).filter(g => g.keys.length);
 }
 
 // Details a seller must supply for each property type before the listing can be saved. Kept to the few facts that define the
