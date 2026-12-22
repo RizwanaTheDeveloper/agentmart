@@ -417,5 +417,5 @@ html[data-theme="dark"] .workspace-page.cute-page .inventory-mix .section-headin
 .overview-page .page-heading > :last-child, .properties-page .page-heading > :last-child { flex-shrink: 0; }
 
 /* Chats: a little more room between the "Chat inside iSmart Realty" note and the Accept enquiry / Decline buttons. */
-.chat-page .chat-note { margin-bottom: 14px; }
-.chat-page .detail-actions { margin-top: 6px; }
+.chat-page .chat-note { margin-bottom: 12px; }
+.chat-page .detail-actions { margin-top: 0; }
