@@ -378,3 +378,11 @@ html[data-theme="dark"] .workspace-page.cute-page .metrics .metric-icon { backgr
 html[data-theme="dark"] .workspace-page.cute-page > .empty { background: linear-gradient(170deg, hsl(280 18% 17%) 0%, hsl(270 24% 13%) 100%); }
 html[data-theme="dark"] .workspace-page.cute-page .mix-bars .progress { background: hsl(280 18% 22%); }
 html[data-theme="dark"] .workspace-page.cute-page .inventory-mix .section-heading > svg { background: hsl(265 35% 22%); }
+
+/* Two cards share each row: the price and the status badge stay on one line, and so do the area and BHK chips. */
+.property-grid .card-bottom { flex-wrap: nowrap !important; align-items: center; justify-content: space-between; gap: 4px; }
+.property-grid .card-bottom > strong { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: clamp(.8125rem, 3.6vw, 1rem) !important; }
+.property-grid .card-bottom > strong small { font-size: .625rem; white-space: nowrap; }
+.property-grid .card-bottom .badge { flex-shrink: 0; white-space: nowrap; }
+.property-grid .property-facts { flex-wrap: nowrap !important; gap: 4px; }
+.property-grid .property-facts > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 3px 7px !important; }
