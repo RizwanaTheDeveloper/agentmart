@@ -246,8 +246,12 @@ html[data-theme="dark"] .workspace-page.cute-page .enquiry-card-property { color
 .workspace-page.cute-page .property-map .leaflet-bar a { width: 38px; height: 38px; line-height: 38px; border-bottom-color: #EDE3F1; color: #6534DC; background: transparent; font-weight: 700; }
 .workspace-page.cute-page .property-map .leaflet-bar a:hover { background: #F1EBFE; color: #6534DC; }
 .workspace-page.cute-page .property-map .leaflet-control-zoom { margin: 14px 0 0 14px; }
-.workspace-page.cute-page .property-map .leaflet-control-layers { margin: 14px 14px 0 0; padding: 4px; }
+.workspace-page.cute-page .property-map .leaflet-control-layers { margin: 14px 14px 0 0; padding: 4px !important; }
 .workspace-page.cute-page .property-map .leaflet-control-layers-base { display: flex; gap: 2px; }
+/* Leaflet can give the list a fixed height and a scroll box while the map is still sizing on phones: that left an empty strip under the switch. */
+.workspace-page.cute-page .property-map .leaflet-control-layers-list { height: auto !important; overflow: visible !important; padding: 0 !important; margin: 0; }
+.workspace-page.cute-page .property-map .leaflet-control-layers-separator, .workspace-page.cute-page .property-map .leaflet-control-layers-overlays, .workspace-page.cute-page .property-map .leaflet-control-layers-toggle { display: none !important; }
+.workspace-page.cute-page .property-map .leaflet-control-layers-base label { line-height: 1.2; }
 .workspace-page.cute-page .property-map .leaflet-control-layers-base label { margin: 0; }
 .workspace-page.cute-page .property-map .leaflet-control-layers-base label > span, .workspace-page.cute-page .property-map .leaflet-control-layers-base label > div { display: block; }
 .workspace-page.cute-page .property-map .leaflet-control-layers-base input { position: absolute; opacity: 0; pointer-events: none; }
@@ -295,25 +299,31 @@ html[data-theme="dark"] .workspace-page.cute-page .map-missing .followup-row { b
 html[data-theme="dark"] .workspace-page.cute-page .map-missing .followup-row::before { background: hsl(318 28% 22%) radial-gradient(circle at 50% 46%, #E58AD6 0 5px, transparent 6px); }
 @media (prefers-reduced-motion: reduce) { .workspace-page.cute-page .map-marker.live::after { animation: none; } }
 
-/* ---- Profile: a pastel identity card and pill buttons ---- */
-.workspace-page.cute-page .profile-page { max-width: 560px; }
+/* ---- Profile: the same card as the buyer app's Profile (buyer/src/app/(tabs)/profile.tsx) ---- */
+.workspace-page.cute-page .profile-page { max-width: 640px; gap: 16px; padding: 18px; border-radius: 26px; border: 1px solid var(--ov-line, #EDE3F1); box-shadow: 0 14px 34px -18px rgba(101, 52, 220, 0.45); }
+.workspace-page.cute-page .profile-title { margin: 0; font-size: 1.625rem; font-weight: 800; letter-spacing: -0.4px; color: var(--ov-violet); background: none; -webkit-text-fill-color: currentColor; }
 .workspace-page.cute-page .profile-identity {
-  position: relative; overflow: hidden; padding: 18px; border-radius: 22px;
+  position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 16px; padding: 16px; border-radius: 22px;
   background: linear-gradient(135deg, #F1EBFE 0%, #FDEAF6 100%);
 }
 .workspace-page.cute-page .profile-identity::after { content: ''; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 50%; background: var(--ov-violet); opacity: 0.08; }
-/* The name and email sit beside the photo, lined up with its top (the photo's change button below it does not push them down),
-   the same as the buyer app's Profile. */
-.workspace-page.cute-page .profile-identity { display: flex; align-items: flex-start; gap: 16px; }
-.workspace-page.cute-page .profile-identity .avatar { width: 72px; height: 72px; font-size: 1.6rem; } /* the buyer app's size */
-.workspace-page.cute-page .profile-identity > div:last-child { position: relative; z-index: 1; min-width: 0; padding-top: 10px; display: grid; gap: 4px; }
-.workspace-page.cute-page .profile-identity strong { font-size: 1.15rem; font-weight: 800; color: var(--ov-ink); }
-.workspace-page.cute-page .profile-identity .avatar { box-shadow: 0 0 0 3px #FFFFFF, 0 10px 20px -10px rgba(101, 52, 220, 0.7); }
-.workspace-page.cute-page .ss-account-switch { border-radius: 999px; border: 0; color: #FFFFFF; background: linear-gradient(120deg, var(--ov-violet), var(--ov-pink)); box-shadow: 0 14px 26px -14px rgba(214, 58, 189, 0.8); }
-.workspace-page.cute-page .ss-account-switch:hover { background: linear-gradient(120deg, var(--ov-violet), var(--ov-pink)); filter: brightness(1.06); }
-.workspace-page.cute-page .ss-logout { border-radius: 999px; }
-html[data-theme="dark"] .workspace-page.cute-page .profile-identity { background: linear-gradient(135deg, hsl(265 35% 20%), hsl(318 30% 18%)); }
-html[data-theme="dark"] .workspace-page.cute-page .profile-identity .avatar { box-shadow: 0 0 0 3px hsl(280 18% 15.5%); }
+.workspace-page.cute-page .profile-identity .avatar { width: 72px; height: 72px; font-size: 1.95rem; font-weight: 700; background: #E1E7ED; color: var(--ov-violet); box-shadow: 0 10px 20px -10px rgba(101, 52, 220, 0.7); }
+.workspace-page.cute-page .profile-identity .avatar-camera { width: 26px; height: 26px; border-width: 2px; }
+/* The name and email sit beside the photo, lined up with its top. */
+.workspace-page.cute-page .profile-identity > div:last-child { position: relative; z-index: 1; flex: 1; min-width: 0; padding-top: 10px; display: grid; gap: 4px; }
+.workspace-page.cute-page .profile-identity strong { font-size: 1.1875rem; font-weight: 800; color: var(--ov-ink); overflow-wrap: anywhere; }
+.workspace-page.cute-page .profile-identity small { margin-top: 6px; font-size: .875rem; color: #716B82; overflow-wrap: anywhere; }
+.workspace-page.cute-page .ss-account-switch, .workspace-page.cute-page .ss-logout { min-height: 50px; margin: 0; border-radius: 999px; font-size: .9375rem; font-weight: 700; gap: 8px; }
+.workspace-page.cute-page .ss-account-switch { border: 0; color: #FFFFFF; background: linear-gradient(105deg, #6534DC, #C923C3); box-shadow: 0 14px 26px -14px rgba(214, 58, 189, 0.8); }
+.workspace-page.cute-page .ss-account-switch:hover { background: linear-gradient(105deg, #6534DC, #C923C3); filter: brightness(1.06); }
+.workspace-page.cute-page .ss-logout { border: 1px solid #FCE8EE; color: #AA354D; background: #FFFFFF; }
+html[data-theme="dark"] .workspace-page.cute-page .profile-page { border-color: #46364F; }
+html[data-theme="dark"] .workspace-page.cute-page .profile-title { color: #B894F6; }
+html[data-theme="dark"] .workspace-page.cute-page .profile-identity { background: linear-gradient(135deg, #3B2B58, #4C2649); }
+html[data-theme="dark"] .workspace-page.cute-page .profile-identity .avatar { background: #37264B; color: #B894F6; }
+html[data-theme="dark"] .workspace-page.cute-page .profile-identity small { color: #BCACC8; }
+html[data-theme="dark"] .workspace-page.cute-page .ss-account-switch { background: linear-gradient(105deg, #7445BA, #A83CA4); }
+html[data-theme="dark"] .workspace-page.cute-page .ss-logout { background: #251D2D; border-color: #452432; color: #EF9BAE; }
 
 /* ---- Notifications sheet: soft cards, a coloured bubble per kind, a gradient dot on new ones ---- */
 .ss-page-notifications .ss-page-head h2 { font-weight: 800; } /* the sheet's header is already a purple gradient with white text */
