@@ -12,8 +12,8 @@ export type LookupSection = LegalSection & { lines: LegalText[] };
 
 export const lookupKinds: { kind: LookupKind; label: string; field: string; example: string }[] = [
   { kind: 'agent', label: 'RERA agent', field: 'Agent RERA number', example: 'A06102600327' },
-  { kind: 'building', label: 'Building plan approval', field: 'Permit or file number', example: 'B.P. No. 359/2016' },
-  { kind: 'tax', label: 'City property tax', field: 'Property tax number (PTIN or assessment number)', example: '1046000001' },
+  { kind: 'building', label: 'Building plan approval', field: 'Permit or file number', example: 'VIJA/SOUTH/B/110926/3267984' },
+  { kind: 'tax', label: 'City property tax', field: 'Property tax number (PTIN or assessment number)', example: '1073101792' },
   { kind: 'society', label: 'Housing societies', field: 'City or town', example: 'Vijayawada' },
 ];
 

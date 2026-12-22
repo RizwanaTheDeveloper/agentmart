@@ -15,6 +15,8 @@ export const toolSource = 'India Property Register (indiapropertyregister.com)';
 const toolPersonKey = /(^|_)(owners?|holders?|part(y|ies)|first_party|second_party|petitioners?|respondents?|appellants?|complainants?|opposite_part(y|ies)|allottees?|applicants?|taxpayers?|assessees?|executants?|claimants?|sellers?|buyers?|purchasers?|vendors?|vendees?|transferors?|transferees?|lessors?|lessees?|mortgagors?|borrowers?|guarantors?|contacts?|phones?|mobiles?|emails?|e_mail|relations?|relatives?|father|fathers_name|husband|guardian|occupants?|advocates?|lawyers?|pattadars?|khatedars?|raiyats?|tenants?|cultivators?|enjoyers?|names?_of|person|persons|people|signatory|witness(es)?|order_text|ocr_text|full_text|page_text|text|pages|proceedings|hearings|order_sheets|aadhaar|pan|voter)(_|$)/;
 // Values that name a person even under an innocent key: "S/o", "W/o", "D/o", "C/o", or an Indian mobile number or email.
 const toolPersonValue = /\b[SDWC]\s?\/\s?[Oo]\b|\b(son|wife|daughter|husband) of\b|[\w.+-]+@[\w-]+\.[\w.]+|(?<!\d)(\+?91[ -]?)?[6-9]\d{4}[ -]?\d{5}(?!\d)/i;
+const toolIdKey = /(^|_)(id|ipr_id|slug|code|api|reg_no|request_id|case_no|doc_no)$/;
+const toolIdValue = /^[A-Za-z0-9][A-Za-z0-9_.:\/%?=&-]{0,160}$/;
 const toolPlainKey = (k: string) => k.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 // Lists of restricted, notified or assigned land, and village house registers, name the holder in each entry's "name", so there it is dropped too.
@@ -31,6 +33,8 @@ export function toolRedact(value: unknown, depth = 0, list = ''): unknown {
     // "name" alone is a person only inside a person-like object, which is dropped whole above; place and project names stay.
     if (toolPersonKey.test(key) && !/^(owner_type|party_count|holders_count|ownership)$/.test(key)) continue;
     if (key === 'name' && toolHolderList.test(list)) continue;
+    // Record ids and codes are kept as they are: a plot id such as P7688070595FA2E33 holds ten digits that look like a mobile number.
+    if (typeof v === 'string' && toolIdKey.test(key) && toolIdValue.test(v)) { out[k] = v; continue; }
     out[k] = toolRedact(v, depth + 1, toolHolderList.test(key) ? key : list);
   }
   return out;
