@@ -16,14 +16,14 @@ const houses = [
     description: 'Well-kept independent house near the NH-16 service road, a short walk from the market and schools. Ready to move in.',
     highlights: ['Ready to move', 'Covered car parking', 'Borewell and municipal water'], amenities: 'Car parking, Borewell, Power backup, Garden',
     insights: { furnishing: 'Semi-furnished', baths: 3, parking: 1, floor: 0, totalFloors: 2, age: 6, builtUpArea: 1800, plotArea: 2400, water: 'Both', power: 'With backup',
-      advanceMonths: '3', commissionType: '15 days rent', commissionPaidBy: 'Tenant', leaseMonths: 11, rentIncreasePct: 5, maintenanceIncluded: 'No', preferredTenants: 'Family' } } },
+      advanceMonths: '3', commissionType: '15 days rent', commissionPaidBy: 'Tenant', rentIncreasePct: 5, maintenanceIncluded: 'No', preferredTenants: 'Family' } } },
   { id: 'rental-house-tadepalli-2', payload: {
     title: '2 BHK house for rent near Tadepalli', type: 'House', purpose: 'Rent', price: 15000, area: 1100, unit: 'sq ft', bhk: 2, bedrooms: 2, facing: 'North',
     city: 'Vijayawada', district: 'Guntur', mandal: 'Tadepalli', village: 'Tadepalli', state: 'Andhra Pradesh', lat: 16.4745, lon: 80.6017, geoConfirmed: true, geoSource: 'Manual',
     description: 'Compact, airy house in a quiet lane close to the Krishna river bank road and bus stop. Suitable for a small family or working professionals.',
     highlights: ['Quiet lane', 'Near bus stop', 'Maintenance included'], amenities: 'Two-wheeler parking, Borewell',
     insights: { furnishing: 'Unfurnished', baths: 2, parking: 1, floor: 0, totalFloors: 1, age: 10, builtUpArea: 1100, plotArea: 1500, water: 'Borewell', power: 'Available',
-      advanceMonths: '2', commissionType: '1 month rent', commissionPaidBy: 'Split equally', leaseMonths: 11, rentIncreasePct: 5, maintenanceIncluded: 'Yes', preferredTenants: 'Anyone' } } },
+      advanceMonths: '2', commissionType: '1 month rent', commissionPaidBy: 'Split equally', rentIncreasePct: 5, maintenanceIncluded: 'Yes', preferredTenants: 'Anyone' } } },
 ];
 
 try {

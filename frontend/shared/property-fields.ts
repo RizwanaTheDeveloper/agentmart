@@ -12,16 +12,16 @@ export const propertyDetailLabels: Record<string, string> = {
   bankLoan: 'Bank loan available', loanBanks: 'Banks offering a loan',
   advanceMonths: 'Advance / deposit (months of rent)', advanceCustomMonths: 'Custom advance (months, if Custom is chosen)',
   commissionType: 'Agent commission', commissionCustom: 'Custom commission (INR, if Custom amount is chosen)', commissionPaidBy: 'Commission paid by',
-  leaseMonths: 'Lease length (months)', rentIncreasePct: 'Yearly rent increase (%)',
+  rentIncreasePct: 'Yearly rent increase (%)',
   maintenanceIncluded: 'Maintenance included in rent', preferredTenants: 'Preferred tenants',
 };
 
-export const numericPropertyDetails = new Set(['localityRating', 'carpetArea', 'builtUpArea', 'superArea', 'baths', 'balconies', 'floor', 'totalFloors', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'lengthM', 'widthM', 'expectedRent', 'ceilingHeight', 'frontage', 'plotArea', 'washrooms', 'advanceCustomMonths', 'commissionCustom', 'leaseMonths', 'rentIncreasePct']);
+export const numericPropertyDetails = new Set(['localityRating', 'carpetArea', 'builtUpArea', 'superArea', 'baths', 'balconies', 'floor', 'totalFloors', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'lengthM', 'widthM', 'expectedRent', 'ceilingHeight', 'frontage', 'plotArea', 'washrooms', 'advanceCustomMonths', 'commissionCustom', 'rentIncreasePct']);
 
 export const propertyDetailGroups = [
   { title: 'Project and building', keys: ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'areaBasis', 'carpetArea', 'builtUpArea', 'superArea', 'floor', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'furnishing', 'plotArea', 'garden', 'washrooms', 'businessSuitability'] },
   { title: 'Plot and utilities', keys: ['lengthM', 'widthM', 'landUse', 'roadStatus', 'water', 'power', 'drainage', 'boundary', 'soil', 'irrigation', 'cultivation', 'commercialType', 'ceilingHeight', 'frontage', 'landType', 'landClassification', 'roadAccess', 'boundaryWall'] },
-  { title: 'Rental terms', keys: ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'leaseMonths', 'rentIncreasePct', 'maintenanceIncluded', 'preferredTenants'] },
+  { title: 'Rental terms', keys: ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'rentIncreasePct', 'maintenanceIncluded', 'preferredTenants'] },
   { title: 'Seller-stated references', keys: ['rera', 'oc', 'cc', 'ownership', 'mortgage', 'disputes', 'expectedRent', 'approvalStatus', 'bankLoan', 'loanBanks'] },
 ];
 
@@ -39,10 +39,10 @@ export const propertyDetailKeysByType: Record<string, string[]> = {
 export const typesWithBedrooms = new Set(['Apartment', 'House']);
 
 // Rental terms are asked only for rent listings. Advance, commission and who pays it are required: every rental must say them up front.
-export const rentalTermKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'leaseMonths', 'rentIncreasePct', 'maintenanceIncluded', 'preferredTenants'];
-export const requiredRentalKeys = ['advanceMonths', 'commissionType', 'commissionPaidBy', 'leaseMonths', 'maintenanceIncluded', 'preferredTenants'];
+export const rentalTermKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'rentIncreasePct', 'maintenanceIncluded', 'preferredTenants'];
+export const requiredRentalKeys = ['advanceMonths', 'commissionType', 'commissionPaidBy', 'maintenanceIncluded', 'preferredTenants'];
 // Shown in the same section; the two custom boxes only appear once Custom is chosen.
-export const rentalFormKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'leaseMonths', 'maintenanceIncluded', 'preferredTenants'];
+export const rentalFormKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'maintenanceIncluded', 'preferredTenants'];
 
 export const notForRentKeys = ['frontage', 'drainage', 'power', 'expectedRent', 'listingKind', 'builder', 'builderGrade', 'categories', 'constructionStatus', 'possessionDate', 'uds', 'rera', 'oc', 'cc', 'approvalStatus', 'mortgage', 'bankLoan', 'loanBanks'];
 

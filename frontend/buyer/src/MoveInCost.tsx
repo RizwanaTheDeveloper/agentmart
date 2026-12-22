@@ -15,8 +15,8 @@ export default function MoveInCost({ property: p }: { property: BuyerListing }) 
   if (!c) return null;
   const i = p.insights || {};
   const line = (label: string, value: string, strong?: boolean) => <View style={s.row}><Text style={[s.label, strong && s.strong]}>{label}</Text><Text style={[s.value, strong && s.strong]}>{value}</Text></View>;
-  const terms = ['leaseMonths', 'rentIncreasePct', 'maintenanceIncluded', 'preferredTenants'].filter(k => hasValue(i[k]));
-  const unit = (k: string) => k === 'leaseMonths' ? ` ${t('months')}` : k === 'rentIncreasePct' ? '% ' + t('a year') : '';
+  const terms = ['rentIncreasePct', 'maintenanceIncluded', 'preferredTenants'].filter(k => hasValue(i[k]));
+  const unit = (k: string) => k === 'rentIncreasePct' ? '% ' + t('a year') : '';
   return <View style={s.card}>
     <View style={s.head}><Ionicons name="wallet-outline" size={18} color={colors.green} /><Text style={s.title}>{t('Cost to move in')}</Text></View>
     {line(t('First month rent'), money(c.rent))}
