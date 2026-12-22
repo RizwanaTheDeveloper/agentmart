@@ -407,3 +407,7 @@ html[data-theme="dark"] .workspace-page.cute-page .inventory-mix .section-headin
 .property-grid .card-stats > span { white-space: nowrap; gap: 3px; }
 .property-grid .card-new { min-height: 24px; display: flex; align-items: center; margin-top: auto; padding-top: 4px; }
 .property-grid .card-new + .card-bottom { margin-top: 0; }
+
+/* Counts show icon and number only, spaced evenly across the line. The row's label still names them for screen readers. */
+.property-grid .card-stats { justify-content: space-around; gap: 0; }
+.property-grid .card-stats .stat-word { display: none; }
