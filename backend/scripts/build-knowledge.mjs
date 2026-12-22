@@ -42,7 +42,7 @@ const wanted = {
     50: ['effect', 'registered', 'priority', 'documents', 'not registered'],
   },
   'tpa-1882': {
-    54: ['sale', 'defined', 'price', 'registered instrument', 'hundred rupees', 'rs 100', 'tangible', 'immovable', 'delivery'],
+    54: ['sale', 'defined', 'price', 'registered instrument', 'registered deed', 'sale of land', 'sale of property', 'hundred rupees', 'rs 100', 'tangible', 'immovable', 'delivery'],
     55: ['rights', 'liabilities', 'buyer', 'seller', 'disclose', 'title', 'documents'],
     58: ['mortgage', 'definition'],
     59: ['mortgage', 'registered', 'instrument'],
@@ -126,7 +126,10 @@ for (const source of sources) {
       const to = k + 1 < starts.length ? starts[k + 1].index : body.length;
       const heading = match[1].trim();
       const piece = body.slice(from, to).trim();
+      // A question with no answer text (a split artifact) is not useful to search.
+      if (piece.length < 40) return;
       for (let offset = 0, part = 1; offset < piece.length; offset += maxChars, part++) {
+        if (piece.length - offset < 40) break; // a tiny tail is not worth a section
         chunks.push({
           id: `${source.id}-${heading.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}${part > 1 ? `-${part}` : ''}`,
           source: source.title,

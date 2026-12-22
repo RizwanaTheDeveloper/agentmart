@@ -1,0 +1,58 @@
+Sources (Income Tax Department, Government of India, official mirror pages of incometaxindia.gov.in):
+1. Income-tax FAQ: In case of a self-occupied property, how much of interest on housing loan can be claimed as deduction?
+   URL: https://wm.incometaxindia.gov.in/web/guest/w/in-case-of-a-self-occupied-property-how-much-of-interest-on-housing-loan-can-be-claimed-as-deduction-
+2. Threshold limits under Income-tax Act
+   URL: https://wm.incometaxindia.gov.in/w/threshold-limits-under-income-tax-act
+3. Deductions allowable to tax payer
+   URL: https://wm.incometaxindia.gov.in/w/deductions-allowable-to-tax-payer
+4. Income from house property (FAQ page)
+   URL: https://wm.incometaxindia.gov.in/web/guest/w/income-from-house-property%E2%80%8B
+Accessed: 2026-12-22
+Note: Verbatim extracts from the official pages. Official www.incometaxindia.gov.in pages returned HTTP 403 to this tool, so the wm.incometaxindia.gov.in pages were used. The 80C page lists housing payments only as the generic item quoted in Q4; it does not separately name principal repayment.
+
+Q1. In case of a self-occupied property, how much of interest on housing loan can be claimed as deduction?
+In the case of self-occupied property, deduction under section 24(b) ​​ cannot exceed Rs.2,00,000 or Rs. 30,000 (as the case may be). If all the following conditions are satisfied, then the limit in respect of interest on borrowed capital will be Rs.2,00,000:
+​➣ Capital is borrowed on or after 1-4-1999.
+➣ Capital is borrowed for the purpose of acquisition or construction ( i.e., not for repair, renewal, reconstruction).
+➣ Acquisition or construction is completed within 5 years from the end of the financial year in which the capital was borrowed.
+➣ The person extending the loan certifies that such interest is payable in respect of the amount advanced for acquisition or construction of the house or as re-finance of the principal amount outstanding under an earlier loan taken for acquisition or construction of the property.
+If any of the above condition is not satisfied, then the limit of Rs. 2,00,000 will be reduced to Rs. 30,000.
+
+Q2. Is there a limit on interest deduction for a let-out property?
+In case of a let-out property, there is no limit on the quantum of interest which can be claimed as deduction under section 24(b) . However, in case of a self occupied property, limit is Rs. 2,00,000 or Rs. 30,000, as the case may be (discussed in later part).
+
+Q3. What are the Section 24(b) interest deduction limits in the official threshold table?
+Interest incurred on borrowed capital for construction/ acquisition of self-occupied house property (Subject to certain conditions)
+With effect from Assessment Year 2020-21, deduction for interest paid or payable on borrowed capital shall be allowed in respect of two self-occupied house properties. However, the aggregate amount of deduction under this provision shall remain same i.e., Rs. 2,00,000.
+24(b)
+Up to Rs. 2,00,000
+Interest incurred on borrowed capital for re-construction, repair or renewal of self-occupied house property (Subject to certain conditions)
+With effect from Assessment Year 2020-21, deduction for interest paid or payable on borrowed capital shall be allowed in respect of two self-occupied house properties. However, the aggregate amount of deduction under this provision shall remain same i.e., Rs. 30,000.
+24(b)
+Up to Rs. 30,000
+
+Q4. Which Section 80C items relate to residential house property, and what is the 80C limit?
+■ Certain payments for purchase/construction of residential house property
+1. Deduction is limited to whole of the amount paid or deposited subject to a maximum of Rs. 1,50,000 12 . This maximum limit of Rs. 1,50,000 12 is the aggregate of the deduction that may be claimed under sections 80C , 80CCC and 80CCD .
+14. section 80CCE provides that the aggregate amount of deductions under section 80C , section 80CCC and section 80CCD(1) shall not, in any case, exceed Rs. 1,50,000
+
+Q5. What are the Section 80EE and 80EEA home loan interest deductions?
+Interest payable on loan taken by an individual from any financial institution for the purpose of acquisition of a residential house property subject to certain condition. (Maximum deduction 50,000)
+Interest payable on loan taken by an individual, who is not eligible to claim deduction under 80EE , from any financial institution for the purpose of acquisition of a residential house property subject to certain condition. (Maximum deduction 1,50,000)
+
+Q6. What conditions decide whether the Rs 2,00,000 or Rs 30,000 limit applies?
+However, in the case of self-occupied properties, aggregate deduction under section 24(b) cannot exceed Rs.2,00,000 or Rs. 30,000 (as the case may be). If all the following conditions are satisfied, then the limit in respect of interest on borrowed capital will be Rs.2,00,000:
+
+1. Capital is borrowed on or after 1-4-1999.
+2. Capital is borrowed for the purpose of acquisition or construction (i.e., not for repair, renewal, reconstruction).
+3. Acquisition or construction is completed within 5 years from the end of the financial year in which the capital was borrowed.
+4. The person extending the loan certifies that such interest is payable in respect of the amount advanced for acquisition or construction of the house or as re-finance of the principal amount outstanding under an earlier loan taken for acquisition or construction of the property.
+
+Q7. Section 80EEA conditions (official FAQ, as published)
+Deduction from Assessment Year 2020-21
+With an objective to provide an impetus to the ‘Housing for all’ initiative of the Government and to enable the home buyer to have low-cost funds at his disposal, the Finance (No. 2) Act, 2019 has inserted a new Section 80EEA under the Income-tax Act for those individuals who are not eligible to claim deduction under Section 80EE . An individual can claim deduction up to Rs. 150,000 under Section 80EEA ​ subject to following conditions:
+( a ) Loan should be sanctioned by the financial institution during the period beginning on 01-04-2019 and ending on the 31-03-2022;
+( b ) Stamp duty value of residential house property should not exceed Rs. 45 lakhs;
+( c ) The assessee should not own any residential house property on the date of sanction of loan; and
+( d ) The assessee should not be eligible to claim deduction under Section 80EE .
+Hence, an individual who does not meet the criteria of Section 80EE shall now be eligible to claim deduction under Section 80EEA ​ of up to Rs. 150,000 in addition to deduction under section 24(b) ​​​.
