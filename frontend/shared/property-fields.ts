@@ -12,16 +12,16 @@ export const propertyDetailLabels: Record<string, string> = {
   bankLoan: 'Bank loan available', loanBanks: 'Banks offering a loan',
   advanceMonths: 'Advance / deposit (months of rent)', advanceCustomMonths: 'Custom advance (months, if Custom is chosen)',
   commissionType: 'Agent commission', commissionCustom: 'Custom commission (INR, if Custom amount is chosen)', commissionPaidBy: 'Commission paid by',
-  leaseMonths: 'Lease length (months)', rentIncreasePct: 'Yearly rent increase (%)', lockInMonths: 'Lock-in period (months)', noticeDays: 'Notice period (days)',
+  rentIncreasePct: 'Yearly rent increase (%)',
   maintenanceIncluded: 'Maintenance included in rent', preferredTenants: 'Preferred tenants',
 };
 
-export const numericPropertyDetails = new Set(['localityRating', 'carpetArea', 'builtUpArea', 'superArea', 'baths', 'balconies', 'floor', 'totalFloors', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'lengthM', 'widthM', 'expectedRent', 'ceilingHeight', 'frontage', 'plotArea', 'washrooms', 'advanceCustomMonths', 'commissionCustom', 'leaseMonths', 'rentIncreasePct', 'lockInMonths', 'noticeDays']);
+export const numericPropertyDetails = new Set(['localityRating', 'carpetArea', 'builtUpArea', 'superArea', 'baths', 'balconies', 'floor', 'totalFloors', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'lengthM', 'widthM', 'expectedRent', 'ceilingHeight', 'frontage', 'plotArea', 'washrooms', 'advanceCustomMonths', 'commissionCustom', 'rentIncreasePct']);
 
 export const propertyDetailGroups = [
   { title: 'Project and building', keys: ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'areaBasis', 'carpetArea', 'builtUpArea', 'superArea', 'floor', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'furnishing', 'plotArea', 'garden', 'washrooms', 'businessSuitability'] },
   { title: 'Plot and utilities', keys: ['lengthM', 'widthM', 'landUse', 'roadStatus', 'water', 'power', 'drainage', 'boundary', 'soil', 'irrigation', 'cultivation', 'commercialType', 'ceilingHeight', 'frontage', 'landType', 'landClassification', 'roadAccess', 'boundaryWall'] },
-  { title: 'Rental terms', keys: ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'leaseMonths', 'rentIncreasePct', 'lockInMonths', 'noticeDays', 'maintenanceIncluded', 'preferredTenants'] },
+  { title: 'Rental terms', keys: ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'rentIncreasePct', 'maintenanceIncluded', 'preferredTenants'] },
   { title: 'Seller-stated references', keys: ['rera', 'oc', 'cc', 'ownership', 'mortgage', 'disputes', 'expectedRent', 'approvalStatus', 'bankLoan', 'loanBanks'] },
 ];
 
@@ -39,36 +39,41 @@ export const propertyDetailKeysByType: Record<string, string[]> = {
 export const typesWithBedrooms = new Set(['Apartment', 'House']);
 
 // Rental terms are asked only for rent listings. Advance, commission and who pays it are required: every rental must say them up front.
-export const rentalTermKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'leaseMonths', 'rentIncreasePct', 'lockInMonths', 'noticeDays', 'maintenanceIncluded', 'preferredTenants'];
-export const requiredRentalKeys = ['advanceMonths', 'commissionType', 'commissionPaidBy'];
+export const rentalTermKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'rentIncreasePct', 'maintenanceIncluded', 'preferredTenants'];
+export const requiredRentalKeys = ['advanceMonths', 'commissionType', 'commissionPaidBy', 'maintenanceIncluded', 'preferredTenants'];
+// Shown in the same section; the two custom boxes only appear once Custom is chosen.
+export const rentalFormKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'maintenanceIncluded', 'preferredTenants'];
+
+export const notForRentKeys = ['frontage', 'drainage', 'power', 'expectedRent', 'listingKind', 'builder', 'builderGrade', 'categories', 'constructionStatus', 'possessionDate', 'uds', 'rera', 'oc', 'cc', 'approvalStatus', 'mortgage', 'bankLoan', 'loanBanks'];
 
 export function propertyDetailGroupsFor(type: string, purpose: string) {
   const allowed = new Set(propertyDetailKeysByType[type] || propertyDetailKeysByType['Plot']);
-  if (purpose === 'Rent') { allowed.add('expectedRent'); rentalTermKeys.forEach(k => allowed.add(k)); }
+  // A rental asks for its own terms. Facts that only matter to a buyer, or to plots (frontage, drainage, power, new booking or resale, builder grade, possession, certificates, loans) are left out,
+  // and so is 'expectedRent', which would only repeat the monthly rent already entered as the price.
+  if (purpose === 'Rent') { notForRentKeys.forEach(k => allowed.delete(k)); rentalTermKeys.forEach(k => allowed.add(k)); }
   // A home loan only applies to a purchase, so every property type listed for sale can say whether banks will finance it.
   else { allowed.add('bankLoan'); allowed.add('loanBanks'); }
   const rename = (title: string) => title === 'Project and building' ? (type === 'Commercial' ? 'Project and space' : type === 'House' ? 'House and construction' : title) : title === 'Plot and utilities' ? (type === 'Farm land' ? 'Land and utilities' : type === 'Plot' ? title : 'Site and utilities') : title;
-  return propertyDetailGroups.map(g => ({ title: rename(g.title), keys: g.keys.filter(k => allowed.has(k)) })).filter(g => g.keys.length);
+  // A rental has no 'Project and building' section (named 'House and construction' for houses): it is about the building as a buyer sees it.
+  return propertyDetailGroups.filter(g => !(purpose === 'Rent' && g.title === 'Project and building')).map(g => ({ title: rename(g.title), keys: g.keys.filter(k => allowed.has(k)) })).filter(g => g.keys.length);
 }
 
 // Details a seller must supply for each property type before the listing can be saved. Kept to the few facts that define the
 // listing: everything else is optional, and anything left empty is simply not stored or shown.
 export const requiredDetailKeysByType: Record<string, string[]> = {
-  'Plot': [],
-  'Farm land': [],
-  'Apartment': ['builtUpArea'],
-  'House': ['builtUpArea'],
-  'Commercial': ['commercialType'],
+  'Plot': ['landType', 'approvalStatus', 'roadStatus', 'lengthM', 'widthM', 'boundary'],
+  'Farm land': ['landClassification', 'roadAccess', 'water', 'soil', 'irrigation', 'cultivation'],
+  'Apartment': ['builtUpArea', 'floor', 'totalFloors', 'furnishing', 'baths', 'parking', 'age'],
+  'House': ['builtUpArea', 'plotArea', 'totalFloors', 'furnishing', 'baths', 'parking', 'age'],
+  'Commercial': ['commercialType', 'builtUpArea', 'floor', 'washrooms', 'parking', 'furnishing'],
 };
 export const requiredDetailsFor = (type: string, purpose?: string) => [...(requiredDetailKeysByType[type] || []), ...(purpose === 'Rent' ? requiredRentalKeys : [])];
 
 export function propertyDetailSectionsFor(type: string, purpose: string) {
-  const required = requiredDetailsFor(type, purpose), typeRequired = requiredDetailsFor(type);
-  const optional = propertyDetailGroupsFor(type, purpose).map(g => ({ ...g, keys: g.keys.filter(k => !required.includes(k)) })).filter(g => g.keys.length);
+  // The form asks only for what the chosen property type needs, plus the rental terms (advance, commission, lease) for a rental.
   return [
-    { title: `Required for ${type.toLowerCase()}`, keys: typeRequired },
-    ...(purpose === 'Rent' ? [{ title: 'Rental terms (required)', keys: requiredRentalKeys }] : []),
-    ...optional.map(g => ({ ...g, title: g.title === 'Rental terms' ? 'Rental terms (optional)' : g.title + (typeRequired.length ? ' (optional)' : '') })),
+    { title: `Required for ${type.toLowerCase()}`, keys: requiredDetailsFor(type) },
+    ...(purpose === 'Rent' ? [{ title: 'Rental terms', keys: rentalFormKeys }] : []),
   ].filter(g => g.keys.length);
 }
 

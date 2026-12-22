@@ -202,3 +202,8 @@ html[data-theme="dark"] .lp-layers { background: #251d2d; }
   .lp-map { height: 300px; }
   .lp-search .btn { padding-left: 12px; padding-right: 12px; }
 }
+
+/* Add / edit property: fields sit close together, with only a small gap between rows */
+.modal:has(.editor-tabs) .form-grid { row-gap: 0; }
+.modal:has(.editor-tabs) .form-grid > .field { margin: 2px 0; }
+.modal:has(.editor-tabs) .form-grid > .field > span { margin-top: 16px; }

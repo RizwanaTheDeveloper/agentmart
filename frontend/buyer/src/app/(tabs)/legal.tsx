@@ -7,6 +7,7 @@ import { lookupKinds, lookupSection, type LookupAnswer, type LookupKind, type Lo
 import { indianStates } from '../../../../shared/states';
 import { AppText as Text } from '../../AppText';
 import { Intro, Screen } from '../../components';
+import LegalChecklists from '../../LegalChecklists';
 import Dropdown from '../../Dropdown';
 import { t } from '../../i18n';
 import { registerEnabled, registerLegal, registerLookup } from '../../register';
@@ -41,7 +42,7 @@ export default function Legal() {
     <TextInput accessibilityLabel={label} value={value} onChangeText={change} onSubmitEditing={() => void check()} placeholder={placeholder} placeholderTextColor={colors.muted} autoCorrect={false} returnKeyType="search" style={st.input} />
   </View>;
   return <Screen>
-    <Intro noEyebrow title={t('Legal')} subtitle={enabled ? t('Check a plot for restricted land, land acquisition and court cases before you pay.') : ''} />
+    <Intro noEyebrow title={t('Legal')} subtitle={enabled ? t('Check a plot for restricted land, land acquisition and court cases before you pay.') : t('Checklists to follow before you rent or buy.')} />
     {enabled && <View style={st.card}>
       <Text accessibilityRole="header" style={st.title}>{t('Check a plot')}</Text>
       <Dropdown compact title={t('State')} searchable options={stateOptions()} value={state} onChange={setState} />
@@ -68,6 +69,7 @@ export default function Legal() {
       <Text style={st.small}>{report.source}{report.fetchedAt ? ` · ${report.fetchedAt.slice(0, 10)}` : ''}</Text>
     </View>}
     {enabled && <MoreChecks auth={auth} />}
+    <LegalChecklists />
     <Pressable accessibilityRole="button" onPress={() => router.navigate('/tools?view=legal')} style={[st.card, st.row]}>
       <Ionicons name="library-outline" size={22} color={colors.green} /><Text style={[st.choiceText, { fontWeight: '700' }]}>{t('Official record searches and legal notes')}</Text><Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>

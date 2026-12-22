@@ -6,7 +6,7 @@ import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import type { BuyerListing } from './data/listings';
 import { colors, themed } from './theme';
-import { hasValue, propertyDetailGroups, propertyDetailLabels } from '../../shared/property-fields';
+import { hasValue, propertyDetailGroups, propertyDetailLabels, rentalTermKeys } from '../../shared/property-fields';
 import { t } from './i18n';
 
 export default function PropertyFacts({ property: p }: { property: BuyerListing }) {
@@ -15,7 +15,7 @@ export default function PropertyFacts({ property: p }: { property: BuyerListing 
   // A fact the seller did not provide is not shown at all: no label, no placeholder, no empty space.
   const show = (value: unknown) => typeof value === 'number' ? value.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : String(value);
   const row = (label: string, value: unknown) => hasValue(value) ? <View key={label} style={s.row}><Text style={s.label}>{t(label)}</Text><Text style={s.value}>{show(value)}</Text></View> : null;
-  const groups = propertyDetailGroups.map(group => ({ ...group, keys: group.keys.filter(key => hasValue(p.insights?.[key])) })).filter(group => group.keys.length > 0);
+  const groups = propertyDetailGroups.map(group => ({ ...group, keys: group.keys.filter(key => hasValue(p.insights?.[key]) && !(p.purpose === 'Rent' && rentalTermKeys.includes(key))) })).filter(group => group.keys.length > 0);
   // Key facts as icon tiles, only for what the seller provided.
   const i = p.insights || {};
   const tiles = ([
