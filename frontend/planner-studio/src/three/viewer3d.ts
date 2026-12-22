@@ -71,7 +71,7 @@ export function createViewer(container: HTMLElement): Viewer3D {
     const { w, h } = doc.plot, size = Math.max(w, h), c = new THREE.Vector3(w / 2, 150, h / 2);
     controls.target.copy(c);
     if (view === 'top') camera.position.set(c.x, size * 1.6, c.z + 1);
-    else camera.position.set(c.x + size * 0.75, size * 0.85, c.z + size * 1.05);
+    else camera.position.set(c.x + size * 0.6, size * 1.2, c.z + size * 0.85); // about 50° down, so the rooms and their furniture show over the walls
     camera.updateProjectionMatrix(); controls.update(); render();
   }
 
@@ -111,7 +111,8 @@ export function createViewer(container: HTMLElement): Viewer3D {
     const low = ground ? f.rooms.filter(r => r.outdoor || r.walls === false) : [];
     for (const it of f.items) {
       const c = CATALOG_BY_ID.get(it.cat), h = it.h ?? c?.h ?? 80, y = low.some(r => pointInPolygon(it, r.pts)) ? -PLINTH + (r0(low, it)?.kind === 'parking' ? 6 : 3) : 0;
-      if (!c?.model) { const b = block(it, h, c?.shape === 'car' ? '#8E9AB0' : '#C8BBA8'); b.position.y = y; g.add(b); continue; }
+      if (!c?.model) { const b = block(it, h, c?.color ?? (c?.shape === 'car' ? '#8E9AB0' : '#C8BBA8')); b.position.y = y; if (c?.shape === 'rug') b.traverse(o => { o.castShadow = false; }); g.add(b); continue; }
+      for (const extra of extras(it, c.shape)) pending.push(template(extra.model).then(t => { if (gen !== generation || !t) return; const m = fitted(t, extra.item, extra.h); m.position.y = y + extra.lift; g.add(m); render(); }));
       pending.push(template(c.model).then(t => {
         if (gen !== generation) return;
         const m = t ? fitted(t, it, h) : block(it, h, '#C8BBA8'); m.position.y = y; g.add(m); render();
@@ -274,6 +275,22 @@ function addTrees(g: THREE.Group, r: DocRoom) {
     const trunk = boxAt(18, 160, 18, '#7A5B3A'); trunk.position.set(x, 80 - PLINTH, z); g.add(trunk);
     const crown = new THREE.Mesh(new THREE.SphereGeometry(80, 12, 10), mat('#5E9B4E')); crown.position.set(x, 210 - PLINTH, z); crown.castShadow = true; g.add(crown);
   }
+}
+
+// What the 2D symbol shows but the model lacks: chairs round a dining table, a television on a TV unit.
+function extras(it: DocItem, shape: string): { model: string; item: DocItem; h: number; lift: number }[] {
+  const at = (dx: number, dy: number, rot: number, w: number, d: number): DocItem => {
+    const a = it.rot * Math.PI / 180, x = it.x + dx * Math.cos(a) - dy * Math.sin(a), y = it.y + dx * Math.sin(a) + dy * Math.cos(a);
+    return { ...it, id: it.id + ':' + dx + ':' + dy, x, y, rot: (it.rot + rot) % 360, w, d };
+  };
+  if (shape === 'dining') {
+    const n = Math.max(1, Math.round(it.w / 60)), out = [];
+    for (let k = 0; k < n; k++) { const dx = -it.w / 2 + (k + 0.5) * it.w / n; out.push({ model: 'chair', item: at(dx, -it.d / 2 - 14, 0, 42, 42), h: 90, lift: 0 }, { model: 'chair', item: at(dx, it.d / 2 + 14, 180, 42, 42), h: 90, lift: 0 }); }
+    return out;
+  }
+  if (shape === 'round' && it.w >= 90) return [0, 90, 180, 270].map(r => { const a = r * Math.PI / 180, o = it.w / 2 + 14; return { model: 'chair', item: at(Math.sin(a) * o, -Math.cos(a) * o, r, 42, 42), h: 90, lift: 0 }; });
+  if (shape === 'tv') return [{ model: 'televisionModern', item: at(0, 0, 0, Math.min(it.w * 0.7, 120), 18), h: 70, lift: 50 }];
+  return [];
 }
 
 function block(it: DocItem, h: number, color: string) {

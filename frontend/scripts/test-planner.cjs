@@ -559,3 +559,23 @@ test('compound wall: a car gate in front of the car porch and a walk-in gate by 
   const plain = c.planToDoc(e.buildPlan(e.defaultInput()), e.defaultInput()), only = m.compoundGates(plain);
   assert.equal(only.length, 1); assert.equal(only[0].kind, 'car'); // no porch: one gate wide enough for a car
 });
+
+test('starter furniture: rooms are furnished inside their clear area, and old designs can be furnished afterwards', async () => {
+  const e = await load(), m = await loadModel(), c = await loadConvert(), cat = await import('../buyer/src/planner/catalog.ts');
+  for (const size of [{ width: 30, depth: 40 }, { width: 40, depth: 60, levels: 2 }]) {
+    const i = { ...e.defaultInput(), ...size }, doc = c.planToDoc(e.buildPlan(i), i);
+    for (const f of doc.floors) {
+      for (const it of f.items) assert.ok(cat.CATALOG_BY_ID.has(it.cat), `unknown item ${it.cat}`);
+      const has = (kind, item) => f.rooms.filter(r => r.kind === kind).every(r => { const b = m.bounds(r.pts); return f.items.some(it => it.cat === item && it.x > b.x && it.x < b.x + b.w && it.y > b.y && it.y < b.y + b.h); });
+      assert.ok(has('bath', 'wc'), 'every bathroom has a WC');
+      if (f.level === 0) { assert.ok(f.items.some(it => it.cat === 'armchair'), 'the living room has armchairs'); assert.ok(f.items.some(it => it.cat === 'rug')); }
+      // Things against the south wall face into the room.
+      for (const it of f.items.filter(x => ['wardrobe', 'fridge', 'bookshelf'].includes(x.cat))) assert.equal(it.rot, 180, `${it.cat} faces into the room`);
+    }
+    // A design saved without furniture gets it back; a furnished one is left alone.
+    const bare = structuredClone(doc); for (const f of bare.floors) f.items = [];
+    const added = bare.floors.flatMap(f => c.furnishFloor(f));
+    assert.ok(added.length >= doc.floors.flatMap(f => f.items).length * 0.6, 'most of the furniture comes back');
+    for (const f of doc.floors) assert.equal(c.furnishFloor(f).length, 0, 'rooms that already have furniture are skipped');
+  }
+});

@@ -4,6 +4,7 @@ import { bounds, dist, floorAreas, formatArea, formatLength, isRect, polygonArea
 import type { RoomKind } from '../../buyer/src/planner/engine.ts';
 import { copy, entity, floorAbove, paste, remove, rotateItems, setRoomSize } from './ops.ts';
 import { itemPreview } from './render.ts';
+import { furnishFloor } from '../../buyer/src/planner/convert.ts';
 import { fitView, floor, zoomAt, type Studio, type Tool } from './state.ts';
 import type { App } from './input.ts';
 
@@ -133,6 +134,13 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
   const check = (label: string, value: boolean, onSet: (v: boolean) => void) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: value, onchange: (e: Event) => onSet((e.target as HTMLInputElement).checked) }), h('span', {}, label));
   const readout = (label: string, value: string) => h('div', { class: 'prop readout' }, h('span', {}, label), h('strong', {}, value));
   const btn = (name: string, ic: string, onclick: () => void, cls = '') => h('button', { class: `btn ${cls}`, onclick, html: `${icon(ic)}<span>${name}</span>` });
+  // Starter furniture for every room that has none, on every floor: for designs saved before rooms were furnished.
+  const furnishAll = () => {
+    let added = 0;
+    change(() => { for (const f of st.doc.floors) { const items = furnishFloor(f); f.items.push(...items); added += items.length; } });
+    if (st.mode === '3d') app.update3d();
+    app.toast(added ? `Added ${added} pieces of furniture. Undo takes them away.` : 'Every room already has furniture.');
+  };
   const change = (fn: () => void) => app.edit(fn);
   const delSel = () => { const ids = new Set(st.sel); change(() => remove(floor(st), ids)); st.sel = new Set(); app.selectionChanged(); };
   const dupSel = () => { const clip = copy(floor(st), st.sel); let ids: string[] = []; change(() => { ids = paste(floor(st), clip, 50, 50); }); st.sel = new Set(ids); app.selectionChanged(); };
@@ -194,6 +202,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
       select('Units', unit(), [['ft', 'Feet'], ['m', 'Metres']], v => { st.doc.unit = v as 'ft' | 'm'; st.doc.grid = v === 'm' ? 10 : 15.24; app.changed(); }),
       check('Snap to grid and corners', st.snap, v => { st.snap = v; }),
       check('Show the floor below', st.ghost, v => { st.ghost = v; app.redraw(); }),
+      actionsRow(btn('Furnish empty rooms', 'item', furnishAll)),
       h('p', { class: 'help' }, 'Keys: Delete removes · Ctrl+Z undo · Ctrl+D duplicate · R turns furniture · arrows nudge · hold Shift to draw at any angle · Alt turns snapping off.')];
   }
   function refreshPanel() {
@@ -221,6 +230,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
       actionsRow(btn('Corner view', 'fit', () => app.camera3d('corner')), btn('From above', 'room', () => app.camera3d('top'))),
       check('Show furniture', v.furniture, x => set(() => { v.furniture = x; })),
       check('Show the roof', v.roof, x => set(() => { v.roof = x; })),
+      actionsRow(btn('Furnish empty rooms', 'item', furnishAll)),
       h('p', { class: 'help' }, 'Pick a floor above to look inside it; the floors over it are hidden. Switch to 2D to change the plan.'),
       h('p', { class: 'help' }, 'Furniture models: Kenney Furniture and Nature Kits (CC0). A concept view, not a construction drawing.')];
   }
