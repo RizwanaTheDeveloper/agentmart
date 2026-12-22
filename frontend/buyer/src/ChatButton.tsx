@@ -3,7 +3,7 @@ import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
-import { colors, isDarkTheme, themed } from './theme';
+import { colors, gradients, themed } from './theme';
 import { t } from './i18n';
 
 const size = 72, edge = 8, storageKey = 'agentmart-chat-button-v1';
@@ -59,7 +59,7 @@ export default function ChatButton({ area, bottomOffset, onPress }: { area: { wi
 
 // A two-colour robot: the main colour is the page text on the button, the accent comes from the theme's pink.
 function RobotIcon() {
-  const dark = isDarkTheme(), main = dark ? '#19131F' : '#FFFFFF', accent = dark ? '#A83CA4' : '#F5A3F0';
+  const main = '#FFFFFF', accent = '#F5A3F0';
   return <Svg width={32} height={32} viewBox="0 0 24 24" fill="none">
     <Line x1="12" y1="2.5" x2="12" y2="6" stroke={main} strokeWidth="1.8" strokeLinecap="round" />
     <Circle cx="12" cy="2.5" r="1.6" fill={accent} />
@@ -76,6 +76,6 @@ function RobotIcon() {
 const webDrag = { touchAction: 'none', userSelect: 'none' } as object;
 const s = themed(() => StyleSheet.create({
   holder: { position: 'absolute', width: size, height: size, zIndex: 50 },
-  button: { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
+  button: { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
   name: { color: 'white', fontSize: 11, fontWeight: '800', marginTop: -2, letterSpacing: 0.3 },
 }));
