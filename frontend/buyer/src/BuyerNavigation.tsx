@@ -90,7 +90,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
       <AssistantChat hideButton={keyboardOpen || !['/discover', '/saved', '/planner'].includes(pathname)}>{children}</AssistantChat>
       {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{['/discover', '/saved', '/planner', '/chats', '/tools?view=home'].map(path => destinations.find(d => d.path === path)!).map(item => {
         const selected = item.path === activePath;
-        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomIcon, selected && s.bottomIconOn]}><Ionicons name={item.icon} size={20} color={selected ? 'white' : colors.muted} /></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
+        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomHalo, selected && { backgroundColor: colors.soft }]}><View style={[s.bottomIcon, selected && { backgroundColor: colors.green }]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
       })}</View></SafeAreaView>}
     </View>
     <Modal visible={!desktop && open} transparent animationType="fade" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
@@ -105,11 +105,10 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
 const s = themed(() => StyleSheet.create({
   bottomBar: { userSelect: 'none', borderTopLeftRadius: 25, borderTopRightRadius: 25, backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
   bottomItems: { flexDirection: 'row', paddingVertical: 5 },
-  bottomItem: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  bottomItem: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 3 },
   // The selected tab: a small purple circle inside a pale ring. A solid colour is used because a gradient background ignores the rounded corners on some phones.
-  bottomIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  // Same as Seller Studio: a round gradient icon with a pale ring around it.
-  bottomIconOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: `0 0 0 6px ${colors.soft}` },
+  bottomHalo: { padding: 2, borderRadius: 17, overflow: 'hidden' },
+  bottomIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   bottomLabel: { fontSize: 11, color: colors.muted },
   layout: { flex: 1, flexDirection: 'row', backgroundColor: colors.background, backgroundImage: gradients.page },
   main: { flex: 1, minWidth: 0 },
