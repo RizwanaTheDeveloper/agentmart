@@ -42,9 +42,13 @@ export const typesWithBedrooms = new Set(['Apartment', 'House']);
 export const rentalTermKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'leaseMonths', 'rentIncreasePct', 'lockInMonths', 'noticeDays', 'maintenanceIncluded', 'preferredTenants'];
 export const requiredRentalKeys = ['advanceMonths', 'commissionType', 'commissionPaidBy'];
 
+export const saleOnlyKeys = ['expectedRent', 'listingKind', 'builder', 'builderGrade', 'categories', 'constructionStatus', 'possessionDate', 'uds', 'rera', 'oc', 'cc', 'approvalStatus', 'mortgage', 'bankLoan', 'loanBanks'];
+
 export function propertyDetailGroupsFor(type: string, purpose: string) {
   const allowed = new Set(propertyDetailKeysByType[type] || propertyDetailKeysByType['Plot']);
-  if (purpose === 'Rent') { allowed.add('expectedRent'); rentalTermKeys.forEach(k => allowed.add(k)); }
+  // A rental asks for its own terms. Facts that only matter to a buyer (new booking or resale, builder grade, possession, certificates, loans) are left out,
+  // and so is 'expectedRent', which would only repeat the monthly rent already entered as the price.
+  if (purpose === 'Rent') { saleOnlyKeys.forEach(k => allowed.delete(k)); rentalTermKeys.forEach(k => allowed.add(k)); }
   // A home loan only applies to a purchase, so every property type listed for sale can say whether banks will finance it.
   else { allowed.add('bankLoan'); allowed.add('loanBanks'); }
   const rename = (title: string) => title === 'Project and building' ? (type === 'Commercial' ? 'Project and space' : type === 'House' ? 'House and construction' : title) : title === 'Plot and utilities' ? (type === 'Farm land' ? 'Land and utilities' : type === 'Plot' ? title : 'Site and utilities') : title;
