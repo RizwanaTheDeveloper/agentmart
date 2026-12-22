@@ -7,14 +7,17 @@ import { colors, themed } from './theme';
 import { t } from './i18n';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
-const purposes: { value: 'All' | 'Sale' | 'Rent'; label: string; icon: IconName; iconOn: IconName }[] = [
+export type PurposeChoice = 'All' | 'Sale' | 'Rent' | 'Commercial' | 'Agricultural';
+const purposes: { value: PurposeChoice; label: string; icon: IconName; iconOn: IconName }[] = [
   { value: 'All', label: 'All', icon: 'apps-outline', iconOn: 'apps' },
   { value: 'Sale', label: 'Buy', icon: 'home-outline', iconOn: 'home' },
   { value: 'Rent', label: 'Rent', icon: 'key-outline', iconOn: 'key' },
+  { value: 'Commercial', label: 'Commercial', icon: 'business-outline', iconOn: 'business' },
+  { value: 'Agricultural', label: 'Agri land', icon: 'leaf-outline', iconOn: 'leaf' },
 ];
 
-// Buy / Rent as one rounded switch: a purple bubble slides under the chosen side.
-export function PurposeSwitch({ value, onChange }: { value: string; onChange: (next: 'All' | 'Sale' | 'Rent') => void }) {
+// Buy / Rent / Commercial / Agri land as one rounded switch: a purple bubble slides under the chosen side.
+export function PurposeSwitch({ value, onChange }: { value: string; onChange: (next: PurposeChoice) => void }) {
   return <View accessibilityRole="tablist" style={st.switch}>
     {purposes.map(item => {
       const on = value === item.value;
