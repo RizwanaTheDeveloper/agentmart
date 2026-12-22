@@ -124,6 +124,15 @@ async function passwordHash(password: string, salt: string) {
     ),
   );
 }
+// The address to count the AI chat limit against. Cloudflare sets cf-connecting-ip. Render does not, but its proxy adds the
+// caller's address as the last entry of X-Forwarded-For, which a caller cannot fake, so that entry is used there.
+function chatClientIp(req: Request) {
+  const cloudflare = req.headers.get("cf-connecting-ip");
+  if (cloudflare) return cloudflare;
+  const forwarded = (req.headers.get("x-forwarded-for") || "").split(",").map((part) => part.trim()).filter(Boolean);
+  return forwarded.at(-1) || "local";
+}
+
 function equal(a: string, b: string) {
   let difference = a.length ^ b.length;
   for (let i = 0; i < Math.max(a.length, b.length); i++)
@@ -755,19 +764,20 @@ export function createBuyerHandler(
         const note = (reply: string, source: "rules" | "ai" | "fallback", count: number) =>
           recordAiraa(database, { userId: who, role, lang, message, reply, source, answered: source !== "fallback", listings: count });
         const keys = options.ai?.keys ?? botAiKeys();
+        if (unknown) {
+          // Logs only whether each key is present, never the key itself, so a missing key shows up in the logs.
+          console.info(`Assistant AI keys present: gemini=${Boolean(keys.gemini)} openrouter=${Boolean(keys.openrouter)} huggingface=${Boolean(keys.huggingface)}`);
+        }
         if (!unknown || !Object.values(keys).some(Boolean)) {
           await note(answer.reply, unknown ? "fallback" : "rules", answer.listings?.length ?? 0);
           return json(answer);
         }
         try {
-          await limit(
-            `chat-ai-ip:${req.headers.get("cf-connecting-ip") || "local"}`,
-            40,
-            86400000,
-          );
+          await limit(`chat-ai-ip:${chatClientIp(req)}`, 40, 86400000);
           await limit("chat-ai-all", botAiDailyLimit(), 86400000);
-        } catch {
-          // Over the daily AI limit: the rule-based reply still answers.
+        } catch (error) {
+          // Over a daily AI limit: the rule-based reply still answers. Logged, so a silent cut-off is visible.
+          console.error("Assistant AI limit reached:", error instanceof Error ? error.message : "limit");
           delete headers["Retry-After"];
           await note(answer.reply, "fallback", answer.listings?.length ?? 0);
           return json(answer);
