@@ -33,6 +33,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useBuyer } from '../../../state';
 import PropertyFacts from '../../../PropertyFacts';
 import MoveInCost from '../../../MoveInCost';
+import LandRecord from '../../../LandRecord';
 import CurrencyConverter from '../../../CurrencyConverter';
 import PricePrediction from '../../../PricePrediction';
 import NearbyLandmarks from '../../../NearbyLandmarks';
@@ -262,6 +263,8 @@ export default function PropertyDetails() {
         <MoveInCost property={p} />
 
         <PropertyFacts property={p} />
+
+        <LandRecord property={p} />
 
         {/* Nixtla AI price prediction */}
         {/* Display only for sale properties */}
