@@ -14,7 +14,7 @@ export default function MasterPlan() {
   const [error, setError] = useState('');
   const onError = useCallback((message: string) => setError(message), []);
   return <SafeAreaView edges={['left', 'right']} style={s.screen}>
-    <View style={s.intro}><Text accessibilityRole="header" style={s.title}>{t('CRDA master plan')}</Text><Text style={s.note}>{t('Explore public planning layers and look up plot land-use details from APCRDA.')}</Text>{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}</View>
+    <View style={s.intro}><Text accessibilityRole="header" style={s.title}>{t('CRDA master plan')}</Text>{!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}</View>
     <ToolsView html={html} channel={channel} destination="crda" onError={onError} />
   </SafeAreaView>;
 }
