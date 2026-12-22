@@ -3,7 +3,6 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
-import { gradients } from './palette';
 import { colors, themed } from './theme';
 import { t } from './i18n';
 
@@ -97,14 +96,13 @@ export default function BuyerAd({ index = 0 }: { index?: number }) {
 }
 
 const styles = themed(() => StyleSheet.create({
-  // The banner sits on a soft white card like the property cards: a lilac pill label, rounded picture, lilac dots and a gradient active dot.
-  section: { gap: 8, width: '100%', padding: 12, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: 'rgba(237,227,241,0.9)', boxShadow: '0 10px 28px rgba(101,52,220,0.09)' },
-  label: { alignSelf: 'flex-start', fontSize: 10, fontWeight: '700', letterSpacing: 1, color: colors.green, backgroundColor: colors.soft, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
-  frame: { borderRadius: 16, overflow: 'hidden', backgroundColor: colors.soft, width: '100%', aspectRatio: 2 },
+  section: { gap: 6, width: '100%' },
+  label: { fontSize: 10, letterSpacing: 1.2, color: colors.muted },
+  frame: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#302642', width: '100%', aspectRatio: 2 },
   image: { width: '100%', height: '100%' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingVertical: 2 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#E4D9F7' },
-  dotActive: { width: 22, backgroundColor: colors.green, backgroundImage: gradients.primary },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#bcc9da' },
+  dotActive: { width: 22, backgroundColor: colors.green },
   note: { fontSize: 11, lineHeight: 16, color: colors.muted },
   pressed: { opacity: 0.8 },
 }));
