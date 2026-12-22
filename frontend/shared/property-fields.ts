@@ -10,13 +10,18 @@ export const propertyDetailLabels: Record<string, string> = {
   furnishing: 'Furnishing', ownership: 'Ownership type', soil: 'Soil type', irrigation: 'Irrigation', cultivation: 'Cultivation status', commercialType: 'Commercial use', ceilingHeight: 'Ceiling height', frontage: 'Frontage', mortgage: 'Mortgage / charges', disputes: 'Disputes',
   garden: 'Garden', boundaryWall: 'Boundary wall', landType: 'Land type', approvalStatus: 'Approval status', plotArea: 'Plot area (sq ft)', washrooms: 'Washrooms', businessSuitability: 'Suitable for', landClassification: 'Land classification', roadAccess: 'Road access',
   bankLoan: 'Bank loan available', loanBanks: 'Banks offering a loan',
+  advanceMonths: 'Advance / deposit (months of rent)', advanceCustomMonths: 'Custom advance (months, if Custom is chosen)',
+  commissionType: 'Agent commission', commissionCustom: 'Custom commission (INR, if Custom amount is chosen)', commissionPaidBy: 'Commission paid by',
+  leaseMonths: 'Lease length (months)', rentIncreasePct: 'Yearly rent increase (%)', lockInMonths: 'Lock-in period (months)', noticeDays: 'Notice period (days)',
+  maintenanceIncluded: 'Maintenance included in rent', preferredTenants: 'Preferred tenants',
 };
 
-export const numericPropertyDetails = new Set(['localityRating', 'carpetArea', 'builtUpArea', 'superArea', 'baths', 'balconies', 'floor', 'totalFloors', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'lengthM', 'widthM', 'expectedRent', 'ceilingHeight', 'frontage', 'plotArea', 'washrooms']);
+export const numericPropertyDetails = new Set(['localityRating', 'carpetArea', 'builtUpArea', 'superArea', 'baths', 'balconies', 'floor', 'totalFloors', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'lengthM', 'widthM', 'expectedRent', 'ceilingHeight', 'frontage', 'plotArea', 'washrooms', 'advanceCustomMonths', 'commissionCustom', 'leaseMonths', 'rentIncreasePct', 'lockInMonths', 'noticeDays']);
 
 export const propertyDetailGroups = [
   { title: 'Project and building', keys: ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'areaBasis', 'carpetArea', 'builtUpArea', 'superArea', 'floor', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'furnishing', 'plotArea', 'garden', 'washrooms', 'businessSuitability'] },
   { title: 'Plot and utilities', keys: ['lengthM', 'widthM', 'landUse', 'roadStatus', 'water', 'power', 'drainage', 'boundary', 'soil', 'irrigation', 'cultivation', 'commercialType', 'ceilingHeight', 'frontage', 'landType', 'landClassification', 'roadAccess', 'boundaryWall'] },
+  { title: 'Rental terms', keys: ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'leaseMonths', 'rentIncreasePct', 'lockInMonths', 'noticeDays', 'maintenanceIncluded', 'preferredTenants'] },
   { title: 'Seller-stated references', keys: ['rera', 'oc', 'cc', 'ownership', 'mortgage', 'disputes', 'expectedRent', 'approvalStatus', 'bankLoan', 'loanBanks'] },
 ];
 
@@ -33,9 +38,13 @@ export const propertyDetailKeysByType: Record<string, string[]> = {
 };
 export const typesWithBedrooms = new Set(['Apartment', 'House']);
 
+// Rental terms are asked only for rent listings. Advance, commission and who pays it are required: every rental must say them up front.
+export const rentalTermKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'leaseMonths', 'rentIncreasePct', 'lockInMonths', 'noticeDays', 'maintenanceIncluded', 'preferredTenants'];
+export const requiredRentalKeys = ['advanceMonths', 'commissionType', 'commissionPaidBy'];
+
 export function propertyDetailGroupsFor(type: string, purpose: string) {
   const allowed = new Set(propertyDetailKeysByType[type] || propertyDetailKeysByType['Plot']);
-  if (purpose === 'Rent') allowed.add('expectedRent');
+  if (purpose === 'Rent') { allowed.add('expectedRent'); rentalTermKeys.forEach(k => allowed.add(k)); }
   // A home loan only applies to a purchase, so every property type listed for sale can say whether banks will finance it.
   else { allowed.add('bankLoan'); allowed.add('loanBanks'); }
   const rename = (title: string) => title === 'Project and building' ? (type === 'Commercial' ? 'Project and space' : type === 'House' ? 'House and construction' : title) : title === 'Plot and utilities' ? (type === 'Farm land' ? 'Land and utilities' : type === 'Plot' ? title : 'Site and utilities') : title;
@@ -51,12 +60,16 @@ export const requiredDetailKeysByType: Record<string, string[]> = {
   'House': ['builtUpArea'],
   'Commercial': ['commercialType'],
 };
-export const requiredDetailsFor = (type: string) => requiredDetailKeysByType[type] || [];
+export const requiredDetailsFor = (type: string, purpose?: string) => [...(requiredDetailKeysByType[type] || []), ...(purpose === 'Rent' ? requiredRentalKeys : [])];
 
 export function propertyDetailSectionsFor(type: string, purpose: string) {
-  const required = requiredDetailsFor(type);
+  const required = requiredDetailsFor(type, purpose), typeRequired = requiredDetailsFor(type);
   const optional = propertyDetailGroupsFor(type, purpose).map(g => ({ ...g, keys: g.keys.filter(k => !required.includes(k)) })).filter(g => g.keys.length);
-  return [{ title: `Required for ${type.toLowerCase()}`, keys: required }, ...optional.map(g => ({ ...g, title: g.title + (required.length ? ' (optional)' : '') }))].filter(g => g.keys.length);
+  return [
+    { title: `Required for ${type.toLowerCase()}`, keys: typeRequired },
+    ...(purpose === 'Rent' ? [{ title: 'Rental terms (required)', keys: requiredRentalKeys }] : []),
+    ...optional.map(g => ({ ...g, title: g.title === 'Rental terms' ? 'Rental terms (optional)' : g.title + (typeRequired.length ? ' (optional)' : '') })),
+  ].filter(g => g.keys.length);
 }
 
 
@@ -77,7 +90,28 @@ export const propertyDetailOptions: Record<string, string[]> = {
   areaBasis: ['Carpet area', 'Built-up area', 'Super built-up area'], builderGrade: ['A', 'B'], listingKind: ['New booking', 'Resale'],
   localityCategory: ['Affordable', 'Mid segment', 'Premium'],
   bankLoan: yesNo,
+  advanceMonths: ['1', '2', '3', '4', '5', '6', '10', 'Custom'],
+  commissionType: ['15 days rent', '1 month rent', 'Custom amount', 'No commission'],
+  commissionPaidBy: ['Tenant', 'Owner', 'Split equally'],
+  maintenanceIncluded: yesNo, preferredTenants: ['Anyone', 'Family', 'Bachelors', 'Company'],
 };
+
+// What a tenant pays to move in: first month's rent, the advance, and their share of the agent's commission.
+// Returns undefined when the seller has not said how much advance or commission applies.
+export type MoveInCost = { rent: number; advanceMonths: number; advance: number; commission: number; commissionNote: string; total: number };
+export function moveInCost(rent: number, d?: Record<string, unknown>): MoveInCost | undefined {
+  if (!d || !Number.isFinite(rent) || rent <= 0) return undefined;
+  const raw = String(d.advanceMonths ?? '').trim(), months = raw === 'Custom' ? Number(d.advanceCustomMonths) : Number(raw);
+  const type = String(d.commissionType ?? '').trim();
+  if (!raw || !type || !Number.isFinite(months) || months < 0) return undefined;
+  const full = type === '15 days rent' ? rent / 2 : type === '1 month rent' ? rent : type === 'Custom amount' ? Number(d.commissionCustom) : 0;
+  if (!Number.isFinite(full) || full < 0) return undefined;
+  const payer = String(d.commissionPaidBy ?? 'Tenant');
+  const commission = Math.round(payer === 'Owner' ? 0 : payer === 'Split equally' ? full / 2 : full);
+  const note = type === 'No commission' ? 'no commission' : `${type === 'Custom amount' ? 'agent commission' : type} · ${payer === 'Owner' ? 'paid by owner' : payer === 'Split equally' ? 'split with owner' : 'paid by you'}`;
+  const advance = Math.round(rent * months);
+  return { rent, advanceMonths: months, advance, commission, commissionNote: note, total: Math.round(rent + advance + commission) };
+}
 
 /** True when the seller says banks will finance this property; only shown on listings for sale that are still available. */
 export function bankLoanAvailable(p: { purpose?: string; status?: string; insights?: Record<string, unknown> }) {

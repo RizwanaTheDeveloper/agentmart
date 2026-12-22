@@ -31,6 +31,7 @@ import {
   videoTypes,
 } from "../lib/cloudinary";
 import { botReply, botCleanQuery } from "../lib/chatbot";
+import { recordAiraa } from "../lib/airaa-log";
 import { botDetectLang } from "../lib/chatbot-lang";
 import { botAiAnswer, botAiDailyLimit, botAiKeys, botCleanHistory, type BotAiFetch, type BotAiKeys } from "../lib/chatbot-ai";
 import {
@@ -749,9 +750,15 @@ export function createBuyerHandler(
           listings,
           context,
         });
+        // Every exchange is saved in the database (see lib/airaa-log.ts). A signed-in buyer is recorded by id.
+        const who = await session().then((s) => s.user.id, () => "");
+        const note = (reply: string, source: "rules" | "ai" | "fallback", count: number) =>
+          recordAiraa(database, { userId: who, role, lang, message, reply, source, answered: source !== "fallback", listings: count });
         const keys = options.ai?.keys ?? botAiKeys();
-        if (!unknown || !Object.values(keys).some(Boolean))
+        if (!unknown || !Object.values(keys).some(Boolean)) {
+          await note(answer.reply, unknown ? "fallback" : "rules", answer.listings?.length ?? 0);
           return json(answer);
+        }
         try {
           await limit(
             `chat-ai-ip:${req.headers.get("cf-connecting-ip") || "local"}`,
@@ -762,6 +769,7 @@ export function createBuyerHandler(
         } catch {
           // Over the daily AI limit: the rule-based reply still answers.
           delete headers["Retry-After"];
+          await note(answer.reply, "fallback", answer.listings?.length ?? 0);
           return json(answer);
         }
         const ai = await botAiAnswer(
@@ -774,7 +782,8 @@ export function createBuyerHandler(
           },
           { keys, fetcher: options.ai?.fetcher },
         );
-        if (ai?.reply)
+        if (ai?.reply) {
+          await note(ai.reply, "ai", 0);
           return json({
             ...answer,
             reply: ai.reply,
@@ -784,6 +793,7 @@ export function createBuyerHandler(
             query: context,
             ai: true,
           });
+        }
         if (ai?.search) {
           // The AI understood a property search: the rules run it, so listings and prices are always real.
           const { unknown: missed, ...found } = botReply({
@@ -793,8 +803,12 @@ export function createBuyerHandler(
             listings,
             context,
           });
-          if (!missed || found.listings.length) return json(found);
+          if (!missed || found.listings.length) {
+            await note(found.reply, "ai", found.listings?.length ?? 0);
+            return json(found);
+          }
         }
+        await note(answer.reply, "fallback", answer.listings?.length ?? 0);
         return json(answer);
       }
       if (path === "photo" && req.method === "GET") {
