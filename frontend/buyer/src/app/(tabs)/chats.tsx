@@ -9,7 +9,7 @@ import type { BuyerListing } from '../../data/listings';
 import { useAuth } from '../../auth/AuthProvider';
 import { isChatUnread, unreadCount, useChatRead } from '../../chat-read';
 import { useBuyer } from '../../state';
-import { colors, fonts, themed } from '../../theme';
+import { colors, fonts, isDarkTheme, themed } from '../../theme';
 import { dateLocale, t } from '../../i18n';
 
 export default function Chats() {
@@ -119,7 +119,7 @@ export default function Chats() {
       <View style={c.toolbar}><Text accessibilityRole="header" style={c.title}>{t('Chats')}</Text><View style={c.actions}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Refresh chats')} disabled={loading || !token} onPress={() => void refresh()} style={c.iconButton}><Ionicons name="refresh-outline" size={22} color={colors.green} /></Pressable>
       </View></View>
-      <View style={c.search}><Ionicons name="search-outline" size={19} color={colors.muted} /><TextInput accessibilityLabel={t('Search chats')} placeholder={t('Search chats')} placeholderTextColor={colors.muted} value={search} onChangeText={setSearch} style={c.searchInput} /></View>
+      <View style={c.search}><Ionicons name="search-outline" size={19} color={colors.green} /><TextInput accessibilityLabel={t('Search chats')} placeholder={t('Search chats')} placeholderTextColor={colors.muted} value={search} onChangeText={setSearch} style={c.searchInput} /></View>
       <View style={c.filters}>{(['All', 'Unread', 'Read'] as const).map(item => <Pressable key={item} accessibilityRole="button" accessibilityLabel={t(`${item} chats`)} accessibilityState={{ selected: filter === item }} onPress={() => setFilter(item)} style={[c.filter, item === filter && c.filterActive]}><Text style={[c.filterText, item === filter && c.filterTextActive]}>{t(item)}</Text><Text style={[c.filterCount, item === filter && c.filterCountActive]}>{counts[item]}</Text></Pressable>)}</View>
       {!!error && <View style={c.error}><Text accessibilityRole="alert" style={c.errorText}>{error}</Text><Pressable accessibilityRole="button" onPress={() => void refresh()}><Text style={c.link}>{t('Retry')}</Text></Pressable></View>}
       <ScrollView keyboardShouldPersistTaps="handled" style={c.list} contentContainerStyle={!filtered.length ? c.emptyList : c.listContent}>
@@ -232,33 +232,34 @@ const c = themed(() => StyleSheet.create({
   mobileInbox: { flex: 1 },
   desktopInbox: { flexShrink: 0, width: 360, borderRightWidth: 1, borderRightColor: colors.line },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 6, paddingTop: 2, paddingBottom: 8 },
-  title: { fontSize: 28, fontWeight: '800', color: colors.ink },
+  title: { fontSize: 28, fontWeight: '800', color: colors.green, letterSpacing: -0.4 },
   actions: { flexDirection: 'row', gap: 4 },
   iconButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  search: { marginHorizontal: 16, marginBottom: 14, backgroundColor: colors.background, borderRadius: 12, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, gap: 10 },
+  // Seller Studio's Chats look: pill search and filters, rounded rows with pastel gradient avatars, gradient badges.
+  search: { marginHorizontal: 16, marginBottom: 14, backgroundColor: colors.surface, borderRadius: 999, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10, boxShadow: '0 10px 22px -16px rgba(101,52,220,0.55)' },
   searchInput: { flex: 1, minWidth: 0, minHeight: 46, fontFamily: fonts.regular, fontSize: 15, color: colors.ink },
   filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 12 },
-  filter: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, minHeight: 36, borderRadius: 20, backgroundColor: colors.background },
-  filterActive: { backgroundColor: colors.green },
-  filterText: { color: colors.muted, fontSize: 14, fontWeight: '600' },
+  filter: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 15, minHeight: 38, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 8px 18px -14px rgba(101,52,220,0.6)' },
+  filterActive: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: 'transparent' },
+  filterText: { color: colors.ink, fontSize: 14, fontWeight: '700' },
   filterTextActive: { color: '#FFFFFF', fontWeight: '700' },
-  filterCount: { minWidth: 22, textAlign: 'center', overflow: 'hidden', borderRadius: 11, paddingHorizontal: 6, paddingVertical: 1, fontSize: 12, fontWeight: '700', color: colors.green, backgroundColor: '#E2D9F1' },
-  filterCountActive: { color: colors.green, backgroundColor: '#FFFFFF' },
+  filterCount: { minWidth: 22, textAlign: 'center', overflow: 'hidden', borderRadius: 11, paddingHorizontal: 6, paddingVertical: 1, fontSize: 12, fontWeight: '700', color: colors.green, backgroundColor: colors.soft },
+  filterCountActive: { color: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.25)' },
   list: { flex: 1 },
   listContent: { paddingTop: 4, paddingBottom: 96 },
   emptyList: { flexGrow: 1 },
-  chatRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 10, marginVertical: 3, paddingHorizontal: 14, paddingVertical: 14, borderRadius: 16, backgroundColor: colors.surface, boxShadow: '0 1px 2px rgba(11,20,26,0.08)' },
-  selectedRow: { backgroundColor: colors.soft },
-  propertyPill: { alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: '#EFE9F7', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
-  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#D7CDE8', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: colors.green, fontSize: 21, fontWeight: '700' },
+  chatRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 12, marginVertical: 4, paddingHorizontal: 14, paddingVertical: 14, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 12px 26px -20px rgba(101,52,220,0.55)' },
+  selectedRow: { backgroundColor: colors.soft, backgroundImage: gradients.soft },
+  propertyPill: { alignSelf: 'flex-start', maxWidth: '100%', backgroundColor: colors.soft, paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999 },
+  avatar: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.soft, backgroundImage: isDarkTheme() ? 'linear-gradient(135deg, #3B2B58, #4C2649)' : 'linear-gradient(135deg, #EFE7FE, #FDE8F6)', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.surface, boxShadow: '0 8px 16px -12px rgba(101,52,220,0.7)' },
+  avatarText: { color: colors.green, fontSize: 21, fontWeight: '800' },
   chatSummary: { flex: 1, minWidth: 0, gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   chatName: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 16, fontWeight: '700' },
   time: { fontSize: 11, color: colors.muted },
-  timeUnread: { color: '#25D366', fontWeight: '700' },
+  timeUnread: { color: colors.green, fontWeight: '700' },
   previewUnread: { color: colors.ink, fontWeight: '700' },
-  unreadBadge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
+  unreadBadge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', marginLeft: 8 },
   unreadBadgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
   property: { fontSize: 12, fontWeight: '600', color: colors.green },
   preview: { fontSize: 14, color: colors.muted },

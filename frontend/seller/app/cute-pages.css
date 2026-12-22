@@ -1,8 +1,9 @@
 /* A softer, friendlier look (gradient title, pastel stat tiles, playful empty states, colourful bars) for the pages marked
-   cute-page in studio.tsx (CUTE_PAGES): Overview, Documents, Research, Calculator and Reports. Loaded last (app/layout.tsx),
+   cute-page in studio.tsx (CUTE_PAGES): Overview, Properties, Chats, Map, Documents, Research, Calculator, Reports and Profile,
+   and for the Notifications sheet (.ss-page-notifications, seller-settings.tsx). Loaded last (app/layout.tsx),
    so it wins over the shared styles; every other page keeps its own look. */
 
-.workspace-page.cute-page {
+.workspace-page.cute-page, .ss-page-notifications {
   --ov-violet: #6534DC;
   --ov-pink: #D63ABD;
   --ov-sky: #3B8FE8;
@@ -176,9 +177,179 @@ html[data-theme="dark"] .workspace-page.cute-page .sc-result { background: linea
 /* ---- Research: panels and its plot picker ---- */
 .workspace-page.cute-page .research-selector { border-radius: 18px; }
 
+/* ---- Properties: soft status pills, rounder property cards with pastel fact chips ---- */
+.workspace-page.cute-page .segmented-selector-option { border-radius: 999px; border: 1px solid var(--ov-line); background: #FFFFFF; box-shadow: 0 8px 18px -14px rgba(101, 52, 220, 0.6); }
+.workspace-page.cute-page .segmented-selector-option.active { background: linear-gradient(120deg, var(--ov-violet), var(--ov-pink)); border-color: transparent; }
+.workspace-page.cute-page .property-card {
+  border-radius: 24px; overflow: hidden; border: 1px solid var(--ov-line); box-shadow: var(--ov-shadow);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.workspace-page.cute-page .property-card:hover { transform: translateY(-3px); box-shadow: 0 20px 36px -18px rgba(101, 52, 220, 0.55); }
+.workspace-page.cute-page .property-card .eyebrow {
+  display: inline-block; padding: 3px 10px; border-radius: 999px; background: #F1EBFE; color: var(--ov-violet); font-weight: 700; letter-spacing: 0.02em;
+}
+.workspace-page.cute-page .property-card .eyebrow span { color: var(--ov-pink); }
+.workspace-page.cute-page .property-card .card-title { font-weight: 800; color: var(--ov-ink); }
+.workspace-page.cute-page .property-card .location svg { color: var(--ov-pink); }
+.workspace-page.cute-page .property-card .property-facts span { border-radius: 999px; padding: 4px 11px; background: #F4F1FB; color: var(--ov-ink); font-weight: 600; }
+.workspace-page.cute-page .property-card .property-facts span:nth-child(2) { background: #FDEAF6; }
+.workspace-page.cute-page .result-count b { background: linear-gradient(100deg, var(--ov-violet), var(--ov-pink)); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
+html[data-theme="dark"] .workspace-page.cute-page .segmented-selector-option:not(.active) { background: hsl(280 18% 15.5%); }
+html[data-theme="dark"] .workspace-page.cute-page .property-card .eyebrow { background: hsl(265 35% 22%); color: #C9B5FF; }
+html[data-theme="dark"] .workspace-page.cute-page .property-card .property-facts span { background: hsl(280 18% 22%); }
+html[data-theme="dark"] .workspace-page.cute-page .property-card .property-facts span:nth-child(2) { background: hsl(318 30% 22%); }
+
+/* ---- Chats: pill search and filters, rounded chat rows with gradient avatars ---- */
+.workspace-page.cute-page .search-field.standalone { border-radius: 999px; border: 1px solid var(--ov-line); box-shadow: 0 10px 22px -16px rgba(101, 52, 220, 0.55); }
+.workspace-page.cute-page .search-field.standalone svg { color: var(--ov-violet); }
+.workspace-page.cute-page .chat-filters { gap: 8px; }
+.workspace-page.cute-page .chat-filters button { border-radius: 999px; border: 1px solid var(--ov-line); background: #FFFFFF; font-weight: 700; color: var(--ov-ink); box-shadow: 0 8px 18px -14px rgba(101, 52, 220, 0.6); }
+.workspace-page.cute-page .chat-filters button.active { background: linear-gradient(120deg, var(--ov-violet), var(--ov-pink)); color: #FFFFFF; border-color: transparent; }
+.workspace-page.cute-page .chat-filters .chat-count { border-radius: 999px; background: #F1EBFE; color: var(--ov-violet); }
+.workspace-page.cute-page .chat-filters button.active .chat-count { background: rgba(255, 255, 255, 0.25); color: #FFFFFF; }
+.workspace-page.cute-page .enquiry-panel { padding: 8px; }
+.workspace-page.cute-page .enquiry-card { border-radius: 18px; border-bottom: 0; margin: 2px 0; transition: background .15s ease, transform .15s ease; }
+.workspace-page.cute-page .enquiry-card:hover { background: linear-gradient(120deg, #F6F1FF, #FDF3FA); }
+.workspace-page.cute-page .enquiry-card:active { transform: scale(0.99); }
+.workspace-page.cute-page .enquiry-card > .avatar,
+.workspace-page.cute-page .enquiry-card .avatar.pastel { background: linear-gradient(135deg, #EFE7FE, #FDE8F6); color: var(--ov-violet); font-weight: 800; box-shadow: inset 0 0 0 2px #FFFFFF, 0 8px 16px -12px rgba(101, 52, 220, 0.7); }
+.workspace-page.cute-page .enquiry-card-property { color: var(--ov-violet); }
+.workspace-page.cute-page .unseen-count { background: linear-gradient(135deg, var(--ov-violet), var(--ov-pink)); color: #FFFFFF; }
+html[data-theme="dark"] .workspace-page.cute-page .chat-filters button:not(.active) { background: hsl(280 18% 15.5%); }
+html[data-theme="dark"] .workspace-page.cute-page .chat-filters .chat-count { background: hsl(265 35% 24%); color: #C9B5FF; }
+html[data-theme="dark"] .workspace-page.cute-page .enquiry-card:hover { background: hsl(270 24% 19%); }
+html[data-theme="dark"] .workspace-page.cute-page .enquiry-card > .avatar { background: linear-gradient(135deg, hsl(265 35% 26%), hsl(318 30% 24%)); color: #E3D6FF; box-shadow: none; }
+html[data-theme="dark"] .workspace-page.cute-page .enquiry-card-property { color: #C9B5FF; }
+
+/* ---- Map: rounded frame, gradient teardrop pins, pill controls and soft popups ---- */
+.workspace-page.cute-page .map-panel { overflow: hidden; padding: 6px; border-radius: 26px; }
+.workspace-page.cute-page .property-map { border-radius: 21px; overflow: hidden; background: #F1EBFE; box-shadow: inset 0 0 0 1px rgba(101,52,220,.08); }
+.workspace-page.cute-page .map-legend { gap: 8px; border-top: 0; background: transparent; padding: 10px 8px 6px; flex-wrap: wrap; }
+.workspace-page.cute-page .map-legend > * { border-radius: 999px; padding: 5px 12px; background: #F4F1FB; font-weight: 650; color: var(--ov-ink, #2E2945); }
+.workspace-page.cute-page .map-legend .map-pin { width: 11px; height: 11px; border: 0; box-shadow: none; transform: none; border-radius: 50%; }
+.workspace-page.cute-page .map-legend .map-pin::after { display: none; }
+
+/* Pins: a gradient teardrop with a white centre; published pins send out a soft pulse. */
+.workspace-page.cute-page .map-marker { position: relative; display: block; width: 34px; height: 42px; }
+.workspace-page.cute-page .map-marker .map-pin { position: absolute; left: 4px; top: 2px; width: 26px; height: 26px; border: 3px solid #fff; background: linear-gradient(135deg, #B7A9D6, #D9CBE9); box-shadow: 0 8px 16px -6px rgba(70,50,110,.55); transition: transform .15s ease; }
+.workspace-page.cute-page .map-marker .map-pin::after { content: ''; position: absolute; inset: 0; margin: auto; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+.workspace-page.cute-page .map-marker .map-pin.live { background: linear-gradient(135deg, #6534DC, #D63ABD); box-shadow: 0 10px 18px -6px rgba(101,52,220,.7); }
+.workspace-page.cute-page .map-marker::before { content: ''; position: absolute; left: 50%; bottom: 0; width: 14px; height: 5px; margin-left: -7px; border-radius: 50%; background: rgba(46,41,69,.28); }
+.workspace-page.cute-page .map-marker.live::after { content: ''; position: absolute; left: 50%; bottom: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; border: 2px solid rgba(214,58,189,.65); animation: cuteMapPulse 2.2s ease-out infinite; }
+.workspace-page.cute-page .leaflet-marker-icon:hover .map-marker .map-pin { transform: rotate(-45deg) scale(1.12); }
+@keyframes cuteMapPulse { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(2.6); opacity: 0; } }
+.workspace-page.cute-page .map-legend .map-pin.live, .workspace-page.cute-page .map-legend .map-pin { background: linear-gradient(135deg, #B7A9D6, #D9CBE9); }
+.workspace-page.cute-page .map-legend .map-pin.live { background: linear-gradient(135deg, #6534DC, #D63ABD); }
+
+/* Leaflet controls as soft white pills (Leaflet's own stylesheet loads later, so these rules carry extra weight). */
+.workspace-page.cute-page .property-map .leaflet-bar, .workspace-page.cute-page .property-map .leaflet-control-layers { border: 0; border-radius: 16px; overflow: hidden; background: rgba(255,255,255,.94); box-shadow: 0 14px 30px -16px rgba(101,52,220,.55), 0 0 0 1px rgba(101,52,220,.08); backdrop-filter: blur(8px); }
+.workspace-page.cute-page .property-map .leaflet-bar a { width: 38px; height: 38px; line-height: 38px; border-bottom-color: #EDE3F1; color: #6534DC; background: transparent; font-weight: 700; }
+.workspace-page.cute-page .property-map .leaflet-bar a:hover { background: #F1EBFE; color: #6534DC; }
+.workspace-page.cute-page .property-map .leaflet-control-zoom { margin: 14px 0 0 14px; }
+.workspace-page.cute-page .property-map .leaflet-control-layers { margin: 14px 14px 0 0; padding: 4px; }
+.workspace-page.cute-page .property-map .leaflet-control-layers-base { display: flex; gap: 2px; }
+.workspace-page.cute-page .property-map .leaflet-control-layers-base label { margin: 0; }
+.workspace-page.cute-page .property-map .leaflet-control-layers-base label > span, .workspace-page.cute-page .property-map .leaflet-control-layers-base label > div { display: block; }
+.workspace-page.cute-page .property-map .leaflet-control-layers-base input { position: absolute; opacity: 0; pointer-events: none; }
+.workspace-page.cute-page .property-map .leaflet-control-layers-base span span { display: block; padding: 7px 13px; border-radius: 12px; font-weight: 700; font-size: .78rem; color: #716B82; cursor: pointer; }
+.workspace-page.cute-page .property-map .leaflet-control-layers-base input:checked + span { color: #fff; background: linear-gradient(105deg, #6534DC, #C923C3); border-radius: 12px; box-shadow: 0 6px 14px -6px rgba(101,52,220,.7); }
+.workspace-page.cute-page .property-map .leaflet-control-layers-base input:checked + span span { color: #fff; }
+.workspace-page.cute-page .property-map .leaflet-control-layers-base input:focus-visible + span { outline: 2px solid #6534DC; outline-offset: 2px; }
+.workspace-page.cute-page .property-map .leaflet-control-attribution { border-radius: 999px 0 0 0; padding: 2px 10px; background: rgba(255,255,255,.85); font-size: 10px; }
+
+/* Popup: rounded card with a status tag, price and two pill actions. */
+.workspace-page.cute-page .property-map .map-popup .leaflet-popup-content-wrapper { border-radius: 20px; padding: 0; box-shadow: 0 18px 40px -18px rgba(101,52,220,.6), 0 0 0 1px rgba(101,52,220,.08); overflow: hidden; }
+.workspace-page.cute-page .property-map .map-popup .leaflet-popup-content-wrapper::before { content: ''; display: block; height: 5px; background: linear-gradient(105deg, #6534DC, #C923C3); }
+.workspace-page.cute-page .property-map .map-popup .leaflet-popup-content { margin: 12px 16px 14px; line-height: 1.4; }
+.workspace-page.cute-page .property-map .map-popup .leaflet-popup-tip { box-shadow: none; }
+.workspace-page.cute-page .property-map .map-popup a.leaflet-popup-close-button { top: 10px; right: 8px; width: 24px; height: 24px; line-height: 22px; border-radius: 50%; background: #F1EBFE; color: #6534DC; font-size: 16px; }
+.workspace-page.cute-page .map-pop { display: grid; gap: 4px; font-family: inherit; }
+.workspace-page.cute-page .map-pop strong { font-size: .95rem; color: #2E2945; padding-right: 22px; }
+.workspace-page.cute-page .map-pop small { color: #716B82; font-size: .78rem; }
+.workspace-page.cute-page .map-pop b { justify-self: start; margin-top: 2px; padding: 3px 10px; border-radius: 999px; background: linear-gradient(105deg, #EDE2FF, #FFDDF1); color: #6534DC; font-size: .82rem; }
+.workspace-page.cute-page .map-pop-tag { justify-self: start; padding: 2px 9px; border-radius: 999px; background: #F1EEF7; color: #716B82; font-size: .66rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.workspace-page.cute-page .map-pop-tag.live { background: #E3F6EE; color: #187D68; }
+.workspace-page.cute-page .map-pop-actions { display: flex; gap: 6px; margin-top: 8px; }
+.workspace-page.cute-page .map-pop-actions > * { flex: 1; text-align: center; padding: 7px 10px; border-radius: 999px; font-size: .76rem; font-weight: 700; text-decoration: none; cursor: pointer; }
+.workspace-page.cute-page .map-pop-actions button { border: 0; color: #fff; background: linear-gradient(105deg, #6534DC, #C923C3); box-shadow: 0 6px 14px -6px rgba(101,52,220,.7); }
+.workspace-page.cute-page .map-pop-actions a { color: #6534DC; background: #F1EBFE; }
+
+/* No location yet: soft rows with a pastel pin badge. */
+.workspace-page.cute-page .map-missing .followup-row { position: relative; padding-left: 58px; margin: 6px 0; border: 1px solid #EDE3F1; border-radius: 18px; background: #fff; }
+.workspace-page.cute-page .map-missing .followup-row::before { content: ''; position: absolute; left: 12px; top: 50%; width: 34px; height: 34px; margin-top: -17px; border-radius: 12px; background: #FDEAF6 radial-gradient(circle at 50% 46%, #D63ABD 0 5px, transparent 6px); }
+.workspace-page.cute-page .map-missing .text-btn { border-radius: 999px; padding: 6px 14px; background: linear-gradient(105deg, #6534DC, #C923C3); color: #fff; font-weight: 700; }
+
+html[data-theme="dark"] .workspace-page.cute-page .map-legend > * { background: hsl(280 18% 22%); color: inherit; }
+html[data-theme="dark"] .workspace-page.cute-page .property-map { background: hsl(262 25% 16%); }
+html[data-theme="dark"] .workspace-page.cute-page .property-map .leaflet-bar, html[data-theme="dark"] .workspace-page.cute-page .property-map .leaflet-control-layers, html[data-theme="dark"] .workspace-page.cute-page .property-map .leaflet-control-attribution { background: rgba(37,29,45,.92); color: #F5EFFA; }
+html[data-theme="dark"] .workspace-page.cute-page .property-map .leaflet-bar a { color: #B894F6; border-bottom-color: #46364F; }
+html[data-theme="dark"] .workspace-page.cute-page .property-map .leaflet-bar a:hover, html[data-theme="dark"] .workspace-page.cute-page .map-pop-actions a, html[data-theme="dark"] .workspace-page.cute-page .property-map .map-popup a.leaflet-popup-close-button { background: hsl(262 30% 24%); color: #CDB5FA; }
+html[data-theme="dark"] .workspace-page.cute-page .property-map .leaflet-control-layers-base span span { color: #BCACC8; }
+html[data-theme="dark"] .workspace-page.cute-page .property-map .map-popup .leaflet-popup-content-wrapper, html[data-theme="dark"] .workspace-page.cute-page .property-map .map-popup .leaflet-popup-tip { background: #251D2D; color: #F5EFFA; }
+html[data-theme="dark"] .workspace-page.cute-page .map-pop strong { color: #F5EFFA; }
+html[data-theme="dark"] .workspace-page.cute-page .map-pop small { color: #BCACC8; }
+html[data-theme="dark"] .workspace-page.cute-page .map-pop b { background: linear-gradient(105deg, #3B2B58, #4C2649); color: #CDB5FA; }
+html[data-theme="dark"] .workspace-page.cute-page .map-pop-tag { background: hsl(280 18% 24%); color: #BCACC8; }
+html[data-theme="dark"] .workspace-page.cute-page .map-pop-tag.live { background: hsl(160 30% 18%); color: #7CCDB2; }
+html[data-theme="dark"] .workspace-page.cute-page .map-missing .followup-row { background: hsl(280 18% 16%); border-color: #46364F; }
+html[data-theme="dark"] .workspace-page.cute-page .map-missing .followup-row::before { background: hsl(318 28% 22%) radial-gradient(circle at 50% 46%, #E58AD6 0 5px, transparent 6px); }
+@media (prefers-reduced-motion: reduce) { .workspace-page.cute-page .map-marker.live::after { animation: none; } }
+
+/* ---- Profile: a pastel identity card and pill buttons ---- */
+.workspace-page.cute-page .profile-page { max-width: 560px; }
+.workspace-page.cute-page .profile-identity {
+  position: relative; overflow: hidden; padding: 18px; border-radius: 22px;
+  background: linear-gradient(135deg, #F1EBFE 0%, #FDEAF6 100%);
+}
+.workspace-page.cute-page .profile-identity::after { content: ''; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 50%; background: var(--ov-violet); opacity: 0.08; }
+/* The name and email sit beside the photo, lined up with its top (the photo's change button below it does not push them down),
+   the same as the buyer app's Profile. */
+.workspace-page.cute-page .profile-identity { display: flex; align-items: flex-start; gap: 16px; }
+.workspace-page.cute-page .profile-identity .avatar { width: 72px; height: 72px; font-size: 1.6rem; } /* the buyer app's size */
+.workspace-page.cute-page .profile-identity > div:last-child { position: relative; z-index: 1; min-width: 0; padding-top: 10px; display: grid; gap: 4px; }
+.workspace-page.cute-page .profile-identity strong { font-size: 1.15rem; font-weight: 800; color: var(--ov-ink); }
+.workspace-page.cute-page .profile-identity .avatar { box-shadow: 0 0 0 3px #FFFFFF, 0 10px 20px -10px rgba(101, 52, 220, 0.7); }
+.workspace-page.cute-page .ss-account-switch { border-radius: 999px; border: 0; color: #FFFFFF; background: linear-gradient(120deg, var(--ov-violet), var(--ov-pink)); box-shadow: 0 14px 26px -14px rgba(214, 58, 189, 0.8); }
+.workspace-page.cute-page .ss-account-switch:hover { background: linear-gradient(120deg, var(--ov-violet), var(--ov-pink)); filter: brightness(1.06); }
+.workspace-page.cute-page .ss-logout { border-radius: 999px; }
+html[data-theme="dark"] .workspace-page.cute-page .profile-identity { background: linear-gradient(135deg, hsl(265 35% 20%), hsl(318 30% 18%)); }
+html[data-theme="dark"] .workspace-page.cute-page .profile-identity .avatar { box-shadow: 0 0 0 3px hsl(280 18% 15.5%); }
+
+/* ---- Notifications sheet: soft cards, a coloured bubble per kind, a gradient dot on new ones ---- */
+.ss-page-notifications .ss-page-head h2 { font-weight: 800; } /* the sheet's header is already a purple gradient with white text */
+.ss-page-notifications .ss-card { border-radius: 24px; border: 1px solid var(--ov-line); box-shadow: var(--ov-shadow); overflow: hidden; }
+.ss-page-notifications .ss-row { --tone: var(--ov-violet); --tint: #F1EBFE; transition: background .15s ease; }
+.ss-page-notifications .ss-row:hover { background: linear-gradient(120deg, #F8F4FF, #FEF6FB); }
+.ss-page-notifications .ss-kind-due { --tone: #E8913B; --tint: #FFF1E0; }
+.ss-page-notifications .ss-kind-save { --tone: var(--ov-pink); --tint: #FDEAF6; }
+.ss-page-notifications .ss-kind-view { --tone: var(--ov-sky); --tint: #E6F1FD; }
+.ss-page-notifications .ss-row-icon { width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; flex: none; background: var(--tint); color: var(--tone); }
+.ss-page-notifications .ss-row-icon svg { color: var(--tone); }
+.ss-page-notifications .ss-row-body b { color: var(--ov-ink); font-weight: 700; }
+.ss-page-notifications .ss-fresh { position: relative; }
+.ss-page-notifications .ss-fresh .ss-row-body b::after {
+  content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 7px; vertical-align: middle; border-radius: 50%;
+  background: linear-gradient(135deg, var(--ov-violet), var(--ov-pink));
+}
+.ss-page-notifications .ss-empty { text-align: center; padding: 30px 20px; background: linear-gradient(170deg, #FFFFFF, #F8F3FF); }
+.ss-page-notifications .ss-empty > svg {
+  width: 64px; height: 64px; padding: 16px; margin: 0 auto 10px; display: block; border-radius: 22px; color: #FFFFFF;
+  background: linear-gradient(135deg, var(--ov-violet), var(--ov-pink)); box-shadow: 0 14px 26px -14px rgba(101, 52, 220, 0.7);
+  animation: ov-float 3.2s ease-in-out infinite;
+}
+.ss-page-notifications .ss-empty strong { font-size: 1.1rem; font-weight: 800; color: var(--ov-ink); }
+html[data-theme="dark"] .ss-page-notifications { --ov-violet: #A88BFF; --ov-pink: #F07BD6; --ov-sky: #7DB8F5; --ov-ink: #F1ECFA; --ov-soft: #B7AFC8; --ov-line: hsl(280 18% 26%); --ov-shadow: 0 14px 34px -20px rgba(0, 0, 0, 0.7); }
+html[data-theme="dark"] .ss-page-notifications .ss-row { --tint: hsl(265 35% 22%); }
+html[data-theme="dark"] .ss-page-notifications .ss-kind-due { --tint: hsl(30 40% 20%); }
+html[data-theme="dark"] .ss-page-notifications .ss-kind-save { --tint: hsl(318 30% 20%); }
+html[data-theme="dark"] .ss-page-notifications .ss-kind-view { --tint: hsl(212 40% 20%); }
+html[data-theme="dark"] .ss-page-notifications .ss-row:hover { background: hsl(270 24% 19%); }
+html[data-theme="dark"] .ss-page-notifications .ss-empty { background: linear-gradient(170deg, hsl(280 18% 17%), hsl(270 24% 13%)); }
+
 @keyframes ov-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes ov-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.8); } 50% { opacity: 0.55; transform: scale(1.1); } }
 @media (prefers-reduced-motion: reduce) {
+  .ss-page-notifications .ss-empty > svg,
   .workspace-page.cute-page > .empty > span,
   .workspace-page.cute-page > .empty::before,
   .workspace-page.cute-page > .empty::after { animation: none; }

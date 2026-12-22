@@ -8,7 +8,7 @@ import { ProfileAvatar } from '../../ProfileAvatar';
 import { useAuth } from '../../auth/AuthProvider';
 import { beginRoleSwitch } from '../../role-switch';
 import { useBuyer } from '../../state';
-import { colors, themed } from '../../theme';
+import { colors, gradients, isDarkTheme, themed } from '../../theme';
 import { t } from '../../i18n';
 
 export default function BuyerProfile() {
@@ -42,12 +42,12 @@ export default function BuyerProfile() {
     });
   }
 
-  const switchButton = <Pressable accessibilityRole="button" accessibilityLabel={t('Switch to Seller account')} disabled={busy} onPress={switchToSeller} style={[s.switch, busy && s.disabled]}><Ionicons name="swap-horizontal-outline" size={22} color={colors.green} /><Text style={s.actionText}>{t('Switch to Seller account')}</Text></Pressable>;
+  const switchButton = <Pressable accessibilityRole="button" accessibilityLabel={t('Switch to Seller account')} disabled={busy} onPress={switchToSeller} style={[s.switch, busy && s.disabled]}><Ionicons name="swap-horizontal-outline" size={22} color="#FFFFFF" /><Text style={[s.actionText, s.switchText]}>{t('Switch to Seller account')}</Text></Pressable>;
 
   return <Screen><View style={s.card}>
     <Text accessibilityRole="header" style={s.title}>{t('Your profile')}</Text>
     {auth.restoring ? <ActivityIndicator color={colors.green} /> : user ? <>
-      <View style={s.identity}><ProfileAvatar userId={user.id} name={user.name} size={72} /><View style={s.details}><Text style={s.name}>{user.name}</Text><Text style={s.email}>{user.email}</Text></View></View>
+      <View style={s.identity}><View style={s.bubble} /><View style={s.avatarRing}><ProfileAvatar userId={user.id} name={user.name} size={72} /></View><View style={s.details}><Text style={s.name}>{user.name}</Text><Text style={s.email}>{user.email}</Text></View></View>
       {switchButton}<Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={() => setConfirmOut(true)} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Sign out')}</Text></Pressable>
     </> : <>
       {switchButton}<Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={() => setConfirmOut(true)} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Sign out')}</Text></Pressable>
@@ -71,17 +71,22 @@ export default function BuyerProfile() {
 }
 
 const s = themed(() => StyleSheet.create({
-  card: { width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 17, padding: 22, gap: 22 },
-  title: { fontSize: 25, fontWeight: '700', color: colors.ink },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  // The soft look of Seller Studio's Profile (seller/app/cute-pages.css): a pastel identity card, a gradient switch button.
+  card: { width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 26, padding: 18, gap: 16, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
+  title: { fontSize: 26, fontWeight: '800', color: colors.green, letterSpacing: -0.4 },
+  // The name and email sit beside the photo, lined up with its top (the photo's Remove link below it does not push them down).
+  identity: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, padding: 16, borderRadius: 22, overflow: 'hidden', backgroundColor: colors.soft, backgroundImage: isDarkTheme() ? 'linear-gradient(135deg, #3B2B58, #4C2649)' : 'linear-gradient(135deg, #F1EBFE, #FDEAF6)' },
+  bubble: { position: 'absolute', right: -30, top: -30, width: 110, height: 110, borderRadius: 55, backgroundColor: colors.green, opacity: 0.08 },
+  avatarRing: { borderRadius: 40, boxShadow: '0 10px 20px -10px rgba(101,52,220,0.7)' },
   avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#e1e7ed', alignItems: 'center', justifyContent: 'center' },
   initial: { fontSize: 24, fontWeight: '700', color: colors.green },
-  details: { flex: 1, minWidth: 0, gap: 5 },
-  name: { fontSize: 19, fontWeight: '600', color: colors.ink },
+  details: { flex: 1, minWidth: 0, gap: 4, paddingTop: 10 },
+  name: { fontSize: 19, fontWeight: '800', color: colors.ink },
   email: { fontSize: 14, color: colors.muted },
   caption: { fontSize: 14, lineHeight: 21, color: colors.muted },
-  action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderWidth: 1, borderColor: colors.dangerSoft, borderRadius: 14, backgroundColor: colors.surface, paddingHorizontal: 14 },
-  switch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderWidth: 1, borderColor: colors.green, borderRadius: 14, backgroundColor: colors.surface, paddingHorizontal: 14 },
+  action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderWidth: 1, borderColor: colors.dangerSoft, borderRadius: 999, backgroundColor: colors.surface, paddingHorizontal: 14 },
+  switch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, paddingHorizontal: 14, boxShadow: '0 14px 26px -14px rgba(214,58,189,0.8)' },
+  switchText: { color: '#FFFFFF' },
   actionText: { fontSize: 15, fontWeight: '700', color: colors.green },
   signOut: { color: colors.danger },
   disabled: { opacity: 0.5 },

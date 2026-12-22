@@ -205,8 +205,8 @@ export default function SellerSettings(p: Props) {
       <button type="button" className="ss-logout" onClick={() => { setSheet(''); setConfirmOut(true); }}><LogOut size={19} />{t('Sign out')}</button>
     </Page>}
 
-    {sheet === 'notifications' && <Page t={t} title="Notifications" onClose={() => setSheet('')}>
-      {notices.length ? <div className="ss-card">{notices.slice(0, 50).map(n => <button type="button" key={n.id} className={'ss-row ss-press' + ((n.kind === 'view' || n.kind === 'save') && n.at > activitySeen ? ' ss-fresh' : '')} onClick={() => { setSheet(''); if (n.e) p.onOpenEnquiry(n.e); else if (n.propertyId) p.onOpenProperty(n.propertyId); }}>
+    {sheet === 'notifications' && <Page t={t} title="Notifications" className="ss-page-notifications" onClose={() => setSheet('')}>
+      {notices.length ? <div className="ss-card">{notices.slice(0, 50).map(n => <button type="button" key={n.id} className={'ss-row ss-press ss-kind-' + n.kind + ((n.kind === 'view' || n.kind === 'save') && n.at > activitySeen ? ' ss-fresh' : '')} onClick={() => { setSheet(''); if (n.e) p.onOpenEnquiry(n.e); else if (n.propertyId) p.onOpenProperty(n.propertyId); }}>
         <span className="ss-row-icon">{n.kind === 'due' ? <Clock size={19} /> : n.kind === 'save' ? <Bookmark size={19} /> : n.kind === 'view' ? <Eye size={19} /> : <MessagesSquare size={19} />}</span>
         <span className="ss-row-body"><b>{t(n.title)}</b><small>{[p.propertyTitle(String(n.e?.propertyId || n.propertyId || '')) || t(n.e ? 'Property enquiry' : 'Property'), shortDate(n.at)].filter(Boolean).join(' · ')}</small></span>
         <ChevronRight size={18} className="ss-chevron" />
@@ -333,8 +333,9 @@ function Locked({ t, label, value }: { t: Props['t']; label: string; value: stri
 }
 
 // Each settings item opens as its own page with a back arrow, like the Buyer app's Settings.
-function Page({ t, title, onClose, children }: { t: Props['t']; title: string; onClose: () => void; children: ReactNode }) {
-  return <div className="ss-page" role="dialog" aria-modal="true" aria-label={t(title)}>
+// className: an extra class for one sheet's own look (Notifications uses the soft pastel style of cute-pages.css).
+function Page({ t, title, onClose, children, className = '' }: { t: Props['t']; title: string; onClose: () => void; children: ReactNode; className?: string }) {
+  return <div className={('ss-page ' + className).trim()} role="dialog" aria-modal="true" aria-label={t(title)}>
     <header className="ss-page-head"><button type="button" className="ss-back" aria-label={t('Back')} onClick={onClose}><ArrowLeft size={22} /></button><h2>{t(title)}</h2></header>
     <div className="ss-page-body">{children}</div>
   </div>;
