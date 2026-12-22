@@ -41,6 +41,8 @@ export const typesWithBedrooms = new Set(['Apartment', 'House']);
 // Rental terms are asked only for rent listings. Advance, commission and who pays it are required: every rental must say them up front.
 export const rentalTermKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'leaseMonths', 'rentIncreasePct', 'maintenanceIncluded', 'preferredTenants'];
 export const requiredRentalKeys = ['advanceMonths', 'commissionType', 'commissionPaidBy'];
+// Shown in the same section; the two custom boxes only appear once Custom is chosen.
+export const rentalFormKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy'];
 
 export const notForRentKeys = ['frontage', 'drainage', 'power', 'expectedRent', 'listingKind', 'builder', 'builderGrade', 'categories', 'constructionStatus', 'possessionDate', 'uds', 'rera', 'oc', 'cc', 'approvalStatus', 'mortgage', 'bankLoan', 'loanBanks'];
 
@@ -59,21 +61,19 @@ export function propertyDetailGroupsFor(type: string, purpose: string) {
 // Details a seller must supply for each property type before the listing can be saved. Kept to the few facts that define the
 // listing: everything else is optional, and anything left empty is simply not stored or shown.
 export const requiredDetailKeysByType: Record<string, string[]> = {
-  'Plot': [],
-  'Farm land': [],
-  'Apartment': ['builtUpArea'],
-  'House': ['builtUpArea'],
-  'Commercial': ['commercialType'],
+  'Plot': ['landType', 'approvalStatus', 'roadStatus'],
+  'Farm land': ['landClassification', 'roadAccess', 'water'],
+  'Apartment': ['builtUpArea', 'floor', 'furnishing'],
+  'House': ['builtUpArea', 'plotArea', 'furnishing'],
+  'Commercial': ['commercialType', 'builtUpArea'],
 };
 export const requiredDetailsFor = (type: string, purpose?: string) => [...(requiredDetailKeysByType[type] || []), ...(purpose === 'Rent' ? requiredRentalKeys : [])];
 
 export function propertyDetailSectionsFor(type: string, purpose: string) {
-  const required = requiredDetailsFor(type, purpose), typeRequired = requiredDetailsFor(type);
-  const optional = propertyDetailGroupsFor(type, purpose).map(g => ({ ...g, keys: g.keys.filter(k => !required.includes(k)) })).filter(g => g.keys.length);
+  // The form asks only for what the chosen property type needs, plus the rental terms for a rental. Nothing optional is shown.
   return [
-    { title: `Required for ${type.toLowerCase()}`, keys: typeRequired },
-    ...(purpose === 'Rent' ? [{ title: 'Rental terms (required)', keys: requiredRentalKeys }] : []),
-    ...optional.map(g => ({ ...g, title: g.title === 'Rental terms' ? 'Rental terms (optional)' : g.title + (typeRequired.length ? ' (optional)' : '') })),
+    { title: `Required for ${type.toLowerCase()}`, keys: requiredDetailsFor(type) },
+    ...(purpose === 'Rent' ? [{ title: 'Rental terms', keys: rentalFormKeys }] : []),
   ].filter(g => g.keys.length);
 }
 
