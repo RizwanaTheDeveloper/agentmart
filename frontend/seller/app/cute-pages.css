@@ -415,3 +415,7 @@ html[data-theme="dark"] .workspace-page.cute-page .inventory-mix .section-headin
 /* Overview: the title on the left and the Add property button at the top right, on one line, also on phones. */
 .overview-page .page-heading, .properties-page .page-heading { flex-wrap: nowrap; align-items: center; justify-content: space-between; }
 .overview-page .page-heading > :last-child, .properties-page .page-heading > :last-child { flex-shrink: 0; }
+
+/* Chats: a little more room between the "Chat inside iSmart Realty" note and the Accept enquiry / Decline buttons. */
+.chat-page .chat-note { margin-bottom: 14px; }
+.chat-page .detail-actions { margin-top: 6px; }
