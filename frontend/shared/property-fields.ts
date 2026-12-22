@@ -40,9 +40,9 @@ export const typesWithBedrooms = new Set(['Apartment', 'House']);
 
 // Rental terms are asked only for rent listings. Advance, commission and who pays it are required: every rental must say them up front.
 export const rentalTermKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'leaseMonths', 'rentIncreasePct', 'maintenanceIncluded', 'preferredTenants'];
-export const requiredRentalKeys = ['advanceMonths', 'commissionType', 'commissionPaidBy'];
+export const requiredRentalKeys = ['advanceMonths', 'commissionType', 'commissionPaidBy', 'leaseMonths', 'maintenanceIncluded', 'preferredTenants'];
 // Shown in the same section; the two custom boxes only appear once Custom is chosen.
-export const rentalFormKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy'];
+export const rentalFormKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'leaseMonths', 'maintenanceIncluded', 'preferredTenants'];
 
 export const notForRentKeys = ['frontage', 'drainage', 'power', 'expectedRent', 'listingKind', 'builder', 'builderGrade', 'categories', 'constructionStatus', 'possessionDate', 'uds', 'rera', 'oc', 'cc', 'approvalStatus', 'mortgage', 'bankLoan', 'loanBanks'];
 
@@ -61,11 +61,11 @@ export function propertyDetailGroupsFor(type: string, purpose: string) {
 // Details a seller must supply for each property type before the listing can be saved. Kept to the few facts that define the
 // listing: everything else is optional, and anything left empty is simply not stored or shown.
 export const requiredDetailKeysByType: Record<string, string[]> = {
-  'Plot': ['landType', 'approvalStatus', 'roadStatus'],
-  'Farm land': ['landClassification', 'roadAccess', 'water'],
-  'Apartment': ['builtUpArea', 'floor', 'furnishing'],
-  'House': ['builtUpArea', 'plotArea', 'furnishing'],
-  'Commercial': ['commercialType', 'builtUpArea'],
+  'Plot': ['landType', 'approvalStatus', 'roadStatus', 'lengthM', 'widthM', 'boundary'],
+  'Farm land': ['landClassification', 'roadAccess', 'water', 'soil', 'irrigation', 'cultivation'],
+  'Apartment': ['builtUpArea', 'floor', 'totalFloors', 'furnishing', 'baths', 'parking', 'age'],
+  'House': ['builtUpArea', 'plotArea', 'totalFloors', 'furnishing', 'baths', 'parking', 'age'],
+  'Commercial': ['commercialType', 'builtUpArea', 'floor', 'washrooms', 'parking', 'furnishing'],
 };
 export const requiredDetailsFor = (type: string, purpose?: string) => [...(requiredDetailKeysByType[type] || []), ...(purpose === 'Rent' ? requiredRentalKeys : [])];
 
