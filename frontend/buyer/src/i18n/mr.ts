@@ -13,7 +13,7 @@ export const mr: Record<string, string> = {
   "A follow-up is planned": "फॉलो-अप नियोजित आहे",
   "A little closer to finding the right place.": "योग्य जागा शोधण्याच्या थोडे जवळ.",
   "A little more about this place": "या जागेबद्दल थोडे अधिक",
-  "ADVERTISEMENT · AGENTMART": "जाहिरात · AGENTMART",
+  "ADVERTISEMENT · iSMART REALTY": "जाहिरात · AGENTMART",
   "AI agent & enquiries": "AI एजंट आणि चौकशी",
   "AI communication language": "AI संवाद भाषा",
   "About Estanexa": "Estanexa बद्दल",
