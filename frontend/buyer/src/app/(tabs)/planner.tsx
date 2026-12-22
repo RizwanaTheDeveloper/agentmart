@@ -1,21 +1,27 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Alert, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '../../AppText';
 import { Screen } from '../../components';
-import { useBuyer } from '../../state';
+import { useBuyer, useBuyerAuth } from '../../state';
+import { ApiError } from '../../api';
+import { deleteCloudPlan, listCloudPlans, openCloudPlan, saveCloudPlan, type CloudPlan } from '../../planner/cloud';
 import { colors, gradients, themed } from '../../theme';
-import FloorPlan from '../../planner/FloorPlan';
+import FloorPlan, { MiniPlan } from '../../planner/FloorPlan';
 import { Donut, ScoreRing } from '../../planner/Charts';
-import { CHECKLIST, QUALITY_RATES, buildPlan, emi, materials, timeline, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, sqftToSqm, sqftToSqyd, summaryText, toFeet, validate, type Facing, type Plan, type PlanInput, type Quality } from '../../planner/engine';
+import { ARCH_STYLES, BUILDING_TYPES, CHECKLIST, ROOM_CATALOG, STYLE_ORDER, TYPE_ORDER, buildPlan, buildableRect, emi, isProgram, layoutOptions, materials, newSpace, planVariants, PRESETS, presetInput, recommendedPlot, type PresetKey, programArea, programOf, suggestedRate, timeline, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, sqftToSqm, sqftToSqyd, summaryText, toFeet, validate, type ArchStyle, type BuildingType, type Facing, type Plan, type PlanInput, type Quality, type Space } from '../../planner/engine';
 import Dropdown, { type Option } from '../../Dropdown';
 import { MANDALS } from '../../../../shared/mandals';
 import { INDIAN_STATES, districtOf, lookupPlace, matchName, offlineMatch } from '../../planner/places';
 import { deleteProject, loadProjects, saveProject, type Project } from '../../planner/storage';
+import { planToDoc } from '../../planner/convert';
+import { floorAreas, type PlanDoc } from '../../planner/model';
+import PlanEditor, { confirmDiscard } from '../../planner/studio/PlanEditor';
 import type { BuyerListing } from '../../data/listings';
 
-type View_ = { name: 'home' } | { name: 'wizard'; step: number; input: PlanInput; id?: string; edit?: boolean } | { name: 'project'; input: PlanInput; id?: string; tab: number };
+// doc: the design changed in the 2D editor, carried through plot edits so it is not lost.
+type View_ = { name: 'home' } | { name: 'wizard'; step: number; input: PlanInput; id?: string; edit?: boolean; doc?: PlanDoc } | { name: 'project'; input: PlanInput; id?: string; tab: number; doc?: PlanDoc };
 const TABS = ['Plan', 'Estimate', 'Vastu', 'Overview'];
 const FACINGS: Facing[] = ['North', 'East', 'South', 'West'];
 
@@ -32,12 +38,26 @@ export default function Planner() {
   const [projects, setProjects] = useState<Project[]>([]);
   const refresh = useCallback(() => { void loadProjects().then(setProjects); }, []);
   useFocusEffect(refresh);
-  if (view.name === 'wizard') return <Wizard key={view.id || 'new'} editing={!!view.edit} initial={view.input} step={view.step} onBack={() => setView({ name: 'home' })} onCreate={input => setView({ name: 'project', input, id: view.id, tab: 0 })} />;
-  if (view.name === 'project') return <ProjectView input={view.input} id={view.id} tab={view.tab} onTab={tab => setView({ ...view, tab })} onEdit={current => setView({ name: 'wizard', step: 0, input: current, id: view.id, edit: true })} onBack={() => { refresh(); setView({ name: 'home' }); }} onSaved={id => { setView({ ...view, id }); refresh(); }} />;
-  return <Home projects={projects} onNew={input => setView({ name: 'wizard', step: 0, input: input || defaultInput() })} onOpen={p => setView({ name: 'project', input: p.input, id: p.id, tab: 0 })} onDelete={async id => { await deleteProject(id); refresh(); }} onDuplicate={async p => { await saveProject({ ...p.input, name: `${p.input.name} (copy)` }); refresh(); }} />;
+  // Plans kept in the buyer's iSmart account, listed when signed in, so a plan made on another device can be opened here.
+  const auth = useBuyerAuth(), signedIn = auth.signedIn, getToken = useRef(auth.getToken), [cloud, setCloud] = useState<CloudPlan[]>([]), [cloudNote, setCloudNote] = useState('');
+  useEffect(() => { getToken.current = auth.getToken; });
+  const refreshCloud = useCallback(() => { if (signedIn) void getToken.current().then(listCloudPlans).then(setCloud, () => setCloud([])); }, [signedIn]);
+  useFocusEffect(refreshCloud);
+  const openCloud = async (planId: string) => {
+    setCloudNote('Opening…');
+    try { const p = await openCloudPlan(await getToken.current(), planId); await saveProject(p.input, p.id, p.doc ?? null, p.cloudVersion); refresh(); setCloudNote(''); setView({ name: 'project', input: p.input, id: p.id, tab: 0, doc: p.doc }); }
+    catch (e) { setCloudNote(e instanceof Error ? e.message : 'Could not open the plan.'); }
+  };
+  const removeProject = async (p: Project) => {
+    await deleteProject(p.id); refresh();
+    if (p.cloudVersion && signedIn) { try { await deleteCloudPlan(await getToken.current(), p.id); } catch { /* the account copy stays; it is listed again to open or delete */ } refreshCloud(); }
+  };
+  if (view.name === 'wizard') return <Wizard key={view.id || 'new'} editing={!!view.edit} initial={view.input} step={view.step} onBack={() => setView({ name: 'home' })} onCreate={input => setView({ name: 'project', input, id: view.id, tab: 0, doc: view.doc })} />;
+  if (view.name === 'project') return <ProjectView key={view.id || 'new'} input={view.input} doc={view.doc} id={view.id} tab={view.tab} onTab={tab => setView({ ...view, tab })} onEdit={(current, doc) => setView({ name: 'wizard', step: 0, input: current, id: view.id, edit: true, doc })} onBack={() => { refresh(); setView({ name: 'home' }); }} onSaved={(id, doc) => { setView({ ...view, id, doc }); refresh(); }} />;
+  return <Home projects={projects} onNew={input => setView({ name: 'wizard', step: 0, input: input || defaultInput() })} onOpen={p => setView({ name: 'project', input: p.input, id: p.id, tab: 0, doc: p.doc })} cloud={signedIn ? cloud.filter(c => !projects.some(p => p.id === c.id)) : null} cloudNote={cloudNote} onOpenCloud={openCloud} onDelete={removeProject} onDuplicate={async p => { await saveProject({ ...p.input, name: `${p.input.name} (copy)` }, undefined, p.doc); refresh(); }} />;
 }
 
-function Home({ projects, onNew, onOpen, onDelete, onDuplicate }: { projects: Project[]; onNew: (input?: PlanInput) => void; onOpen: (p: Project) => void; onDelete: (id: string) => void; onDuplicate: (p: Project) => void }) {
+function Home({ projects, cloud, cloudNote, onNew, onOpen, onOpenCloud, onDelete, onDuplicate }: { projects: Project[]; cloud: CloudPlan[] | null; cloudNote: string; onNew: (input?: PlanInput) => void; onOpen: (p: Project) => void; onOpenCloud: (id: string) => void; onDelete: (p: Project) => void; onDuplicate: (p: Project) => void }) {
   const { listings } = useBuyer();
   const plots = useMemo(() => listings.filter(p => p.type === 'Plot' && p.purpose === 'Sale').slice(0, 6), [listings]);
   return <Screen>
@@ -59,24 +79,65 @@ function Home({ projects, onNew, onOpen, onDelete, onDuplicate }: { projects: Pr
     <View style={{ gap: 10 }}>
       <SectionTitle icon="bookmark-outline" title="Saved projects" />
       {projects.length === 0 ? <View style={st.card}><Text style={st.sub}>No saved projects yet. Create a concept and press “Save project”.</Text></View> : projects.map(p => <Pressable key={p.id} accessibilityRole="button" onPress={() => onOpen(p)} style={st.card}>
-        <View style={st.rowBetween}><View style={{ flex: 1 }}><Text style={st.cardTitle}>{p.input.name}</Text><Text style={st.sub}>{p.input.city ? p.input.city + ' · ' : ''}{p.input.width} × {p.input.depth} ft · {p.input.levels} level{p.input.levels > 1 ? 's' : ''}</Text></View>
+        <View style={st.rowBetween}><View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={[st.cardTitle, { flexShrink: 1 }]}>{p.input.name}</Text>{!!p.cloudVersion && <Ionicons name="cloud-done-outline" size={16} color={colors.emerald} accessibilityLabel="Also in your account" />}</View><Text style={st.sub}>{p.input.city ? p.input.city + ' · ' : ''}{p.input.width} × {p.input.depth} ft · {p.input.levels} level{p.input.levels > 1 ? 's' : ''}</Text></View>
           <Pressable accessibilityRole="button" accessibilityLabel={`Duplicate ${p.input.name}`} hitSlop={10} onPress={() => onDuplicate(p)} style={{ marginRight: 14 }}><Ionicons name="copy-outline" size={20} color={colors.green} /></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${p.input.name}`} hitSlop={10} onPress={() => Alert.alert('Delete project?', p.input.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => onDelete(p.id) }])}><Ionicons name="trash-outline" size={20} color={colors.danger} /></Pressable></View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${p.input.name}`} hitSlop={10} onPress={() => Alert.alert('Delete project?', p.cloudVersion ? `${p.input.name}\nIt is also removed from your iSmart account.` : p.input.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => onDelete(p) }])}><Ionicons name="trash-outline" size={20} color={colors.danger} /></Pressable></View>
       </Pressable>)}
+      {cloud === null ? <Text style={st.note}>Sign in to keep your plans in your iSmart account and open them on any device.</Text>
+        : cloud.length > 0 && <View style={{ gap: 10 }}>
+          <SectionTitle icon="cloud-outline" title="In your iSmart account" sub="Saved from another device" />
+          {cloud.map(c => <View key={c.id} style={st.card}><View style={st.rowBetween}><View style={{ flex: 1 }}><Text style={st.cardTitle}>{c.name}</Text><Text style={st.sub}>Saved {new Date(c.updatedAt).toLocaleDateString('en-IN')}</Text></View>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Open ${c.name}`} onPress={() => onOpenCloud(c.id)} style={st.smallBtn}><Text style={st.smallBtnText}>Open</Text></Pressable></View></View>)}
+        </View>}
+      {!!cloudNote && <Text style={st.note}>{cloudNote}</Text>}
     </View>
   </Screen>;
 }
 
-function FitNotice({ plan, onApply }: { plan: Plan; onApply?: (alt: NonNullable<Plan['alternative']>) => void }) {
+// Other arrangements of the same rooms that fit, best first; the person picks one. The first is the planner's own choice.
+function VariantPicker({ input, onPick }: { input: PlanInput; onPick: (variant: number) => void }) {
+  const variants = useMemo(() => planVariants(input), [input]);
+  if (variants.length < 2) return null;
+  const current = input.variant ?? variants[0].variant;
+  return <View style={st.card}>
+    <SectionTitle icon="git-compare-outline" title="Other arrangements" sub={`${variants.length} layouts of the same rooms that fit your plot. The first is the planner's pick.`} />
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 4 }}>
+      {variants.map(v => { const on = v.variant === current; return <Pressable key={v.variant} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${v.title}: ${v.detail}`} onPress={() => onPick(v.variant)} style={[st.optionCard, on && { borderColor: colors.green, borderWidth: 2 }]}>
+        <View style={st.rowBetween}><View style={st.pill}><Text style={st.pillText}>{v.title}</Text></View>{on && <Ionicons name="checkmark-circle" size={18} color={colors.green} />}</View>
+        <View style={st.optionPreview}><MiniPlan plan={v.plan} input={v.input} width={170} /></View>
+        <Text style={st.note} numberOfLines={4}>{v.detail}</Text>
+      </Pressable>; })}
+    </ScrollView>
+  </View>;
+}
+
+function FitNotice({ plan, input, onApply, onUse }: { plan: Plan; input: PlanInput; onApply?: (alt: NonNullable<Plan['alternative']>) => void; onUse?: (next: PlanInput) => void }) {
   const errors = plan.issues.filter(x => x.level === 'error'), warns = plan.issues.filter(x => x.level === 'warn' && x.id !== 'alt'), note = plan.issues.find(x => x.id === 'alt');
+  const tight = plan.program && plan.issues.some(x => x.level === 'error' || x.id.startsWith('scale'));
+  // Layouts that fit, worked out from the person's own rooms: smaller rooms, fewer rooms, another floor, open plan, no car porch.
+  const options = useMemo(() => tight && onUse ? layoutOptions(input) : [], [tight, input, onUse]);
   if (!errors.length && !warns.length) return null;
-  return <View style={st.warn}><Ionicons name="alert-circle-outline" size={18} color={colors.danger} /><View style={{ flex: 1, gap: 6 }}>
+  return <View style={{ gap: 10 }}><View style={st.warn}><Ionicons name="alert-circle-outline" size={18} color={colors.danger} /><View style={{ flex: 1, gap: 6 }}>
     {errors.length > 0 && <Text style={[st.label, { color: colors.danger }]}>{errors.length === 1 ? 'One room does not fit' : `${errors.length} rooms or openings do not fit`}</Text>}
     {[...errors.slice(0, 3), ...warns].map(x => <Text key={x.id} style={[st.note, { color: colors.danger }]}>{x.message}</Text>)}
     {errors.length > 3 && <Text style={[st.note, { color: colors.danger }]}>…and {errors.length - 3} more. Your rooms are all kept in the drawing so you can see what is tight.</Text>}
     {note && <Text style={[st.note, { color: colors.ink, fontWeight: '700' }]}>{note.message}</Text>}
     {plan.alternative && onApply && <Pressable accessibilityRole="button" onPress={() => onApply(plan.alternative!)} style={st.smallBtn}><Text style={st.smallBtnText}>Use this alternative</Text></Pressable>}
-  </View></View>;
+  </View></View>
+    {options.length > 0 && onUse && <View style={st.card}>
+      <SectionTitle icon="sparkles-outline" title="Layouts that fit your plot" sub={`${options.length} option${options.length > 1 ? 's' : ''} where every room keeps a usable size. Pick one, then fine-tune the sizes.`} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 4 }}>
+        {options.map((o, k) => <View key={o.key} style={st.optionCard}>
+          <View style={st.rowBetween}><View style={st.pill}><Text style={st.pillText}>Option {k + 1}</Text></View>{k === 0 && <Text style={[st.note, { color: colors.emerald, fontWeight: '700' }]}>Closest to yours</Text>}</View>
+          <View style={st.optionPreview}><MiniPlan plan={o.plan} input={o.input} width={170} /></View>
+          <Text style={st.label}>{o.title}</Text>
+          <Text style={st.note} numberOfLines={3}>{o.detail}</Text>
+          <Text style={st.note}>{o.input.levels === 1 ? 'Ground floor' : `G + ${o.input.levels - 1}`} · {Math.round(o.plan.grossBuiltUp).toLocaleString('en-IN')} sq ft built</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Use option ${k + 1}: ${o.title}`} onPress={() => onUse(o.input)} style={[st.smallBtn, { marginTop: 'auto' }]}><Text style={st.smallBtnText}>Use this layout</Text></Pressable>
+        </View>)}
+      </ScrollView>
+    </View>}
+  </View>;
 }
 function SectionTitle({ icon, title, sub }: { icon: React.ComponentProps<typeof Ionicons>['name']; title: string; sub?: string }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 }}><View style={st.chip}><Ionicons name={icon} size={18} color={colors.green} /></View><View style={{ flex: 1, minWidth: 0 }}><Text style={st.h2}>{title}</Text>{sub ? <Text style={st.note}>{sub}</Text> : null}</View></View>;
@@ -97,8 +158,54 @@ function Segments<T extends string | number>({ value, options, onChange }: { val
   return <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{options.map(o => <Pressable key={String(o.value)} accessibilityRole="button" accessibilityState={{ selected: o.value === value }} onPress={() => onChange(o.value)} style={[st.seg, o.value === value && st.segOn]}><Text style={[st.segText, o.value === value && { color: colors.green }]}>{o.label}</Text>{o.sub ? <Text style={st.note}>{o.sub}</Text> : null}</Pressable>)}</View>;
 }
 
+// A number box that follows its value when it changes from outside (a new suggestion), but keeps what the person is typing.
+function SizeInput({ label, value, onChange, suffix }: { label: string; value: number; onChange: (n: number) => void; suffix: string }) {
+  const [text, setText] = useState(String(value)), [seen, setSeen] = useState(value);
+  if (seen !== value) { setSeen(value); if ((Number(text) || 0) !== value) setText(String(value)); }
+  return <View style={st.sizeBox}><TextInput accessibilityLabel={label} keyboardType="decimal-pad" value={text} onChangeText={v => { const clean = v.replace(/[^\d.]/g, ''); setText(clean); if (Number(clean) > 0) onChange(Number(clean)); }} style={st.sizeInput} /><Text style={st.suffix}>{suffix}</Text></View>;
+}
+
+const LEVEL_TAG: Record<Space['level'], string> = { ground: 'Ground floor', upper: 'Each upper floor', all: 'Every floor', any: 'Any floor' };
+const ZONE_TAG: Record<Space['zone'], string> = { front: 'front', side: '', back: 'back', outdoor: 'outdoors' };
+
+// Every room with how many and its width × length; the layout is drawn from these sizes. Starts from a suggestion for the plot.
+function RoomsEditor({ input, onChange }: { input: PlanInput; onChange: (program: Space[] | undefined) => void }) {
+  const list = useMemo(() => programOf(input), [input]), edited = !!input.program?.length;
+  const unit = input.unit, suffix = unit === 'ft' ? 'ft' : 'm', shown = (ft: number) => Math.round(fromFeet(ft, unit) * 10) / 10;
+  const update = (id: string, patch: Partial<Space>) => onChange(list.map(s => s.id === id ? { ...s, ...patch } : s));
+  const remove = (id: string) => onChange(list.filter(s => s.id !== id));
+  const add = (c: Omit<Space, 'id' | 'count'>) => { const same = list.find(s => s.name === c.name && s.zone === c.zone && s.level === c.level); onChange(same ? list.map(s => s === same ? { ...s, count: s.count + 1 } : s) : [...list, newSpace(c)]); };
+  const b = buildableRect(input), avail = Math.max(0, b.w) * Math.max(0, b.h) * input.levels, need = programArea(list, input.levels), pct = avail ? need / avail : 0;
+  const levelsNote = (s: Space) => input.levels > 1 || s.level === 'ground' ? LEVEL_TAG[s.level] : 'Ground floor';
+  return <View style={st.card}>
+    <View style={st.rowBetween}><SectionTitle icon="resize-outline" title="Rooms and sizes" sub="How many of each room, and its width × length." />{edited && <Pressable accessibilityRole="button" onPress={() => onChange(undefined)} style={st.ghostBtn}><Ionicons name="refresh" size={14} color={colors.green} /><Text style={st.ghostText}>Suggest again</Text></Pressable>}</View>
+    <View style={{ gap: 6 }}>
+      <View style={st.rowBetween}><Text style={st.label}>{Math.round(need).toLocaleString('en-IN')} sq ft of rooms</Text><Text style={st.note}>{Math.round(avail).toLocaleString('en-IN')} sq ft can be built ({input.levels} floor{input.levels > 1 ? 's' : ''})</Text></View>
+      <View style={st.bar}><View style={{ width: `${Math.min(100, pct * 100)}%`, height: 4, borderRadius: 2, backgroundColor: pct > 0.92 ? colors.danger : pct > 0.8 ? '#D98E04' : colors.emerald }} /></View>
+      <Text style={st.note}>{pct > 0.92 ? 'More than the plot can take with corridors and walls: rooms will be drawn smaller. Remove rooms, add a floor or reduce sizes.' : pct < 0.5 ? 'Plenty of space: the rest of the plot becomes lawn and open space.' : 'Fits the plot. Corridors, walls and gardens use the rest.'}{edited ? '' : ' Suggested for your plot — edit anything.'}</Text>
+    </View>
+    {list.map(s => <View key={s.id} style={st.roomRow}>
+      <View style={st.rowBetween}>
+        <View style={{ flex: 1, minWidth: 0 }}><Text style={st.label} numberOfLines={1}>{s.name}</Text><Text style={st.note}>{[levelsNote(s), ZONE_TAG[s.zone]].filter(Boolean).join(' · ')} · {Math.round(s.w * s.l * s.count).toLocaleString('en-IN')} sq ft{s.count > 1 ? ` (${s.count} × ${Math.round(s.w * s.l)})` : ''}</Text></View>
+        {!s.entry && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Fewer ${s.name}`} onPress={() => s.count > 1 ? update(s.id, { count: s.count - 1 }) : remove(s.id)} style={st.miniBtn}><Ionicons name={s.count > 1 ? 'remove' : 'trash-outline'} size={15} color={s.count > 1 ? colors.ink : colors.danger} /></Pressable>
+          <Text style={st.stepValue}>{s.count}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={`More ${s.name}`} onPress={() => update(s.id, { count: Math.min(99, s.count + 1) })} style={st.miniBtn}><Ionicons name="add" size={15} color={colors.ink} /></Pressable>
+        </View>}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <SizeInput label={`${s.name} width`} value={shown(s.w)} suffix={suffix} onChange={n => update(s.id, { w: Math.max(3, toFeet(n, unit)) })} />
+        <Text style={st.note}>×</Text>
+        <SizeInput label={`${s.name} length`} value={shown(s.l)} suffix={suffix} onChange={n => update(s.id, { l: Math.max(3, toFeet(n, unit)) })} />
+      </View>
+    </View>)}
+    <Text style={st.label}>Add a room</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{ROOM_CATALOG.map(c => <Pressable key={c.name} accessibilityRole="button" accessibilityLabel={`Add ${c.name}`} onPress={() => add(c)} style={st.addChip}><Ionicons name="add" size={13} color={colors.green} /><Text style={st.addChipText}>{c.name}</Text></Pressable>)}</View>
+  </View>;
+}
+
 function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: PlanInput; editing: boolean; step: number; onBack: () => void; onCreate: (input: PlanInput) => void }) {
-  const [i, setI] = useState<PlanInput>(initial), [step, setStep] = useState(start), [error, setError] = useState('');
+  const [i, setI] = useState<PlanInput>(initial), [step, setStep] = useState(start), [error, setError] = useState(''), [presetNote, setPresetNote] = useState(''), [plotHint, setPlotHint] = useState<{ width: number; depth: number } | null | 'none'>(null);
   const set = <K extends keyof PlanInput>(key: K, v: PlanInput[K]) => setI(old => ({ ...old, [key]: v }));
   // State, district and mandal are linked drop-downs (the lists are in shared/mandals.ts). Typing a village looks up its
   // mandal, district and state and selects them; the person can still change any of the three afterwards.
@@ -144,11 +251,41 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   };
   const plan = useMemo(() => validate(i) ? null : buildPlan(i), [i]);
   const est = plan ? estimate(i, plan) : null;
-  const pickQuality = (q: Quality) => setI(old => ({ ...old, quality: q, rate: QUALITY_RATES[q] }));
+  const pickQuality = (q: Quality) => setI(old => ({ ...old, quality: q, rate: suggestedRate(old, q) }));
+  // A new building type starts from a fresh room suggestion, a floor count it allows and its own rate.
+  const pickType = (type: BuildingType) => setI(old => {
+    const meta = BUILDING_TYPES[type], next = { ...old, type, program: undefined, levels: Math.min(type === 'house' && !old.customSizes ? 3 : meta.maxLevels, type === 'apartment' && old.type !== 'apartment' ? 4 : old.levels) };
+    return { ...next, bedrooms: type === 'mansion' ? Math.max(old.bedrooms, 5) : old.bedrooms, rate: suggestedRate(next, old.quality) };
+  });
+  const pickArch = (arch: ArchStyle) => setI(old => ({ ...old, arch, style: arch === 'modern' ? 'open' : 'balanced', program: old.program, rate: suggestedRate({ ...old, arch }, old.quality) }));
+  const useOption = useCallback((next: PlanInput) => setI(next), []);
+  // A quick start fills the rooms and the smallest plot that fits them; a plot chosen from a listing keeps its size.
+  const applyPreset = (key: PresetKey) => {
+    const next = presetInput(key, i), out = i.plotId ? { ...next, width: i.width, depth: i.depth } : next;
+    setI(out); setPlotHint(null);
+    setPresetNote(key === 'custom' ? 'Add your own rooms and sizes on the next step.' : i.plotId ? 'Rooms set. The listed plot keeps its size.' : `Plot set to ${out.width} × ${out.depth} ft (frontage × depth), the smallest on which this home fits with the usual margins. Change it if yours differs.`);
+  };
+  const findPlot = () => setPlotHint(recommendedPlot(i) ?? 'none');
+  const homeLike = ['house', 'villa', 'mansion'].includes(i.type || 'house');
+  const setOption = (key: 'balcony' | 'utilityRoom' | 'terraceStairs' | 'duplex', v: boolean) => setI(old => ({ ...old, [key]: v, program: undefined, variant: undefined }));
+  const program = isProgram(i), meta = BUILDING_TYPES[i.type || 'house'], maxLevels = program ? meta.maxLevels : 3;
+  const roomsLabel = i.type === 'apartment' ? 'Bedrooms per flat' : 'Bedrooms', roomsHint = i.type === 'apartment' ? 'BHK of each flat' : program ? 'In the whole building' : 'Per floor';
+  const showBeds = meta.residential, showBaths = meta.residential && i.type !== 'apartment';
   return <Screen>
     <View style={st.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={step === 0 ? onBack : () => setStep(step - 1)} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable><View><Text accessibilityRole="header" style={st.h1}>{editing ? 'Edit project' : 'New home project'}</Text><Text style={st.sub}>A home, thoughtfully planned</Text></View></View>
     <View style={{ gap: 8 }}><View style={st.progressRow}>{['Plot', 'Spaces', 'Budget'].map((label, k) => <View key={label} style={{ flex: 1, gap: 6 }}><View style={[st.progress, k <= step && { backgroundColor: colors.green, backgroundImage: gradients.primary }]} /><Text style={[st.stepLabel, k === step && { color: colors.green, fontWeight: '800' }]}>{k + 1}. {label}</Text></View>)}</View></View>
     {step === 0 && <>
+      {!editing && <View style={st.card}>
+        <SectionTitle icon="flash-outline" title="Quick start" sub="Pick a common home to fill in the rooms and a plot that fits. Change anything afterwards." />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PRESETS.map(p => <Pressable key={p.key} accessibilityRole="button" accessibilityLabel={`${p.label}: ${p.sub}`} onPress={() => applyPreset(p.key)} style={[st.seg, { flexGrow: 1, flexBasis: 96, alignItems: 'center' }]}><Text style={st.segText}>{p.label}</Text><Text style={st.note} numberOfLines={1}>{p.sub}</Text></Pressable>)}</View>
+        {!!presetNote && <Text style={[st.note, { color: colors.emerald, fontWeight: '700' }]}>{presetNote}</Text>}
+      </View>}
+      <View style={st.card}>
+        <SectionTitle icon="business-outline" title="What are you building?" sub="The layout, rooms and rates follow your choice and your plot size." />
+        <View style={st.typeGrid}>{TYPE_ORDER.map(t => { const m = BUILDING_TYPES[t], on = (i.type || 'house') === t; return <Pressable key={t} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${m.label}: ${m.sub}`} onPress={() => pickType(t)} style={[st.typeTile, on && st.typeTileOn]}>
+          <Ionicons name={m.icon as 'home-outline'} size={22} color={on ? '#fff' : colors.green} /><Text style={[st.typeLabel, on && { color: '#fff' }]}>{m.label}</Text><Text style={[st.typeSub, on && { color: '#fff', opacity: 0.9 }]} numberOfLines={2}>{m.sub}</Text>
+        </Pressable>; })}</View>
+      </View>
       <View style={st.card}>
         <SectionTitle icon="location-outline" title="Start with your plot" sub="Tell us what you are building on." />
         <View style={{ gap: 6 }}><Text style={st.label}>Project name</Text><TextInput accessibilityLabel="Project name" value={i.name} onChangeText={v => set('name', v)} style={st.inputBox2} placeholderTextColor={colors.muted} /></View>
@@ -176,27 +313,48 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
     </>}
     {step === 1 && <>
       <View style={st.card}>
-        <SectionTitle icon="bed-outline" title="Make room for your life" sub="Choose rooms and levels for your concept." />
-        <Text style={st.label}>Number of levels</Text><Segments value={i.levels} options={[{ value: 1, label: 'Ground', sub: '1 level' }, { value: 2, label: 'G + 1', sub: '2 levels' }, { value: 3, label: 'G + 2', sub: '3 levels' }]} onChange={v => set('levels', v as 1 | 2 | 3)} />
-        <Stepper label="Bedrooms" hint="Per floor" value={i.bedrooms} min={1} max={4} onChange={v => set('bedrooms', v)} /><Stepper label="Bathrooms" hint="Per floor" value={i.bathrooms} min={1} max={4} onChange={v => set('bathrooms', v)} />
+        <SectionTitle icon="color-palette-outline" title="Choose a house style" sub={`${meta.label} · ${ARCH_STYLES[i.arch || 'contemporary'].label}`} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>{STYLE_ORDER.map(a => { const on = (i.arch || 'contemporary') === a, s = ARCH_STYLES[a]; return <Pressable key={a} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => pickArch(a)} style={[st.seg, { flex: 1 }, on && st.segOn]}>
+          <Ionicons name={a === 'modern' ? 'cube-outline' : a === 'contemporary' ? 'home-outline' : 'library-outline'} size={18} color={colors.green} /><Text style={[st.segText, on && { color: colors.green }]}>{s.label}</Text><Text style={st.note}>{s.sub}</Text>
+        </Pressable>; })}</View>
+        <Text style={st.note}>Modern opens the kitchen to the dining area and widens the windows; old / traditional adds a verandah and an open courtyard; present-day keeps balanced, separate rooms. Colours in the drawing follow the style.</Text>
+      </View>
+      <View style={st.card}>
+        <SectionTitle icon="bed-outline" title="Make room for your life" sub="Choose floors and rooms for your concept." />
+        <Stepper label="Floors" hint={i.levels === 1 ? 'Ground floor only' : `Ground + ${i.levels - 1}`} value={Math.min(i.levels, maxLevels)} min={1} max={maxLevels} onChange={v => set('levels', v)} />
+        {showBeds && <Stepper label={roomsLabel} hint={roomsHint} value={i.bedrooms} min={1} max={i.type === 'apartment' ? 4 : program ? 12 : 4} onChange={v => set('bedrooms', v)} />}
+        {showBaths && <Stepper label="Bathrooms" hint={program ? 'In the whole building' : 'Per floor'} value={i.bathrooms} min={1} max={program ? 12 : 4} onChange={v => set('bathrooms', v)} />}
+        {(i.type || 'house') === 'house' && <Toggle label="Set my own room sizes" hint={i.customSizes ? 'The plan is drawn from the sizes you enter below' : 'Off: an automatic Vastu layout fills the plot'} value={!!i.customSizes} onChange={v => setI(old => ({ ...old, customSizes: v, program: undefined }))} />}
+        {program && !!i.program?.length && <Text style={st.note}>Your edited room list is kept. Press “Suggest again” below to rebuild it from these choices.</Text>}
       </View>
       <View style={st.card}>
         <SectionTitle icon="star-outline" title="Everyday essentials" />
-        <Toggle label="Car parking" hint="Outdoor bay; needs a 15 ft front margin" value={i.parking} onChange={v => set('parking', v)} />
-        <Toggle label="Pooja room / corner" hint="North-east placement required" value={i.pooja} onChange={v => set('pooja', v)} />
+        <Toggle label="Car parking" hint={program ? 'A car porch or parking at the front' : 'Outdoor bay; needs a 15 ft front margin'} value={i.parking} onChange={v => set('parking', v)} />
+        {meta.residential && <Toggle label="Pooja room / corner" hint="North-east placement required" value={i.pooja} onChange={v => set('pooja', v)} />}
+        {homeLike && program && <>
+          <Toggle label={i.levels > 1 ? 'Balcony upstairs' : 'Sit-out at the front'} hint={i.levels > 1 ? 'Facing the road, off the family lounge' : 'A covered seating space by the entrance'} value={i.levels > 1 ? i.balcony !== false : !!i.balcony} onChange={v => setOption('balcony', v)} />
+          {i.type !== 'villa' && <Toggle label="Utility / wash area" hint="Beside the kitchen, for the washing machine and drying" value={!!i.utilityRoom} onChange={v => setOption('utilityRoom', v)} />}
+          {i.levels === 1 ? <Toggle label="Stairs to the roof terrace" hint="Use the terrace now, build on it later" value={!!i.terraceStairs} onChange={v => setOption('terraceStairs', v)} />
+            : <Toggle label="Duplex" hint="Family bedrooms upstairs, a guest bedroom downstairs" value={!!i.duplex} onChange={v => setOption('duplex', v)} />}
+        </>}
+        {homeLike && !program && <Text style={st.note}>Stairs and an upstairs balcony come with extra floors. Turn on “Set my own room sizes” for a utility area, a sit-out, stairs to the terrace or a duplex.</Text>}
       </View>
-      <View style={st.card}>
-        <SectionTitle icon="color-palette-outline" title="Choose a layout style" /><Segments value={i.style} options={[{ value: 'balanced', label: 'Balanced' }, { value: 'open', label: 'Open living' }]} onChange={v => set('style', v)} />
-        <Text style={st.note}>Room positions stay aligned to Vastu directions. Partition proportions change between the two concepts.</Text>
-      </View>
-      {plan && <FitNotice plan={plan} onApply={alt => setI(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility, parking: alt.parking }))} />}
+      {!i.plotId && <View style={st.card}>
+        <SectionTitle icon="resize-outline" title="Plot size check" sub={`Your plot: ${i.width} × ${i.depth} ft (frontage × depth)`} />
+        <Pressable accessibilityRole="button" onPress={findPlot} style={st.outline}><Ionicons name="search-outline" size={18} color={colors.ink} /><Text style={st.outlineText}>Smallest plot for these rooms</Text></Pressable>
+        {plotHint === 'none' && <Text style={st.note}>No plot up to 300 × 400 ft fits these rooms with these margins. Reduce rooms or margins.</Text>}
+        {plotHint && plotHint !== 'none' && <View style={st.rowBetween}><Text style={[st.label, { flex: 1 }]}>{plotHint.width} × {plotHint.depth} ft · {(plotHint.width * plotHint.depth).toLocaleString('en-IN')} sq ft</Text>
+          <Pressable accessibilityRole="button" onPress={() => { setI(old => ({ ...old, width: plotHint.width, depth: plotHint.depth, program: undefined })); setPlotHint(null); }} style={st.smallBtn}><Text style={st.smallBtnText}>Use this size</Text></Pressable></View>}
+      </View>}
+      {program && <RoomsEditor input={i} onChange={p => setI(old => ({ ...old, program: p }))} />}
+      {plan && <FitNotice plan={plan} input={i} onUse={useOption} onApply={alt => setI(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility, parking: alt.parking }))} />}
       <View style={st.infoBox}><Ionicons name="shield-checkmark-outline" size={20} color={colors.green} /><View style={{ flex: 1 }}><Text style={st.label}>Vastu checks are required</Text><Text style={st.note}>NE pooja · SE kitchen · SW master bedroom. Checks cover the listed traditional placement rules. An architect must review the full design before construction.</Text></View></View>
     </>}
     {step === 2 && <>
       <View style={st.card}>
         <SectionTitle icon="wallet-outline" title="Plan a comfortable budget" sub="Edit every rate to match your assumptions." />
         <Text style={st.label}>Construction quality</Text>
-        <Segments value={i.quality} options={(['economy', 'standard', 'premium'] as Quality[]).map(q => ({ value: q, label: q[0].toUpperCase() + q.slice(1), sub: `${inr(QUALITY_RATES[q])}/ft²` }))} onChange={pickQuality} />
+        <Segments value={i.quality} options={(['economy', 'standard', 'premium'] as Quality[]).map(q => ({ value: q, label: q[0].toUpperCase() + q.slice(1), sub: `${inr(suggestedRate(i, q))}/ft²` }))} onChange={pickQuality} />
         <Text style={st.note}>Illustrative rates • editable, not live quotations</Text>
         <Num key={`rate-${i.quality}`} label="Construction rate / sq ft" value={i.rate} suffix="₹ / ft²" onChange={n => set('rate', n)} />
         <View style={{ flexDirection: 'row', gap: 12 }}><Num label="Land cost" value={i.land} suffix="₹" onChange={n => set('land', n)} /><Num label="External works" value={i.external} suffix="₹" onChange={n => set('external', n)} /></View>
@@ -214,32 +372,58 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   </Screen>;
 }
 
-function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }: { input: PlanInput; id?: string; tab: number; onTab: (t: number) => void; onEdit: (input: PlanInput) => void; onBack: () => void; onSaved: (id: string) => void }) {
+// The settings that shape the generated layout: when they change, a design edited from the old layout no longer matches it.
+const layoutKey = (i: PlanInput) => JSON.stringify([i.width, i.depth, i.facing, i.front, i.rear, i.left, i.right, i.levels, i.bedrooms, i.bathrooms, i.parking, i.pooja, i.utility, i.style, i.type, i.arch, i.customSizes, i.program]);
+
+function ProjectView({ input: initial, doc: initialDoc, id, tab, onTab, onEdit, onBack, onSaved }: { input: PlanInput; doc?: PlanDoc; id?: string; tab: number; onTab: (t: number) => void; onEdit: (input: PlanInput, doc?: PlanDoc) => void; onBack: () => void; onSaved: (id: string, doc?: PlanDoc) => void }) {
+  const [doc, setDoc] = useState(initialDoc), [editing, setEditing] = useState<{ doc: PlanDoc; mode: '2d' | '3d' } | null>(null);
   const [input, setInput] = useState(initial), [floorIndex, setFloor] = useState(0), [saved, setSaved] = useState(!!id), [message, setMessage] = useState(''), [loan, setLoan] = useState({ pct: 70, rate: 9, years: 20 });
   const plan = useMemo(() => buildPlan(input), [input]);
   const est = useMemo(() => estimate(input, plan), [input, plan]);
   const passed = plan.checks.filter(c => c.status === 'pass').length, applicable = plan.checks.filter(c => c.status !== 'na').length, failed = plan.checks.filter(c => c.status === 'fail').length, warned = plan.checks.filter(c => c.status === 'warn').length, allPass = failed + warned === 0;
   const floor = plan.floors[Math.min(floorIndex, plan.floors.length - 1)];
-  async function save() { const p = await saveProject(input, id); setSaved(true); setMessage('Project saved on this device.'); onSaved(p.id); }
+  const auth = useBuyerAuth();
+  // Saves on this device, and in the buyer's account when signed in. A copy changed on another device is never overwritten.
+  async function save() {
+    let p = await saveProject(input, id, doc ?? null), note = 'Project saved on this device.';
+    if (auth.signedIn) {
+      try { const version = await saveCloudPlan(await auth.getToken(), p); p = await saveProject(input, p.id, doc ?? null, version); note = 'Saved on this device and in your iSmart account.'; }
+      catch (e) { note = e instanceof ApiError && e.status === 409 ? 'Saved on this device. The copy in your account was changed on another device, so it was left as it is.' : `Saved on this device. Your account copy was not updated: ${e instanceof Error ? e.message : 'try again later.'}`; }
+    }
+    setSaved(true); setMessage(note); onSaved(p.id, doc);
+  }
   async function share() { try { await Share.share({ message: summaryText(input, plan, est) }); } catch { setMessage('Sharing is not available on this device.'); } }
-  const quality = (q: Quality) => { setInput(old => ({ ...old, quality: q, rate: QUALITY_RATES[q] })); setSaved(false); };
+  const quality = (q: Quality) => { setInput(old => ({ ...old, quality: q, rate: suggestedRate(old, q) })); setSaved(false); };
+  const useOption = useCallback((next: PlanInput) => { setInput(next); setSaved(false); setMessage('Layout applied. Press “Update project” to keep it.'); }, []);
+  const typeMeta = BUILDING_TYPES[input.type || 'house'], styleLabel = ARCH_STYLES[input.arch || 'contemporary'].label;
   const tl = useMemo(() => timeline(plan), [plan]), mats = useMemo(() => materials(plan), [plan]);
   const loanAmount = Math.round(est.total * loan.pct / 100), pay = emi(loanAmount, loan.rate, loan.years);
   const toggleStep = (key: string) => { setInput(old => { const done = old.checklist || []; return { ...old, checklist: done.includes(key) ? done.filter(k => k !== key) : [...done, key] }; }); setSaved(false); };
   const maxShare = Math.max(...est.shares.map(s => s.amount));
+  const docStale = !!doc?.source && layoutKey(doc.source) !== layoutKey(input);
+  const docRooms = doc ? doc.floors.reduce((n, f) => n + f.rooms.filter(r => !r.outdoor).length, 0) : 0, docArea = doc ? doc.floors.reduce((n, f) => n + floorAreas(f).indoor, 0) : 0, docItems = doc ? doc.floors.reduce((n, f) => n + f.items.length, 0) : 0;
+  if (editing) return <PlanEditor doc={editing.doc} mode={editing.mode} title={input.name} onCancel={() => setEditing(null)} onDone={d => { setDoc(d); setEditing(null); setSaved(false); setMessage('Design updated. Press “Update project” to keep it.'); }} />;
   return <View style={{ flex: 1 }}><Screen>
     <View style={st.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
       <View style={{ flex: 1 }}><Text accessibilityRole="header" numberOfLines={1} style={st.h1}>{input.name}</Text><Text style={st.sub}>{input.city ? input.city + ' · ' : ''}{input.width} × {input.depth} ft</Text></View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Edit plot and rooms" onPress={() => onEdit(input)} style={st.iconBtn}><Ionicons name="create-outline" size={20} color={colors.ink} /></Pressable></View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Edit plot and rooms" onPress={() => onEdit(input, doc)} style={st.iconBtn}><Ionicons name="create-outline" size={20} color={colors.ink} /></Pressable></View>
     <View style={st.tabs}>{TABS.map((label, k) => <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => onTab(k)} style={[st.tab, tab === k && st.tabOn]}><Ionicons name={(['grid-outline', 'wallet-outline', 'compass-outline', 'document-text-outline'] as const)[k]} size={15} color={tab === k ? '#fff' : colors.muted} /><Text style={[st.tabText, tab === k && { color: '#fff', fontWeight: '800' }]}>{label}</Text></Pressable>)}</View>
 
     {tab === 0 && <>
-      <View style={st.hero}><View style={st.orbA} /><View style={st.orbB} /><View style={st.heroBadge}><Ionicons name={allPass ? 'shield-checkmark' : 'alert-circle'} size={13} color="#fff" /><Text style={st.heroBadgeText}>{allPass ? 'VASTU CHECKS PASSED' : 'VASTU REVIEW NEEDED'}</Text></View><Text style={st.heroTitle}>{input.levels === 1 ? 'Ground floor' : 'G + ' + (input.levels - 1)} · {input.bedrooms} BHK concept</Text><Text style={st.heroSub}>{input.facing}-facing · {Math.round(plan.footprint).toLocaleString('en-IN')} sq ft per level · {lakh(est.total)} all-in</Text></View>
+      <View style={st.hero}><View style={st.orbA} /><View style={st.orbB} /><View style={st.heroBadge}><Ionicons name={allPass ? 'shield-checkmark' : 'alert-circle'} size={13} color="#fff" /><Text style={st.heroBadgeText}>{allPass ? 'VASTU CHECKS PASSED' : 'VASTU REVIEW NEEDED'}</Text></View><Text style={st.heroTitle}>{input.levels === 1 ? 'Ground floor' : 'G + ' + (input.levels - 1)} · {plan.program ? typeMeta.label : `${input.bedrooms} BHK`} concept</Text><Text style={st.heroSub}>{styleLabel} style · {input.facing}-facing · {Math.round(plan.footprint).toLocaleString('en-IN')} sq ft per level · {lakh(est.total)} all-in</Text></View>
       <View style={{ flexDirection: 'row', gap: 10 }}>{[[Math.round(plan.plotArea).toLocaleString('en-IN'), 'Plot area', 'sq ft'], [Math.round(plan.footprint).toLocaleString('en-IN'), 'Buildable / level', 'sq ft'], [Math.round(plan.grossBuiltUp).toLocaleString('en-IN'), 'Built-up, all levels', 'sq ft']].map(([v, l, u]) => <View key={l} style={st.stat}><Text style={st.statValue}>{v}</Text><Text style={st.note}>{l}</Text><Text style={st.note}>{u}</Text></View>)}</View>
       {plan.floors.length > 1 && <View style={{ flexDirection: 'row', gap: 8 }}>{plan.floors.map((f, k) => <Pressable key={f.label} accessibilityRole="button" onPress={() => setFloor(k)} style={[st.seg, floorIndex === k && st.segOn]}><Text style={[st.segText, floorIndex === k && { color: colors.green }]}>{f.label}</Text></Pressable>)}</View>}
       <View style={st.card}><FloorPlan plan={plan} input={input} floor={floor} /><Text style={st.note}>{`${floor.label}: ${Math.round(floor.area.gross)} sq ft gross = ${Math.round(floor.area.usable)} rooms + ${Math.round(floor.area.circulation)} circulation + ${Math.round(floor.area.walls)} walls`}</Text><Text style={st.note}>Compass-aligned concept · not a construction drawing</Text></View>
-      <Segments value={input.style} options={[{ value: 'balanced', label: 'Balanced' }, { value: 'open', label: 'Open living' }]} onChange={v => { setInput(old => ({ ...old, style: v })); setSaved(false); }} />
-      <FitNotice plan={plan} onApply={alt => { setInput(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility, parking: alt.parking })); setSaved(false); }} />
+      <Segments value={input.arch || 'contemporary'} options={STYLE_ORDER.map(a => ({ value: a, label: ARCH_STYLES[a].label }))} onChange={a => { setInput(old => ({ ...old, arch: a, style: a === 'modern' ? 'open' : 'balanced', rate: suggestedRate({ ...old, arch: a }, old.quality) })); setSaved(false); }} />
+      <View style={st.card}><SectionTitle icon="brush-outline" title={doc ? 'Your edited design' : 'Edit in 2D, walk around in 3D'} sub={doc ? `${doc.floors.length} floor${doc.floors.length > 1 ? 's' : ''} · ${docRooms} rooms · ${Math.round(docArea).toLocaleString('en-IN')} sq ft${docItems ? ` · ${docItems} furniture pieces` : ''}` : 'Move walls, resize rooms, add doors, windows and furniture'} />
+        {docStale && <View style={st.infoBox}><Ionicons name="alert-circle-outline" size={18} color={colors.muted} /><Text style={[st.note, { flex: 1 }]}>The plot or rooms changed after you edited this design. Start again from the new layout, or keep editing your own.</Text></View>}
+        <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+          <Pressable accessibilityRole="button" onPress={() => setEditing({ doc: doc ?? planToDoc(plan, input), mode: '2d' })} style={[st.primary, { flex: 1, minWidth: 150 }]}><Ionicons name="create-outline" size={18} color="#fff" /><Text style={st.primaryText}>{doc ? 'Open the editor' : 'Open 2D editor'}</Text></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setEditing({ doc: doc ?? planToDoc(plan, input), mode: '3d' })} style={[st.outline, { minWidth: 150 }]}><Ionicons name="cube-outline" size={18} color={colors.ink} /><Text style={st.outlineText}>View in 3D</Text></Pressable>
+          {doc && <Pressable accessibilityRole="button" onPress={() => confirmDiscard('Start again from the layout?', 'Your changes in the editor will be replaced by the current generated layout.', () => { setDoc(undefined); setSaved(false); setMessage('Edited design removed. Press “Update project” to keep this.'); })} style={[st.outline, { minWidth: 150 }]}><Ionicons name="refresh-outline" size={18} color={colors.ink} /><Text style={st.outlineText}>Start again</Text></Pressable>}
+        </View></View>
+      {!plan.issues.some(x => x.level === 'error') && <VariantPicker input={input} onPick={v => { setInput(old => ({ ...old, variant: v })); setSaved(false); }} />}
+      <FitNotice plan={plan} input={input} onUse={useOption} onApply={alt => { setInput(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility, parking: alt.parking })); setSaved(false); }} />
       <View style={st.card}><View style={st.rowBetween}><SectionTitle icon="apps-outline" title="Spaces in this plan" /><Text style={st.note}>Clear size inside walls</Text></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{floor.rooms.filter(r => r.kind !== 'open').map(r => <View key={r.id} style={st.space}><Text style={st.label}>{r.name}</Text><Text style={st.note}>{dim(r.inner.w, r.inner.h)} · {sqftOf(r.inner.w, r.inner.h)}</Text></View>)}</View></View>
       <View style={st.infoBox}><Ionicons name="information-circle-outline" size={18} color={colors.muted} /><Text style={[st.note, { flex: 1 }]}>Checks cover the listed traditional placement rules. An architect must review the full design before construction.</Text></View>
@@ -255,7 +439,7 @@ function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }
         <View style={st.divider} /><View style={st.rowBetween}><Text style={st.h2}>Land + home total</Text><Text style={[st.h2, { color: colors.green }]}>{lakh(est.total)}</Text></View></View>
       <View style={[st.infoBox, { backgroundColor: est.vsBudget >= 0 ? '#E7F6EF' : colors.dangerSoft }]}><Ionicons name={est.vsBudget >= 0 ? 'checkmark' : 'alert-circle-outline'} size={18} color={est.vsBudget >= 0 ? colors.emerald : colors.danger} /><View style={{ flex: 1 }}><Text style={[st.label, { color: est.vsBudget >= 0 ? colors.emerald : colors.danger }]}>{est.vsBudget >= 0 ? `${lakh(est.vsBudget)} within your budget` : `${lakh(-est.vsBudget)} over your budget`}</Text><Text style={st.note}>Your budget: {inr(input.budget)}. The difference is a planning buffer, not a guaranteed saving.</Text></View></View>
       <View style={st.rowBetween}><SectionTitle icon="layers-outline" title="Compare quality options" /></View>
-      <View style={{ flexDirection: 'row', gap: 8 }}>{(['economy', 'standard', 'premium'] as Quality[]).map(q => { const e = estimate(input, plan, QUALITY_RATES[q]); return <Pressable key={q} accessibilityRole="button" accessibilityState={{ selected: input.quality === q }} onPress={() => quality(q)} style={[st.seg, { flex: 1, alignItems: 'center' }, input.quality === q && st.segOn]}><Text style={st.note}>{q[0].toUpperCase() + q.slice(1)}</Text><Text style={st.statValue}>{lakh(e.total)}</Text><Text style={st.note}>{inr(QUALITY_RATES[q])}/ft²</Text></Pressable>; })}</View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>{(['economy', 'standard', 'premium'] as Quality[]).map(q => { const e = estimate(input, plan, suggestedRate(input, q)); return <Pressable key={q} accessibilityRole="button" accessibilityState={{ selected: input.quality === q }} onPress={() => quality(q)} style={[st.seg, { flex: 1, alignItems: 'center' }, input.quality === q && st.segOn]}><Text style={st.note}>{q[0].toUpperCase() + q.slice(1)}</Text><Text style={st.statValue}>{lakh(e.total)}</Text><Text style={st.note}>{inr(suggestedRate(input, q))}/ft²</Text></Pressable>; })}</View>
       <Text style={st.note}>Illustrative rates • editable, not live quotations. Totals include land and the allowances you entered. Select an option to recalculate this draft.</Text>
       <View style={st.card}><SectionTitle icon="construct-outline" title="Indicative work stages" />{est.stages.map((s, k) => <View key={s.label} style={st.rowBetween}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}><View style={st.stageNo}><Text style={st.note}>{String(k + 1).padStart(2, '0')}</Text></View><Text style={[st.label, { flex: 1 }]}>{s.label}</Text></View><Text style={st.label}>{lakh(s.amount)}</Text></View>)}<Text style={st.note}>Illustrative planning allocation; the contract determines actual payments, tax and work scope.</Text></View>
       <View style={st.card}><SectionTitle icon="calculator-outline" title="Home loan EMI" sub="Estimate your monthly instalment" />
@@ -280,12 +464,12 @@ function ProjectView({ input: initial, id, tab, onTab, onEdit, onBack, onSaved }
         <Text style={st.note}>Checks cover the listed traditional placement rules. An architect must review the full design before construction.</Text></View>
       <View style={st.card}><SectionTitle icon="checkmark-done-outline" title="What the check includes" />{['Each room’s zone is worked out from its actual coordinates in the 3 × 3 compass grid of the buildable area, on every floor, and is recalculated when the plot, facing or rooms change.', 'North-east pooja, south-east kitchen, south-west main bedroom, bathrooms, stairs, the open centre, and where the entry door actually sits on the road side.', 'Concept entrance placement, bathroom/stair zones and an open central zone where supported.', 'Exact entrance padas, cooking and bed directions, water tanks, septic tank, site slope, structural design and municipal rules require professional review.'].map(line => <View key={line} style={{ flexDirection: 'row', gap: 10 }}><Ionicons name="ellipse" size={6} color={colors.green} style={{ marginTop: 7 }} /><Text style={[st.note, { flex: 1, fontSize: 13 }]}>{line}</Text></View>)}</View>
       <View style={st.infoBox}><Ionicons name="information-circle-outline" size={18} color={colors.muted} /><Text style={[st.note, { flex: 1 }]}>Vastu is a traditional design preference. These selected rules are not a government approval or a promise of health, wealth or other outcomes.</Text></View>
-      <Pressable accessibilityRole="button" onPress={() => onEdit(input)} style={st.outline}><Ionicons name="create-outline" size={18} color={colors.ink} /><Text style={st.outlineText}>Adjust plot & rooms</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => onEdit(input, doc)} style={st.outline}><Ionicons name="create-outline" size={18} color={colors.ink} /><Text style={st.outlineText}>Adjust plot & rooms</Text></Pressable>
     </>}
 
     {tab === 3 && <>
       <View style={st.card}><SectionTitle icon="document-text-outline" title="Project overview" />
-        <Text style={st.sub}>{`A ${input.bedrooms}-bedroom concept per floor${input.city ? ' in ' + input.city : ''}, on a ${input.width} × ${input.depth} ft ${input.facing.toLowerCase()}-facing plot. ${input.levels} level${input.levels > 1 ? 's' : ''} with ${input.bathrooms} bathroom${input.bathrooms > 1 ? 's' : ''} per floor${input.pooja ? ' and a pooja space beside the kitchen' : ''}.`}</Text>
+        <Text style={st.sub}>{plan.program ? `A ${styleLabel.toLowerCase()} ${typeMeta.label.toLowerCase()} concept${input.city ? ' in ' + input.city : ''} with ${plan.floors.reduce((n, f) => n + f.rooms.filter(r => !r.outside && r.kind !== 'open').length, 0)} spaces sized from your room list, on a ${input.width} × ${input.depth} ft ${input.facing.toLowerCase()}-facing plot, ${input.levels} level${input.levels > 1 ? 's' : ''}.` : `A ${input.bedrooms}-bedroom concept per floor${input.city ? ' in ' + input.city : ''}, on a ${input.width} × ${input.depth} ft ${input.facing.toLowerCase()}-facing plot. ${input.levels} level${input.levels > 1 ? 's' : ''} with ${input.bathrooms} bathroom${input.bathrooms > 1 ? 's' : ''} per floor${input.pooja ? ' and a pooja space beside the kitchen' : ''}.`}</Text>
         {([['Plot area', `${(Math.round(plan.plotArea * 10) / 10).toLocaleString('en-IN')} sq ft / ${sqftToSqyd(plan.plotArea).toFixed(1)} sq yd / ${sqftToSqm(plan.plotArea).toFixed(1)} sq m`], ['Buildable area (after setbacks)', `${Math.round(plan.build.w * 10) / 10} × ${Math.round(plan.build.h * 10) / 10} ft = ${Math.round(plan.footprint)} sq ft`], ...plan.floors.map(f => [`${f.label} floor area`, `${Math.round(f.area.gross)} sq ft (${Math.round(f.area.usable)} rooms + ${Math.round(f.area.circulation)} circulation + ${Math.round(f.area.walls)} walls)`] as [string, string]), ['Gross built-up', `${Math.round(plan.grossBuiltUp)} sq ft`], ['Open plot area', `${Math.round(plan.openArea)} sq ft`], ['Setbacks (F / R / L / R)', `${Math.round(input.front * 10) / 10} / ${Math.round(input.rear * 10) / 10} / ${Math.round(input.left * 10) / 10} / ${Math.round(input.right * 10) / 10} ft`], ['Facing', input.facing], ['Vastu checks', allPass ? 'Selected rules passed' : `${failed} failed · ${warned} to review`], ['Construction rate', `${inr(input.rate)} / sq ft`], ['Build budget', inr(est.subtotal)], ['Land', inr(est.land)], ['All-in estimate', inr(est.total)]] as [string, string][]).map(([l, v], k) => <View key={l} style={[st.rowBetween, { paddingVertical: 8 }, k > 0 && { borderTopWidth: 1, borderTopColor: colors.line }]}><Text style={st.sub}>{l}</Text><Text style={[st.label, { textAlign: 'right', flexShrink: 1 }]}>{v}</Text></View>)}</View>
       <View style={st.card}><View style={st.rowBetween}><SectionTitle icon="checkbox-outline" title="Before you build" /><View style={st.pill}><Text style={st.pillText}>{(input.checklist || []).filter(k => CHECKLIST.some(c => c.key === k)).length} / {CHECKLIST.length}</Text></View></View>
         {CHECKLIST.map(c => { const on = (input.checklist || []).includes(c.key); return <Pressable key={c.key} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggleStep(c.key)} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 6 }}><Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? colors.green : colors.muted} /><View style={{ flex: 1 }}><Text style={[st.label, on && { textDecorationLine: 'line-through', color: colors.muted }]}>{c.label}</Text><Text style={st.note}>{c.hint}</Text></View></Pressable>; })}
@@ -333,6 +517,12 @@ const st = themed(() => StyleSheet.create({
   emiBox: { borderRadius: 16, padding: 14, gap: 3, backgroundColor: colors.green, backgroundImage: gradients.primary },
   tabs: { flexDirection: 'row', padding: 5, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 8px 24px rgba(101,52,220,0.08)' }, tab: { flex: 1, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', paddingVertical: 11, borderRadius: 16 }, tabOn: { backgroundColor: colors.green, backgroundImage: gradients.primary }, tabText: { fontSize: 12.5, color: colors.muted, fontWeight: '600' },
   stat: { flex: 1, padding: 12, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, gap: 2 }, statValue: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, typeTile: { width: '31.5%', flexGrow: 1, padding: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 3 }, typeTileOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: colors.green }, typeLabel: { fontSize: 13.5, fontWeight: '800', color: colors.ink }, typeSub: { fontSize: 10.5, color: colors.muted, lineHeight: 14 },
+  optionCard: { width: 200, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 6 }, optionPreview: { alignItems: 'center', justifyContent: 'center', padding: 6, borderRadius: 12, backgroundColor: colors.soft, minHeight: 120 },
+  roomRow: { padding: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.line, gap: 8 }, miniBtn: { width: 30, height: 30, borderRadius: 9, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  sizeBox: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 38, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, sizeInput: { flex: 1, color: colors.ink, fontSize: 14, minWidth: 0 },
+  addChip: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.soft }, addChipText: { fontSize: 12, fontWeight: '700', color: colors.green },
+  ghostBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.green }, ghostText: { fontSize: 12, fontWeight: '700', color: colors.green },
   space: { width: '48%', padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, gap: 2 },
   bar: { height: 4, borderRadius: 2, backgroundColor: colors.soft }, divider: { height: 1, backgroundColor: colors.line }, stageNo: { width: 30, height: 30, borderRadius: 8, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   hero: { padding: 22, borderRadius: 28, gap: 12, overflow: 'hidden', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 16px 36px rgba(101,52,220,0.32)' },

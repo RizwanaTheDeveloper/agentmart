@@ -23,6 +23,8 @@
     "test:nearby-map": "node --experimental-strip-types --test scripts/test-nearby-map.cjs",
     "test:calculators": "node --experimental-strip-types --test scripts/test-calculators.cjs",
     "test:planner": "node --experimental-strip-types --test scripts/test-planner.cjs",
+    "build:studio": "node scripts/build-planner-studio.mjs",
+    "typecheck:studio": "tsc -p planner-studio",
     "test:currency": "node --experimental-strip-types --test scripts/test-currency.cjs",
     "test:bank-loan": "node --experimental-strip-types --test scripts/test-bank-loan.cjs",
     "test:notifications": "node --test scripts/test-notifications.cjs",

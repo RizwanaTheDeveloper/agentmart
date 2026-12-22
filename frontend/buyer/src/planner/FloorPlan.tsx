@@ -5,11 +5,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { AppText as Text } from '../AppText';
 import { colors } from '../theme';
-import { type Door, type Floor, type Opening, type Plan, type PlanInput, type Room } from './engine';
+import { type ArchStyle, type Door, type Floor, type Opening, type Plan, type PlanInput, type Room } from './engine';
 
-const FILL: Record<Room['kind'], string> = { room: '#F6F0FC', bath: '#DDEEFF', bed: '#E6DCFB', kitchen: '#FFE3CF', pooja: '#FFE08A', stairs: '#D8D0EE', open: '#FFFFFF', living: '#FBDDF3', parking: '#ECEAF1' };
+// Room colours per style: cool greys and glass blues for modern, the app's lavender for present-day, terracotta and earth for old / traditional.
+const OUTSIDE = { garden: '#D7F0DA', pool: '#BFE6FF' };
+const PALETTES: Record<ArchStyle, Record<Room['kind'], string>> = {
+  contemporary: { room: '#F6F0FC', bath: '#DDEEFF', bed: '#E6DCFB', kitchen: '#FFE3CF', pooja: '#FFE08A', stairs: '#D8D0EE', open: '#FFFFFF', living: '#FBDDF3', parking: '#ECEAF1', hall: '#EDE2FF', unit: '#E4ECFF', lift: '#D8D0EE', ...OUTSIDE },
+  modern: { room: '#F2F4F7', bath: '#DCEFF7', bed: '#E3E8EF', kitchen: '#F4EDE4', pooja: '#FBE9B5', stairs: '#D5DAE1', open: '#FFFFFF', living: '#E7EEF6', parking: '#ECEDEF', hall: '#E1E7F0', unit: '#E6F0F7', lift: '#D5DAE1', ...OUTSIDE },
+  traditional: { room: '#FBF1E4', bath: '#E3EEF0', bed: '#F6E2CC', kitchen: '#F9D9C0', pooja: '#FFE08A', stairs: '#E8D7C3', open: '#FFFFFF', living: '#F7E6D3', parking: '#EFE9E2', hall: '#F3DFC8', unit: '#F5E9DA', lift: '#E8D7C3', ...OUTSIDE },
+};
 const SHORT: Record<string, string> = { 'Main bedroom': 'Master', 'Dining / lounge': 'Dining', 'Living room': 'Living', 'Family lounge': 'Lounge', 'Lounge / study': 'Lounge', 'Foyer / sit-out': 'Foyer', 'Foyer / living': 'Foyer', 'Foyer / family room': 'Foyer', 'Study / store': 'Study', 'Study / sit-out': 'Study', 'Family room': 'Family', 'Front balcony': 'Balcony', 'Linen store': 'Store', Bedroom: 'Bed' };
 const WALL = '#2E2945', DOOR = '#C923C3';
+const WALL_BY_STYLE: Record<ArchStyle, string> = { modern: '#2B3340', contemporary: WALL, traditional: '#6B4A33' };
 const textWidth = (text: string, size: number) => text.length * size * 0.56;
 const ft = (v: number) => `${Math.round(v * 10) / 10}`;
 const feetInches = (v: number) => { const total = Math.round(v * 12), f = Math.floor(total / 12), i = total % 12; return i ? `${f}'${i}"` : `${f}'`; };
@@ -49,6 +56,26 @@ function furniture(r: Room, x: number, y: number, w: number, h: number, s: numbe
     for (let k = 1; k < n; k++) el.push(along ? Line_({ k: `s${k}`, x1: x, y1: y + (fh * k / n) * s, x2: x + w, y2: y + (fh * k / n) * s }) : Line_({ k: `s${k}`, x1: x + (fw * k / n) * s, y1: y, x2: x + (fw * k / n) * s, y2: y + h }));
   } else if (r.kind === 'pooja' && fw >= 3 && fh >= 3) {
     el.push(rect('m', fw / 2 - 1, 0.2, 2, 1.1, 0.1, '#FFF4C2'));
+  } else if (r.kind === 'hall' && /^(Auditorium|Balcony seating)/.test(r.name) && fw >= 12 && fh >= 12) {
+    // Rows of seats facing the screen, with a centre aisle.
+    const rows = Math.min(40, Math.floor((fh - 3) / 3)), seats = Math.max(1, Math.floor((fw / 2 - 3) / 1.8));
+    for (let k = 0; k < rows; k++) for (const side of [0, 1]) el.push(rect(`s${k}-${side}`, side ? fw / 2 + 1.5 : fw / 2 - 1.5 - seats * 1.8, 1.5 + k * 3, seats * 1.8, 1.6, 0.4));
+  } else if (r.kind === 'hall' && /stage|screen/i.test(r.name) && fw >= 8) {
+    el.push(rect('screen', fw * 0.1, 0.6, fw * 0.8, 0.6, 0.1, '#CFC6E8'));
+  } else if ((r.kind === 'hall' || /^(Restaurant|Café)/.test(r.name)) && fw >= 10 && fh >= 10) {
+    // Round tables with chairs.
+    for (let tx = 4; tx < fw - 2; tx += 7) for (let ty = 4; ty < fh - 2; ty += 7) el.push(dot(`t${tx}-${ty}`, tx, ty, 1.4), dot(`a${tx}-${ty}`, tx - 2.2, ty, 0.5), dot(`b${tx}-${ty}`, tx + 2.2, ty, 0.5));
+  } else if (r.kind === 'unit' && /shop/i.test(r.name) && fw >= 6 && fh >= 6) {
+    el.push(rect('counter', 1, fh - 3, fw - 2, 1.4, 0.2), rect('rack', 0.3, 0.3, fw - 0.6, 1.2, 0.1));
+  } else if (r.kind === 'lift' && fw >= 3 && fh >= 3) {
+    el.push(Line_({ k: 'l1', x1: x, y1: y, x2: x + w, y2: y + h }), Line_({ k: 'l2', x1: x + w, y1: y, x2: x, y2: y + h }));
+  } else if (r.kind === 'pool' && fw >= 6 && fh >= 6) {
+    el.push(<Rect key="water" x={x + 0.8 * s} y={y + 0.8 * s} width={(fw - 1.6) * s} height={(fh - 1.6) * s} rx={0.8 * s} fill="#7CC8F2" stroke="#4A90D9" strokeWidth={0.8} />);
+    for (let k = 1; k < Math.floor((fw - 1.6) / 4); k++) el.push(<Line key={`ln${k}`} x1={x + (0.8 + k * 4) * s} y1={y + 1.5 * s} x2={x + (0.8 + k * 4) * s} y2={y + (fh - 1.5) * s} stroke="#fff" strokeWidth={0.6} strokeDasharray="3 3" />);
+  } else if (r.kind === 'garden' && fw >= 4 && fh >= 4) {
+    // A few trees along the lawn.
+    const n = Math.min(12, Math.max(1, Math.floor(Math.max(fw, fh) / 9))), rr = Math.min(2.2, Math.min(fw, fh) / 3);
+    for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; el.push(<Circle key={`tree${k}`} cx={x + (fw >= fh ? fw * t : fw / 2) * s} cy={y + (fw >= fh ? fh / 2 : fh * t) * s} r={rr * s} fill="#A8DDB0" stroke="#5FAE6B" strokeWidth={0.7} />); }
   } else if (r.kind === 'parking') {
     const vertical = fh >= fw, cw = Math.min(vertical ? fw - 1 : fh - 1, 6), cl = Math.min(vertical ? fh - 1 : fw - 1, 14.5);
     if (cw >= 4.5 && cl >= 10) el.push(vertical ? rect('car', (fw - cw) / 2, (fh - cl) / 2, cw, cl, 1.2) : rect('car', (fw - cl) / 2, (fh - cw) / 2, cl, cw, 1.2), vertical ? rect('ws', (fw - cw) / 2 + 0.6, (fh - cl) / 2 + cl * 0.2, cw - 1.2, cl * 0.18, 0.3) : rect('ws', (fw - cl) / 2 + cl * 0.62, (fh - cw) / 2 + 0.6, cl * 0.18, cw - 1.2, 0.3));
@@ -61,7 +88,8 @@ const Line_ = ({ k, x1, y1, x2, y2 }: { k: string; x1: number; y1: number; x2: n
 // doors with their swing, windows, dimension chains, clear room sizes, compass and scale bar.
 // viewW/viewH is the space the drawing may use at 100% zoom; with viewH the whole plot fits both ways (full-screen), without it the plot fits the width.
 function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input: PlanInput; floor: Floor; viewW: number; viewH?: number; zoom: number }) {
-  const road = plan.roadSide, ink = colors.ink, muted = colors.muted, b = plan.build;
+  const road = plan.roadSide, ink = colors.ink, muted = colors.muted, b = plan.shell || plan.build;
+  const arch: ArchStyle = input.arch || 'contemporary', FILL = PALETTES[arch], wall = WALL_BY_STYLE[arch];
   const pad = 46, fit = Math.max(1, Math.min((viewW - pad * 2) / plan.plotE, viewH ? (viewH - pad * 2 - 18) / plan.plotN : Infinity)), scale = fit * zoom, drawW = pad * 2 + plan.plotE * scale;
   const sx = (v: number) => pad + v * scale, sy = (v: number) => pad + v * scale;
   const plotW = plan.plotE * scale, plotH = plan.plotN * scale, height = pad * 2 + plotH + 18;
@@ -158,8 +186,9 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
             <SvgText x={sx(plan.parking.x + plan.parking.w / 2)} y={sy(plan.parking.y + plan.parking.h / 2) + 3} fontSize={8} fill={plan.parking.fits ? colors.deep : colors.danger} textAnchor="middle">{plan.parking.fits ? 'Car bay' : 'Car bay: too shallow'}</SvgText>
           </G>}
           {/* Walls: the building footprint is wall colour; each clear room is painted over it, so the gaps left are the real wall thickness. */}
-          <Rect x={sx(b.x)} y={sy(b.y)} width={b.w * scale} height={b.h * scale} fill={WALL} />
-          {labels.map(({ r, w, h, x, y }) => <Rect key={r.id} x={x} y={y} width={Math.max(0, w)} height={Math.max(0, h)} fill={FILL[r.kind]} />)}
+          {labels.filter(({ r }) => r.outside).map(({ r, w, h, x, y }) => <Rect key={r.id} x={x} y={y} width={Math.max(0, w)} height={Math.max(0, h)} fill={FILL[r.kind]} />)}
+          <Rect x={sx(b.x)} y={sy(b.y)} width={b.w * scale} height={b.h * scale} fill={wall} />
+          {labels.filter(({ r }) => !r.outside).map(({ r, w, h, x, y }) => <Rect key={r.id} x={x} y={y} width={Math.max(0, w)} height={Math.max(0, h)} fill={FILL[r.kind]} />)}
           {labels.map(({ r, w, h, x, y }) => <G key={`f-${r.id}`} opacity={0.75}>{furniture(r, x, y, w, h, scale)}</G>)}
           {floor.windows.map(windowEl)}
           {floor.doors.map(doorEl)}
@@ -181,7 +210,7 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
       </View>
     </View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
-      {[['Door (swing shown)', DOOR], ['Window', '#4A90D9'], ['Wall', WALL], ['Furniture (indicative)', FURN]].map(([label, c]) => <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 12, height: 5, borderRadius: 2, backgroundColor: c }} /><Text style={{ fontSize: 11, color: muted }}>{label}</Text></View>)}
+      {[['Door (swing shown)', DOOR], ['Window', '#4A90D9'], ['Wall', wall], ['Furniture (indicative)', FURN], ...(floor.rooms.some(r => r.outside) ? [['Garden / open', '#A8DDB0']] : [])].map(([label, c]) => <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 12, height: 5, borderRadius: 2, backgroundColor: c }} /><Text style={{ fontSize: 11, color: muted }}>{label}</Text></View>)}
     </View>
     {unlabeled.length > 0 && <Text style={{ fontSize: 11, color: muted, marginTop: 4 }}>{unlabeled.map(u => `${u.n} = ${u.room.name}`).join(' · ')}</Text>}
   </View>;
@@ -249,4 +278,17 @@ export default function FloorPlan({ plan, input, floor }: { plan: Plan; input: P
     </View>
     {full && <FullScreen plan={plan} input={input} startFloor={Math.max(0, plan.floors.indexOf(floor))} onClose={() => setFull(false)} />}
   </View>;
+}
+
+// A small preview of one floor (ground by default): plot, walls, rooms in the style's colours and the entry. Used to compare layout options.
+export function MiniPlan({ plan, input, width = 150, floorIndex = 0 }: { plan: Plan; input: PlanInput; width?: number; floorIndex?: number }) {
+  const floor = plan.floors[Math.min(floorIndex, plan.floors.length - 1)], arch: ArchStyle = input.arch || 'contemporary', FILL = PALETTES[arch], b = plan.shell || plan.build;
+  const s = width / Math.max(plan.plotE, plan.plotN), w = plan.plotE * s, h = plan.plotN * s;
+  return <Svg width={w} height={h} accessibilityLabel={`Preview of ${floor.label.toLowerCase()} floor`}>
+    <Rect x={0} y={0} width={w} height={h} fill="#F4EFFB" stroke="#CFC2EA" strokeDasharray="3 2" />
+    {floor.rooms.filter(r => r.outside).map(r => <Rect key={r.id} x={r.x * s} y={r.y * s} width={r.w * s} height={r.h * s} fill={FILL[r.kind]} />)}
+    <Rect x={b.x * s} y={b.y * s} width={b.w * s} height={b.h * s} fill={WALL_BY_STYLE[arch]} />
+    {floor.rooms.filter(r => !r.outside).map(r => <Rect key={r.id} x={r.inner.x * s} y={r.inner.y * s} width={Math.max(0, r.inner.w * s)} height={Math.max(0, r.inner.h * s)} fill={FILL[r.kind]} />)}
+    {floor.doors.filter(d => d.entry).map(d => <Circle key={d.id} cx={d.x * s} cy={d.y * s} r={3} fill={DOOR} />)}
+  </Svg>;
 }
