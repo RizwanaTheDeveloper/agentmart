@@ -205,4 +205,4 @@ html[data-theme="dark"] .lp-layers { background: #251d2d; }
 
 /* Add / edit property: fields sit close together, with only a small gap between rows */
 .modal:has(.editor-tabs) .form-grid { row-gap: 0; }
-.modal:has(.editor-tabs) .form-grid > .field { margin: 6px 0; }
+.modal:has(.editor-tabs) .form-grid > .field { margin: 2px 0; }
