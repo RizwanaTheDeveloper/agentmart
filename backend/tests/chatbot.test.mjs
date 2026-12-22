@@ -200,7 +200,7 @@ test('answers general questions: small talk, real-estate terms, EMI and land are
   assert.match(ask('what time is it').reply, /India time/);
   for (const [message, topic] of [['What is an EC?', 'ec'], ['what is RERA', 'rera'], ['what is DTCP approval', 'approval'], ['explain stamp duty', 'stampduty'],
     ['what is a sale deed', 'saledeed'], ['difference between carpet area and super built up area', 'areas'], ['what is mutation', 'mutation'],
-    ['what is GPA', 'gpa'], ['what is UDS', 'uds'], ['which documents should i check before buying', 'checklist'], ['how to get a home loan', 'homeloan']]) assert.equal(ask(message).topic, topic, message);
+    ['what is GPA', 'gpa'], ['what is UDS', 'uds'], ['which documents should i check before buying', 'checklist'], ['what documnets should i need to verify', 'checklist'], ['how to get a home loan', 'homeloan']]) assert.equal(ask(message).topic, topic, message);
   // App questions stay with the app FAQ, and searches stay searches.
   assert.equal(ask('how do I get the EC for a property?').faq, 'ec');
   assert.equal(ask('2 bhk flats in Vijayawada under 50 lakhs').total, 1);

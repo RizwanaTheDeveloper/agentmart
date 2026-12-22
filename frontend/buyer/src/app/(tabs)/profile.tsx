@@ -82,7 +82,7 @@ const s = themed(() => StyleSheet.create({
   initial: { fontSize: 24, fontWeight: '700', color: colors.green },
   details: { flex: 1, minWidth: 0, gap: 4, paddingTop: 10 },
   name: { fontSize: 19, fontWeight: '800', color: colors.ink },
-  email: { fontSize: 14, color: colors.muted },
+  email: { fontSize: 14, color: colors.muted, marginTop: 6 }, // a little below the name; the seller app does the same
   caption: { fontSize: 14, lineHeight: 21, color: colors.muted },
   action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderWidth: 1, borderColor: colors.dangerSoft, borderRadius: 999, backgroundColor: colors.surface, paddingHorizontal: 14 },
   switch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, paddingHorizontal: 14, boxShadow: '0 14px 26px -14px rgba(214,58,189,0.8)' },
