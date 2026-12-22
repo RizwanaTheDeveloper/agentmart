@@ -419,3 +419,6 @@ html[data-theme="dark"] .workspace-page.cute-page .inventory-mix .section-headin
 /* Chats: a little more room between the "Chat inside iSmart Realty" note and the Accept enquiry / Decline buttons. */
 .chat-page .chat-note { margin-bottom: 12px; }
 .chat-page .detail-actions { margin-top: 0; }
+
+/* Chats: more room between message bubbles. */
+.chat-page .conversation, dialog.modal .conversation { gap: 12px; }

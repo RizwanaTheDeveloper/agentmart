@@ -279,7 +279,7 @@ const c = themed(() => StyleSheet.create({
   messageScroll: { flex: 1 },
   messageContent: { padding: 12, paddingBottom: 16 },
   conversationNote: { alignSelf: 'center', textAlign: 'center', fontSize: 11.5, color: '#54656F', backgroundColor: '#FFEECD', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, marginBottom: 10 },
-  messages: { gap: 4 },
+  messages: { gap: 10 },
   bubble: { maxWidth: '82%', paddingHorizontal: 9, paddingTop: 6, paddingBottom: 4, borderRadius: 9, gap: 2, boxShadow: '0 1px 0.5px rgba(11,20,26,0.13)' },
   buyer: { alignSelf: 'flex-end', backgroundColor: colors.sage, borderTopRightRadius: 0 },
   seller: { alignSelf: 'flex-start', backgroundColor: colors.surface, borderTopLeftRadius: 0 },
