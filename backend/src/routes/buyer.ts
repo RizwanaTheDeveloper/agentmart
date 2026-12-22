@@ -764,6 +764,10 @@ export function createBuyerHandler(
         const note = (reply: string, source: "rules" | "ai" | "fallback", count: number) =>
           recordAiraa(database, { userId: who, role, lang, message, reply, source, answered: source !== "fallback", listings: count });
         const keys = options.ai?.keys ?? botAiKeys();
+        if (unknown) {
+          // Logs only whether each key is present, never the key itself, so a missing key shows up in the logs.
+          console.info(`Assistant AI keys present: gemini=${Boolean(keys.gemini)} openrouter=${Boolean(keys.openrouter)} huggingface=${Boolean(keys.huggingface)}`);
+        }
         if (!unknown || !Object.values(keys).some(Boolean)) {
           await note(answer.reply, unknown ? "fallback" : "rules", answer.listings?.length ?? 0);
           return json(answer);
