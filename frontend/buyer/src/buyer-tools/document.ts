@@ -3,6 +3,7 @@ import { colors } from '../palette';
 import { webTheme } from './web-theme';
 import { darkStyles } from './dark-css';
 import { mapAdapter } from './maps';
+import { mapTheme } from './map-theme';
 
 // The APK's UI is kept in an isolated document. Its storage and Android-only
 // bridges are adapted here; it never receives access to the current app store.
@@ -57,14 +58,15 @@ export function toolsDocument(storage: Record<string, string>, channel: string) 
     go=function(name,a){if(name==='detail'&&a&&publishedMap.has(a.id)){send('open-property',{id:a.id});return}baseGo(name,a)};
     window.openPublished=function(id){send('open-property',{id:id})};
     mapPage=function(){
-      $('app').innerHTML='<div class="eyebrow">PUBLISHED PROPERTIES</div><h1>Explore on the map</h1><div id="mainmap" class="map"></div><div class="notice blue" id="mapNote">Loading published properties…</div><div class="panel"><h3>Published properties</h3><div id="mapList"></div></div>';
+      $('app').innerHTML='<div class="eyebrow">PUBLISHED PROPERTIES</div><h1>Explore on the map</h1><div id="mainmap" class="map"></div><div class="notice blue" id="mapNote">Loading published properties…</div><div class="panel"><h3>Published properties<span class="mapcount" id="mapCount" hidden></span></h3><div id="mapList"></div></div>';
       makeMap('mainmap',[],[],16.51,80.47,12);
       request('published',{}).then(function(r){
         const all=r.listings||[];publishedMap.clear();all.forEach(function(p){publishedMap.set(p.id,p)});
         const located=all.filter(function(p){return coords(p.lat,p.lon)});
         if(located.length)makeMap('mainmap',located,[],located[0].lat,located[0].lon,located.length>1?12:15);
         $('mapNote').textContent=all.length?'':'No properties have been published yet.';$('mapNote').style.display=all.length?'none':'';
-        $('mapList').innerHTML=all.map(function(p){return '<div class="listrow" data-id="'+esc(p.id)+'" onclick="openPublished(this.dataset.id)"><strong>'+esc(p.title)+'</strong><small>'+esc(p.village||p.city||'')+(coords(p.lat,p.lon)?'':' • No map location')+'</small></div>'}).join('');
+        $('mapList').innerHTML=all.map(function(p){return '<div class="listrow'+(coords(p.lat,p.lon)?'':' nopin')+'" data-id="'+esc(p.id)+'" onclick="openPublished(this.dataset.id)"><i></i><strong>'+esc(p.title)+'</strong><small>'+esc(p.village||p.city||'')+(coords(p.lat,p.lon)?'':' • No map location')+'</small>'+(p.price?'<b>'+money(p.price)+'</b>':'')+'</div>'}).join('');
+        const count=$('mapCount');count.textContent=String(all.length);count.hidden=!all.length;
       }).catch(function(e){$('mapNote').textContent='Could not load published properties. '+e.message});
     };
     const embeddedSettings=settingsPage;
@@ -127,6 +129,7 @@ export function toolsDocument(storage: Record<string, string>, channel: string) 
     .toolsLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:12px}.toolsLinks button{white-space:normal;text-align:left;min-height:44px;background:${colors.background};color:${colors.ink};border:1px solid ${colors.line};border-radius:8px;padding:10px;cursor:pointer}
     input,select,textarea{max-width:100%;box-sizing:border-box;font-size:16px!important}button,a{touch-action:manipulation}h1{overflow-wrap:anywhere}.panel{min-width:0}.row{flex-wrap:wrap}#toast{bottom:16px!important}.grid{min-width:0}
     ${webTheme()}
+    ${mapTheme()}
     @media(max-width:500px){#app{padding:12px!important}.hero{padding:18px!important}.grid{grid-template-columns:1fr!important}.facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}h1{font-size:28px!important}}
     .mapcredit{flex-wrap:wrap;gap:4px 8px}.mapretry{min-height:32px;padding:4px 10px;border-radius:6px;background:${colors.green};color:white}.mapretry[hidden]{display:none}
     </style></head><body><header id="header"></header><main id="app"></main><nav id="nav"></nav><div id="toast" role="status"></div><script>${script(bootstrap)}</script><script>${script(assets.locales)}</script><script>${script(assets.script.replace('src="https://tile.openstreetmap.org/', 'data-osm-tile="https://tile.openstreetmap.org/'))}</script><script>${script(adaptation)}</script></body></html>`);

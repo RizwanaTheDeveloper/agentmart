@@ -1,13 +1,25 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../AppText';
-import { Empty, Intro, Screen } from '../../components';
+import { Intro, Screen } from '../../components';
 import { useNotifications } from '../../notifications';
 import { useBuyer } from '../../state';
-import { colors, styles as s } from '../../theme';
+import { colors, gradients, isDarkTheme, themed } from '../../theme';
 import { dateLocale, t } from '../../i18n';
+
+type Notice = ReturnType<typeof useNotifications>['notices'][number];
+// Each kind of notice has its own icon and colour, like Seller Studio's notifications: new listings blue, offers orange,
+// an accepted enquiry green, a declined one pink, and seller replies purple.
+function look(n: Notice): { icon: keyof typeof Ionicons.glyphMap; tone: string; tint: string } {
+  const dark = isDarkTheme();
+  if (n.kind === 'promotions') return { icon: 'megaphone-outline', tone: '#E8913B', tint: dark ? '#3A2A1C' : '#FFF1E0' };
+  if (n.kind === 'listings') return { icon: 'home-outline', tone: '#3B8FE8', tint: dark ? '#1C2C40' : '#E6F1FD' };
+  if (n.title.includes('declined')) return { icon: 'close-circle-outline', tone: '#D63A6B', tint: dark ? '#3F2030' : '#FDE8EE' };
+  if (n.title.includes('accepted')) return { icon: 'checkmark-circle-outline', tone: '#1E9E6A', tint: dark ? '#1B3229' : '#E3F6EE' };
+  return { icon: 'chatbubble-ellipses-outline', tone: colors.green, tint: colors.soft };
+}
 
 // What sellers have written back about your enquiries. Opening this screen marks everything as read.
 export default function Notifications() {
@@ -16,18 +28,50 @@ export default function Notifications() {
   const [before, setBefore] = useState<number | null>(null);
   if (before === null && ready) setBefore(lastSeen);
   useEffect(() => { if (ready && signedIn) { void store.refreshEnquiries(); const timer = setTimeout(markSeen, 1500); return () => clearTimeout(timer); } }, [ready, signedIn, notices.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const empty = (title: string, message: string) => <View style={n.empty}>
+    <View style={n.emptyIcon}><Ionicons name="notifications-outline" size={30} color="#FFFFFF" /></View>
+    <Text style={n.emptyTitle}>{title}</Text><Text style={n.emptyText}>{message}</Text>
+    <Pressable accessibilityRole="button" onPress={() => router.navigate('/discover')} style={({ pressed }) => [n.explore, pressed && n.pressed]}><Text style={n.exploreText}>{t('Explore properties')}</Text></Pressable>
+  </View>;
   return <Screen>
     <Intro noEyebrow title={t('Notifications')} subtitle="" />
-    {!signedIn ? <Empty title={t('Sign in to see notifications.')} message={t('New matching properties and seller updates appear here.')} />
-      : !notices.length ? <Empty title={t('Nothing new yet.')} message={t('New matching properties and seller updates will appear here.')} />
-        : notices.map(n => {
-          const fresh = Date.parse(n.at) > (before ?? lastSeen), property = store.listings.find(p => p.id === n.propertyId);
-          return <Pressable key={n.id} accessibilityRole="button" accessibilityLabel={`${n.title}. ${property?.title || 'Property'}`} onPress={() => n.kind === 'listings' || n.kind === 'promotions' ? router.push({ pathname: '/property/[id]', params: { id: n.propertyId } }) : router.push({ pathname: '/chats', params: { id: n.enquiryId || '' } })} style={[s.panel, fresh && { borderColor: colors.green, borderWidth: 2 }]}>
-            <View style={s.between}><Text style={s.eyebrow}>{fresh ? `${t('NEW')} · ` : ''}{t(n.title).toUpperCase()}</Text><Ionicons name={n.kind === 'promotions' ? 'megaphone-outline' : n.kind === 'listings' ? 'home-outline' : n.title.includes('declined') ? 'close-circle-outline' : n.title.includes('accepted') ? 'checkmark-circle-outline' : 'chatbubble-ellipses-outline'} size={22} color={colors.green} /></View>
-            <Text style={s.heading}>{property?.title || (n.kind === 'listings' || n.kind === 'promotions' ? n.title : t('Property enquiry'))}</Text>
-            <Text style={s.subtitle}>{t(n.body)}</Text>
-            <Text style={s.location}>{new Date(n.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</Text>
+    {!signedIn ? empty(t('Sign in to see notifications.'), t('New matching properties and seller updates appear here.'))
+      : !notices.length ? empty(t('Nothing new yet.'), t('New matching properties and seller updates will appear here.'))
+        : <View style={n.card}>{notices.map((x, k) => {
+          const fresh = Date.parse(x.at) > (before ?? lastSeen), property = store.listings.find(p => p.id === x.propertyId), l = look(x);
+          return <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${fresh ? t('NEW') + '. ' : ''}${t(x.title)}. ${property?.title || 'Property'}`} onPress={() => x.kind === 'listings' || x.kind === 'promotions' ? router.push({ pathname: '/property/[id]', params: { id: x.propertyId } }) : router.push({ pathname: '/chats', params: { id: x.enquiryId || '' } })} style={({ pressed }) => [n.row, k > 0 && n.divider, fresh && n.fresh, pressed && n.pressed]}>
+            <View style={[n.bubble, { backgroundColor: l.tint }]}><Ionicons name={l.icon} size={20} color={l.tone} /></View>
+            <View style={n.body}>
+              <View style={n.titleRow}><Text numberOfLines={1} style={n.title}>{t(x.title)}</Text>{fresh && <View accessibilityLabel={t('NEW')} style={n.dot} />}</View>
+              <Text numberOfLines={1} style={n.property}>{property?.title || (x.kind === 'listings' || x.kind === 'promotions' ? x.title : t('Property enquiry'))}</Text>
+              {!!x.body && <Text numberOfLines={2} style={n.text}>{t(x.body)}</Text>}
+              <Text style={n.time}>{new Date(x.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.muted} />
           </Pressable>;
-        })}
+        })}</View>}
   </Screen>;
 }
+
+// The same soft look as Seller Studio's notifications sheet (seller/app/cute-pages.css).
+const n = themed(() => StyleSheet.create({
+  card: { borderRadius: 24, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, overflow: 'hidden', boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 14 },
+  divider: { borderTopWidth: 1, borderTopColor: colors.line },
+  fresh: { backgroundColor: colors.soft, backgroundImage: gradients.soft },
+  pressed: { opacity: 0.85 },
+  bubble: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, minWidth: 0, gap: 2 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  title: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: colors.ink },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green, backgroundImage: gradients.primary },
+  property: { fontSize: 13, fontWeight: '600', color: colors.green },
+  text: { fontSize: 13, lineHeight: 18, color: colors.muted },
+  time: { fontSize: 11.5, color: colors.muted, marginTop: 2 },
+  empty: { alignItems: 'center', gap: 8, padding: 28, borderRadius: 24, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
+  emptyIcon: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 6, backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 14px 26px -14px rgba(101,52,220,0.7)' },
+  emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' },
+  emptyText: { fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center', maxWidth: 320 },
+  explore: { marginTop: 10, paddingHorizontal: 22, minHeight: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 14px 26px -14px rgba(214,58,189,0.8)' },
+  exploreText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+}));

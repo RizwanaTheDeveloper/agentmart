@@ -252,3 +252,310 @@ test('saving and reopening keeps the project: old saves get defaults and a JSON 
   assert.equal(old.levels, 1); assert.equal(old.contingency, 8); assert.equal(old.utility, false);
   assert.equal(e.normalizeInput({ ...i, front: NaN }).front, 4);
 });
+
+// ---- Building types, styles and the person's own room sizes ----
+const TYPES = ['house', 'villa', 'mansion', 'apartment', 'shop', 'theatre', 'resort'];
+const inPlot = (p, r) => r.x >= -1e-6 && r.y >= -1e-6 && r.x + r.w <= p.plotE + 1e-6 && r.y + r.h <= p.plotN + 1e-6;
+
+test('every building type gives a plan on a suitable plot: rooms inside the plot, no overlaps, every room reachable by a door', async () => {
+  const e = await load();
+  for (const type of TYPES) for (const facing of FACINGS) for (const [width, depth, levels] of [[60, 80, 2], [120, 150, 3]]) {
+    const p = e.buildPlan({ ...e.defaultInput(), type, customSizes: true, facing, width, depth, levels, bedrooms: 3, bathrooms: 2, parking: true }), tag = `${type} ${facing} ${width}x${depth}`;
+    assert.equal(p.type, type); assert.ok(p.program, tag); assert.equal(p.floors.length, levels, tag);
+    assert.deepEqual(p.issues.filter(x => x.level === 'error'), [], tag);
+    for (const f of p.floors) {
+      for (const r of f.rooms) assert.ok(inPlot(p, r), `${tag} ${f.label}: ${r.name} leaves the plot`);
+      for (let a = 0; a < f.rooms.length; a++) for (let b = a + 1; b < f.rooms.length; b++) assert.ok(overlap(f.rooms[a], f.rooms[b]) < 1e-6, `${tag} ${f.label}: ${f.rooms[a].name} overlaps ${f.rooms[b].name}`);
+      const doorTo = new Set(f.doors.map(d => d.room)), start = f.rooms.find(r => r.entry);
+      for (const r of f.rooms) if (!r.outside && r.kind !== 'parking' && r !== start && !r.transit && r.kind !== 'open') assert.ok(doorTo.has(r.id), `${tag} ${f.label}: ${r.name} has no door`);
+    }
+    // The building sits inside the buildable area, and the entry door is on the road side.
+    assert.ok(p.shell.x >= p.build.x - 1e-6 && p.shell.y >= p.build.y - 1e-6 && p.shell.x + p.shell.w <= p.build.x + p.build.w + 1e-6 && p.shell.y + p.shell.h <= p.build.y + p.build.h + 1e-6, tag);
+    assert.equal(p.checks.find(c => c.id === 'road').status, 'pass', tag);
+  }
+});
+
+test('room sizes the person enters decide the room areas, and counts add rooms', async () => {
+  const e = await load(), base = { ...e.defaultInput(), type: 'villa', width: 70, depth: 90 };
+  const list = e.programOf(base), bed = list.find(s => s.name === 'Main bedroom');
+  const area = p => p.floors[0].rooms.concat(...p.floors.slice(1).map(f => f.rooms)).find(r => r.name === 'Main bedroom').area;
+  const small = e.buildPlan({ ...base, program: list.map(s => s === bed ? { ...s, w: 11, l: 12 } : s) });
+  const big = e.buildPlan({ ...base, program: list.map(s => s === bed ? { ...s, w: 16, l: 18 } : s) });
+  assert.ok(area(big) > area(small) * 1.4, `${area(big)} vs ${area(small)}`);
+  const gym = e.newSpace(e.ROOM_CATALOG.find(c => c.name === 'Gym'), 2);
+  const more = e.buildPlan({ ...base, program: [...list, gym] });
+  assert.equal(more.floors.flatMap(f => f.rooms).filter(r => /^Gym/.test(r.name)).length, 2);
+  // Asking for far more than the plot holds is flagged, not hidden.
+  const huge = e.buildPlan({ ...base, width: 30, depth: 40, program: list.map(s => ({ ...s, w: s.w * 2, l: s.l * 2 })) });
+  assert.ok(huge.issues.some(x => /sizes you asked for/.test(x.message)));
+});
+
+test('the layout follows the plot size: bigger plots get more shops, flats and guest rooms, and lawns where there is space', async () => {
+  const e = await load(), count = (p, re) => p.floors.flatMap(f => f.rooms).filter(r => re.test(r.name)).length;
+  for (const [type, re] of [['shop', /^Shop/], ['apartment', /^Flat/], ['resort', /^Guest room/]]) {
+    const small = e.buildPlan({ ...e.defaultInput(), type, width: 40, depth: 60, levels: 2 }), large = e.buildPlan({ ...e.defaultInput(), type, width: 100, depth: 140, levels: 2 });
+    assert.ok(count(large, re) > count(small, re), `${type}: ${count(large, re)} vs ${count(small, re)}`);
+  }
+  const villa = e.buildPlan({ ...e.defaultInput(), type: 'villa', width: 120, depth: 150 });
+  assert.ok(villa.floors[0].rooms.some(r => r.outside && r.kind === 'garden'));
+  assert.ok(villa.floors[0].rooms.some(r => r.kind === 'pool'));
+  assert.ok(villa.footprint < villa.plotArea * 0.6); // the building is sized from the rooms, not stretched over the plot
+  const theatre = e.buildPlan({ ...e.defaultInput(), type: 'theatre', width: 80, depth: 140 });
+  assert.ok(theatre.floors[0].rooms.some(r => /^Auditorium · ~\d+ seats$/.test(r.name)));
+});
+
+test('house styles: modern opens the kitchen, traditional adds a courtyard and verandah, and the rate follows type and style', async () => {
+  const e = await load(), i = { ...e.defaultInput(), type: 'house', customSizes: true, width: 45, depth: 60 };
+  const names = arch => e.buildPlan({ ...i, arch }).floors[0].rooms.map(r => r.name);
+  assert.ok(names('modern').includes('Open kitchen & dining'));
+  assert.ok(names('traditional').includes('Courtyard') && names('traditional').some(n => /verandah|thinnai/i.test(n)));
+  assert.ok(names('contemporary').includes('Kitchen') && names('contemporary').includes('Dining'));
+  assert.equal(e.suggestedRate({ type: 'house', arch: 'contemporary' }, 'standard'), 2200);
+  assert.ok(e.suggestedRate({ type: 'theatre', arch: 'contemporary' }, 'standard') > e.suggestedRate({ type: 'shop', arch: 'contemporary' }, 'standard'));
+  // Without "own sizes", a house keeps the automatic Vastu layout that fills the buildable area.
+  const auto = e.buildPlan({ ...e.defaultInput() });
+  assert.equal(auto.program, false); assert.deepEqual(auto.shell, auto.build);
+});
+
+test('saved projects keep their building type, style and room list', async () => {
+  const e = await load(), i = { ...e.defaultInput(), type: 'resort', arch: 'traditional', width: 90, depth: 120, levels: 2 };
+  const withList = { ...i, program: e.programOf(i) }, again = e.normalizeInput(JSON.parse(JSON.stringify(withList)));
+  assert.deepEqual(again, withList); assert.deepEqual(e.buildPlan(again), e.buildPlan(withList));
+  assert.equal(e.normalizeInput({ name: 'Old', width: 30, depth: 40, facing: 'East', style: 'open' }).arch, 'modern');
+  assert.equal(e.normalizeInput({ ...i, type: 'castle' }).type, 'house');
+});
+
+test('when rooms do not fit, several layouts that do fit are offered, each one a real plan', async () => {
+  const e = await load();
+  for (const c of [{ type: 'villa', width: 30, depth: 40 }, { type: 'mansion', width: 40, depth: 60 }, { type: 'house', customSizes: true, width: 30, depth: 40, parking: true, bedrooms: 3 }, { type: 'resort', width: 30, depth: 40 }]) {
+    const i = { ...e.defaultInput(), ...c }, before = e.buildPlan(i);
+    assert.ok(before.issues.some(x => x.level === 'error'), `${c.type}: expected a tight plot`);
+    const options = e.layoutOptions(i);
+    assert.ok(options.length >= 1, `${c.type}: no option offered`);
+    assert.equal(new Set(options.map(o => o.key)).size, options.length);
+    for (const o of options) {
+      const again = e.buildPlan(o.input); // applying the option gives the same, fitting plan
+      assert.deepEqual(again.issues.filter(x => x.level === 'error'), [], `${c.type} ${o.title}`);
+      assert.ok(o.input.program.length > 0 && o.input.plotId === i.plotId && o.input.width === i.width && o.input.depth === i.depth, `${c.type} ${o.title} keeps the plot`);
+    }
+  }
+  assert.ok(e.layoutOptions({ ...e.defaultInput(), type: 'mansion', width: 40, depth: 60 }).length >= 3);
+  assert.deepEqual(e.layoutOptions(e.defaultInput()), []); // the automatic Vastu house keeps its own alternative
+});
+
+// ---- The editable plan document (buyer/src/planner/model.ts, convert.ts) and the 2D editor's operations (planner-studio/src/ops.ts) ----
+const loadModel = () => import('../buyer/src/planner/model.ts');
+const loadConvert = () => import('../buyer/src/planner/convert.ts');
+const loadOps = () => import('../planner-studio/src/ops.ts');
+
+test('walls come from room outlines: a shared edge is one inner wall, the rest outer walls', async () => {
+  const m = await loadModel(), f = m.emptyFloor(0);
+  f.rooms.push({ id: 'r_a', name: 'A', kind: 'bed', pts: m.rectPts(0, 0, 300, 300) }, { id: 'r_b', name: 'B', kind: 'bed', pts: m.rectPts(300, 0, 300, 300) });
+  const w = m.floorWalls(f);
+  // y = 0 and y = 300 each run 0–600 as one outer wall; x = 0 and x = 600 are outer; x = 300 is shared.
+  assert.equal(w.length, 5);
+  const inner = w.filter(s => !s.ext);
+  assert.equal(inner.length, 1); assert.equal(inner[0].t, f.int); assert.deepEqual([inner[0].a.x, inner[0].b.x], [300, 300]);
+  assert.ok(w.filter(s => s.ext).every(s => s.t === f.ext));
+  // A lawn has no walls; a drawn wall is added as it is.
+  f.rooms.push({ id: 'r_c', name: 'Lawn', kind: 'garden', pts: m.rectPts(0, 300, 600, 200), outdoor: true });
+  f.walls.push({ id: 'w_x', a: { x: 100, y: 0 }, b: { x: 100, y: 300 }, t: 10 });
+  assert.equal(m.floorWalls(f).length, 6);
+  assert.equal(m.formatLength(381, 'ft'), `12'6"`); assert.equal(m.formatLength(250, 'm'), '2.50 m');
+  near(m.sqft(m.polygonArea(m.rectPts(0, 0, m.ftToCm(10), m.ftToCm(12)))), 120);
+});
+
+test('generated plans become documents whose doors and windows all sit on walls', async () => {
+  const e = await load(), m = await loadModel(), c = await loadConvert();
+  for (const extra of [{}, { type: 'villa', width: 60, depth: 80, levels: 2 }, { facing: 'North', levels: 2 }, { type: 'apartment', width: 50, depth: 70, levels: 3 }]) {
+    const i = { ...e.defaultInput(), ...extra }, p = e.buildPlan(i), doc = c.planToDoc(p, i);
+    assert.equal(doc.floors.length, p.floors.length);
+    assert.equal(doc.plot.road, p.roadSide);
+    for (const f of doc.floors) {
+      const segs = m.floorWalls(f);
+      for (const o of f.openings) assert.ok(m.onAnyWall(f, o, segs), `${JSON.stringify(extra)} ${o.kind} at ${o.x},${o.y} is off the walls`);
+      // Every room stays inside the plot.
+      for (const r of f.rooms) for (const q of r.pts) assert.ok(q.x >= -0.01 && q.y >= -0.01 && q.x <= doc.plot.w + 0.01 && q.y <= doc.plot.h + 0.01, `${r.name} leaves the plot`);
+    }
+    // Room areas match the plan's (feet in the plan, centimetres in the document).
+    const want = p.floors[0].rooms.reduce((n, r) => n + r.w * r.h, 0), got = doc.floors[0].rooms.reduce((n, r) => n + m.sqft(m.polygonArea(r.pts)), 0);
+    near(got, want, 1e-4); // corners are kept to 0.1 cm
+    assert.deepEqual(m.normalizeDoc(JSON.parse(JSON.stringify(doc))), doc);
+  }
+});
+
+test('a saved or received document is read safely', async () => {
+  const m = await loadModel();
+  assert.equal(m.normalizeDoc(null), null); assert.equal(m.normalizeDoc({ kind: 'other' }), null);
+  const d = m.normalizeDoc({ kind: 'ismart-house-plan', plot: { w: -5, road: 'X' }, floors: [{ rooms: [{ name: 'Bad', pts: [{ x: 0, y: 0 }] }, { name: 'Ok', pts: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }] }], openings: [{ kind: 'gate', x: 1, y: 1 }], items: [{ cat: 'sofa-3', x: 'a', y: 1 }] }] });
+  assert.equal(d.plot.w, 100); assert.equal(d.plot.road, 'E'); assert.equal(d.unit, 'ft');
+  assert.deepEqual(d.floors[0].rooms.map(r => r.name), ['Ok']); assert.deepEqual(d.floors[0].openings, []); assert.deepEqual(d.floors[0].items, []);
+  assert.equal(m.normalizeDoc({ kind: 'ismart-house-plan', floors: 'x' }).floors.length, 1);
+});
+
+test('editor: drawing rooms, and placing doors only on walls', async () => {
+  const m = await loadModel(), ops = await loadOps(), f = m.emptyFloor(0);
+  assert.equal(ops.addRoom(f, { x: 0, y: 0 }, { x: 30, y: 300 }), null); // too thin to be a room
+  const id = ops.addRoom(f, { x: 400, y: 300 }, { x: 0, y: 0 }); // drawn from any corner
+  assert.deepEqual(m.bounds(f.rooms[0].pts), { x: 0, y: 0, w: 400, h: 300 }); assert.equal(m.kindOfId(id), 'room');
+  assert.equal(ops.addOpening(f, 'door', { x: 200, y: 150 }), null); // the middle of the room is not a wall
+  const d = ops.addOpening(f, 'door', { x: 395, y: 20 }), o = f.openings.find(x => x.id === d);
+  // Snapped onto the east wall (x = 400), running north-south, and kept whole inside the wall.
+  assert.equal(o.x, 400); assert.equal(Math.abs(o.angle), 90); assert.ok(o.y >= o.width / 2);
+  assert.equal(ops.hitTest(f, { x: 400, y: o.y }, 5), d); assert.equal(ops.hitTest(f, { x: 100, y: 100 }, 5), id);
+  const it = ops.addItem(f, 'bed-double', { x: 150, y: 150 });
+  assert.equal(ops.hitTest(f, { x: 150, y: 150 }, 5), it); // furniture is picked before the room under it
+  assert.equal(ops.addItem(f, 'no-such-thing', { x: 1, y: 1 }), null);
+});
+
+test('editor: moving and resizing a room carries its doors and furniture', async () => {
+  const m = await loadModel(), ops = await loadOps(), f = m.emptyFloor(0);
+  const r = ops.addRoom(f, { x: 0, y: 0 }, { x: 400, y: 300 }), d = ops.addOpening(f, 'door', { x: 400, y: 150 }), it = ops.addItem(f, 'sofa-3', { x: 200, y: 150 });
+  const ids = new Set([r, ...ops.carried(f, new Set([r]))]);
+  assert.ok(ids.has(d) && ids.has(it));
+  ops.translate(f, ids, 100, 50);
+  assert.deepEqual(m.bounds(f.rooms[0].pts), { x: 100, y: 50, w: 400, h: 300 });
+  assert.deepEqual([f.openings[0].x, f.openings[0].y], [500, 200]); assert.deepEqual([f.items[0].x, f.items[0].y], [300, 200]);
+  // Pull the east side out by 100: the door stays halfway along that side.
+  const orig = ops.clone(f); ops.resizeRoom(orig, f, r, 'e', { x: 600, y: 999 });
+  assert.deepEqual(m.bounds(f.rooms[0].pts), { x: 100, y: 50, w: 500, h: 300 });
+  assert.deepEqual([f.openings[0].x, f.openings[0].y], [600, 200]);
+  // A room cannot be squeezed below 45 cm.
+  ops.resizeRoom(ops.clone(f), f, r, 'w', { x: 1000, y: 0 }); assert.equal(m.bounds(f.rooms[0].pts).w, 45);
+  ops.setRoomSize(f, r, m.ftToCm(12), m.ftToCm(10)); near(m.sqft(m.polygonArea(f.rooms[0].pts)), 120);
+  // Sliding a door keeps it on its wall.
+  const y0 = f.openings[0].y; ops.slideOpening(f, d, { x: f.openings[0].x + 25, y: y0 + 40 });
+  assert.ok(m.onAnyWall(f, f.openings[0])); near(f.openings[0].y, y0 + 40);
+  ops.slideOpening(f, d, { x: f.openings[0].x, y: -500 }); assert.ok(m.onAnyWall(f, f.openings[0])); assert.ok(f.openings[0].y >= 50 + f.openings[0].width / 2 - 1e-9); // stops at the corner
+});
+
+test('editor: delete, copy and paste, turning furniture, new floors, undo and redo', async () => {
+  const m = await loadModel(), ops = await loadOps(), f = m.emptyFloor(0);
+  const a = ops.addRoom(f, { x: 0, y: 0 }, { x: 400, y: 300 }), b = ops.addRoom(f, { x: 400, y: 0 }, { x: 700, y: 300 });
+  const shared = ops.addOpening(f, 'door', { x: 400, y: 150 }), outer = ops.addOpening(f, 'window', { x: 0, y: 150 }), it = ops.addItem(f, 'bed-king', { x: 200, y: 150 });
+  ops.addRoom(f, { x: 0, y: 300 }, { x: 300, y: 500 }); f.rooms[2].kind = 'parking';
+  const clip = ops.copy(f, new Set([a]));
+  assert.deepEqual([clip.rooms.length, clip.items.length, clip.openings.length], [1, 1, 2]); // the room, its bed, its door and window
+  const pasted = ops.paste(f, clip, 50, 50);
+  assert.equal(pasted.length, 4); assert.ok(pasted.every(id => ![a, it, shared, outer].includes(id)));
+  assert.equal(f.items[1].x, f.items[0].x + 50);
+  ops.rotateItems(f, new Set([it]), 90); ops.rotateItems(f, new Set([it]), -180); assert.equal(f.items[0].rot, 270);
+  const up = ops.floorAbove(f, 1);
+  assert.equal(up.level, 1); assert.ok(up.rooms.every(r => r.kind !== 'parking')); assert.deepEqual(up.items, []);
+  assert.ok(up.openings.every(o => o.kind === 'window')); assert.ok(up.rooms.every(r => !f.rooms.some(x => x.id === r.id)));
+  // Removing room A keeps the shared door (B's wall is still there) but drops A's outer window.
+  ops.remove(f, new Set([a, ...pasted]));
+  assert.ok(f.openings.some(o => o.id === shared)); assert.ok(!f.openings.some(o => o.id === outer));
+  assert.ok(f.rooms.some(r => r.id === b));
+  const h = new ops.History();
+  assert.equal(h.undo('now'), null);
+  h.record('one'); h.record('two');
+  assert.equal(h.undo('three'), 'two'); assert.equal(h.undo('two'), 'one'); assert.equal(h.redo('one'), 'two');
+  h.record('new'); assert.equal(h.canRedo, false);
+});
+
+test('editor: snapping goes to a nearby corner first, then the grid', async () => {
+  const m = await loadModel(), ops = await loadOps(), doc = m.emptyDoc(), f = doc.floors[0];
+  ops.addRoom(f, { x: 0, y: 0 }, { x: 305, y: 305 });
+  assert.deepEqual(ops.snapPoint(doc, f, { x: 300, y: 309 }, 10, true), { p: { x: 305, y: 305 }, vertex: true });
+  const g = ops.snapPoint(doc, f, { x: 100, y: 22 }, 10, true);
+  assert.equal(g.vertex, false); near(g.p.x, doc.grid * 7); near(g.p.y, doc.grid);
+  assert.deepEqual(ops.snapPoint(doc, f, { x: 101, y: 22 }, 10, false).p, { x: 101, y: 22 });
+});
+
+// ---- Presets, layout variants and room-list options (engine.ts, program.ts), and the 3D model files (catalog.ts) ----
+const noErrors = p => !p.issues.some(x => x.level === 'error');
+const roomNames = p => p.floors.flatMap(f => f.rooms.map(r => r.name));
+
+test('presets: each fills the planner and fits its suggested plot, room-list presets at full room size', async () => {
+  const e = await load();
+  for (const { key } of e.PRESETS) {
+    const i = e.presetInput(key, e.defaultInput());
+    assert.equal(i.program, undefined); assert.equal(i.variant, undefined);
+    if (key === 'custom') { assert.ok(i.customSizes); continue; }
+    assert.deepEqual({ width: i.width, depth: i.depth }, e.PRESET_PLOTS[key], key);
+    assert.ok(noErrors(e.buildPlan(i)), `${key} does not fit ${i.width} x ${i.depth}`);
+    if (e.isProgram(i)) assert.ok(e.programFit(i) >= 0.97, `${key}: rooms shrunk`);
+    assert.deepEqual(e.recommendedPlot(i), e.PRESET_PLOTS[key], `${key}: the stored plot is no longer the smallest that fits`);
+  }
+  const big = e.presetInput('3bhk', e.defaultInput());
+  assert.ok(roomNames(e.buildPlan(big)).filter(n => /bed/i.test(n)).length >= 3);
+});
+
+test('recommended plot: the smallest that fits, and no smaller plot of the same shape fits', async () => {
+  const e = await load();
+  for (const c of [{ bedrooms: 2 }, { bedrooms: 3, parking: true }, { type: 'villa', customSizes: true, levels: 2 }, { type: 'shop', levels: 1 }]) {
+    const i = { ...e.defaultInput(), ...c }, r = e.recommendedPlot(i);
+    assert.ok(r, JSON.stringify(c));
+    assert.ok(r.depth >= r.width && r.depth <= r.width * 2);
+    assert.ok(noErrors(e.buildPlan({ ...i, ...r })));
+    const smaller = { ...i, width: r.width - 5, depth: r.depth - 5 };
+    assert.ok(!!e.validate(smaller) || !noErrors(e.buildPlan(smaller)) || (e.isProgram(smaller) && e.programFit(smaller) < 0.97), `${JSON.stringify(c)}: a smaller plot also fits`);
+  }
+});
+
+test('layout variants: each fits, all differ, the first is the default plan, and a chosen one is kept', async () => {
+  const e = await load();
+  for (const c of [{ width: 40, depth: 60, bedrooms: 3 }, { width: 30, depth: 40 }, { type: 'house', customSizes: true, width: 40, depth: 60 }, { type: 'villa', width: 50, depth: 80, levels: 2 }]) {
+    const i = { ...e.defaultInput(), ...c }, vs = e.planVariants(i);
+    assert.ok(vs.length >= 2, `${JSON.stringify(c)}: only ${vs.length} variant`);
+    assert.equal(vs[0].title, 'Recommended');
+    assert.deepEqual(vs[0].plan.floors.map(f => f.rooms.map(r => [r.name, r.x, r.y])), e.buildPlan(i).floors.map(f => f.rooms.map(r => [r.name, r.x, r.y])));
+    const sigs = new Set(vs.map(v => JSON.stringify(v.plan.floors.map(f => f.rooms.map(r => [r.name, Math.round(r.x), Math.round(r.y)]).sort()))));
+    assert.equal(sigs.size, vs.length);
+    for (const v of vs) {
+      assert.ok(noErrors(v.plan));
+      assert.deepEqual(e.buildPlan(v.input).floors[0].rooms.map(r => [r.x, r.y]), v.plan.floors[0].rooms.map(r => [r.x, r.y]));
+      assert.equal(e.normalizeInput(JSON.parse(JSON.stringify(v.input))).variant, v.variant); // saved and reopened, the choice stays
+    }
+  }
+});
+
+test('room-list options: balcony, sit-out, utility, terrace stairs and duplex add the right rooms on the right floors', async () => {
+  const e = await load(), house = { ...e.defaultInput(), customSizes: true, width: 40, depth: 60, bedrooms: 3, bathrooms: 3 };
+  const two = { ...house, levels: 2 };
+  assert.ok(e.buildPlan(two).floors[1].rooms.some(r => r.name === 'Balcony'));
+  assert.ok(!roomNames(e.buildPlan({ ...two, balcony: false })).includes('Balcony'));
+  assert.ok(roomNames(e.buildPlan({ ...house, balcony: true })).includes('Sit-out'));
+  assert.ok(!roomNames(e.buildPlan({ ...house, balcony: true, arch: 'traditional' })).includes('Sit-out'));
+  assert.ok(!roomNames(e.buildPlan(house)).includes('Utility'));
+  assert.ok(roomNames(e.buildPlan({ ...house, utilityRoom: true })).includes('Utility'));
+  assert.ok(roomNames(e.buildPlan({ ...house, terraceStairs: true })).includes('Stairs to terrace'));
+  const dup = e.buildPlan({ ...two, duplex: true });
+  assert.ok(dup.floors[0].rooms.some(r => r.name.startsWith('Guest bedroom')));
+  assert.ok(!dup.floors[0].rooms.some(r => /^(Master|Bedroom)/.test(r.name)), 'family bedrooms belong upstairs');
+  assert.ok(dup.floors[1].rooms.some(r => /^(Master|Bedroom)/.test(r.name)));
+  const back = e.normalizeInput(JSON.parse(JSON.stringify({ ...two, duplex: true, balcony: false, utilityRoom: true, terraceStairs: 'yes', variant: 99 })));
+  assert.equal(back.duplex, true); assert.equal(back.balcony, false); assert.equal(back.utilityRoom, true);
+  assert.ok(!('terraceStairs' in back) && !('variant' in back), 'bad values are dropped');
+});
+
+test('3D: every catalogue model names a model file that ships with the planner studio', async () => {
+  const { CATALOG } = await import('../buyer/src/planner/catalog.ts'), fs = require('node:fs'), path = require('node:path');
+  const dir = path.join(__dirname, '../planner-studio/models'), files = new Set(fs.readdirSync(dir));
+  const withModel = CATALOG.filter(c => c.model);
+  assert.ok(withModel.length >= 25);
+  for (const c of withModel) assert.ok(files.has(`${c.model}.glb`), `${c.id}: ${c.model}.glb is missing`);
+  for (const lic of ['furniture-kit-License.txt', 'nature-kit-License.txt']) assert.ok(files.has(lic));
+});
+
+test('compound wall: a car gate in front of the car porch and a walk-in gate by the main door, on every road side', async () => {
+  const e = await load(), m = await loadModel(), c = await loadConvert();
+  const along = (doc, p) => ({ N: p.x, E: p.y, S: doc.plot.w - p.x, W: doc.plot.h - p.y })[doc.plot.road];
+  for (const facing of FACINGS) for (const size of [{ width: 49, depth: 37 }, { width: 30, depth: 60 }]) {
+    const i = { ...e.defaultInput(), ...size, facing, parking: true, bedrooms: 2 }, plan = e.buildPlan(i);
+    if (!plan.floors[0].rooms.some(r => r.kind === 'parking')) continue;
+    const doc = c.planToDoc(plan, i), gates = m.compoundGates(doc), car = gates.find(g => g.kind === 'car');
+    const porch = doc.floors[0].rooms.find(r => r.kind === 'parking'), t = porch.pts.map(p => along(doc, p));
+    assert.ok(car, `${facing}: no car gate`);
+    assert.ok(car.to - car.from >= m.GATE.car - 1e-6, `${facing}: car gate too narrow`);
+    assert.ok(car.from >= Math.min(...t) - 1e-6 && car.to <= Math.max(...t) + 1e-6, `${facing}: car gate is not in front of the porch`);
+    const len = facing === 'North' || facing === 'South' ? doc.plot.w : doc.plot.h;
+    for (const g of gates) assert.ok(g.from >= m.GATE.pillar - 1e-6 && g.to <= len - m.GATE.pillar + 1e-6);
+    for (let k = 1; k < gates.length; k++) assert.ok(gates[k].from - gates[k - 1].to >= m.GATE.pillar * 2 - 1e-6, 'gates overlap');
+    const door = doc.floors[0].openings.find(o => o.kind === 'door' && o.style === 'main'), walk = gates.find(g => g.kind === 'walk');
+    if (walk) near((walk.from + walk.to) / 2, along(doc, door), 1e-3);
+  }
+  const plain = c.planToDoc(e.buildPlan(e.defaultInput()), e.defaultInput()), only = m.compoundGates(plain);
+  assert.equal(only.length, 1); assert.equal(only[0].kind, 'car'); // no porch: one gate wide enough for a car
+});

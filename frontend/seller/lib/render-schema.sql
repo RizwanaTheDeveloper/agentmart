@@ -31,6 +31,13 @@ CREATE TABLE IF NOT EXISTS buyer_state (
   user_id TEXT PRIMARY KEY REFERENCES buyer_users(id) ON DELETE CASCADE,
   payload TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 0
 );
+-- Home Planner designs a buyer keeps in their account: the plan settings and the design edited in the 2D/3D editor, as JSON.
+CREATE TABLE IF NOT EXISTS buyer_house_plans (
+  id TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES buyer_users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, payload TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, updated BIGINT NOT NULL,
+  PRIMARY KEY(user_id,id)
+);
+CREATE INDEX IF NOT EXISTS buyer_house_plans_user ON buyer_house_plans(user_id,updated);
 CREATE TABLE IF NOT EXISTS buyer_enquiries (
   id TEXT PRIMARY KEY, buyer_id TEXT NOT NULL REFERENCES buyer_users(id) ON DELETE CASCADE,
   request_id TEXT NOT NULL, property_id TEXT NOT NULL, created TEXT NOT NULL,

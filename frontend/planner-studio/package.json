@@ -1,0 +1,9 @@
+{
+  "name": "ismart-planner-studio",
+  "private": true,
+  "description": "The 2D/3D house-plan editor bundled into the buyer app's WebView (see scripts/build-planner-studio.mjs).",
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "three": "0.188.0"
+  }
+}

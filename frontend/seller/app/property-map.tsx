@@ -19,7 +19,8 @@ export function loadLeaflet():Promise<any>{
 const located=(p:Item)=>Number.isFinite(Number(p.lat))&&Number.isFinite(Number(p.lon))&&p.lat!==''&&p.lon!==''&&p.lat!=null&&p.lon!=null&&Math.abs(Number(p.lat))<=90&&Math.abs(Number(p.lon))<=180;
 
 export default function PropertyMap({properties,onOpen,onEdit,canEdit}:{properties:Item[];onOpen:(p:Item)=>void;onEdit:(p:Item)=>void;canEdit:boolean}){
-  const box=useRef<HTMLDivElement>(null),map=useRef<any>(null),layer=useRef<any>(null);
+  const box=useRef<HTMLDivElement>(null),map=useRef<any>(null),layer=useRef<any>(null),open=useRef(onOpen);
+  useEffect(()=>{open.current=onOpen});
   const [filter,setFilter]=useState('All'),[error,setError]=useState('');
   const shown=properties.filter(p=>filter==='All'||(filter==='Published'?p.published:!p.published));
   const pins=shown.filter(located),missing=shown.filter(p=>!located(p));
@@ -32,10 +33,12 @@ export default function PropertyMap({properties,onOpen,onEdit,canEdit}:{properti
       const pts:any[]=[];
       pins.forEach(p=>{
         const ll=[Number(p.lat),Number(p.lon)];pts.push(ll);
-        const icon=L.divIcon({className:'',html:`<span class="map-pin ${p.published?'live':''}"></span>`,iconSize:[22,22],iconAnchor:[11,11]});
+        const icon=L.divIcon({className:'',html:`<span class="map-marker ${p.published?'live':''}"><span class="map-pin ${p.published?'live':''}"></span></span>`,iconSize:[34,42],iconAnchor:[17,40],popupAnchor:[0,-36]});
         const m=L.marker(ll,{icon,title:p.title}).addTo(layer.current);
         const esc=(v:any)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] as string));
-        m.bindPopup(`<div style="min-width:150px"><strong style="display:block;margin-bottom:6px;font-size:14px">${esc(p.title)}</strong><a href="${GOOGLE_MAPS_SEARCH_URL}${ll[0]},${ll[1]}" target="_blank" rel="noopener noreferrer" style="color:#6534DC;font-weight:600">Open in Google Maps</a></div>`);
+        const where=[p.type,p.village||p.city].filter(Boolean).join(' · ');
+        m.bindPopup(`<div class="map-pop"><span class="map-pop-tag ${p.published?'live':''}">${p.published?'Published':'Private draft'}</span><strong>${esc(p.title)}</strong>${where?`<small>${esc(where)}</small>`:''}${p.price?`<b>${esc(money(p.price))}</b>`:''}<div class="map-pop-actions"><button type="button" data-open>View details</button><a href="${GOOGLE_MAPS_SEARCH_URL}${ll[0]},${ll[1]}" target="_blank" rel="noopener noreferrer">Google Maps</a></div></div>`,{className:'map-popup',maxWidth:260,minWidth:200});
+        m.on('popupopen',(e:{popup:{getElement():HTMLElement|undefined}})=>{e.popup.getElement()?.querySelector('[data-open]')?.addEventListener('click',()=>open.current(p))});
       });
       if(pts.length)map.current.fitBounds(pts,{padding:[40,40],maxZoom:pts.length>1?15:13});
       setTimeout(()=>map.current&&map.current.invalidateSize(),50);

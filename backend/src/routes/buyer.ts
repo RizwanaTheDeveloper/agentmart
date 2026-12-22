@@ -142,7 +142,31 @@ function text(value: unknown, label: string, max: number, min = 1) {
 // Languages the app can show, and translations kept in this server's memory so a repeated text is not translated twice.
 const translateLanguages: Record<string, string> = { te: "Telugu", hi: "Hindi", ta: "Tamil", kn: "Kannada", bn: "Bengali", ml: "Malayalam", gu: "Gujarati", mr: "Marathi", pa: "Punjabi", or: "Odia", as: "Assamese", ur: "Urdu", sa: "Sanskrit" };
 const translationCache = new Map<string, string>();
-async function body(req: Request): Promise<Record<string, unknown>> {
+// ---- Home Planner designs ----
+const HOUSE_PLAN_ID = /^[A-Za-z0-9_-]{1,64}$/, HOUSE_PLAN_LIMIT = 50, HOUSE_PLAN_BYTES = 524288;
+// Checks the shape and size of a saved plan; the app reads it back through its own normaliser, so only structure is enforced here.
+function validateHousePlan(b: Record<string, unknown>) {
+  const name = typeof b.name === "string" ? b.name.trim().slice(0, 120) : "";
+  if (!name) fail("Give the plan a name.");
+  const input = b.input;
+  if (!input || typeof input !== "object" || Array.isArray(input)) fail("The plan settings are missing.");
+  const doc = b.doc ?? null;
+  if (doc !== null) {
+    const d = doc as { kind?: unknown; floors?: unknown };
+    if (typeof doc !== "object" || Array.isArray(doc) || d.kind !== "ismart-house-plan" || !Array.isArray(d.floors) || d.floors.length < 1 || d.floors.length > 12)
+      fail("The edited design is not a valid house plan.");
+    for (const f of d.floors as unknown[]) {
+      if (!f || typeof f !== "object" || Array.isArray(f)) fail("The edited design is not a valid house plan.");
+      for (const key of ["rooms", "walls", "openings", "items", "labels", "dims"]) {
+        const list = (f as Record<string, unknown>)[key];
+        if (list !== undefined && (!Array.isArray(list) || list.length > 2000)) fail("The edited design is too large.");
+      }
+    }
+  }
+  return { name, input: input as Record<string, unknown>, doc: doc as Record<string, unknown> | null };
+}
+
+async function body(req: Request, maximum = 65536): Promise<Record<string, unknown>> {
   if (!req.headers.get("content-type")?.startsWith("application/json"))
     fail("Use application/json.", 415);
   const reader = req.body?.getReader();
@@ -153,9 +177,9 @@ async function body(req: Request): Promise<Record<string, unknown>> {
     const { value, done } = await reader!.read();
     if (done) break;
     length += value.length;
-    if (length > 65536) {
+    if (length > maximum) {
       await reader!.cancel();
-      fail("Request exceeds 64 KiB.", 413);
+      fail(`Request exceeds ${Math.round(maximum / 1024)} KiB.`, 413);
     }
     chunks.push(value);
   }
@@ -387,7 +411,7 @@ export function createBuyerHandler(
           status: 204,
           headers: {
             ...headers,
-            "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+            "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
             "Access-Control-Allow-Headers": "Authorization, Content-Type",
             "Access-Control-Max-Age": "600",
           },
@@ -1724,6 +1748,9 @@ export function createBuyerHandler(
             .prepare("DELETE FROM buyer_state WHERE user_id=?")
             .bind(user.id),
           database
+            .prepare("DELETE FROM buyer_house_plans WHERE user_id=?")
+            .bind(user.id),
+          database
             .prepare("DELETE FROM buyer_sessions WHERE user_id=?")
             .bind(user.id),
           database.prepare("DELETE FROM buyer_users WHERE id=?").bind(user.id),
@@ -1777,6 +1804,57 @@ export function createBuyerHandler(
           console.error("Seller save notices skipped:", error),
         );
         return json({ ...state, version: Number(b.version) + 1 });
+      }
+      // ---- Home Planner designs, kept in the buyer's account so they open on any device ----
+      if (path === "house-plans" && req.method === "GET") {
+        const rows = await database
+          .prepare("SELECT id,name,version,updated FROM buyer_house_plans WHERE user_id=? ORDER BY updated DESC LIMIT 100")
+          .bind(user.id)
+          .all<{ id: string; name: string; version: number; updated: number }>();
+        return json({ plans: rows.results.map((r) => ({ id: r.id, name: r.name, version: Number(r.version), updatedAt: new Date(Number(r.updated)).toISOString() })) });
+      }
+      const housePlan = path.match(/^house-plans\/([^/]+)$/);
+      if (housePlan) {
+        const id = decodeURIComponent(housePlan[1]);
+        if (!HOUSE_PLAN_ID.test(id)) fail("Invalid plan id.");
+        if (req.method === "GET") {
+          const row = await database
+            .prepare("SELECT name,payload,version,updated FROM buyer_house_plans WHERE user_id=? AND id=?")
+            .bind(user.id, id)
+            .first<{ name: string; payload: string; version: number; updated: number }>();
+          if (!row) fail("Plan not found.", 404);
+          const p = JSON.parse(row!.payload);
+          return json({ id, name: row!.name, input: p.input, doc: p.doc ?? null, version: Number(row!.version), updatedAt: new Date(Number(row!.updated)).toISOString() });
+        }
+        if (req.method === "PUT") {
+          // version 0 (or none) creates the plan; otherwise it must match the stored version, so two devices never overwrite each other.
+          const b = await body(req, HOUSE_PLAN_BYTES), plan = validateHousePlan(b), version = b.version ?? 0;
+          if (!Number.isInteger(version) || Number(version) < 0) fail("Plan version must be a whole number.");
+          const payload = JSON.stringify({ input: plan.input, doc: plan.doc });
+          if (!version) {
+            const count = await database.prepare("SELECT COUNT(*) AS n FROM buyer_house_plans WHERE user_id=?").bind(user.id).first<{ n: number }>();
+            if (Number(count?.n || 0) >= HOUSE_PLAN_LIMIT) fail(`You can keep up to ${HOUSE_PLAN_LIMIT} plans in your account. Delete one first.`, 409);
+            const made = await database
+              .prepare("INSERT INTO buyer_house_plans(id,user_id,name,payload,version,updated) VALUES(?,?,?,?,1,?) ON CONFLICT(user_id,id) DO NOTHING")
+              .bind(id, user.id, plan.name, payload, now)
+              .run();
+            if (!made.meta.changes) fail("This plan was already saved from another device. Refresh before saving.", 409);
+            return json({ id, name: plan.name, version: 1, updatedAt: new Date(now).toISOString() });
+          }
+          const changed = await database
+            .prepare("UPDATE buyer_house_plans SET name=?,payload=?,version=version+1,updated=? WHERE user_id=? AND id=? AND version=?")
+            .bind(plan.name, payload, now, user.id, id, version)
+            .run();
+          if (!changed.meta.changes) {
+            const exists = await database.prepare("SELECT version FROM buyer_house_plans WHERE user_id=? AND id=?").bind(user.id, id).first();
+            fail(exists ? "This plan changed on another device. Refresh before saving." : "Plan not found.", exists ? 409 : 404);
+          }
+          return json({ id, name: plan.name, version: Number(version) + 1, updatedAt: new Date(now).toISOString() });
+        }
+        if (req.method === "DELETE") {
+          await database.prepare("DELETE FROM buyer_house_plans WHERE user_id=? AND id=?").bind(user.id, id).run();
+          return json({ ok: true });
+        }
       }
       // ---- Original documents: a buyer asks the seller team, and can only view while an approval is active. ----
       // Requests and views are seller_records rows (kind 'docaccess' / 'docview') so the seller sees who asked and who looked.

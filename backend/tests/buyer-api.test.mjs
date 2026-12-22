@@ -1020,3 +1020,48 @@ test('seller notices: buyers opening and saving a published property reach its s
   assert.equal((await card('act-one')).saves, 1);
   assert.deepEqual((await mine()).map(a => a.kind), ['save']);
 });
+
+test('Home Planner designs: save, list, open, update with version checks, delete, and isolation between buyers', async () => {
+  const owner = (await call('auth/register', { method: 'POST', body: { ...credentials, name: 'Planner Owner', email: 'planner.owner@example.test' } })).data;
+  const other = (await call('auth/register', { method: 'POST', body: { ...credentials, name: 'Planner Other', email: 'planner.other@example.test' } })).data;
+  const doc = { kind: 'ismart-house-plan', version: 1, name: 'Villa', unit: 'ft', plot: { w: 1524, h: 2133.6, setbacks: { N: 0, E: 0, S: 0, W: 0 }, road: 'E' }, grid: 15.24,
+    floors: [{ id: 'fl_1', name: 'Ground', level: 0, height: 304.8, ext: 22.86, int: 11.43, rooms: [{ id: 'r_1', name: 'Living', kind: 'living', pts: [{ x: 0, y: 0 }, { x: 400, y: 0 }, { x: 400, y: 300 }, { x: 0, y: 300 }] }], walls: [], openings: [], items: [], labels: [], dims: [] }] };
+  const plan = { name: 'Villa on plot 12', input: { type: 'villa', width: 50, depth: 70 }, doc };
+  assert.equal((await call('house-plans')).status, 401);
+  // Create, then the same id again from a second device without the version is refused.
+  const made = await call('house-plans/p_villa-1', { method: 'PUT', token: owner.token, body: plan });
+  assert.equal(made.status, 200); assert.equal(made.data.version, 1);
+  assert.equal((await call('house-plans/p_villa-1', { method: 'PUT', token: owner.token, body: plan })).status, 409);
+  // Without an edited design (doc null) is fine too.
+  assert.equal((await call('house-plans/p_house-2', { method: 'PUT', token: owner.token, body: { name: 'Small house', input: { type: 'house' } } })).status, 200);
+  const list = (await call('house-plans', { token: owner.token })).data.plans;
+  assert.deepEqual(list.map(p => p.id).sort(), ['p_house-2', 'p_villa-1']);
+  assert.ok(list.every(p => !('doc' in p) && !('input' in p))); // the list stays small
+  const opened = (await call('house-plans/p_villa-1', { token: owner.token })).data;
+  assert.deepEqual(opened.doc, doc); assert.deepEqual(opened.input, plan.input); assert.equal(opened.name, plan.name);
+  // Updates need the current version; a stale one is a conflict.
+  assert.equal((await call('house-plans/p_villa-1', { method: 'PUT', token: owner.token, body: { ...plan, name: 'Renamed', version: 1 } })).data.version, 2);
+  assert.equal((await call('house-plans/p_villa-1', { method: 'PUT', token: owner.token, body: { ...plan, version: 1 } })).status, 409);
+  assert.equal((await call('house-plans/p_nothing', { method: 'PUT', token: owner.token, body: { ...plan, version: 3 } })).status, 404);
+  // Another buyer sees none of it and cannot change it.
+  assert.deepEqual((await call('house-plans', { token: other.token })).data.plans, []);
+  assert.equal((await call('house-plans/p_villa-1', { token: other.token })).status, 404);
+  assert.equal((await call('house-plans/p_villa-1', { method: 'PUT', token: other.token, body: { ...plan, version: 2 } })).status, 404);
+  // Bad input is refused.
+  assert.equal((await call('house-plans/bad%20id', { method: 'PUT', token: owner.token, body: plan })).status, 400);
+  assert.equal((await call('house-plans/p_x', { method: 'PUT', token: owner.token, body: { ...plan, name: ' ' } })).status, 400);
+  assert.equal((await call('house-plans/p_x', { method: 'PUT', token: owner.token, body: { ...plan, doc: { kind: 'other' } } })).status, 400);
+  assert.equal((await call('house-plans/p_x', { method: 'PUT', token: owner.token, body: { ...plan, doc: { ...doc, floors: [{ ...doc.floors[0], items: new Array(2001).fill({}) }] } } })).status, 400);
+  // A design up to 512 KiB is accepted; beyond that the request is too large.
+  const big = { ...plan, doc: { ...doc, floors: [{ ...doc.floors[0], labels: Array.from({ length: 1500, }, (_, k) => ({ id: `l_${k}`, x: k, y: k, text: 'x'.repeat(200) })) }] } };
+  assert.equal((await call('house-plans/p_big', { method: 'PUT', token: owner.token, body: big })).status, 200);
+  assert.equal((await call('house-plans/p_x', { method: 'PUT', token: owner.token, body: { ...plan, padding: 'x'.repeat(530000) } })).status, 413);
+  // Delete, and deleting the account removes the rest.
+  assert.equal((await call('house-plans/p_house-2', { method: 'DELETE', token: owner.token })).status, 200);
+  assert.equal((await call('house-plans/p_house-2', { token: owner.token })).status, 404);
+  assert.equal((await call('auth/delete', { method: 'POST', token: owner.token, body: { password: credentials.password } })).status, 200);
+  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM buyer_house_plans WHERE user_id=?').bind(owner.user.id).first()).n, 0);
+  // Preflight allows DELETE from the app.
+  const pre = await mf.dispatchFetch('http://localhost:5173/api/buyer/house-plans/p_1', { method: 'OPTIONS', headers: { Origin: 'http://localhost:8081', 'Access-Control-Request-Method': 'DELETE' } });
+  assert.match(pre.headers.get('access-control-allow-methods') || '', /DELETE/);
+});

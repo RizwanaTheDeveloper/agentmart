@@ -13,6 +13,7 @@
     "setup": "node scripts/migrate-local.mjs",
     "seed:listings": "node --experimental-strip-types scripts/seed-sample-listings.mjs",
     "test": "node --test tests/chatbot.test.mjs tests/buyer-api.test.mjs",
+    "test:knowledge": "node --experimental-strip-types --test tests/chatbot-knowledge.test.mjs",
     "typecheck": "tsc --noEmit",
     "db:verify": "node scripts/verify-database.mjs",
     "start:dev": "nest start --watch",

@@ -1,0 +1,118 @@
+[
+  {
+    "id": "rera-act-2016",
+    "title": "The Real Estate (Regulation and Development) Act, 2016",
+    "url": "https://rera.karnataka.gov.in/resources/staticpage/Real_Estate_Act.pdf",
+    "file": "rera-act-2016.txt",
+    "note": "Copy hosted by Karnataka RERA; text of the Act as published (Act No. 16 of 2016)."
+  },
+  {
+    "id": "registration-act-1908",
+    "title": "The Registration Act, 1908",
+    "url": "https://cdnbbsr.s3waas.gov.in/s32d579dc29360d8bbfbb4aa541de5afa9/uploads/2025/02/20250225986383509.pdf",
+    "file": "registration-act-1908.txt",
+    "note": "Government-hosted copy (s3waas). Central Act; state amendments such as Andhra Pradesh Section 22(A) are not in this text."
+  },
+  {
+    "id": "tpa-1882",
+    "title": "The Transfer of Property Act, 1882",
+    "url": "https://indiacode.gov.in/server/api/core/bitstreams/df9f8770-4efe-4cf9-85ba-1ea884649679/content",
+    "file": "transfer-of-property-act-1882.txt",
+    "note": "India Code bitstream copy (Act No. 4 of 1882)."
+  },
+  {
+    "id": "consumer-protection-act-2019",
+    "title": "The Consumer Protection Act, 2019",
+    "url": "https://consumeraffairs.gov.in/public/upload/files/CP%20Act%202019_1732700731.pdf",
+    "file": "consumer-protection-act-2019.txt",
+    "note": "Department of Consumer Affairs copy (Act No. 35 of 2019)."
+  },
+  {
+    "id": "telangana-rules-2017",
+    "title": "Telangana State Real Estate (Regulation and Development) Rules, 2017",
+    "url": "https://rerait.telangana.gov.in/PDF/Telangana%20State%20Real%20Estate%20_Regulation%20and%20Development_%20Rules-2017.pdf",
+    "file": "telangana-real-estate-rules-2017.txt",
+    "note": "Telangana RERA portal copy (G.O.Ms.No.202, 31-07-2017). Check the G.O. against the Gazette before relying on it legally."
+  },
+  {
+    "id": "income-tax-act-1961",
+    "title": "The Income-tax Act, 1961",
+    "url": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961.pdf",
+    "file": "income-tax-act-1961.txt",
+    "note": "Extract of the compiled Income-tax Act, 1961 (thc.nic.in): only sections 45, 48, 50C, 54 and 194-IA, which the assistant uses. Other sections were removed to keep the repository small. Section 194-IA as amended should be checked against the current Finance Act."
+  },
+  {
+    "id": "model-tenancy-act-background-note",
+    "title": "Background Note on the Model Tenancy Act (MoHUA)",
+    "url": "https://cdnbbsr.s3waas.gov.in/s38208974663db80265e9bfe7b222dcb18/uploads/2025/01/20250124867971871.pdf",
+    "file": "model-tenancy-act-background-note.txt",
+    "mode": "document",
+    "keywords": [
+      "tenant",
+      "tenancy",
+      "landlord",
+      "rent",
+      "rental",
+      "deposit",
+      "agreement",
+      "eviction",
+      "model tenancy"
+    ],
+    "note": "Official background note, not the Act itself. Use it for the purpose and summary of the Model Tenancy Act, 2019/2021."
+  },
+  {
+    "id": "telangana-property-purchase-precautions",
+    "title": "Telangana Registration & Stamps Department: Property Purchase - Precautions",
+    "url": "https://registration.telangana.gov.in/propertyPurchasePrecautions.htm",
+    "file": "telangana-property-purchase-precautions.txt",
+    "mode": "document",
+    "split": "headings",
+    "keywords": [
+      "buy",
+      "buying",
+      "purchase",
+      "property",
+      "legal documents",
+      "verify",
+      "verification",
+      "title",
+      "ownership",
+      "checks",
+      "precautions",
+      "documents to check",
+      "due diligence",
+      "lawyer",
+      "seller",
+      "vendor"
+    ],
+    "note": "Official guidance from the Telangana Registration & Stamps Department. Sections follow its own headings (for example Encumbrance Certificate, Pledged land, Tax receipts)."
+  },
+  {
+    "id": "andhra-pradesh-property-purchase-precautions",
+    "title": "Andhra Pradesh Registration Department (IGRS): Property Purchase - Precautions (FAQ)",
+    "url": "https://registration.ap.gov.in/igrs/pdfs/PropertyPurchase_FAQ.pdf",
+    "file": "andhra-pradesh-property-purchase-precautions.txt",
+    "mode": "document",
+    "split": "headings",
+    "splitPattern": "(?:^|\\s)([A-Z][A-Za-z ,'\\/()&]{3,90}?)\\s?-\\s?(?=[A-Z])",
+    "keywords": [
+      "buy",
+      "buying",
+      "purchase",
+      "property",
+      "legal documents",
+      "verify",
+      "verification",
+      "title",
+      "ownership",
+      "checks",
+      "precautions",
+      "documents to check",
+      "due diligence",
+      "lawyer",
+      "seller",
+      "vendor"
+    ],
+    "note": "Official FAQ from the Andhra Pradesh Registration Department (IGRS). Sections follow its own headings (for example Encumbrance Certificate, Pledged land, Tax receipt and bills)."
+  }
+]

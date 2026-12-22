@@ -10,6 +10,7 @@ import "./seller-assistant.css";
 import "./editor-modern.css";
 import "./calculators.css";
 import "./seller-ad.css";
+import "./cute-pages.css"; // the soft pastel look of Overview, Documents, Research, Calculator and Reports; last, so it wins
 import Appearance from "./appearance";
 
 // Applies the saved theme and language before the first paint, so a dark-theme seller never sees a white flash
