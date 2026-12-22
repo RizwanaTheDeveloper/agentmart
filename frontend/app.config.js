@@ -19,12 +19,12 @@ if (firebase) {
 module.exports = {
   ...expo,
   slug: 'agentmart',
-  owner: 'devpraveen',
+  owner: 'kavyasri-allam',
   extra: {
     ...expo.extra,
     eas: {
       ...expo.extra?.eas,
-      projectId: '66b2a3f3-4981-4afc-ad08-a26e20b97822',
+      projectId: '0cc5c2ef-759e-4d90-80cc-753f0c4f41ab',
     },
   },
   icon: './buyer/assets/icon.png',
