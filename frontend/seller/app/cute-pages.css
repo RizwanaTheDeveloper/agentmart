@@ -411,3 +411,7 @@ html[data-theme="dark"] .workspace-page.cute-page .inventory-mix .section-headin
 /* Counts show icon and number only, spaced evenly across the line. The row's label still names them for screen readers. */
 .property-grid .card-stats { justify-content: space-around; gap: 0; }
 .property-grid .card-stats .stat-word { display: none; }
+
+/* Overview: the title on the left and the Add property button at the top right, on one line, also on phones. */
+.overview-page .page-heading { flex-wrap: nowrap; align-items: center; justify-content: space-between; }
+.overview-page .page-heading > :last-child { flex-shrink: 0; }
