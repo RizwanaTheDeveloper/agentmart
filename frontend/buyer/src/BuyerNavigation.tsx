@@ -103,7 +103,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
 }
 
 const s = themed(() => StyleSheet.create({
-  bottomBar: { userSelect: 'none', borderTopLeftRadius: 32, borderTopRightRadius: 32, backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
+  bottomBar: { userSelect: 'none', borderTopLeftRadius: 25, borderTopRightRadius: 25, backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
   bottomItems: { flexDirection: 'row', paddingVertical: 5 },
   bottomItem: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 8 },
   // The selected tab: a small purple circle inside a pale ring. A solid colour is used because a gradient background ignores the rounded corners on some phones.
