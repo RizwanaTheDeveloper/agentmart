@@ -6,7 +6,7 @@ export type WorkspaceData = {workspace:{id:string;name:string};user:Member;membe
 export const types=['Plot','Apartment','House','Commercial','Farm land'];
 export { stages } from '../../../backend/src/lib/constants';
 export const checks=['Plot identity & boundaries','Seller authority and title documents','Encumbrance records','Revenue / mutation records','Land use and approvals','Taxes, dues and disputes','Independent professional review'];
-export { propertyDetailLabels as details, propertyDetailOptions, numericPropertyDetails, propertyDetailGroups, propertyDetailGroupsFor, propertyDetailSectionsFor, requiredDetailsFor, rentalFormKeys, typesWithBedrooms } from '../../shared/property-fields';
+export { propertyDetailLabels as details, propertyDetailOptions, numericPropertyDetails, propertyDetailGroups, propertyDetailGroupsFor, propertyDetailSectionsFor, requiredDetailsFor, typesWithBedrooms } from '../../shared/property-fields';
 import { currentCurrency, formatSellerMoney } from './seller-currency';
 export function money(n:number,compact=true){if(currentCurrency()!=='INR')return formatSellerMoney(n||0);return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:compact?1:0,...(compact?{notation:'compact' as const}:{})}).format(n||0)}
 
