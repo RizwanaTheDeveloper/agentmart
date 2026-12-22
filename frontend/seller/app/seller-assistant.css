@@ -121,3 +121,7 @@ html[data-theme="dark"] .sa-nophoto { background: var(--rd-sage); }
 html[data-theme="dark"] .sa-report, html[data-theme="dark"] .sa-actions button { background: var(--rd-surface); border-color: var(--rd-line); color: var(--rd-ink); }
 html[data-theme="dark"] .sa-stats span { background: var(--rd-line); color: var(--rd-ink); }
 html[data-theme="dark"] .sa-stats small { color: var(--rd-muted); }
+
+/* Two-colour robot on the Airaa button: white body, pink accent (dark theme: dark body, deep pink accent). */
+.sa-robot-accent { fill: #F5A3F0; }
+html[data-theme="dark"] .sa-robot-accent { fill: #A83CA4; }

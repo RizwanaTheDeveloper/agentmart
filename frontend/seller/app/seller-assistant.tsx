@@ -60,7 +60,7 @@ function ChatButton({label,onOpen}:{label:string;onOpen:()=>void}){
     onPointerDown={e=>{if(e.button)return;moved.current=false;drag.current={x:e.clientX,y:e.clientY,...place()};e.currentTarget.setPointerCapture(e.pointerId)}}
     onPointerMove={e=>{const from=drag.current;if(!from)return;const dx=e.clientX-from.x,dy=e.clientY-from.y;if(!moved.current&&Math.abs(dx)+Math.abs(dy)<=8)return;moved.current=true;setDragging(true);setSpot({right:from.right-dx,bottom:from.bottom-dy})}}
     onPointerUp={finish} onPointerCancel={finish}
-    onClick={()=>{if(moved.current)moved.current=false;else onOpen()}}><Bot size={30}/><span className="sa-fab-name">Airaa</span></button>;
+    onClick={()=>{if(moved.current)moved.current=false;else onOpen()}}><svg className="sa-robot" width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true"><line x1="12" y1="2.5" x2="12" y2="6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/><circle cx="12" cy="2.5" r="1.6" className="sa-robot-accent"/><rect x="4" y="6.5" width="16" height="12.5" rx="4" stroke="currentColor" strokeWidth="1.8"/><rect x="1.3" y="11" width="2" height="4" rx="1" className="sa-robot-accent"/><rect x="20.7" y="11" width="2" height="4" rx="1" className="sa-robot-accent"/><circle cx="9" cy="12.5" r="1.7" className="sa-robot-accent"/><circle cx="15" cy="12.5" r="1.7" className="sa-robot-accent"/><line x1="9.5" y1="16.2" x2="14.5" y2="16.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg><span className="sa-fab-name">Airaa</span></button>;
 }
 
 // isOwn tells whether a listing is in this seller's workspace; onOpenProperty opens it in Properties.
