@@ -401,3 +401,9 @@ html[data-theme="dark"] .workspace-page.cute-page .inventory-mix .section-headin
 .property-grid .location { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; align-items: center; }
 .property-grid .card-stats { min-height: 3.2em; align-content: flex-start; }
 .property-grid .card-bottom { margin-top: auto; }
+
+/* Views, enquiries and saves share one line; the "+N new" badge sits on its own line just above the price. */
+.property-grid .card-stats { flex-wrap: nowrap !important; gap: 8px; min-height: 1.6em; overflow: hidden; font-size: .6875rem; }
+.property-grid .card-stats > span { white-space: nowrap; gap: 3px; }
+.property-grid .card-new { min-height: 24px; display: flex; align-items: center; margin-top: auto; padding-top: 4px; }
+.property-grid .card-new + .card-bottom { margin-top: 0; }
