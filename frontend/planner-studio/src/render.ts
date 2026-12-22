@@ -1,6 +1,6 @@
 // Draws the plan on a canvas: plot, road and setbacks, rooms, walls, doors and windows, furniture, labels, dimensions and the selection.
 import { CATALOG_BY_ID, type Shape } from '../../buyer/src/planner/catalog.ts';
-import { bounds, centroid, dist, floorWalls, formatArea, formatLength, isRect, polygonArea, type DocDim, type DocFloor, type DocItem, type DocOpening, type DocRoom, type Pt } from '../../buyer/src/planner/model.ts';
+import { bounds, centroid, compoundGates, dist, GATE, roadEdge, floorWalls, formatArea, formatLength, isRect, polygonArea, type DocDim, type DocFloor, type DocItem, type DocOpening, type DocRoom, type Pt } from '../../buyer/src/planner/model.ts';
 import { dimOffset, entity, itemCorners, labelBox, roomHandles } from './ops.ts';
 import { floor, toScreen, type Studio } from './state.ts';
 
@@ -61,6 +61,38 @@ function drawPlot(ctx: CanvasRenderingContext2D, st: Studio, px: (n: number) => 
   ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = '#B9B4CC'; ctx.lineWidth = px(1.5); ctx.strokeRect(0, 0, w, h);
   if (sb.N || sb.E || sb.S || sb.W) { ctx.setLineDash([px(6), px(5)]); ctx.strokeStyle = '#E0A3B8'; ctx.lineWidth = px(1); ctx.strokeRect(sb.W, sb.N, w - sb.W - sb.E, h - sb.N - sb.S); ctx.setLineDash([]); }
+  drawCompound(ctx, st, px);
+}
+
+// The compound wall on the plot edge, open on the road side for the gates (the same ones the 3D view builds).
+function drawCompound(ctx: CanvasRenderingContext2D, st: Studio, px: (n: number) => number) {
+  const doc = st.doc, { w, h } = doc.plot, [ra, rb] = roadEdge(doc.plot), len = dist(ra, rb), ux = (rb.x - ra.x) / len, uy = (rb.y - ra.y) / len, nx = -uy, ny = ux;
+  const at = (t: number, inward = 0): Pt => ({ x: ra.x + ux * t + nx * inward, y: ra.y + uy * t + ny * inward });
+  const t = Math.max(12, px(3)), gates = compoundGates(doc), P = GATE.pillar;
+  ctx.strokeStyle = '#A79C8B'; ctx.lineWidth = t; ctx.lineCap = 'butt';
+  // Three closed sides, drawn just inside the plot line.
+  const corners: Pt[] = [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }], k = corners.findIndex(c => c.x === ra.x && c.y === ra.y);
+  ctx.beginPath();
+  for (let j = 1; j <= 4; j++) { const c = corners[(k + j) % 4], q = { x: c.x === 0 ? t / 2 : w - t / 2, y: c.y === 0 ? t / 2 : h - t / 2 }; if (j === 1) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); }
+  ctx.stroke();
+  // The road side, between the gates.
+  const seg = (a: number, b: number) => { if (b - a < 1) return; const p = at(a, t / 2), q = at(b, t / 2); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); };
+  let from = 0;
+  for (const g of gates) { seg(from, g.from - P); from = g.to + P; }
+  seg(from, len);
+  for (const g of gates) {
+    ctx.fillStyle = '#8F8473';
+    for (const c of [g.from - P / 2, g.to + P / 2]) { const q = at(c, P / 2); ctx.fillRect(q.x - P / 2, q.y - P / 2, P, P); }
+    const a = at(g.from, P / 2), b = at(g.to, P / 2);
+    ctx.strokeStyle = BRAND; ctx.lineWidth = px(1.5);
+    if (g.kind === 'car') { ctx.setLineDash([px(5), px(4)]); ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]); }
+    else { const r = g.to - g.from, start = Math.atan2(uy, ux), end = Math.atan2(ny, nx); ctx.beginPath(); ctx.moveTo(a.x + nx * r, a.y + ny * r); ctx.lineTo(a.x, a.y); ctx.arc(a.x, a.y, r, end, start, Math.sin(end - start) > 0); ctx.stroke(); }
+    // Label on the road side of the gap.
+    const m = at((g.from + g.to) / 2, -px(12));
+    ctx.save(); ctx.translate(m.x, m.y); if (Math.abs(ux) < 0.5) ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = BRAND; ctx.font = `700 ${px(10)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(g.kind === 'car' ? 'CAR GATE' : 'GATE', 0, 0); ctx.restore();
+    ctx.strokeStyle = '#A79C8B'; ctx.lineWidth = t;
+  }
 }
 
 function drawGrid(ctx: CanvasRenderingContext2D, st: Studio, px: (n: number) => number) {

@@ -1,6 +1,6 @@
 // Bundles the Planner Studio (planner-studio/src) for the buyer app's WebView:
 //   buyer/src/planner/studio/studio.json   = { js, css }  the 2D editor, loaded with the page
-//   buyer/src/planner/studio/studio3d.json = { js }       three.js, the 3D view and the CC0 models, loaded when 3D is opened
+//   buyer/src/planner/studio/studio3d.json = { js }       three.js, the 3D view, the CC0 models and the share picture, loaded when needed
 // Run after changing the studio: npm run build:studio (first time: npm --prefix planner-studio install, for three.js).
 // esbuild is taken from the seller app's dependencies, so the buyer app gains no new package.
 import { createRequire } from 'node:module';
@@ -27,7 +27,15 @@ const modelsPlugin = {
     });
   },
 };
-const bundle = async entry => (await esbuild.build({ entryPoints: [join(studio, 'src', entry)], bundle: true, format: 'iife', target: 'es2019', minify: true, write: false, legalComments: 'none', logLevel: 'warning', plugins: [modelsPlugin] })).outputFiles[0].text;
+// `import logo from 'virtual:brand'`: the iSmart Realty logo (buyer/assets/brand-logo.png) as base64, for the share picture.
+const brandPlugin = {
+  name: 'brand',
+  setup(build) {
+    build.onResolve({ filter: /^virtual:brand$/ }, () => ({ path: 'brand', namespace: 'brand' }));
+    build.onLoad({ filter: /.*/, namespace: 'brand' }, () => ({ contents: `export default ${JSON.stringify(readFileSync(join(root, 'buyer', 'assets', 'brand-logo.png')).toString('base64'))};`, loader: 'js' }));
+  },
+};
+const bundle = async entry => (await esbuild.build({ entryPoints: [join(studio, 'src', entry)], bundle: true, format: 'iife', target: 'es2019', minify: true, write: false, legalComments: 'none', logLevel: 'warning', plugins: [modelsPlugin, brandPlugin] })).outputFiles[0].text;
 
 const js = await bundle('main.ts');
 const css = (await esbuild.transform(readFileSync(join(studio, 'src', 'studio.css'), 'utf8'), { loader: 'css', minify: true })).code;

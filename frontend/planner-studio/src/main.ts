@@ -6,8 +6,9 @@ import { History } from './ops.ts';
 import { render } from './render.ts';
 import { createStudio, fitView, type Tool } from './state.ts';
 import { buildUI, type UI } from './ui.ts';
+import type { CardInfo } from './three/share.ts';
 
-type Msg = { channel?: string; type?: string; doc?: unknown; mode?: string; code?: string };
+type Msg = { channel?: string; type?: string; doc?: unknown; mode?: string; code?: string; info?: CardInfo };
 type Viewer = ReturnType<NonNullable<Window['Studio3D']>['createViewer']>;
 declare global { interface Window { ReactNativeWebView?: { postMessage(s: string): void }; studioReceive?: (m: Msg) => void; STUDIO_CHANNEL?: string } }
 
@@ -61,6 +62,21 @@ function mount3d() {
 window.addEventListener('studio3d-ready', () => { if (st.mode === '3d') mount3d(); });
 // On web the app sends the 3D code as a message; inline scripts are allowed by the page's policy.
 function run3d(code: string) { if (window.Studio3D) return; const s = document.createElement('script'); s.textContent = code; document.head.appendChild(s); }
+// The share picture (logo, 3D view, 2D plans) is drawn by the 3D bundle, fetched first if needed. The answer is `card`
+// with a JPEG data URL, or `cardError`.
+function studio3d(): Promise<NonNullable<Window['Studio3D']>> {
+  if (window.Studio3D) return Promise.resolve(window.Studio3D);
+  return new Promise(resolve => {
+    window.addEventListener('studio3d-ready', () => resolve(window.Studio3D!), { once: true });
+    if (!asked) { asked = true; send('need3d'); }
+  });
+}
+async function makeCard(raw: unknown, info: CardInfo | undefined) {
+  const doc = normalizeDoc(raw);
+  if (!doc || !info) { send('cardError', { message: 'This plan could not be read.' }); return; }
+  try { send('card', { image: await (await studio3d()).shareCard(doc, info) }); }
+  catch (e) { send('cardError', { message: e instanceof Error ? e.message : 'The picture could not be made.' }); }
+}
 function restore(json: string) { st.doc = JSON.parse(json) as PlanDoc; st.fi = Math.min(st.fi, st.doc.floors.length - 1); st.draft = null; app.changed(); app.update3d(); }
 ui = buildUI(root, app, canvas);
 attachInput(app);
@@ -86,6 +102,7 @@ function receive(m: Msg) {
   if (!m || m.channel !== channel) return;
   if (m.type === 'load') { load(m.doc); if (m.mode === '3d') app.setMode('3d'); }
   else if (m.type === 'code3d' && typeof m.code === 'string') run3d(m.code);
+  else if (m.type === 'card') void makeCard(m.doc, m.info);
 }
 window.studioReceive = receive;
 // Only the page that holds this frame may load a plan into it.

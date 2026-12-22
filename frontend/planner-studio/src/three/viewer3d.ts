@@ -6,10 +6,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import models from 'virtual:models';
 import { CATALOG_BY_ID } from '../../../buyer/src/planner/catalog.ts';
-import { dist, floorWalls, pointInPolygon, projectOnSegment, type DocFloor, type DocItem, type DocOpening, type DocRoom, type PlanDoc, type Pt, type WallSeg } from '../../../buyer/src/planner/model.ts';
+import { compoundGates, dist, floorWalls, GATE, roadEdge, pointInPolygon, projectOnSegment, type DocFloor, type DocItem, type DocOpening, type DocRoom, type PlanDoc, type Pt, type WallSeg } from '../../../buyer/src/planner/model.ts';
 
 export type View3DOptions = { floor: number | 'all'; furniture: boolean; roof: boolean };
-export type Viewer3D = { update(doc: PlanDoc, opts: View3DOptions): void; resize(): void; resetCamera(view?: 'corner' | 'top'): void; dispose(): void };
+// loaded: resolves once every furniture model of the last update is in the scene. capture: draws now and returns the canvas
+// (read it at once: the drawing buffer is not kept), for the share picture.
+export type Viewer3D = { update(doc: PlanDoc, opts: View3DOptions): void; resize(): void; resetCamera(view?: 'corner' | 'top'): void; loaded(): Promise<void>; capture(): HTMLCanvasElement; dispose(): void };
 
 const PLINTH = 45, SLAB = 15; // ground floor raised 1½ ft; floor slabs 6 in thick
 
@@ -55,7 +57,7 @@ export function createViewer(container: HTMLElement): Viewer3D {
   scene.add(sun, sun.target);
 
   let root = new THREE.Group(); scene.add(root);
-  let doc: PlanDoc | null = null, generation = 0, frame = 0;
+  let doc: PlanDoc | null = null, generation = 0, frame = 0, pending: Promise<unknown>[] = [];
   const render = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; renderer.render(scene, camera); }); };
   controls.addEventListener('change', render);
 
@@ -78,7 +80,7 @@ export function createViewer(container: HTMLElement): Viewer3D {
   }
 
   function update(next: PlanDoc, opts: View3DOptions) {
-    const first = !doc; doc = next; generation++;
+    const first = !doc; doc = next; generation++; pending = [];
     const gen = generation;
     scene.remove(root); dispose3(root); root = new THREE.Group(); scene.add(root);
     const look = LOOK[next.source?.arch || 'contemporary'] || LOOK.contemporary;
@@ -110,10 +112,10 @@ export function createViewer(container: HTMLElement): Viewer3D {
     for (const it of f.items) {
       const c = CATALOG_BY_ID.get(it.cat), h = it.h ?? c?.h ?? 80, y = low.some(r => pointInPolygon(it, r.pts)) ? -PLINTH + (r0(low, it)?.kind === 'parking' ? 6 : 3) : 0;
       if (!c?.model) { const b = block(it, h, c?.shape === 'car' ? '#8E9AB0' : '#C8BBA8'); b.position.y = y; g.add(b); continue; }
-      void template(c.model).then(t => {
+      pending.push(template(c.model).then(t => {
         if (gen !== generation) return;
         const m = t ? fitted(t, it, h) : block(it, h, '#C8BBA8'); m.position.y = y; g.add(m); render();
-      });
+      }));
     }
   }
   function fitted(t: THREE.Object3D, it: DocItem, h: number) {
@@ -128,7 +130,9 @@ export function createViewer(container: HTMLElement): Viewer3D {
 
   renderer.domElement.addEventListener('webglcontextlost', e => e.preventDefault());
   const ro = new ResizeObserver(resize); ro.observe(container); resize();
-  return { update, resize, resetCamera, dispose() { ro.disconnect(); controls.dispose(); dispose3(scene); renderer.dispose(); renderer.domElement.remove(); } };
+  const loaded = async () => { await Promise.all(pending); };
+  const capture = () => { if (frame) { cancelAnimationFrame(frame); frame = 0; } renderer.render(scene, camera); return renderer.domElement; };
+  return { update, resize, resetCamera, loaded, capture, dispose() { ro.disconnect(); controls.dispose(); dispose3(scene); renderer.dispose(); renderer.domElement.remove(); } };
 }
 
 // ---- Scene pieces ----
@@ -158,14 +162,40 @@ function buildGround(g: THREE.Group, doc: PlanDoc) {
   const plot = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat('#D8CFBF')); plot.rotation.x = -Math.PI / 2; plot.position.set(w / 2, 0, h / 2); plot.receiveShadow = true; g.add(plot);
   const R = 900, r = road === 'N' ? [w / 2, -R / 2 - 60, w * 3, R] : road === 'S' ? [w / 2, h + R / 2 + 60, w * 3, R] : road === 'E' ? [w + R / 2 + 60, h / 2, R, h * 3] : [-R / 2 - 60, h / 2, R, h * 3];
   const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(r[2], r[3]), mat('#6E6F76')); roadMesh.rotation.x = -Math.PI / 2; roadMesh.position.set(r[0], 0.5, r[1]); roadMesh.receiveShadow = true; g.add(roadMesh);
-  // A low compound wall with a gap on the road side.
-  const cw = mat('#CFC6B8');
-  const edges: [Pt, Pt, boolean][] = [[{ x: 0, y: 0 }, { x: w, y: 0 }, road === 'N'], [{ x: w, y: 0 }, { x: w, y: h }, road === 'E'], [{ x: w, y: h }, { x: 0, y: h }, road === 'S'], [{ x: 0, y: h }, { x: 0, y: 0 }, road === 'W']];
-  for (const [a, b, gate] of edges) {
-    const len = dist(a, b);
-    if (!gate) g.add(alongSeg(a, b, 0, len, 0, 90, 15, cw));
-    else { const gap = Math.min(400, len * 0.4); g.add(alongSeg(a, b, 0, (len - gap) / 2, 0, 90, 15, cw), alongSeg(a, b, (len + gap) / 2, len, 0, 90, 15, cw)); }
+  // A low compound wall. On the road side it opens for the gates (compoundGates: the car gate in front of the car porch, the
+  // walk-in gate by the main door), with a pillar each side; the car gate is shown slid open, the walk-in gate swung open.
+  const cw = mat('#CFC6B8'), pillarMat = mat('#B9AE9C'), iron = mat('#3E424C', { metalness: 0.5, roughness: 0.45 });
+  const [ra, rb] = roadEdge(doc.plot), len = dist(ra, rb), ux = (rb.x - ra.x) / len, uy = (rb.y - ra.y) / len, nx = -uy, ny = ux; // n: into the plot
+  const edges: [Pt, Pt][] = [[{ x: 0, y: 0 }, { x: w, y: 0 }], [{ x: w, y: 0 }, { x: w, y: h }], [{ x: w, y: h }, { x: 0, y: h }], [{ x: 0, y: h }, { x: 0, y: 0 }]];
+  for (const [a, b] of edges) if (!(a.x === ra.x && a.y === ra.y && b.x === rb.x && b.y === rb.y)) g.add(alongSeg(a, b, 0, dist(a, b), 0, 90, 15, cw));
+  const gates = compoundGates(doc), P = GATE.pillar;
+  let from = 0;
+  for (const gt of gates) { if (gt.from - P > from) g.add(alongSeg(ra, rb, from, gt.from - P, 0, 90, 15, cw)); from = gt.to + P; }
+  if (from < len) g.add(alongSeg(ra, rb, from, len, 0, 90, 15, cw));
+  const at = (t: number, inward: number) => ({ x: ra.x + ux * t + nx * inward, y: ra.y + uy * t + ny * inward });
+  for (const gt of gates) {
+    for (const t of [gt.from - P / 2, gt.to + P / 2]) { const c = at(t, 0), m = boxAt(P, 130, P, pillarMat); m.position.set(c.x, 65, c.y); m.castShadow = true; g.add(m); }
+    const width = gt.to - gt.from, leaf = gatePanel(width, gt.kind === 'car' ? 120 : 110, iron);
+    if (gt.kind === 'car') {
+      // Slid open behind the wall, on a side with room that keeps the other gate clear.
+      const clear = (lo: number, hi: number) => lo >= 0 && hi <= len && gates.every(o => o === gt || hi <= o.from - P || lo >= o.to + P);
+      const after = clear(gt.to + P, gt.to + P + width), before = clear(gt.from - P - width, gt.from - P);
+      const t = after || !before ? gt.to + P + width / 2 : gt.from - P - width / 2, c = at(t, 25);
+      leaf.position.set(c.x, 4, c.y); leaf.rotation.y = -Math.atan2(uy, ux);
+    } else {
+      const c = at(gt.from, width / 2); // hinged on the first pillar, swung into the plot
+      leaf.position.set(c.x, 4, c.y); leaf.rotation.y = -Math.atan2(ny, nx);
+    }
+    g.add(leaf);
   }
+}
+// A metal gate leaf: frame and vertical bars, centred on its own origin, along x.
+function gatePanel(length: number, height: number, m: THREE.Material) {
+  const gp = new THREE.Group(), bar = (w: number, h: number, x: number, y: number) => { const b = boxAt(w, h, 4, m); b.position.set(x, y, 0); b.castShadow = true; gp.add(b); };
+  bar(length, 6, 0, height - 3); bar(length, 6, 0, 3); bar(length, 4, 0, height * 0.55);
+  const n = Math.max(2, Math.round(length / 14));
+  for (let k = 0; k <= n; k++) bar(k === 0 || k === n ? 6 : 2.5, height, -length / 2 + length * k / n, height / 2);
+  return gp;
 }
 
 function roomFloorColor(r: DocRoom, look: { floor: string }) { return r.outdoor && r.kind !== 'pool' ? ROOM_FLOOR.garden : ROOM_FLOOR[r.kind] || look.floor; }

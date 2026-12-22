@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Alert, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '../../AppText';
@@ -18,10 +18,17 @@ import { deleteProject, loadProjects, saveProject, type Project } from '../../pl
 import { planToDoc } from '../../planner/convert';
 import { floorAreas, type PlanDoc } from '../../planner/model';
 import PlanEditor, { confirmDiscard } from '../../planner/studio/PlanEditor';
+import DesignCard, { type CardInfo } from '../../planner/studio/DesignCard';
+import { PROMO, shareDesign } from '../../planner/share';
 import type { BuyerListing } from '../../data/listings';
 
 // doc: the design changed in the 2D editor, carried through plot edits so it is not lost.
-type View_ = { name: 'home' } | { name: 'wizard'; step: number; input: PlanInput; id?: string; edit?: boolean; doc?: PlanDoc } | { name: 'project'; input: PlanInput; id?: string; tab: number; doc?: PlanDoc };
+// A wizard opened to edit a project keeps the project (back) to return to. A project's key stays the same while it is open, so
+// saving it for the first time (which gives it an id) does not reset the screen; dirty: changed in the wizard, not yet saved.
+type ProjectView_ = { name: 'project'; key: string; input: PlanInput; id?: string; tab: number; doc?: PlanDoc; dirty?: boolean };
+type View_ = { name: 'home' } | { name: 'wizard'; step: number; input: PlanInput; id?: string; back?: ProjectView_; doc?: PlanDoc } | ProjectView_;
+let opened = 0;
+const projectKey = () => `project-${++opened}`;
 const TABS = ['Plan', 'Estimate', 'Vastu', 'Overview'];
 const FACINGS: Facing[] = ['North', 'East', 'South', 'West'];
 
@@ -45,16 +52,20 @@ export default function Planner() {
   useFocusEffect(refreshCloud);
   const openCloud = async (planId: string) => {
     setCloudNote('Opening…');
-    try { const p = await openCloudPlan(await getToken.current(), planId); await saveProject(p.input, p.id, p.doc ?? null, p.cloudVersion); refresh(); setCloudNote(''); setView({ name: 'project', input: p.input, id: p.id, tab: 0, doc: p.doc }); }
+    try { const p = await openCloudPlan(await getToken.current(), planId); await saveProject(p.input, p.id, p.doc ?? null, p.cloudVersion); refresh(); setCloudNote(''); setView({ name: 'project', key: projectKey(), input: p.input, id: p.id, tab: 0, doc: p.doc }); }
     catch (e) { setCloudNote(e instanceof Error ? e.message : 'Could not open the plan.'); }
   };
   const removeProject = async (p: Project) => {
     await deleteProject(p.id); refresh();
     if (p.cloudVersion && signedIn) { try { await deleteCloudPlan(await getToken.current(), p.id); } catch { /* the account copy stays; it is listed again to open or delete */ } refreshCloud(); }
   };
-  if (view.name === 'wizard') return <Wizard key={view.id || 'new'} editing={!!view.edit} initial={view.input} step={view.step} onBack={() => setView({ name: 'home' })} onCreate={input => setView({ name: 'project', input, id: view.id, tab: 0, doc: view.doc })} />;
-  if (view.name === 'project') return <ProjectView key={view.id || 'new'} input={view.input} doc={view.doc} id={view.id} tab={view.tab} onTab={tab => setView({ ...view, tab })} onEdit={(current, doc) => setView({ name: 'wizard', step: 0, input: current, id: view.id, edit: true, doc })} onBack={() => { refresh(); setView({ name: 'home' }); }} onSaved={(id, doc) => { setView({ ...view, id, doc }); refresh(); }} />;
-  return <Home projects={projects} onNew={input => setView({ name: 'wizard', step: 0, input: input || defaultInput() })} onOpen={p => setView({ name: 'project', input: p.input, id: p.id, tab: 0, doc: p.doc })} cloud={signedIn ? cloud.filter(c => !projects.some(p => p.id === c.id)) : null} cloudNote={cloudNote} onOpenCloud={openCloud} onDelete={removeProject} onDuplicate={async p => { await saveProject({ ...p.input, name: `${p.input.name} (copy)` }, undefined, p.doc); refresh(); }} />;
+  // Editing goes back to the same project: Back leaves it as it was, "Update plan" shows it with the new plot and rooms.
+  if (view.name === 'wizard') return <Wizard key={view.back?.key || 'new'} editing={!!view.back} initial={view.input} step={view.step} onBack={() => setView(view.back ?? { name: 'home' })}
+    onCreate={input => setView(view.back ? { ...view.back, input, doc: view.doc, tab: 0, dirty: true } : { name: 'project', key: projectKey(), input, id: view.id, tab: 0, doc: view.doc })} />;
+  if (view.name === 'project') return <ProjectView key={view.key} input={view.input} doc={view.doc} id={view.id} dirty={!!view.dirty} tab={view.tab} onTab={tab => setView({ ...view, tab })}
+    onEdit={(current, doc, tab, unsaved) => setView({ name: 'wizard', step: 0, input: current, id: view.id, doc, back: { ...view, key: projectKey(), input: current, doc, tab, dirty: unsaved } })}
+    onBack={() => { refresh(); setView({ name: 'home' }); }} onSaved={(id, doc, input) => { setView({ ...view, id, doc, input, dirty: false }); refresh(); }} />;
+  return <Home projects={projects} onNew={input => setView({ name: 'wizard', step: 0, input: input || defaultInput() })} onOpen={p => setView({ name: 'project', key: projectKey(), input: p.input, id: p.id, tab: 0, doc: p.doc })} cloud={signedIn ? cloud.filter(c => !projects.some(p => p.id === c.id)) : null} cloudNote={cloudNote} onOpenCloud={openCloud} onDelete={removeProject} onDuplicate={async p => { await saveProject({ ...p.input, name: `${p.input.name} (copy)` }, undefined, p.doc); refresh(); }} />;
 }
 
 function Home({ projects, cloud, cloudNote, onNew, onOpen, onOpenCloud, onDelete, onDuplicate }: { projects: Project[]; cloud: CloudPlan[] | null; cloudNote: string; onNew: (input?: PlanInput) => void; onOpen: (p: Project) => void; onOpenCloud: (id: string) => void; onDelete: (p: Project) => void; onDuplicate: (p: Project) => void }) {
@@ -205,7 +216,7 @@ function RoomsEditor({ input, onChange }: { input: PlanInput; onChange: (program
 }
 
 function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: PlanInput; editing: boolean; step: number; onBack: () => void; onCreate: (input: PlanInput) => void }) {
-  const [i, setI] = useState<PlanInput>(initial), [step, setStep] = useState(start), [error, setError] = useState(''), [presetNote, setPresetNote] = useState(''), [plotHint, setPlotHint] = useState<{ width: number; depth: number } | null | 'none'>(null);
+  const [i, setI] = useState<PlanInput>(initial), [step, setStep] = useState(start), [error, setError] = useState(''), [presetNote, setPresetNote] = useState(''), [preset, setPreset] = useState<PresetKey | null>(null), [plotHint, setPlotHint] = useState<{ width: number; depth: number } | null | 'none'>(null);
   const set = <K extends keyof PlanInput>(key: K, v: PlanInput[K]) => setI(old => ({ ...old, [key]: v }));
   // State, district and mandal are linked drop-downs (the lists are in shared/mandals.ts). Typing a village looks up its
   // mandal, district and state and selects them; the person can still change any of the three afterwards.
@@ -215,7 +226,10 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   // A value from the lookup (or an older project) that is not in the lists is still shown, as an extra choice.
   const choices = (list: string[], current: string | undefined, none: string): Option[] => [{ label: none, value: '' }, ...(current && !list.includes(current) ? [current, ...list] : list).map(x => ({ label: x, value: x }))];
   // States without a district and mandal list: the person types them.
-  const typedField = (label: string, value: string, onChange: (v: string) => void) => <View key={label} style={{ flex: 1, flexBasis: 140, minWidth: 0, gap: 3 }}><Text style={st.label}>{label}</Text><TextInput accessibilityLabel={label} value={value} onChangeText={onChange} placeholder={label} style={st.placeField} placeholderTextColor={colors.muted} /></View>;
+  const typedField = (label: string, value: string, onChange: (v: string) => void) => <View key={label} style={st.placeWrap}>
+    <Text numberOfLines={1} style={[st.label, { marginBottom: 3 }]}>{label}</Text>
+    <View style={st.placeField}><TextInput accessibilityLabel={label} value={value} onChangeText={onChange} placeholder={label} style={st.placeInput} placeholderTextColor={colors.muted} /><Ionicons name="create-outline" size={18} color={colors.muted} /></View>
+  </View>;
   const pickState = (v: string) => setI(old => ({ ...old, state: v, city: '', mandal: '' }));
   const pickDistrict = (v: string) => setI(old => ({ ...old, city: v, mandal: '' }));
   const typeVillage = (v: string) => {
@@ -253,16 +267,16 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   const est = plan ? estimate(i, plan) : null;
   const pickQuality = (q: Quality) => setI(old => ({ ...old, quality: q, rate: suggestedRate(old, q) }));
   // A new building type starts from a fresh room suggestion, a floor count it allows and its own rate.
-  const pickType = (type: BuildingType) => setI(old => {
+  const pickType = (type: BuildingType) => { setPreset(null); setI(old => {
     const meta = BUILDING_TYPES[type], next = { ...old, type, program: undefined, levels: Math.min(type === 'house' && !old.customSizes ? 3 : meta.maxLevels, type === 'apartment' && old.type !== 'apartment' ? 4 : old.levels) };
     return { ...next, bedrooms: type === 'mansion' ? Math.max(old.bedrooms, 5) : old.bedrooms, rate: suggestedRate(next, old.quality) };
-  });
+  }); };
   const pickArch = (arch: ArchStyle) => setI(old => ({ ...old, arch, style: arch === 'modern' ? 'open' : 'balanced', program: old.program, rate: suggestedRate({ ...old, arch }, old.quality) }));
   const useOption = useCallback((next: PlanInput) => setI(next), []);
   // A quick start fills the rooms and the smallest plot that fits them; a plot chosen from a listing keeps its size.
   const applyPreset = (key: PresetKey) => {
     const next = presetInput(key, i), out = i.plotId ? { ...next, width: i.width, depth: i.depth } : next;
-    setI(out); setPlotHint(null);
+    setI(out); setPlotHint(null); setPreset(key);
     setPresetNote(key === 'custom' ? 'Add your own rooms and sizes on the next step.' : i.plotId ? 'Rooms set. The listed plot keeps its size.' : `Plot set to ${out.width} × ${out.depth} ft (frontage × depth), the smallest on which this home fits with the usual margins. Change it if yours differs.`);
   };
   const findPlot = () => setPlotHint(recommendedPlot(i) ?? 'none');
@@ -277,7 +291,9 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
     {step === 0 && <>
       {!editing && <View style={st.card}>
         <SectionTitle icon="flash-outline" title="Quick start" sub="Pick a common home to fill in the rooms and a plot that fits. Change anything afterwards." />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PRESETS.map(p => <Pressable key={p.key} accessibilityRole="button" accessibilityLabel={`${p.label}: ${p.sub}`} onPress={() => applyPreset(p.key)} style={[st.seg, { flexGrow: 1, flexBasis: 96, alignItems: 'center' }]}><Text style={st.segText}>{p.label}</Text><Text style={st.note} numberOfLines={1}>{p.sub}</Text></Pressable>)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PRESETS.map(p => { const on = preset === p.key; return <Pressable key={p.key} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${p.label}: ${p.sub}`} onPress={() => applyPreset(p.key)} style={[st.seg, { flexGrow: 1, flexBasis: 96, alignItems: 'center' }, on && st.typeTileOn]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>{on && <Ionicons name="checkmark-circle" size={16} color="#fff" />}<Text style={[st.segText, on && { color: '#fff' }]}>{p.label}</Text></View>
+          <Text style={[st.note, on && { color: '#fff', opacity: 0.9 }]} numberOfLines={1}>{p.sub}</Text></Pressable>; })}</View>
         {!!presetNote && <Text style={[st.note, { color: colors.emerald, fontWeight: '700' }]}>{presetNote}</Text>}
       </View>}
       <View style={st.card}>
@@ -296,7 +312,8 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
           </View>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
           {i.state && !listed ? typedField("Mandal / taluk", i.mandal || "", v => set("mandal", v)) : <Dropdown title="Mandal" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(mandals, i.mandal, 'Select mandal')} value={i.mandal || ''} onChange={v => set('mandal', v)} />}
-          <View style={{ flex: 1, flexBasis: 140, minWidth: 0, gap: 3 }}><Text style={st.label}>Village / town</Text><TextInput accessibilityLabel="Village or town" value={i.village || ''} onChangeText={typeVillage} placeholder="e.g. Mangalagiri" style={st.placeField} placeholderTextColor={colors.muted} /></View>
+          <View style={st.placeWrap}><Text numberOfLines={1} style={[st.label, { marginBottom: 3 }]}>Village / town</Text>
+            <View style={st.placeField}><TextInput accessibilityLabel="Village or town" value={i.village || ''} onChangeText={typeVillage} placeholder="e.g. Mangalagiri" style={st.placeInput} placeholderTextColor={colors.muted} /><Ionicons name="search-outline" size={18} color={colors.muted} /></View></View>
           </View>
           {(locating || !!locationNote) && <Text style={st.note}>{locating ? 'Finding mandal, city and state…' : locationNote}</Text>}
         </View>
@@ -367,7 +384,7 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
     {!!error && <Text style={st.error}>{error}</Text>}
     <View style={{ flexDirection: 'row', gap: 12 }}>
       <Pressable accessibilityRole="button" onPress={step === 0 ? onBack : () => setStep(step - 1)} style={st.outline}><Text style={st.outlineText}>{step === 0 ? 'Cancel' : 'Back'}</Text></Pressable>
-      <Pressable accessibilityRole="button" onPress={next} style={[st.primary, { flex: 2, marginTop: 0 }]}><Text style={st.primaryText}>{step === 2 ? 'Create Vastu concept' : 'Continue'}</Text><Ionicons name={step === 2 ? 'sparkles-outline' : 'arrow-forward'} size={18} color="#fff" /></Pressable>
+      <Pressable accessibilityRole="button" onPress={next} style={[st.primary, { flex: 2, marginTop: 0 }]}><Text style={st.primaryText}>{step === 2 ? (editing ? 'Update plan' : 'Create Vastu concept') : 'Continue'}</Text><Ionicons name={step === 2 ? (editing ? 'checkmark' : 'sparkles-outline') : 'arrow-forward'} size={18} color="#fff" /></Pressable>
     </View>
   </Screen>;
 }
@@ -375,9 +392,11 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
 // The settings that shape the generated layout: when they change, a design edited from the old layout no longer matches it.
 const layoutKey = (i: PlanInput) => JSON.stringify([i.width, i.depth, i.facing, i.front, i.rear, i.left, i.right, i.levels, i.bedrooms, i.bathrooms, i.parking, i.pooja, i.utility, i.style, i.type, i.arch, i.customSizes, i.program]);
 
-function ProjectView({ input: initial, doc: initialDoc, id, tab, onTab, onEdit, onBack, onSaved }: { input: PlanInput; doc?: PlanDoc; id?: string; tab: number; onTab: (t: number) => void; onEdit: (input: PlanInput, doc?: PlanDoc) => void; onBack: () => void; onSaved: (id: string, doc?: PlanDoc) => void }) {
+function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, onEdit, onBack, onSaved }: { input: PlanInput; doc?: PlanDoc; id?: string; dirty: boolean; tab: number; onTab: (t: number) => void; onEdit: (input: PlanInput, doc: PlanDoc | undefined, tab: number, unsaved: boolean) => void; onBack: () => void; onSaved: (id: string, doc: PlanDoc | undefined, input: PlanInput) => void }) {
   const [doc, setDoc] = useState(initialDoc), [editing, setEditing] = useState<{ doc: PlanDoc; mode: '2d' | '3d' } | null>(null);
-  const [input, setInput] = useState(initial), [floorIndex, setFloor] = useState(0), [saved, setSaved] = useState(!!id), [message, setMessage] = useState(''), [loan, setLoan] = useState({ pct: 70, rate: 9, years: 20 });
+  const [input, setInput] = useState(initial), [floorIndex, setFloor] = useState(0), [saved, setSaved] = useState(!!id && !dirty), [message, setMessage] = useState(dirty && id ? 'You have changes that are not saved yet. Press “Update project” to keep them.' : ''), [loan, setLoan] = useState({ pct: 70, rate: 9, years: 20 });
+  const [card, setCard] = useState<{ doc: PlanDoc; info: CardInfo; channel: string } | null>(null), cardTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cardChannel = `planner-card-${useId()}`;
   const plan = useMemo(() => buildPlan(input), [input]);
   const est = useMemo(() => estimate(input, plan), [input, plan]);
   const passed = plan.checks.filter(c => c.status === 'pass').length, applicable = plan.checks.filter(c => c.status !== 'na').length, failed = plan.checks.filter(c => c.status === 'fail').length, warned = plan.checks.filter(c => c.status === 'warn').length, allPass = failed + warned === 0;
@@ -390,9 +409,37 @@ function ProjectView({ input: initial, doc: initialDoc, id, tab, onTab, onEdit, 
       try { const version = await saveCloudPlan(await auth.getToken(), p); p = await saveProject(input, p.id, doc ?? null, version); note = 'Saved on this device and in your iSmart account.'; }
       catch (e) { note = e instanceof ApiError && e.status === 409 ? 'Saved on this device. The copy in your account was changed on another device, so it was left as it is.' : `Saved on this device. Your account copy was not updated: ${e instanceof Error ? e.message : 'try again later.'}`; }
     }
-    setSaved(true); setMessage(note); onSaved(p.id, doc);
+    setSaved(true); setMessage(note); onSaved(p.id, doc, input);
   }
-  async function share() { try { await Share.share({ message: summaryText(input, plan, est) }); } catch { setMessage('Sharing is not available on this device.'); } }
+  // Share: a picture with the iSmart Realty logo, the 3D view and the 2D plan of every floor (the edited design if there is
+  // one), sent with the summary and an invitation to the app. If the picture cannot be made, the text alone is shared.
+  const shareText = () => `${summaryText(input, plan, est)}\n\n${PROMO}`;
+  const endCard = () => { if (cardTimer.current) clearTimeout(cardTimer.current); cardTimer.current = null; setCard(null); };
+  async function shareTextOnly(note: string) { endCard(); try { await Share.share({ message: shareText() }); setMessage(note); } catch { setMessage('Sharing is not available on this device.'); } }
+  function share() {
+    if (card) return;
+    const design = doc ?? planToDoc(plan, input), level = input.levels === 1 ? 'Ground floor' : `G + ${input.levels - 1}`;
+    const info: CardInfo = {
+      title: input.name || 'My home design',
+      subtitle: `${plan.program ? typeMeta.label : `${input.bedrooms} BHK`} · ${styleLabel} · ${level} · ${input.width} × ${input.depth} ft ${input.facing}-facing${input.city ? ` · ${input.city}` : ''}`,
+      facts: [[`Built-up, ${plan.floors.length > 1 ? 'all floors' : 'one floor'}`, `${Math.round(plan.grossBuiltUp).toLocaleString('en-IN')} sq ft`], ['Estimated total', lakh(est.total)], ['Vastu checks passed', `${passed} of ${applicable}`]],
+    };
+    setMessage('Preparing your design picture…');
+    setCard({ doc: design, info, channel: cardChannel });
+    cardTimer.current = setTimeout(() => void shareTextOnly('The picture took too long, so the summary was shared as text.'), 45000);
+  }
+  const onCardImage = useCallback(async (image: string) => {
+    endCard();
+    try {
+      const how = await shareDesign(image, input.name || 'My home design', shareText());
+      setMessage(how === 'downloaded' ? 'Design picture downloaded. Attach it to your message to share it.' : how === 'text' ? 'Shared as text. Update the app to share the design picture.' : '');
+    } catch { setMessage('Sharing is not available on this device.'); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [input, plan, est]);
+  const onCardError = useCallback(() => void shareTextOnly('The design picture could not be made on this device, so the summary was shared as text.'),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [input, plan, est]);
+  useEffect(() => () => { if (cardTimer.current) clearTimeout(cardTimer.current); }, []);
   const quality = (q: Quality) => { setInput(old => ({ ...old, quality: q, rate: suggestedRate(old, q) })); setSaved(false); };
   const useOption = useCallback((next: PlanInput) => { setInput(next); setSaved(false); setMessage('Layout applied. Press “Update project” to keep it.'); }, []);
   const typeMeta = BUILDING_TYPES[input.type || 'house'], styleLabel = ARCH_STYLES[input.arch || 'contemporary'].label;
@@ -406,7 +453,7 @@ function ProjectView({ input: initial, doc: initialDoc, id, tab, onTab, onEdit, 
   return <View style={{ flex: 1 }}><Screen>
     <View style={st.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
       <View style={{ flex: 1 }}><Text accessibilityRole="header" numberOfLines={1} style={st.h1}>{input.name}</Text><Text style={st.sub}>{input.city ? input.city + ' · ' : ''}{input.width} × {input.depth} ft</Text></View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Edit plot and rooms" onPress={() => onEdit(input, doc)} style={st.iconBtn}><Ionicons name="create-outline" size={20} color={colors.ink} /></Pressable></View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Edit plot and rooms" onPress={() => onEdit(input, doc, tab, !saved)} style={st.iconBtn}><Ionicons name="create-outline" size={20} color={colors.ink} /></Pressable></View>
     <View style={st.tabs}>{TABS.map((label, k) => <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => onTab(k)} style={[st.tab, tab === k && st.tabOn]}><Ionicons name={(['grid-outline', 'wallet-outline', 'compass-outline', 'document-text-outline'] as const)[k]} size={15} color={tab === k ? '#fff' : colors.muted} /><Text style={[st.tabText, tab === k && { color: '#fff', fontWeight: '800' }]}>{label}</Text></Pressable>)}</View>
 
     {tab === 0 && <>
@@ -464,7 +511,7 @@ function ProjectView({ input: initial, doc: initialDoc, id, tab, onTab, onEdit, 
         <Text style={st.note}>Checks cover the listed traditional placement rules. An architect must review the full design before construction.</Text></View>
       <View style={st.card}><SectionTitle icon="checkmark-done-outline" title="What the check includes" />{['Each room’s zone is worked out from its actual coordinates in the 3 × 3 compass grid of the buildable area, on every floor, and is recalculated when the plot, facing or rooms change.', 'North-east pooja, south-east kitchen, south-west main bedroom, bathrooms, stairs, the open centre, and where the entry door actually sits on the road side.', 'Concept entrance placement, bathroom/stair zones and an open central zone where supported.', 'Exact entrance padas, cooking and bed directions, water tanks, septic tank, site slope, structural design and municipal rules require professional review.'].map(line => <View key={line} style={{ flexDirection: 'row', gap: 10 }}><Ionicons name="ellipse" size={6} color={colors.green} style={{ marginTop: 7 }} /><Text style={[st.note, { flex: 1, fontSize: 13 }]}>{line}</Text></View>)}</View>
       <View style={st.infoBox}><Ionicons name="information-circle-outline" size={18} color={colors.muted} /><Text style={[st.note, { flex: 1 }]}>Vastu is a traditional design preference. These selected rules are not a government approval or a promise of health, wealth or other outcomes.</Text></View>
-      <Pressable accessibilityRole="button" onPress={() => onEdit(input, doc)} style={st.outline}><Ionicons name="create-outline" size={18} color={colors.ink} /><Text style={st.outlineText}>Adjust plot & rooms</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => onEdit(input, doc, tab, !saved)} style={st.outline}><Ionicons name="create-outline" size={18} color={colors.ink} /><Text style={st.outlineText}>Adjust plot & rooms</Text></Pressable>
     </>}
 
     {tab === 3 && <>
@@ -481,9 +528,10 @@ function ProjectView({ input: initial, doc: initialDoc, id, tab, onTab, onEdit, 
     <View style={{ height: 96 }} />
   </Screen>
     <View style={st.dock}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Share summary" onPress={share} style={[st.outline, { flex: 0, paddingHorizontal: 18 }]}><Ionicons name="share-outline" size={20} color={colors.ink} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Share the design" accessibilityState={{ busy: !!card }} disabled={!!card} onPress={share} style={[st.outline, { flex: 0, paddingHorizontal: 18 }, !!card && { opacity: 0.5 }]}><Ionicons name={card ? 'hourglass-outline' : 'share-social-outline'} size={20} color={colors.ink} /></Pressable>
       <Pressable accessibilityRole="button" onPress={save} style={[st.primary, { flex: 1, marginTop: 0 }]}><Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={18} color="#fff" /><Text style={st.primaryText}>{saved ? 'Update project' : 'Save project'}</Text></Pressable>
     </View>
+    {card && <DesignCard doc={card.doc} info={card.info} channel={card.channel} onImage={image => void onCardImage(image)} onError={onCardError} />}
   </View>;
 }
 
@@ -503,7 +551,10 @@ const st = themed(() => StyleSheet.create({
   stepDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }, stepLabel: { fontSize: 13, color: colors.muted },
   inputBox: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   inputBox2: { minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, color: colors.ink, fontSize: 15 },
-  placeField: { minHeight: 38, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, color: colors.ink, fontSize: 14 }, // same size as the Dropdown field beside it
+  // Typed place fields: the same wrapper and box as the Dropdown fields beside them (Dropdown.tsx wrap and field), so the rows line up.
+  placeWrap: { flexGrow: 1, flexBasis: 140, minWidth: 0 },
+  placeField: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  placeInput: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 14, paddingVertical: 0, paddingHorizontal: 0, includeFontPadding: false, outlineStyle: 'none' } as object,
   input: { flex: 1, color: colors.ink, fontSize: 15, minWidth: 0 }, suffix: { color: colors.muted, fontSize: 12 },
   areaBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, backgroundColor: colors.soft }, areaMain: { fontSize: 17, fontWeight: '800', color: colors.ink },
   seg: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 2 }, segOn: { borderColor: colors.green, backgroundColor: colors.soft }, segText: { fontSize: 14, fontWeight: '700', color: colors.ink },

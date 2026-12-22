@@ -99,6 +99,35 @@ export type WallSeg = { a: Pt; b: Pt; t: number; ext: boolean; manual?: string }
 const KEY = (v: number) => Math.round(v * 10) / 10;
 
 // Walls of one floor: every room outline edge becomes wall, overlapping edges merge (two rooms = internal wall), plus hand-drawn walls.
+// ---- Compound wall gates: the plot's wall on the road side has a car gate in front of the car porch and a walk-in gate in
+// line with the main door, so the car can come in and out. Positions are along the road edge, from its start point (roadEdge).
+export type Gate = { from: number; to: number; kind: 'car' | 'walk' };
+export const GATE = { car: 300, carMax: 450, walk: 120, pillar: 30 }; // cm: car gate 10–15 ft, walk-in gate 4 ft, gate pillars 1 ft
+export function roadEdge(plot: DocPlot): [Pt, Pt] {
+  const { w, h, road } = plot;
+  return road === 'N' ? [{ x: 0, y: 0 }, { x: w, y: 0 }] : road === 'E' ? [{ x: w, y: 0 }, { x: w, y: h }] : road === 'S' ? [{ x: w, y: h }, { x: 0, y: h }] : [{ x: 0, y: h }, { x: 0, y: 0 }];
+}
+const alongRoad = (plot: DocPlot, p: Pt) => plot.road === 'N' ? p.x : plot.road === 'E' ? p.y : plot.road === 'S' ? plot.w - p.x : plot.h - p.y;
+export function compoundGates(doc: PlanDoc): Gate[] {
+  const plot = doc.plot, len = plot.road === 'N' || plot.road === 'S' ? plot.w : plot.h, ground = doc.floors[0];
+  const fit = (mid: number, width: number, kind: Gate['kind']): Gate => {
+    const w = Math.min(width, len - GATE.pillar * 4), c = Math.max(GATE.pillar + w / 2, Math.min(len - GATE.pillar - w / 2, mid));
+    return { from: c - w / 2, to: c + w / 2, kind };
+  };
+  const gates: Gate[] = [];
+  // The car gate spans the car porch (or the widest parking space), as wide as the porch allows, 10 to 15 ft.
+  const porch = ground?.rooms.filter(r => r.kind === 'parking').map(r => { const t = r.pts.map(q => alongRoad(plot, q)); return { a: Math.min(...t), b: Math.max(...t) }; }).sort((x, y) => (y.b - y.a) - (x.b - x.a))[0];
+  if (porch) gates.push(fit((porch.a + porch.b) / 2, Math.max(GATE.car, Math.min(GATE.carMax, porch.b - porch.a - 30)), 'car'));
+  const door = ground?.openings.find(o => o.kind === 'door' && o.style === 'main');
+  const at = door ? alongRoad(plot, door) : len / 2;
+  if (!porch) gates.push(fit(at, GATE.car, 'car')); // no porch: one gate wide enough for a car, in line with the door
+  else {
+    const walk = fit(at, GATE.walk, 'walk'), car = gates[0];
+    if (walk.to + GATE.pillar * 2 <= car.from || walk.from - GATE.pillar * 2 >= car.to) gates.push(walk); // the car gate already serves a door beside it
+  }
+  return gates.sort((a, b) => a.from - b.from);
+}
+
 export function floorWalls(f: DocFloor): WallSeg[] {
   const lines = new Map<string, { horizontal: boolean; at: number; spans: [number, number][] }>(), out: WallSeg[] = [];
   for (const r of f.rooms) {

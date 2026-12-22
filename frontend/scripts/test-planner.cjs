@@ -538,3 +538,24 @@ test('3D: every catalogue model names a model file that ships with the planner s
   for (const c of withModel) assert.ok(files.has(`${c.model}.glb`), `${c.id}: ${c.model}.glb is missing`);
   for (const lic of ['furniture-kit-License.txt', 'nature-kit-License.txt']) assert.ok(files.has(lic));
 });
+
+test('compound wall: a car gate in front of the car porch and a walk-in gate by the main door, on every road side', async () => {
+  const e = await load(), m = await loadModel(), c = await loadConvert();
+  const along = (doc, p) => ({ N: p.x, E: p.y, S: doc.plot.w - p.x, W: doc.plot.h - p.y })[doc.plot.road];
+  for (const facing of FACINGS) for (const size of [{ width: 49, depth: 37 }, { width: 30, depth: 60 }]) {
+    const i = { ...e.defaultInput(), ...size, facing, parking: true, bedrooms: 2 }, plan = e.buildPlan(i);
+    if (!plan.floors[0].rooms.some(r => r.kind === 'parking')) continue;
+    const doc = c.planToDoc(plan, i), gates = m.compoundGates(doc), car = gates.find(g => g.kind === 'car');
+    const porch = doc.floors[0].rooms.find(r => r.kind === 'parking'), t = porch.pts.map(p => along(doc, p));
+    assert.ok(car, `${facing}: no car gate`);
+    assert.ok(car.to - car.from >= m.GATE.car - 1e-6, `${facing}: car gate too narrow`);
+    assert.ok(car.from >= Math.min(...t) - 1e-6 && car.to <= Math.max(...t) + 1e-6, `${facing}: car gate is not in front of the porch`);
+    const len = facing === 'North' || facing === 'South' ? doc.plot.w : doc.plot.h;
+    for (const g of gates) assert.ok(g.from >= m.GATE.pillar - 1e-6 && g.to <= len - m.GATE.pillar + 1e-6);
+    for (let k = 1; k < gates.length; k++) assert.ok(gates[k].from - gates[k - 1].to >= m.GATE.pillar * 2 - 1e-6, 'gates overlap');
+    const door = doc.floors[0].openings.find(o => o.kind === 'door' && o.style === 'main'), walk = gates.find(g => g.kind === 'walk');
+    if (walk) near((walk.from + walk.to) / 2, along(doc, door), 1e-3);
+  }
+  const plain = c.planToDoc(e.buildPlan(e.defaultInput()), e.defaultInput()), only = m.compoundGates(plain);
+  assert.equal(only.length, 1); assert.equal(only[0].kind, 'car'); // no porch: one gate wide enough for a car
+});

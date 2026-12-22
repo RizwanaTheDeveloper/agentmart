@@ -23,7 +23,7 @@ export default function PlanEditor({ doc, title, mode = '2d', onDone, onCancel }
     <View style={s.header}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={s.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
       <View style={{ flex: 1 }}><Text accessibilityRole="header" numberOfLines={1} style={s.title}>{title}</Text><Text numberOfLines={1} style={s.sub}>{changed ? 'Edited · press Done to keep it' : '2D / 3D plan editor'}</Text></View>
-      <Pressable accessibilityRole="button" onPress={() => onDone(latest.current)} style={s.done}><Ionicons name="checkmark" size={18} color="#fff" /><Text style={s.doneText}>Done</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => (changed ? onDone(latest.current) : onCancel())} style={s.done}><Ionicons name="checkmark" size={18} color="#fff" /><Text style={s.doneText}>Done</Text></Pressable>
     </View>
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     <View style={s.stage}><StudioView doc={doc} channel={channel} mode={mode} onChange={onChange} onError={setError} /></View>
