@@ -70,10 +70,9 @@ export const requiredDetailKeysByType: Record<string, string[]> = {
 export const requiredDetailsFor = (type: string, purpose?: string) => [...(requiredDetailKeysByType[type] || []), ...(purpose === 'Rent' ? requiredRentalKeys : [])];
 
 export function propertyDetailSectionsFor(type: string, purpose: string) {
-  // The form asks only for what the chosen property type needs, plus the rental terms for a rental. Nothing optional is shown.
+  // The form asks only for what the chosen property type needs. A rental's terms are asked earlier, right after the price (see rentalFormKeys).
   return [
     { title: `Required for ${type.toLowerCase()}`, keys: requiredDetailsFor(type) },
-    ...(purpose === 'Rent' ? [{ title: 'Rental terms', keys: rentalFormKeys }] : []),
   ].filter(g => g.keys.length);
 }
 
