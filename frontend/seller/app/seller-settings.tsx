@@ -172,7 +172,7 @@ export default function SellerSettings(p: Props) {
     <button type="button" className="ss-logout" onClick={() => setConfirmOut(true)}><LogOut size={19} />{t('Sign out')}</button>
 
     {sheet === 'profile' && <Page t={t} title="Edit profile" onClose={() => setSheet('')}>
-      <div className="ss-photo-row"><EditableAvatar userId={user.userId} name={user.name || user.email} size={84} withButton /></div>
+      <div className="ss-photo-row"><EditableAvatar userId={user.userId} name={user.name || user.email} size={84} /></div>
       <Locked t={t} label="Name" value={user.name} />
       <Locked t={t} label="Email" value={user.email} />
       <Locked t={t} label="Account type" value={t(roleLabel(user.role))} />

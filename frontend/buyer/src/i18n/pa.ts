@@ -13,7 +13,7 @@ export const pa: Record<string, string> = {
   "A follow-up is planned": "ਫਾਲੋ-ਅੱਪ ਦੀ ਯੋਜਨਾ ਹੈ",
   "A little closer to finding the right place.": "ਸਹੀ ਥਾਂ ਲੱਭਣ ਦੇ ਥੋੜ੍ਹਾ ਹੋਰ ਨੇੜੇ।",
   "A little more about this place": "ਇਸ ਥਾਂ ਬਾਰੇ ਥੋੜ੍ਹਾ ਹੋਰ",
-  "ADVERTISEMENT · AGENTMART": "ਇਸ਼ਤਿਹਾਰ · AGENTMART",
+  "ADVERTISEMENT · iSMART REALTY": "ਇਸ਼ਤਿਹਾਰ · AGENTMART",
   "AI agent & enquiries": "AI ਏਜੰਟ ਅਤੇ ਪੁੱਛਗਿੱਛਾਂ",
   "AI communication language": "AI ਸੰਚਾਰ ਭਾਸ਼ਾ",
   "About Estanexa": "Estanexa ਬਾਰੇ",

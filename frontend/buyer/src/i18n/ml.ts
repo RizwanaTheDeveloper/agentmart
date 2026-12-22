@@ -13,7 +13,7 @@ export const ml: Record<string, string> = {
   "A follow-up is planned": "ഒരു ഫോളോ-അപ്പ് ആസൂത്രണം ചെയ്തിട്ടുണ്ട്",
   "A little closer to finding the right place.": "ശരിയായ ഇടം കണ്ടെത്താൻ ഒരൽപ്പം കൂടി അടുത്ത്.",
   "A little more about this place": "ഈ സ്ഥലത്തെക്കുറിച്ച് കുറച്ചുകൂടി",
-  "ADVERTISEMENT · AGENTMART": "പരസ്യം · AGENTMART",
+  "ADVERTISEMENT · iSMART REALTY": "പരസ്യം · AGENTMART",
   "AI agent & enquiries": "AI ഏജന്റും അന്വേഷണങ്ങളും",
   "AI communication language": "AI ആശയവിനിമയ ഭാഷ",
   "About Estanexa": "Estanexa-യെക്കുറിച്ച്",

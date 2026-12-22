@@ -68,7 +68,6 @@ export function EditableAvatar({userId,name,size,withButton}:{userId?:string;nam
       <span className="avatar-camera" aria-hidden="true"><Camera size={13}/></span>
     </button>
     <input ref={input} type="file" accept="image/*" hidden onChange={e=>void choose(e.target.files?.[0])}/>
-    {withButton&&<button type="button" className="avatar-action" disabled={!userId||busy} onClick={()=>input.current?.click()}><Camera size={15}/>{photo?'Change photo':'Add photo'}</button>}
     {busy&&<small className="muted">Saving…</small>}
     {photo&&!busy&&<button type="button" className="avatar-remove" onClick={remove}>Remove</button>}
     {error&&<small className="error" role="alert">{error}</small>}

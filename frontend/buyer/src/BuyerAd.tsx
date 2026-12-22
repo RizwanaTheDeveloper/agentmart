@@ -62,7 +62,7 @@ export default function BuyerAd({ index = 0 }: { index?: number }) {
   }, [width, still, count]));
 
   return <View testID="buyer-ad" style={styles.section}>
-    <Text style={styles.label}>{t('ADVERTISEMENT · AGENTMART')}</Text>
+    <Text style={styles.label}>{t('ADVERTISEMENT · iSMART REALTY')}</Text>
     <View style={styles.frame} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
       <ScrollView ref={scroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false} scrollEventThrottle={32}
         onTouchStart={() => { held.current = true; }} onTouchEnd={() => { held.current = false; }} onTouchCancel={() => { held.current = false; }}

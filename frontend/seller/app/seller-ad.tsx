@@ -50,7 +50,7 @@ export default function SellerAd({ index = 0, t = (s: string) => s }: { index?: 
   }, [count]);
 
   return <section className="seller-ad" aria-label={t('Advertisement')}>
-    <p className="seller-ad-label">{t('ADVERTISEMENT · AGENTMART')}</p>
+    <p className="seller-ad-label">{t('ADVERTISEMENT · iSMART REALTY')}</p>
     <div ref={track} className="seller-ad-track"
       onScroll={event => { const el = event.currentTarget; if (el.clientWidth) setActive(Math.round(el.scrollLeft / el.clientWidth) % count); }}
       onPointerEnter={() => { held.current = true; }} onPointerLeave={() => { held.current = false; }}

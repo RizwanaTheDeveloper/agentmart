@@ -13,7 +13,7 @@ export const bn: Record<string, string> = {
   "A follow-up is planned": "ফলো-আপের পরিকল্পনা আছে",
   "A little closer to finding the right place.": "সঠিক জায়গা খুঁজে পাওয়ার আরও একটু কাছে।",
   "A little more about this place": "এই জায়গাটি সম্পর্কে আরও কিছু",
-  "ADVERTISEMENT · AGENTMART": "বিজ্ঞাপন · AGENTMART",
+  "ADVERTISEMENT · iSMART REALTY": "বিজ্ঞাপন · AGENTMART",
   "AI agent & enquiries": "AI এজেন্ট ও জিজ্ঞাসা",
   "AI communication language": "AI যোগাযোগের ভাষা",
   "About Estanexa": "Estanexa সম্পর্কে",

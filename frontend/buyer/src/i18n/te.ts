@@ -82,7 +82,7 @@ export const te: Record<string, string> = {
   "A follow-up is planned": "ఫాలో-అప్ ప్లాన్ చేయబడింది",
   "A little closer to finding the right place.": "సరైన స్థలాన్ని కనుగొనడానికి మరింత దగ్గరగా.",
   "A little more about this place": "ఈ స్థలం గురించి మరికొంత",
-  "ADVERTISEMENT · AGENTMART": "ప్రకటన · AGENTMART",
+  "ADVERTISEMENT · iSMART REALTY": "ప్రకటన · AGENTMART",
   "AI agent & enquiries": "AI ఏజెంట్ & విచారణలు",
   "AI communication language": "AI సంభాషణ భాష",
   "About iSmart Realty": "iSmart Realty గురించి",

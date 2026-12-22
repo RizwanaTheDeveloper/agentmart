@@ -82,7 +82,7 @@ export const hi: Record<string, string> = {
   "A follow-up is planned": "फ़ॉलो-अप तय किया गया है",
   "A little closer to finding the right place.": "सही जगह खोजने के थोड़ा और क़रीब।",
   "A little more about this place": "इस जगह के बारे में थोड़ा और",
-  "ADVERTISEMENT · AGENTMART": "विज्ञापन · AGENTMART",
+  "ADVERTISEMENT · iSMART REALTY": "विज्ञापन · AGENTMART",
   "AI agent & enquiries": "AI एजेंट और पूछताछ",
   "AI communication language": "AI संवाद की भाषा",
   "About iSmart Realty": "iSmart Realty के बारे में",

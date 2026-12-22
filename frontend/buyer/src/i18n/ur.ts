@@ -13,7 +13,7 @@ export const ur: Record<string, string> = {
   "A follow-up is planned": "فالو اپ طے کیا گیا ہے",
   "A little closer to finding the right place.": "صحیح جگہ ملنے کے ذرا اور قریب۔",
   "A little more about this place": "اس جگہ کے بارے میں کچھ مزید",
-  "ADVERTISEMENT · AGENTMART": "اشتہار · AGENTMART",
+  "ADVERTISEMENT · iSMART REALTY": "اشتہار · AGENTMART",
   "AI agent & enquiries": "AI ایجنٹ اور انکوائریاں",
   "AI communication language": "AI مواصلات کی زبان",
   "About Estanexa": "Estanexa کے بارے میں",

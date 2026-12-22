@@ -13,7 +13,7 @@ export const ta: Record<string, string> = {
   "A follow-up is planned": "தொடர் நடவடிக்கை திட்டமிடப்பட்டுள்ளது",
   "A little closer to finding the right place.": "சரியான இடத்தைக் கண்டுபிடிக்க இன்னும் கொஞ்சம் அருகில்.",
   "A little more about this place": "இந்த இடத்தைப் பற்றி இன்னும் சில தகவல்கள்",
-  "ADVERTISEMENT · AGENTMART": "விளம்பரம் · AGENTMART",
+  "ADVERTISEMENT · iSMART REALTY": "விளம்பரம் · AGENTMART",
   "AI agent & enquiries": "AI முகவர் & விசாரணைகள்",
   "AI communication language": "AI தொடர்பு மொழி",
   "About Estanexa": "Estanexa பற்றி",

@@ -1,5 +1,5 @@
 /* Airaa, the iSmart Realty assistant (seller-assistant.tsx). */
-.sa-fab { --sa-low: 8px; position: fixed; right: clamp(8px, var(--sa-right, 20px), calc(100% - 80px)); bottom: clamp(var(--sa-low), var(--sa-bottom, 20px), calc(100dvh - 80px)); z-index: 60; touch-action: none; user-select: none; width: 72px; height: 72px; border: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--primary, #6534DC); color: #fff; box-shadow: 0 6px 18px rgba(48, 38, 66, .3); cursor: pointer; }
+.sa-fab { --sa-low: 8px; position: fixed; right: clamp(8px, var(--sa-right, 20px), calc(100% - 80px)); bottom: clamp(var(--sa-low), var(--sa-bottom, 20px), calc(100dvh - 80px)); z-index: 60; touch-action: none; user-select: none; width: 72px; height: 72px; border: 0; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--primary-gradient, linear-gradient(105deg, #6534DC, #C923C3)); color: #fff; box-shadow: 0 6px 18px rgba(48, 38, 66, .3); cursor: pointer; }
 .sa-fab-name { font-size: 11px; font-weight: 800; line-height: 1; letter-spacing: .3px; margin-top: 2px; }
 .sa-fab:hover { filter: brightness(1.08); }
 .sa-fab.dragging { transform: scale(1.08); cursor: grabbing; }
@@ -87,7 +87,8 @@ html[data-theme="dark"] .sa-try button span { background: var(--rd-sage); color:
 html[data-theme="dark"] .sa-chips button { background: var(--rd-surface); border-color: var(--rd-navy); color: var(--rd-navy); }
 html[data-theme="dark"] .sa-input input { background: var(--rd-page); border-color: var(--rd-navy); color: var(--rd-ink); }
 html[data-theme="dark"] .sa-input input::placeholder { color: #D6CBE0; }
-html[data-theme="dark"] .sa-fab, html[data-theme="dark"] .sa-input button { background: var(--rd-navy); color: #19131F; }
+html[data-theme="dark"] .sa-input button { background: var(--rd-navy); color: #19131F; }
+html[data-theme="dark"] .sa-fab { background: linear-gradient(105deg, #7445BA, #A83CA4); color: #fff; }
 html[data-theme="dark"] .sa-input .sa-voice-lang { background: none; border-color: var(--rd-line); color: var(--rd-navy); }
 html[data-theme="dark"] .sa-input .sa-mic { background: var(--rd-sage); color: var(--rd-navy); }
 html[data-theme="dark"] .sa-input .sa-mic.on { background: #C62828; color: #fff; }
@@ -121,3 +122,6 @@ html[data-theme="dark"] .sa-nophoto { background: var(--rd-sage); }
 html[data-theme="dark"] .sa-report, html[data-theme="dark"] .sa-actions button { background: var(--rd-surface); border-color: var(--rd-line); color: var(--rd-ink); }
 html[data-theme="dark"] .sa-stats span { background: var(--rd-line); color: var(--rd-ink); }
 html[data-theme="dark"] .sa-stats small { color: var(--rd-muted); }
+
+/* Two-colour robot on the Airaa button: white body, pink accent (dark theme: dark body, deep pink accent). */
+.sa-robot-accent { fill: #F5A3F0; }

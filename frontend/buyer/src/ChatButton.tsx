@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from './AppText';
-import { colors, themed } from './theme';
+import { colors, gradients, themed } from './theme';
 import { t } from './i18n';
 
 const size = 72, edge = 8, storageKey = 'agentmart-chat-button-v1';
@@ -51,16 +51,31 @@ export default function ChatButton({ area, bottomOffset, onPress }: { area: { wi
       // Browsers also report a click at the end of a drag; that one does not open the chat.
       onPress={() => { if (moved.current) moved.current = false; else onPress(); }}
       style={({ pressed }) => [s.button, pressed && !dragging && { opacity: 0.85 }, dragging && { transform: [{ scale: 1.08 }] }]}>
-      <MaterialCommunityIcons name="robot-outline" size={32} color="white" />
+      <RobotIcon />
       <Text style={s.name}>Airaa</Text>
     </Pressable>
   </View>;
+}
+
+// A two-colour robot: the main colour is the page text on the button, the accent comes from the theme's pink.
+function RobotIcon() {
+  const main = '#FFFFFF', accent = '#F5A3F0';
+  return <Svg width={32} height={32} viewBox="0 0 24 24" fill="none">
+    <Line x1="12" y1="2.5" x2="12" y2="6" stroke={main} strokeWidth="1.8" strokeLinecap="round" />
+    <Circle cx="12" cy="2.5" r="1.6" fill={accent} />
+    <Rect x="4" y="6.5" width="16" height="12.5" rx="4" stroke={main} strokeWidth="1.8" />
+    <Rect x="1.3" y="11" width="2" height="4" rx="1" fill={accent} />
+    <Rect x="20.7" y="11" width="2" height="4" rx="1" fill={accent} />
+    <Circle cx="9" cy="12.5" r="1.7" fill={accent} />
+    <Circle cx="15" cy="12.5" r="1.7" fill={accent} />
+    <Line x1="9.5" y1="16.2" x2="14.5" y2="16.2" stroke={main} strokeWidth="1.6" strokeLinecap="round" />
+  </Svg>;
 }
 
 // In a browser, a finger on the button moves the button and not the page.
 const webDrag = { touchAction: 'none', userSelect: 'none' } as object;
 const s = themed(() => StyleSheet.create({
   holder: { position: 'absolute', width: size, height: size, zIndex: 50 },
-  button: { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
+  button: { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
   name: { color: 'white', fontSize: 11, fontWeight: '800', marginTop: -2, letterSpacing: 0.3 },
 }));

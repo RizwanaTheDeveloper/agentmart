@@ -13,7 +13,7 @@ export const kn: Record<string, string> = {
   "A follow-up is planned": "ಫಾಲೋ-ಅಪ್ ಯೋಜಿಸಲಾಗಿದೆ",
   "A little closer to finding the right place.": "ಸರಿಯಾದ ಸ್ಥಳ ಹುಡುಕಲು ಇನ್ನಷ್ಟು ಹತ್ತಿರ.",
   "A little more about this place": "ಈ ಸ್ಥಳದ ಬಗ್ಗೆ ಸ್ವಲ್ಪ ಹೆಚ್ಚು",
-  "ADVERTISEMENT · AGENTMART": "ಜಾಹೀರಾತು · AGENTMART",
+  "ADVERTISEMENT · iSMART REALTY": "ಜಾಹೀರಾತು · AGENTMART",
   "AI agent & enquiries": "AI ಏಜೆಂಟ್ ಮತ್ತು ವಿಚಾರಣೆಗಳು",
   "AI communication language": "AI ಸಂವಹನ ಭಾಷೆ",
   "About Estanexa": "Estanexa ಬಗ್ಗೆ",

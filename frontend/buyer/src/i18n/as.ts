@@ -13,7 +13,7 @@ export const as_: Record<string, string> = {
   "A follow-up is planned": "এটা ফলো-আপৰ পৰিকল্পনা কৰা হৈছে",
   "A little closer to finding the right place.": "সঠিক ঠাই বিচাৰি পোৱাৰ অলপ ওচৰত।",
   "A little more about this place": "এই ঠাইখনৰ বিষয়ে অলপ অধিক",
-  "ADVERTISEMENT · AGENTMART": "বিজ্ঞাপন · AGENTMART",
+  "ADVERTISEMENT · iSMART REALTY": "বিজ্ঞাপন · AGENTMART",
   "AI agent & enquiries": "AI এজেণ্ট আৰু অনুসন্ধান",
   "AI communication language": "AI যোগাযোগৰ ভাষা",
   "About Estanexa": "Estanexa ৰ বিষয়ে",

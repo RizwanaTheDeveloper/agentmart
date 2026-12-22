@@ -13,7 +13,7 @@ export const gu: Record<string, string> = {
   "A follow-up is planned": "ફોલો-અપ નક્કી કરેલ છે",
   "A little closer to finding the right place.": "યોગ્ય સ્થળ શોધવાની થોડી નજીક.",
   "A little more about this place": "આ સ્થળ વિશે થોડું વધુ",
-  "ADVERTISEMENT · AGENTMART": "જાહેરાત · AGENTMART",
+  "ADVERTISEMENT · iSMART REALTY": "જાહેરાત · AGENTMART",
   "AI agent & enquiries": "AI એજન્ટ અને પૂછપરછ",
   "AI communication language": "AI સંવાદ ભાષા",
   "About Estanexa": "Estanexa વિશે",
