@@ -66,9 +66,9 @@ export function ResultCount({ count, onReset }: { count: number; onReset?: () =>
 }
 
 const st = themed(() => StyleSheet.create({
-  switch: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, padding: 3, gap: 0, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 3px 12px rgba(101,52,220,0.10)' },
+  switch: { flexDirection: 'row', alignItems: 'center', flexShrink: 0, padding: 2, gap: 0, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 3px 12px rgba(101,52,220,0.10)' },
   thumbStatic: { backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 3px 10px rgba(101,52,220,0.35)' },
-  segment: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexShrink: 0, gap: 3, height: 34, paddingHorizontal: 8, borderRadius: 999 },
+  segment: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexShrink: 0, gap: 2, height: 34, paddingHorizontal: 5, borderRadius: 999 },
   segmentText: { fontSize: 14, fontWeight: '600', color: colors.muted },
   segmentTextOn: { color: '#fff', fontWeight: '700' },
   round: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 3px 12px rgba(101,52,220,0.10)' },
