@@ -386,3 +386,8 @@ html[data-theme="dark"] .workspace-page.cute-page .inventory-mix .section-headin
 .property-grid .card-bottom .badge { flex-shrink: 0; white-space: nowrap; }
 .property-grid .property-facts { flex-wrap: nowrap !important; gap: 4px; }
 .property-grid .property-facts > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 3px 7px !important; }
+/* In the two-card grid the counts show as icon + number (views, enquiries, saves) so they fit on one line; the words stay for screen readers via the row's label. */
+.property-grid .card-stats { flex-wrap: nowrap !important; gap: 8px; }
+.property-grid .card-stats > span { white-space: nowrap; gap: 3px; }
+.property-grid .card-stats .stat-word { display: none; }
+.property-grid .property-facts > span { font-size: .6875rem !important; }
