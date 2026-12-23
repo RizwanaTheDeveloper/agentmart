@@ -327,7 +327,7 @@ test('saved projects keep their building type, style and room list', async () =>
 
 test('when rooms do not fit, several layouts that do fit are offered, each one a real plan', async () => {
   const e = await load();
-  for (const c of [{ type: 'villa', width: 30, depth: 40 }, { type: 'mansion', width: 40, depth: 60 }, { type: 'house', customSizes: true, width: 30, depth: 40, parking: true, bedrooms: 3 }, { type: 'resort', width: 30, depth: 40 }]) {
+  for (const c of [{ type: 'villa', width: 30, depth: 40 }, { type: 'mansion', width: 40, depth: 60 }, { type: 'house', customSizes: true, width: 35, depth: 45, parking: true, bedrooms: 3 } /* 30 x 40: once the stage 4 layout is in */, { type: 'resort', width: 40, depth: 50 }]) {
     const i = { ...e.defaultInput(), ...c }, before = e.buildPlan(i);
     assert.ok(before.issues.some(x => x.level === 'error'), `${c.type}: expected a tight plot`);
     const options = e.layoutOptions(i);
@@ -339,7 +339,9 @@ test('when rooms do not fit, several layouts that do fit are offered, each one a
       assert.ok(o.input.program.length > 0 && o.input.plotId === i.plotId && o.input.width === i.width && o.input.depth === i.depth, `${c.type} ${o.title} keeps the plot`);
     }
   }
-  assert.ok(e.layoutOptions({ ...e.defaultInput(), type: 'mansion', width: 40, depth: 60 }).length >= 3);
+  // "Same rooms, smaller" is only offered while every room stays at its preset minimum, so a tight mansion gets fewer choices.
+  assert.ok(e.layoutOptions({ ...e.defaultInput(), type: 'mansion', width: 40, depth: 60 }).length >= 2);
+  assert.ok(e.layoutOptions({ ...e.defaultInput(), type: 'mansion', width: 50, depth: 70 }).length >= 3);
   assert.deepEqual(e.layoutOptions(e.defaultInput()), []); // the automatic Vastu house keeps its own alternative
 });
 
@@ -631,4 +633,95 @@ test('areas: carpet area is the clear rooms, built-up area is the footprint to t
   const a = m.floorAreas(f);
   near(a.builtUp, 11.5 * 13.5, 1e-4); // wall lines are kept to 0.1 cm
   near(a.indoor, 10 * 12, 1e-4);
+});
+
+// ---- Stage 3: Indian room presets, the fit check before layout, and no silent resizing ----
+const loadRooms = () => import('../buyer/src/planner/rooms.ts');
+const loadCapacity = () => import('../buyer/src/planner/capacity.ts');
+
+test('room presets: every Indian room type, minimum ≤ ideal ≤ maximum, NBC figures converted exactly', async () => {
+  const r = await loadRooms();
+  for (const k of ['living', 'dining', 'kitchen', 'utility', 'pooja', 'master', 'children', 'guest', 'attachedBath', 'commonBath', 'stairs', 'balcony', 'passage', 'parking']) assert.ok(r.ROOM_PRESETS[k], k);
+  for (const p of Object.values(r.ROOM_PRESETS)) {
+    assert.ok(p.min.w <= p.ideal.w && p.ideal.w <= p.max.w, `${p.key} widths`);
+    if (p.ideal.l) { assert.ok(p.ideal.w * p.ideal.l >= p.min.area, `${p.key}: the ideal size is below the minimum area`); assert.ok(p.ideal.l <= p.max.l, `${p.key} lengths`); }
+  }
+  // 2.4 m = 7.87 ft, 9.5 m² = 102.3 sq ft, 7.5 m² = 80.7 sq ft, 5.0 m² = 53.8 sq ft, 2.8 m² = 30.1 sq ft, 1.0 m = 3.28 ft.
+  near(r.ROOM_PRESETS.master.min.w, 7.87, 1e-3); near(r.ROOM_PRESETS.living.min.area, 102.3, 1e-3); near(r.ROOM_PRESETS.children.min.area, 80.7, 1e-3);
+  near(r.ROOM_PRESETS.kitchen.min.area, 53.8, 1e-3); near(r.ROOM_PRESETS.attachedBath.min.area, 30.1, 1e-3); near(r.ROOM_PRESETS.passage.min.w, 3.28, 1e-3);
+  // Rooms find their preset from kind, name and which room a bathroom opens from.
+  assert.equal(r.presetOf({ name: 'Main bedroom', kind: 'bed' }), 'master');
+  assert.equal(r.presetOf({ name: 'Guest room', kind: 'bed' }), 'guest');
+  assert.equal(r.presetOf({ name: 'Bedroom 2', kind: 'bed' }), 'children');
+  assert.equal(r.presetOf({ name: 'Bath 1', kind: 'bath' }, { kind: 'bed' }), 'attachedBath');
+  assert.equal(r.presetOf({ name: 'Bath 3', kind: 'bath' }, { kind: 'living' }), 'commonBath');
+  assert.equal(r.presetOf({ name: 'Living / dining', kind: 'living' }), 'living');
+  assert.equal(r.presetOf({ name: 'Dining', kind: 'living' }), 'dining');
+  assert.equal(r.minimumFor({ name: 'Security cabin', kind: 'room' }), null);
+  // Messages round what a room has down and what it needs up.
+  assert.match(r.belowMinimum('children', 7.86, 12, 'Bedroom 2'), /only 7\.8 ft wide.*at least 7\.9 ft/);
+  assert.equal(r.belowMinimum('children', 7.9, 11, 'Bedroom 2'), null);
+});
+
+test('fit check: says when the rooms cannot fit and why, and never refuses a plan that does fit', async () => {
+  const e = await load(), cap = await loadCapacity();
+  for (const i of briefInputs(e)) {
+    const p = e.buildPlan(i), capacity = p.issues.filter(x => x.id.startsWith('capacity')), others = p.issues.filter(x => x.level === 'error' && !x.id.startsWith('capacity') && x.id !== 'alt');
+    // A lower bound: whenever the layout itself fits every room, the fit check agreed.
+    if (!others.length) assert.deepEqual(capacity, [], `${i.width}x${i.depth} ${i.facing} ${i.bedrooms}BHK: refused a plan that fits`);
+  }
+  // 3 bedrooms, 3 baths, pooja and a car porch cannot fit 16 x 23 ft inside the setbacks of a 20 x 30 plot.
+  const tight = e.buildPlan({ ...e.defaultInput(), width: 20, depth: 30, bedrooms: 3, bathrooms: 3, pooja: true, parking: true });
+  const msg = tight.issues.find(x => x.id === 'capacity-0');
+  assert.ok(msg && msg.level === 'error', 'no fit-check error');
+  assert.match(msg.message, /need at least \d+ sq ft on the ground floor .* buildable area is 368 sq ft \(16 × 23 ft inside the setbacks\)/);
+  assert.match(msg.message, /main bedroom 103 sq ft/); // the room list, with each room's smallest size
+  // By hand: one 7.87 ft wide, 102.3 sq ft room on a 10 x 10 ft buildable area: (√102.3 + 0.375)² = 110.6 sq ft plus the outer ring.
+  const one = cap.checkCapacity([[{ name: 'Room', key: 'master' }]], 10, 10, e.PLAN_CONFIG);
+  near(one.floors[0].need, (Math.sqrt(102.3) + 0.375) ** 2 + (0.75 - 0.1875) * 40, 1e-3);
+  assert.equal(one.ok, false);
+});
+
+test('room minimums: every brief layout that fits keeps each room at or above its preset minimum', async () => {
+  const e = await load(), r = await loadRooms();
+  let fitted = 0;
+  for (const i of briefInputs(e)) {
+    const p = e.buildPlan(i);
+    if (p.issues.some(x => x.level === 'error')) continue;
+    fitted++;
+    for (const f of p.floors) for (const room of f.rooms) {
+      if (room.kind === 'parking' || room.outdoor || room.outside) continue;
+      const door = f.doors.find(d => d.room === room.id), from = door?.from ? f.rooms.find(x => x.id === door.from) : null, rule = r.minimumFor(room, from);
+      if (!rule || rule.key === 'passage') continue;
+      assert.ok(Math.min(room.inner.w, room.inner.h) >= rule.min.w - 1e-6 && room.inner.w * room.inner.h >= rule.min.area - 1e-6, `${i.width}x${i.depth} ${i.facing}: ${room.name} ${room.inner.w.toFixed(2)} x ${room.inner.h.toFixed(2)} is below its minimum`);
+    }
+  }
+  assert.ok(fitted >= 12, `only ${fitted} brief layouts fit`);
+});
+
+test('no silent resizing: rooms drawn narrower or shorter than asked are always reported as errors', async () => {
+  const e = await load();
+  // A flat wider than the building can be: drawn narrower to show it, and marked as not fitting.
+  const wide = { ...e.defaultInput(), type: 'apartment', customSizes: true, width: 40, depth: 80, levels: 2, program: [
+    { id: 'lobby', name: 'Entrance lobby', kind: 'room', w: 10, l: 12, count: 1, zone: 'front', level: 'all', entry: true },
+    { id: 'st', name: 'Stairs', kind: 'stairs', w: 8, l: 12, count: 1, zone: 'side', level: 'all' },
+    { id: 'flat', name: 'Flat', kind: 'unit', w: 45, l: 40, count: 1, zone: 'side', level: 'all' }] };
+  const p = e.buildPlan(wide);
+  assert.ok(p.issues.some(x => x.level === 'error' && /drawn at \d+% of their widths/.test(x.message)), 'a narrowed flat was not reported');
+  // Rooms too long for the plot depth: drawn shorter, and an error however small the difference.
+  const deep = { ...wide, program: [wide.program[0], wide.program[1], { ...wide.program[2], w: 25, l: 90 }] };
+  assert.ok(e.buildPlan(deep).issues.some(x => x.level === 'error' && /drawn at \d+% of the sizes you asked for/.test(x.message)));
+});
+
+test('suggested and offered smaller rooms never go below their preset minimums', async () => {
+  const e = await load(), r = await loadRooms(), pr = await import('../buyer/src/planner/program.ts');
+  for (const s of pr.ROOM_CATALOG) {
+    const small = pr.shrinkSpace({ ...s, id: 'x', count: 1 }, 0.3), rule = r.minimumFor(s);
+    if (!rule) continue;
+    assert.ok(Math.min(small.w, small.l) >= rule.min.w - 1e-6 && small.w * small.l >= rule.min.area - 1e-6, `${s.name} shrank to ${small.w} x ${small.l}`);
+  }
+  for (const type of TYPES) for (const [width, depth] of [[30, 40], [60, 80]]) {
+    const i = { ...e.defaultInput(), type, customSizes: true, width, depth };
+    for (const s of e.programOf(i)) { const rule = r.minimumFor(s); if (rule && s.kind !== 'stairs') assert.ok(Math.min(s.w, s.l) >= rule.min.w - 1e-6 && s.w * s.l >= rule.min.area - 1e-6, `${type} ${width}x${depth}: suggested ${s.name} ${s.w} x ${s.l}`); }
+  }
 });

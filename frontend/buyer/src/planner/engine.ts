@@ -2,7 +2,9 @@
 // (real wall thickness, doors, windows), a geometry-based Vastu review and an indicative construction budget.
 // Pure functions, no UI. All lengths are feet internally; x runs east, y runs south (north is up).
 // Concept only: not a construction drawing, approval or promise of any outcome.
-import { ARCH_STYLES, BUILDING_TYPES, fitProgram, layoutProgram, suggestProgram, type ArchStyle, type BuildingType, type Space } from './program.ts';
+import { checkCapacity, requiredRooms } from './capacity.ts';
+import { belowMinimum, minimumFor } from './rooms.ts';
+import { ARCH_STYLES, BUILDING_TYPES, fitProgram, layoutProgram, shrinkSpace, suggestProgram, type ArchStyle, type BuildingType, type Space } from './program.ts';
 export { ARCH_STYLES, BUILDING_TYPES, ROOM_CATALOG, STYLE_ORDER, TYPE_ORDER, newSpace, programArea, suggestProgram, type ArchStyle, type BuildingType, type Space } from './program.ts';
 
 export type Facing = 'North' | 'East' | 'South' | 'West';
@@ -325,11 +327,6 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant): Plan {
       r.inner = { x: r.x + l, y: r.y + tp, w: Math.max(0, r.w - l - rt), h: Math.max(0, r.h - tp - bt) };
       if (!isWalledRoom(r)) r.inner = { x: r.x, y: r.y, w: r.w, h: r.h }; // an open car porch, lawn or courtyard has no walls of its own: the rooms around it do
       r.area = r.inner.w * r.inner.h; r.vz = zoneOfRect(r, shell); r.zone = r.vz;
-      if (r.kind === 'open' || r.kind === 'parking' || r.outdoor || r.transit) continue;
-      const min = Math.min(r.inner.w, r.inner.h), group = r.name === 'Main bedroom' ? 'master' : /^(Utility|Linen|Store)/.test(r.name) ? 'utility' : r.kind;
-      const need = cfg.minClear[group] ?? 0, areaNeed = cfg.minArea[r.kind] ?? 0;
-      if (need && min < need - 1e-6) issue(`min-${r.name}`, 'error', `${r.name} is only ${r1(min)} ft wide inside the walls; at least ${need} ft is needed.`);
-      else if (areaNeed && r.area < areaNeed - 1e-6) issue(`area-${r.name}`, 'error', `${r.name} is only ${Math.round(r.area)} sq ft inside the walls; at least ${areaNeed} sq ft is needed.`);
     }
     const inside = f.rooms.filter(r => !r.outside), sum = (cat: RoomCat[]) => inside.filter(r => cat.includes(r.cat)).reduce((n, r) => n + r.area, 0);
     const clear = inside.reduce((n, r) => n + r.area, 0);
@@ -397,6 +394,17 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant): Plan {
       const side = s.wall === 'v' ? (r.x >= s.at - EPS ? 1 : -1) : (r.y >= s.at - EPS ? 1 : -1);
       f.doors.push({ id: `d-${r.id}`, room: r.id, from: p.id, x: s.wall === 'v' ? s.at : mid, y: s.wall === 'v' ? mid : s.at, wall: s.wall, width: w, t: ti, swing: s.wall === 'v' ? { x: side, y: 0 } : { x: 0, y: side }, hinge });
     }
+  }
+  // ---- Every room against its Indian room preset (rooms.ts): smallest clear width and area. A bathroom whose door opens
+  // from a bedroom is an attached bathroom; other rooms with no preset (study, store, shops) use the habitable-room rule.
+  for (const f of floors) for (const r of f.rooms) {
+    if (r.kind === 'parking' || r.outdoor || r.outside || r.kind === 'garden' || r.kind === 'pool' || r.kind === 'lift' || (r.transit && r.kind !== 'open')) continue;
+    if (program && !BUILDING_TYPES[type].residential && !/^(Bath|Toilet|Kitchen|Stairs)/.test(r.name)) continue; // shops, halls: their own sizes
+    const door = f.doors.find(d => d.room === r.id), from = door?.from ? f.rooms.find(x => x.id === door.from) : null;
+    const rule = minimumFor(r, from);
+    if (!rule) continue;
+    const small = rule.key === 'passage' ? (Math.min(r.inner.w, r.inner.h) < rule.min.w - 1e-6 ? `${r.name} is only ${r1(Math.min(r.inner.w, r.inner.h))} ft wide; a passage needs at least ${Math.ceil(rule.min.w * 10) / 10} ft.` : null) : belowMinimum(rule.key, r.inner.w, r.inner.h, r.name);
+    if (small) issue(`min-${f.label}-${r.name}`, 'error', small);
   }
   if (!entryDoor) issue('entry', 'error', `The ${program ? 'entry room' : 'entry foyer'} is not wide enough on the road side for a door.`);
   const glass = ARCH_STYLES[i.arch || 'contemporary'].window; // modern homes get wider windows, traditional ones smaller
@@ -522,6 +530,11 @@ export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
   const allowed = allowedVariants(i), picked = i.variant !== undefined && allowed.includes(i.variant) ? [i.variant] : allowed;
   for (const k of picked) { const p = buildOnce(i, cfg, VARIANTS[k]), sc = planScore(p); if (sc < bestScore - 1e-9) { best = p; bestScore = sc; } }
   const plan = best!;
+  // Before trusting the layout: can these rooms fit this buildable area at all? (rooms.ts minimums, capacity.ts)
+  if (!program) {
+    const { bw, bd } = frontageAndDepth(i), cap = checkCapacity(requiredRooms(i), bw, bd, cfg);
+    if (!cap.ok) { plan.issues.unshift(...cap.problems.map((message, k) => ({ id: `capacity-${k}`, level: 'error' as const, message }))); plan.warnings = plan.issues.map(x => x.message); }
+  }
   if (program && plan.issues.some(x => x.level === 'error')) {
     plan.issues.push({ id: 'alt', level: 'warn', message: 'Make some rooms smaller or fewer, add a floor, or use a larger plot so every room keeps a usable size.' });
     plan.warnings = plan.issues.map(x => x.message);
@@ -598,9 +611,10 @@ export const presetInput = (key: PresetKey, from: PlanInput): PlanInput => {
   return { ...next, ...(PRESET_PLOTS[key] ?? {}), rate: suggestedRate(next, next.quality) };
 };
 // Worked out with recommendedPlot for the default setbacks (front 4, rear 3, sides 2 ft) and kept here so choosing a preset is instant.
+// Every room meets its National Building Code minimum (rooms.ts); the current strip layout needs these plots for that.
 // The planner tests check that each still fits.
 export const PRESET_PLOTS: Partial<Record<PresetKey, { width: number; depth: number }>> = {
-  '1bhk': { width: 20, depth: 30 }, '2bhk': { width: 25, depth: 35 }, '3bhk': { width: 35, depth: 65 }, '4bhk': { width: 40, depth: 75 }, villa: { width: 35, depth: 65 }, duplex: { width: 35, depth: 65 },
+  '1bhk': { width: 25, depth: 35 }, '2bhk': { width: 30, depth: 40 }, '3bhk': { width: 35, depth: 65 }, '4bhk': { width: 40, depth: 80 }, villa: { width: 35, depth: 65 }, duplex: { width: 45, depth: 65 },
 };
 
 // ---- Layouts that fit: when the person's rooms do not fit, several alternatives that do, each built and checked ----
@@ -608,7 +622,8 @@ export type LayoutOption = { key: string; title: string; detail: string; input: 
 const fits = (p: Plan) => !p.issues.some(x => x.level === 'error');
 const roundHalf = (n: number) => Math.round(n * 2) / 2;
 const fixedKind = (s: Space) => s.kind === 'stairs' || s.kind === 'lift' || s.kind === 'parking';
-const scaleRooms = (list: Space[], f: number) => list.map(s => fixedKind(s) || s.zone === 'outdoor' ? s : { ...s, w: roundHalf(Math.max(4, s.w * f)), l: roundHalf(Math.max(4, s.l * f)) });
+// An option the person chooses ("same rooms, smaller"): each room scaled, never below its preset minimum.
+const scaleRooms = (list: Space[], f: number) => list.map(s => fixedKind(s) || s.zone === 'outdoor' ? s : shrinkSpace(s, f));
 const spaceCount = (p: Plan) => p.floors.reduce((n, f) => n + f.rooms.filter(r => !r.outside && r.kind !== 'open' && !r.transit).length, 0);
 // Rooms that go first when there are too many: extras before essentials. Never the entry, kitchen, stairs, lift or main bedroom.
 const OPTIONAL = ['Home office', 'Study', 'Library', 'Gym', 'Home theatre', 'Walk-in wardrobe', 'Pantry', 'Utility', 'Store', 'Spa', 'Conference hall', 'Staff', 'Laundry', 'Sit-out', 'Security', 'Meter', 'Green room', 'Projection', 'Admin', 'Snack', 'Café', 'Balcony', 'Family lounge', 'Formal dining', 'Dining', 'Courtyard', 'Guest room', 'Hall', 'Office', 'Shop', 'Flat', 'Bedroom', 'Bath', 'Toilet'];
