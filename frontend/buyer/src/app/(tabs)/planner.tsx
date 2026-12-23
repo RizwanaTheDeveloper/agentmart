@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '../../AppText';
 import { Screen } from '../../components';
 import { useBuyer, useBuyerAuth } from '../../state';
@@ -188,6 +188,18 @@ function Toggle({ label, hint, value, onChange }: { label: string; hint: string;
   return <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={st.rowBetween}><View style={{ flex: 1 }}><Text style={st.label}>{label}</Text><Text style={st.note}>{hint}</Text></View><View style={[st.switch, value && { backgroundColor: colors.green }]}><View style={[st.knob, value && { alignSelf: 'flex-end' }]} /></View></Pressable>;
 }
 type ShapeKind = 'rect' | 'four' | 'cut' | 'notch';
+// The plan for these inputs, worked out just after the screen has updated (laying out a house can take a moment on a phone)
+// and only while a step shows it. Quick changes, such as typing a size, wait for a short pause. Until the new plan is ready
+// the last one stays, with busy set.
+function useLatePlan(i: PlanInput, on: boolean): { plan: Plan | null; busy: boolean } {
+  const [done, setDone] = useState<{ input: PlanInput; plan: Plan | null } | null>(null);
+  useEffect(() => {
+    if (!on || done?.input === i) return;
+    const timer = setTimeout(() => setDone({ input: i, plan: validate(i) ? null : buildPlan(i) }), 150);
+    return () => clearTimeout(timer);
+  }, [i, on, done]);
+  return { plan: done?.plan ?? null, busy: on && done?.input !== i };
+}
 function Segments<T extends string | number>({ value, options, onChange }: { value: T; options: { value: T; label: string; sub?: string }[]; onChange: (v: T) => void }) {
   return <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{options.map(o => <Pressable key={String(o.value)} accessibilityRole="button" accessibilityState={{ selected: o.value === value }} onPress={() => onChange(o.value)} style={[st.seg, o.value === value && st.segOn]}><Text style={[st.segText, o.value === value && { color: colors.green }]}>{o.label}</Text>{o.sub ? <Text style={st.note}>{o.sub}</Text> : null}</Pressable>)}</View>;
 }
@@ -305,8 +317,10 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
     if (step === 0) { const problem = validate(i); if (problem) { setError(problem); return; } }
     setError(''); if (step < 2) setStep(step + 1); else onCreate(i);
   };
-  const plan = useMemo(() => validate(i) ? null : buildPlan(i), [i]);
-  const est = plan ? estimate(i, plan) : null;
+  // The plan behind the fit notice (Spaces) and the budget (Budget): not needed on the Plot step, and worked out after the
+  // screen has answered the tap, so choosing a quick start or a room count never freezes the screen.
+  const { plan, busy } = useLatePlan(i, step >= 1);
+  const est = useMemo(() => plan ? estimate(i, plan) : null, [i, plan]);
   const pickQuality = (q: Quality) => setI(old => ({ ...old, quality: q, rate: suggestedRate(old, q) }));
   // A new building type starts from a fresh room suggestion, a floor count it allows and its own rate.
   const pickType = (type: BuildingType) => { setPreset(null); setI(old => {
@@ -423,7 +437,8 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
           <Pressable accessibilityRole="button" onPress={() => { setI(old => ({ ...old, width: plotHint.width, depth: plotHint.depth, shape: undefined, program: undefined })); setPlotHint(null); }} style={st.smallBtn}><Text style={st.smallBtnText}>Use this size</Text></Pressable></View>}
       </View>}
       {program && <RoomsEditor input={i} onChange={p => setI(old => ({ ...old, program: p }))} />}
-      {plan && <FitNotice plan={plan} input={i} onUse={useOption} onApply={alt => setI(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility, parking: alt.parking }))} />}
+      {busy && <View style={st.infoBox}><ActivityIndicator size="small" color={colors.green} /><Text style={[st.note, { flex: 1 }]}>Checking that your rooms fit…</Text></View>}
+      {plan && !busy && <FitNotice plan={plan} input={i} onUse={useOption} onApply={alt => setI(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility, parking: alt.parking }))} />}
       <View style={st.infoBox}><Ionicons name="shield-checkmark-outline" size={20} color={colors.green} /><View style={{ flex: 1 }}><Text style={st.label}>Vastu checks are required</Text><Text style={st.note}>NE pooja · SE kitchen · SW master bedroom. Checks cover the listed traditional placement rules. An architect must review the full design before construction.</Text></View></View>
     </>}
     {step === 2 && <>
@@ -437,7 +452,7 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
         <View style={{ flexDirection: 'row', gap: 12 }}><Num label="Interiors allowance" value={i.interiors} suffix="₹" onChange={n => set('interiors', n)} /><Num label="Contingency" value={i.contingency} suffix="%" onChange={n => set('contingency', n)} /></View>
         <Num label="Your total budget" value={i.budget} suffix="₹" onChange={n => set('budget', n)} /><Text style={st.note}>Include your land cost if it is entered above.</Text>
       </View>
-      {est && <View style={st.dark}><View style={{ flex: 1 }}><Text style={st.darkLabel}>Indicative total budget</Text><Text style={st.darkValue}>{lakh(est.total)}</Text><Text style={st.darkNote}>{est.sqft} sq ft gross built-up · {inr(i.rate)} / sq ft · {i.levels} level{i.levels > 1 ? 's' : ''}</Text></View><Ionicons name="calculator-outline" size={34} color="#fff" /></View>}
+      {est && <View style={st.dark}><View style={{ flex: 1 }}><Text style={st.darkLabel}>{busy ? 'Indicative total budget · updating…' : 'Indicative total budget'}</Text><Text style={st.darkValue}>{lakh(est.total)}</Text><Text style={st.darkNote}>{est.sqft} sq ft gross built-up · {inr(i.rate)} / sq ft · {i.levels} level{i.levels > 1 ? 's' : ''}</Text></View><Ionicons name="calculator-outline" size={34} color="#fff" /></View>}
       <View style={st.infoBox}><Ionicons name="document-text-outline" size={20} color={colors.green} /><Text style={[st.note, { flex: 1 }]}>The estimate uses gross footprint × levels × your rate, then adds external works, interiors and contingency. Land is separate. Verify labour, material, approvals and tax scope with your contractor.</Text></View>
     </>}
     {!!error && <Text style={st.error}>{error}</Text>}

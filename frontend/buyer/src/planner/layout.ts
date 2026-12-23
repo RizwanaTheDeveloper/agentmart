@@ -419,10 +419,12 @@ export function houseCandidates(i: LayoutInput, cfg: LayoutConfig, W: number, D:
   const ctx: Ctx = { cfg, vastu: i.vastu !== false, zoneOf, doorZone }, sizedCache = new Map<string, Sized>();
   // One arrangement with the house Wb × Db (at the road edge; on the mirrored side when narrower than the plot).
   const build = (o: Opt, id: number, Wb: number, Db: number): HouseCandidate => {
-    // Sizes do not depend on the side the house is mirrored to: an arrangement and its mirror image are sized once.
-    const sk = JSON.stringify([{ ...o, mirror: false }, Wb, Db]);
+    // Sizes depend only on the room tree and the house size: an arrangement and its mirror image, and the many options
+    // that build the same tree, are sized once.
+    leafIds = 0;
+    const tree = groundTree(i, o)!, sk = JSON.stringify(tree) + '|' + Wb + '|' + Db;
     let sized = sizedCache.get(sk);
-    if (!sized) { leafIds = 0; sized = sizeTree(groundTree(i, o)!, { x: 0, y: 0, w: Wb, h: Db }, cfg); sizedCache.set(sk, sized); }
+    if (!sized) { sized = sizeTree(tree, { x: 0, y: 0, w: Wb, h: Db }, cfg); sizedCache.set(sk, sized); }
     const { placed, over, small } = sized, x0 = Wb < W && o.mirror ? W - Wb : 0, house = { x: x0, y: 0, w: Wb, h: Db };
     // Mirror within the house and move it into place, then check and score in the final position.
     const mir = placed.map(p => ({ ...p, r: { ...p.r, x: x0 + (o.mirror ? Wb - p.r.x - p.r.w : p.r.x) } }));

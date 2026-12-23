@@ -20,22 +20,32 @@ export function outerSides(r: Rect, rooms: (Rect & Walled)[]): Record<Side, bool
 export type Contact = 'outer' | 'partial' | 'shared';
 const TIE = 1; // ft
 export function sideContact(r: Rect, rooms: (Rect & Walled)[]): Record<Side, Contact> {
-  const others = rooms.filter(o => o !== r && isWalledRoom(o));
-  const cover = (lo: number, hi: number, spans: [number, number][]): Contact => {
-    const parts = spans.map(([a, b]) => [Math.max(lo, a), Math.min(hi, b)] as [number, number]).filter(([a, b]) => b - a > EPS).sort((p, q) => p[0] - q[0]);
-    if (!parts.length) return 'outer';
-    let reach = lo, covered = 0;
-    for (const [a, b] of parts) { covered += Math.max(0, b - Math.max(a, reach)); reach = Math.max(reach, b); }
-    // Mostly open (outer wall) or mostly against rooms (inner walls); within a foot of even, the outer wall's thickness counts,
-    // as model.ts sideThickness does (there the outer wall's corner takes a few inches of the inner stretch).
-    return covered * 2 < hi - lo + TIE ? 'partial' : 'shared';
-  };
-  return {
-    N: cover(r.x, r.x + r.w, others.filter(o => near(o.y + o.h, r.y)).map(o => [o.x, o.x + o.w])),
-    S: cover(r.x, r.x + r.w, others.filter(o => near(o.y, r.y + r.h)).map(o => [o.x, o.x + o.w])),
-    W: cover(r.y, r.y + r.h, others.filter(o => near(o.x + o.w, r.x)).map(o => [o.y, o.y + o.h])),
-    E: cover(r.y, r.y + r.h, others.filter(o => near(o.x, r.x + r.w)).map(o => [o.y, o.y + o.h])),
-  };
+  // One pass over the rooms, keeping the stretch of each side another walled room touches (the generator asks this for
+  // every room of thousands of arrangements, so no lists are built and thrown away).
+  const x0 = r.x, x1 = r.x + r.w, y0 = r.y, y1 = r.y + r.h, N: number[] = [], S: number[] = [], W: number[] = [], E: number[] = [];
+  const keep = (to: number[], lo: number, hi: number, a: number, b: number) => { const p = Math.max(lo, a), q = Math.min(hi, b); if (q - p > EPS) to.push(p, q); };
+  for (const o of rooms) {
+    if (o === r || !isWalledRoom(o)) continue;
+    if (near(o.y + o.h, y0)) keep(N, x0, x1, o.x, o.x + o.w);
+    if (near(o.y, y1)) keep(S, x0, x1, o.x, o.x + o.w);
+    if (near(o.x + o.w, x0)) keep(W, y0, y1, o.y, o.y + o.h);
+    if (near(o.x, x1)) keep(E, y0, y1, o.y, o.y + o.h);
+  }
+  return { N: cover(x0, x1, N), S: cover(x0, x1, S), W: cover(y0, y1, W), E: cover(y0, y1, E) };
+}
+// The length of side lo–hi that the stretches (flat pairs, already cut to the side) cover, as a contact.
+function cover(lo: number, hi: number, parts: number[]): Contact {
+  if (!parts.length) return 'outer';
+  let covered: number;
+  if (parts.length === 2) covered = parts[1] - parts[0];
+  else {
+    const idx = Array.from({ length: parts.length / 2 }, (_, k) => k).sort((a, b) => parts[2 * a] - parts[2 * b]);
+    let reach = lo; covered = 0;
+    for (const k of idx) { const a = parts[2 * k], b = parts[2 * k + 1]; covered += Math.max(0, b - Math.max(a, reach)); reach = Math.max(reach, b); }
+  }
+  // Mostly open (outer wall) or mostly against rooms (inner walls); within a foot of even, the outer wall's thickness counts,
+  // as model.ts sideThickness does (there the outer wall's corner takes a few inches of the inner stretch).
+  return covered * 2 < hi - lo + TIE ? 'partial' : 'shared';
 }
 
 // The compass ninth (of the building b) that holds most of rectangle r: the zones the Vastu review uses.
