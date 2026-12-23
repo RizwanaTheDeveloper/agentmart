@@ -318,9 +318,12 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant): Plan {
   const footprint = shell.w * shell.h;
   for (const f of floors) {
     for (const r of f.rooms) {
-      const e = onEdge(r), l = e.W ? te : ti / 2, rt = e.E ? te : ti / 2, tp = e.N ? te : ti / 2, bt = e.S ? te : ti / 2;
+      // A side is an outer wall when no other walled room shares any of it: on the building edge, or facing a car porch,
+      // lawn or courtyard. The same rule draws the walls in the editor and the 3D view (model.ts floorWalls, convert.ts).
+      const e = sideContact(r, f.rooms), cut = (c: Contact) => c === 'outer' ? te : c === 'partial' ? te / 2 : ti / 2;
+      const l = cut(e.W), rt = cut(e.E), tp = cut(e.N), bt = cut(e.S);
       r.inner = { x: r.x + l, y: r.y + tp, w: Math.max(0, r.w - l - rt), h: Math.max(0, r.h - tp - bt) };
-      if (r.kind === 'parking' || r.outside) r.inner = { x: r.x, y: r.y, w: r.w, h: r.h }; // an open car porch or a lawn has no walls of its own
+      if (!isWalledRoom(r)) r.inner = { x: r.x, y: r.y, w: r.w, h: r.h }; // an open car porch, lawn or courtyard has no walls of its own: the rooms around it do
       r.area = r.inner.w * r.inner.h; r.vz = zoneOfRect(r, shell); r.zone = r.vz;
       if (r.kind === 'open' || r.kind === 'parking' || r.outdoor || r.transit) continue;
       const min = Math.min(r.inner.w, r.inner.h), group = r.name === 'Main bedroom' ? 'master' : /^(Utility|Linen|Store)/.test(r.name) ? 'utility' : r.kind;
@@ -479,6 +482,34 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant): Plan {
 }
 function setbacksOf(i: PlanInput) { return setbackSides(i.facing, i); }
 
+// Rooms with walls of their own: not a car porch, lawn, pool or open courtyard.
+export const isWalledRoom = (r: Pick<Room, 'kind' | 'outdoor' | 'outside'>) => !r.outdoor && !r.outside && r.kind !== 'parking';
+// Which sides of a room are outer walls: sides that no other walled room touches along any of their length.
+export function outerSides(r: Rect, rooms: (Rect & Pick<Room, 'kind' | 'outdoor' | 'outside'>)[]): Record<Side, boolean> {
+  const c = sideContact(r, rooms);
+  return { N: c.N === 'outer', E: c.E === 'outer', S: c.S === 'outer', W: c.W === 'outer' };
+}
+// How much of each side other walled rooms touch: none (an outer wall, outside face on the side), most of it (an inner wall),
+// or less than half (mostly against the outside, for example beside a car porch: an outer wall centred on the side).
+// model.ts sideThickness reads the drawn walls the same way, so clear sizes agree.
+export type Contact = 'outer' | 'partial' | 'shared';
+export function sideContact(r: Rect, rooms: (Rect & Pick<Room, 'kind' | 'outdoor' | 'outside'>)[]): Record<Side, Contact> {
+  const others = rooms.filter(o => o !== r && isWalledRoom(o));
+  const cover = (lo: number, hi: number, spans: [number, number][]): Contact => {
+    const parts = spans.map(([a, b]) => [Math.max(lo, a), Math.min(hi, b)] as [number, number]).filter(([a, b]) => b - a > EPS).sort((p, q) => p[0] - q[0]);
+    if (!parts.length) return 'outer';
+    let reach = lo, covered = 0;
+    for (const [a, b] of parts) { covered += Math.max(0, b - Math.max(a, reach)); reach = Math.max(reach, b); }
+    return covered * 2 < hi - lo - 1e-4 ? 'partial' : 'shared';
+  };
+  return {
+    N: cover(r.x, r.x + r.w, others.filter(o => near(o.y + o.h, r.y)).map(o => [o.x, o.x + o.w])),
+    S: cover(r.x, r.x + r.w, others.filter(o => near(o.y, r.y + r.h)).map(o => [o.x, o.x + o.w])),
+    W: cover(r.y, r.y + r.h, others.filter(o => near(o.x + o.w, r.x)).map(o => [o.y, o.y + o.h])),
+    E: cover(r.y, r.y + r.h, others.filter(o => near(o.x, r.x + r.w)).map(o => [o.y, o.y + o.h])),
+  };
+}
+
 // Builds every variant and keeps the one with the fewest problems and the best Vastu result (the first wins a tie).
 const planScore = (p: Plan) => p.issues.filter(x => x.level === 'error').length * 100 + p.issues.filter(x => x.level === 'warn').length * 2 + p.checks.reduce((n, c) => n + (c.status === 'fail' ? 6 : c.status === 'warn' ? 2 : 0), 0);
 export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
@@ -569,7 +600,7 @@ export const presetInput = (key: PresetKey, from: PlanInput): PlanInput => {
 // Worked out with recommendedPlot for the default setbacks (front 4, rear 3, sides 2 ft) and kept here so choosing a preset is instant.
 // The planner tests check that each still fits.
 export const PRESET_PLOTS: Partial<Record<PresetKey, { width: number; depth: number }>> = {
-  '1bhk': { width: 20, depth: 30 }, '2bhk': { width: 25, depth: 35 }, '3bhk': { width: 30, depth: 60 }, '4bhk': { width: 40, depth: 75 }, villa: { width: 35, depth: 65 }, duplex: { width: 35, depth: 65 },
+  '1bhk': { width: 20, depth: 30 }, '2bhk': { width: 25, depth: 35 }, '3bhk': { width: 35, depth: 65 }, '4bhk': { width: 40, depth: 75 }, villa: { width: 35, depth: 65 }, duplex: { width: 35, depth: 65 },
 };
 
 // ---- Layouts that fit: when the person's rooms do not fit, several alternatives that do, each built and checked ----

@@ -1,8 +1,8 @@
 // Turns a generated layout (engine Plan, feet) into an editable plan document (centimetres) with rooms, wall
 // thicknesses, doors, windows and starter furniture, so any generated layout can be edited by hand.
 import { CATALOG_BY_ID } from './catalog.ts';
-import type { Plan, PlanInput, Room, RoomKind } from './engine.ts';
-import { DEFAULT_HEIGHT, bounds, emptyFloor, ftToCm, isRect, newId, rectPts, type DocFloor, type DocItem, type DocOpening, type PlanDoc } from './model.ts';
+import { PLAN_CONFIG, isWalledRoom, outerSides, type Plan, type PlanInput, type Room, type RoomKind } from './engine.ts';
+import { DEFAULT_HEIGHT, bounds, emptyFloor, floorWalls, ftToCm, isRect, nearestWall, newId, rectPts, roomClear, type DocFloor, type DocItem, type DocOpening, type PlanDoc } from './model.ts';
 
 const cm = (ft: number) => Math.round(ftToCm(ft) * 10) / 10;
 
@@ -77,19 +77,28 @@ export function furnishArea(kind: RoomKind, name: string, x0: number, y0: number
   return out;
 }
 
+// Engine cells have the outer wall's outside face on the cell edge, but a document outline runs along wall centre-lines.
+// Each outer side of a walled room (one no other walled room touches) moves in by half the outer wall, so in 2D and 3D the
+// outside face of the wall lands exactly on the buildable edge (or on the edge of the car porch or lawn beside it).
+function centreLine(r: Room, rooms: Room[]) {
+  if (!isWalledRoom(r)) return rectPts(cm(r.x), cm(r.y), cm(r.w), cm(r.h));
+  const e = outerSides(r, rooms), half = PLAN_CONFIG.extWall / 2;
+  const x0 = r.x + (e.W ? half : 0), x1 = r.x + r.w - (e.E ? half : 0), y0 = r.y + (e.N ? half : 0), y1 = r.y + r.h - (e.S ? half : 0);
+  return rectPts(cm(x0), cm(y0), cm(x1) - cm(x0), cm(y1) - cm(y0));
+}
+
 const furnish = (r: Room) => furnishArea(r.kind, r.name, cm(r.inner.x), cm(r.inner.y), cm(r.inner.w), cm(r.inner.h));
 
 // Furniture for every room of a floor that has none yet, for designs saved before rooms were furnished. Rooms that are not
-// rectangles are left alone; the clear area is the room less its thickest wall.
+// rectangles are left alone; furniture goes in the clear area inside the walls actually around each room.
 export function furnishFloor(f: DocFloor): DocItem[] {
   const inside = (it: DocItem, b: ReturnType<typeof bounds>) => it.x > b.x && it.x < b.x + b.w && it.y > b.y && it.y < b.y + b.h;
-  const added: DocItem[] = [];
+  const added: DocItem[] = [], segs = floorWalls(f);
   for (const r of f.rooms) {
     if (!isRect(r.pts)) continue;
-    const b = bounds(r.pts);
-    if (f.items.some(it => inside(it, b))) continue;
-    const inset = r.walls === false ? 0 : f.ext / 2 + f.int / 2;
-    added.push(...furnishArea(r.kind, r.name, b.x + inset, b.y + inset, b.w - 2 * inset, b.h - 2 * inset));
+    const b = bounds(r.pts), clear = roomClear(f, r, segs).rect;
+    if (!clear || f.items.some(it => inside(it, b))) continue;
+    added.push(...furnishArea(r.kind, r.name, clear.x, clear.y, clear.w, clear.h));
   }
   return added;
 }
@@ -98,7 +107,7 @@ export function planToDoc(plan: Plan, input: PlanInput): PlanDoc {
   const floors: DocFloor[] = plan.floors.map((f, level) => {
     const floor = emptyFloor(level, f.label);
     floor.height = DEFAULT_HEIGHT;
-    floor.rooms = f.rooms.map(r => ({ id: newId('r'), name: r.name, kind: r.kind, pts: rectPts(cm(r.x), cm(r.y), cm(r.w), cm(r.h)), ...(r.outdoor || r.outside ? { outdoor: true } : {}), ...(r.outside || r.kind === 'parking' ? { walls: false } : {}) }));
+    floor.rooms = f.rooms.map(r => ({ id: newId('r'), name: r.name, kind: r.kind, pts: centreLine(r, f.rooms), ...(r.outdoor || r.outside ? { outdoor: true } : {}), ...(r.outside || r.kind === 'parking' ? { walls: false } : {}) }));
     floor.openings = [
       ...f.doors.map((d): DocOpening => ({
         id: newId('o'), kind: 'door', style: d.entry ? 'main' : 'single', x: cm(d.x), y: cm(d.y), angle: d.wall === 'h' ? 0 : 90, width: cm(d.width), height: d.entry ? 220 : 210,
@@ -107,6 +116,9 @@ export function planToDoc(plan: Plan, input: PlanInput): PlanDoc {
       })),
       ...f.windows.filter(w => w.type === 'window').map((w): DocOpening => ({ id: newId('o'), kind: 'window', style: input.arch === 'modern' ? 'sliding' : 'standard', x: cm(w.x), y: cm(w.y), angle: w.wall === 'h' ? 0 : 90, width: cm(w.width), height: 120, sill: 90 })),
     ];
+    // Doors and windows on the outer walls were placed on the building edge: put them on the wall centre-line.
+    const segs = floorWalls(floor);
+    for (const o of floor.openings) { const w = nearestWall(floor, o, floor.ext, segs); if (w) { o.x = Math.round(w.point.x * 10) / 10; o.y = Math.round(w.point.y * 10) / 10; } }
     floor.items = f.rooms.flatMap(furnish);
     return floor;
   });

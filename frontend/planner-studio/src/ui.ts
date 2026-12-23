@@ -1,6 +1,6 @@
 // The Planner Studio's toolbar, floor tabs, properties panel, furniture palette, toast and text dialog.
 import { CATALOG, CATALOG_BY_ID, CATALOG_GROUPS } from '../../buyer/src/planner/catalog.ts';
-import { bounds, dist, floorAreas, formatArea, formatLength, isRect, polygonArea, type DocDim, type DocItem, type DocLabel, type DocOpening, type DocRoom, type DocWall } from '../../buyer/src/planner/model.ts';
+import { bounds, dist, floorAreas, formatArea, formatLength, isRect, roomClear, type DocDim, type DocItem, type DocLabel, type DocOpening, type DocRoom, type DocWall } from '../../buyer/src/planner/model.ts';
 import type { RoomKind } from '../../buyer/src/planner/engine.ts';
 import { copy, entity, floorAbove, paste, remove, rotateItems, setRoomSize } from './ops.ts';
 import { itemPreview } from './render.ts';
@@ -148,12 +148,13 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
 
   // ---- The details panel for the selection, or the floor when nothing is selected ----
   function roomPanel(r: DocRoom) {
-    const b = bounds(r.pts), rect = isRect(r.pts);
+    // Width and length are the clear room inside its walls; the outline (wall centre-lines) moves by the same amount.
+    const b = bounds(r.pts), clear = roomClear(floor(st), r), c = clear.rect, rect = isRect(r.pts) && c;
     return [h('h3', {}, 'Room'),
       text('Name', r.name, v => change(() => { r.name = v; })),
       select('Type', r.kind, KINDS, v => change(() => { r.kind = v as RoomKind; if (v === 'garden' || v === 'pool') { r.outdoor = true; r.walls = false; } })),
-      rect ? h('div', { class: 'row two' }, length('Width (E–W)', b.w, v => change(() => setRoomSize(floor(st), r.id, v, b.h)), 45), length('Length (N–S)', b.h, v => change(() => setRoomSize(floor(st), r.id, b.w, v)), 45)) : null,
-      readout('Area', formatArea(polygonArea(r.pts), unit())),
+      rect ? h('div', { class: 'row two' }, length('Width (E–W)', c.w, v => change(() => setRoomSize(floor(st), r.id, v + b.w - c.w, b.h)), 30), length('Length (N–S)', c.h, v => change(() => setRoomSize(floor(st), r.id, b.w, v + b.h - c.h)), 30)) : null,
+      readout('Area', formatArea(clear.area, unit())),
       check('Walls around it', r.walls !== false && !r.outdoor, v => change(() => { r.walls = v; if (v) r.outdoor = false; })),
       check('Open to the sky (outdoor)', !!r.outdoor, v => change(() => { r.outdoor = v; if (v) r.walls = false; })),
       actionsRow(btn('Duplicate', 'copy', dupSel), btn('Delete', 'trash', delSel, 'danger'))];
@@ -195,7 +196,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
     return [h('h3', {}, 'Plan'), text('Plan name', st.doc.name, v => change(() => { st.doc.name = v; })),
       readout('Plot', `${formatLength(st.doc.plot.w, unit())} × ${formatLength(st.doc.plot.h, unit())} · road ${({ N: 'north', E: 'east', S: 'south', W: 'west' })[st.doc.plot.road]}`),
       h('h3', {}, f.name), text('Floor name', f.name, v => change(() => { f.name = v; })),
-      readout('Rooms', `${f.rooms.filter(r => !r.outdoor).length} · ${sq(a.indoor)}`), a.outdoor ? readout('Outdoor', sq(a.outdoor)) : null,
+      readout('Rooms', `${f.rooms.filter(r => !r.outdoor).length} · ${sq(a.indoor)} carpet`), readout('Built-up', sq(a.builtUp)), a.outdoor ? readout('Outdoor', sq(a.outdoor)) : null,
       length('Floor height', f.height, v => change(() => { f.height = v; }), 200),
       h('div', { class: 'row two' }, num('Outer walls', toThick(f.ext), thickUnit(), v => change(() => { f.ext = fromThick(v); }), 2, 0.5), num('Inner walls', toThick(f.int), thickUnit(), v => change(() => { f.int = fromThick(v); }), 2, 0.5)),
       h('h3', {}, 'Drawing'),

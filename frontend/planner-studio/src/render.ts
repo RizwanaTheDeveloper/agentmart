@@ -1,6 +1,6 @@
 // Draws the plan on a canvas: plot, road and setbacks, rooms, walls, doors and windows, furniture, labels, dimensions and the selection.
 import { CATALOG_BY_ID, type Shape } from '../../buyer/src/planner/catalog.ts';
-import { bounds, centroid, compoundGates, dist, GATE, roadEdge, floorWalls, formatArea, formatLength, isRect, polygonArea, type DocDim, type DocFloor, type DocItem, type DocOpening, type DocRoom, type Pt } from '../../buyer/src/planner/model.ts';
+import { bounds, centroid, compoundGates, dist, GATE, roadEdge, floorWalls, formatArea, formatLength, isRect, roomClear, type DocDim, type DocFloor, type DocItem, type DocOpening, type DocRoom, type Pt, type WallSeg } from '../../buyer/src/planner/model.ts';
 import { dimOffset, entity, itemCorners, labelBox, roomHandles } from './ops.ts';
 import { floor, toScreen, type Studio } from './state.ts';
 
@@ -40,7 +40,7 @@ export function render(ctx: CanvasRenderingContext2D, st: Studio, dpr: number) {
 
   // Screen-space text and overlays.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  for (const r of f.rooms) roomText(ctx, st, r);
+  for (const r of f.rooms) roomText(ctx, st, f, r, segs);
   if (st.snapAt) { const p = toScreen(st, st.snapAt); ctx.strokeStyle = BRAND; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI * 2); ctx.stroke(); }
   draftText(ctx, st);
   scaleBar(ctx, st);
@@ -192,13 +192,14 @@ function drawDim(ctx: CanvasRenderingContext2D, st: Studio, d: DocDim, px: (n: n
   ctx.fillStyle = '#FFFFFF'; ctx.fillRect(-tw / 2, -px(9), tw, px(18)); ctx.fillStyle = BRAND; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 0, 0); ctx.restore();
 }
 
-function roomText(ctx: CanvasRenderingContext2D, st: Studio, r: DocRoom) {
+// Sizes are the clear room inside its walls (carpet size), the same figures the planner screen shows.
+function roomText(ctx: CanvasRenderingContext2D, st: Studio, f: DocFloor, r: DocRoom, segs: WallSeg[]) {
   const b = bounds(r.pts), sw = b.w * st.view.s, sh = b.h * st.view.s;
   if (sw < 46 || sh < 26) return;
   const c = toScreen(st, isRect(r.pts) ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : centroid(r.pts)), unit = st.doc.unit;
-  const lines: [string, string][] = [[`700 12px system-ui, sans-serif`, r.name]];
-  if (sh >= 44) lines.push(['11px system-ui, sans-serif', isRect(r.pts) ? `${formatLength(b.w, unit)} × ${formatLength(b.h, unit)}` : formatArea(polygonArea(r.pts), unit)]);
-  if (sh >= 60 && isRect(r.pts)) lines.push(['11px system-ui, sans-serif', formatArea(polygonArea(r.pts), unit)]);
+  const lines: [string, string][] = [[`700 12px system-ui, sans-serif`, r.name]], clear = roomClear(f, r, segs);
+  if (sh >= 44) lines.push(['11px system-ui, sans-serif', clear.rect ? `${formatLength(clear.rect.w, unit)} × ${formatLength(clear.rect.h, unit)}` : formatArea(clear.area, unit)]);
+  if (sh >= 60 && clear.rect) lines.push(['11px system-ui, sans-serif', formatArea(clear.area, unit)]);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   lines.forEach(([font, text], k) => {
     ctx.font = font; ctx.fillStyle = k ? SOFT : INK;

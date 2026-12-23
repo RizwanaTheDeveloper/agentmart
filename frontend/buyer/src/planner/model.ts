@@ -167,10 +167,53 @@ export function nearestWall(f: DocFloor, p: Pt, reach = 60, segs = floorWalls(f)
 }
 export const onAnyWall = (f: DocFloor, o: DocOpening, segs = floorWalls(f)) => !!nearestWall(f, o, 2, segs);
 
-// Floor area summary in sq ft: rooms (indoor), outdoor spaces and the built outline.
+// ---- Clear (carpet) sizes ----
+// A room outline runs along wall centre-lines, so the usable room is the outline less half of each wall around it.
+// Generated plans place the outer walls so their outside face is on the buildable edge (see convert.ts).
+export const isWalled = (r: DocRoom) => r.walls !== false && !r.outdoor;
+// Thickness of the wall along the side a–b of a room: the wall covering most of that side (a short end piece of another
+// thickness, where a neighbour's outer wall is set back, does not count), 0 when it has none. Matches engine.ts sideContact.
+export function sideThickness(a: Pt, b: Pt, segs: WallSeg[]) {
+  const horizontal = Math.abs(a.y - b.y) < 0.05, vertical = Math.abs(a.x - b.x) < 0.05;
+  if (!horizontal && !vertical) return segs.find(s => dist(s.a, a) < 0.5 && dist(s.b, b) < 0.5 || dist(s.a, b) < 0.5 && dist(s.b, a) < 0.5)?.t ?? 0;
+  const lo = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y), hi = horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
+  const cover = new Map<number, number>();
+  for (const s of segs) {
+    const on = horizontal ? Math.abs(s.a.y - a.y) < 0.5 && Math.abs(s.b.y - a.y) < 0.5 : Math.abs(s.a.x - a.x) < 0.5 && Math.abs(s.b.x - a.x) < 0.5;
+    if (!on) continue;
+    const s0 = horizontal ? Math.min(s.a.x, s.b.x) : Math.min(s.a.y, s.b.y), s1 = horizontal ? Math.max(s.a.x, s.b.x) : Math.max(s.a.y, s.b.y);
+    const len = Math.min(hi, s1) - Math.max(lo, s0);
+    if (len > 1) cover.set(s.t, (cover.get(s.t) ?? 0) + len);
+  }
+  let t = 0, best = 0;
+  for (const [k, len] of cover) if (len > best + 0.5 || (Math.abs(len - best) <= 0.5 && k > t)) { t = k; best = len; }
+  return t;
+}
+// The usable rectangle of a rectangular room inside its walls, or for any room its clear area (sq cm).
+// For a room that is not a rectangle the area is the outline less a half-wall strip along each side (corners are not netted off).
+export function roomClear(f: DocFloor, r: DocRoom, segs = floorWalls(f)): { rect: { x: number; y: number; w: number; h: number } | null; area: number } {
+  if (!isWalled(r)) { const b = bounds(r.pts); return { rect: isRect(r.pts) ? b : null, area: polygonArea(r.pts) }; }
+  if (isRect(r.pts)) {
+    const b = bounds(r.pts), c = [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }];
+    const n = sideThickness(c[0], c[1], segs) / 2, e = sideThickness(c[1], c[2], segs) / 2, s = sideThickness(c[2], c[3], segs) / 2, w = sideThickness(c[3], c[0], segs) / 2;
+    const rect = { x: b.x + w, y: b.y + n, w: Math.max(0, b.w - w - e), h: Math.max(0, b.h - n - s) };
+    return { rect, area: rect.w * rect.h };
+  }
+  let strip = 0;
+  for (let k = 0; k < r.pts.length; k++) { const a = r.pts[k], b = r.pts[(k + 1) % r.pts.length]; strip += dist(a, b) * sideThickness(a, b, segs) / 2; }
+  return { rect: null, area: Math.max(0, polygonArea(r.pts) - strip) };
+}
+
+// Floor area summary in sq ft. indoor: the clear (carpet) area of the rooms inside the walls. builtUp: the floor's footprint
+// to the outside face of the outer walls. outdoor: open spaces (lawn, porch, courtyard).
 export function floorAreas(f: DocFloor) {
-  const indoor = f.rooms.filter(r => !r.outdoor).reduce((n, r) => n + polygonArea(r.pts), 0), outdoor = f.rooms.filter(r => r.outdoor).reduce((n, r) => n + polygonArea(r.pts), 0);
-  return { indoor: sqft(indoor), outdoor: sqft(outdoor) };
+  const segs = floorWalls(f), walled = f.rooms.filter(isWalled);
+  const indoor = f.rooms.filter(r => !r.outdoor).reduce((n, r) => n + roomClear(f, r, segs).area, 0), outdoor = f.rooms.filter(r => r.outdoor).reduce((n, r) => n + polygonArea(r.pts), 0);
+  // Outlines run along wall centres: add the outer half of every outer wall plus the corner squares. For one right-angled
+  // footprint (rectangle, L, notched for a porch) outside corners less inside corners is always 4, so this is exact.
+  const outerHalf = segs.filter(s => s.ext && !s.manual).reduce((n, s) => n + dist(s.a, s.b) * s.t / 2, 0);
+  const builtUp = walled.reduce((n, r) => n + polygonArea(r.pts), 0) + outerHalf + (walled.length ? 4 * (f.ext / 2) ** 2 : 0);
+  return { indoor: sqft(indoor), outdoor: sqft(outdoor), builtUp: sqft(builtUp) };
 }
 
 // Lengths as people read them: 12'6" or 3.81 m.
