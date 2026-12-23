@@ -140,7 +140,8 @@ export function attachInput(app: App) {
   async function up(e: PointerEvent) {
     pointers.delete(e.pointerId);
     const cur = g; if (!cur) return;
-    if (cur.kind === 'pinch') { if (pointers.size === 0) g = null; return; }
+    // After a pinch, the finger still down pans on from where it is.
+    if (cur.kind === 'pinch') { const left = [...pointers.values()][0]; g = left ? { kind: 'pan', x: left.x, y: left.y, ox: st.view.ox, oy: st.view.oy } : null; return; }
     g = null;
     const s = local(e), p = toWorld(st, s.x, s.y), f = floor(st);
     if (cur.kind === 'pan') { if (cur.tapClear && st.sel.size) { st.sel = new Set(); app.selectionChanged(); } return; }

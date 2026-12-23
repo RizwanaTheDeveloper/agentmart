@@ -1,6 +1,6 @@
 /* iSmart Realty Planner Studio, in the buyer app's purple. Wide screens: panel on the right. Phones: panel as a bottom sheet. */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #F4F2FA; color: #2E2A3D; font: 14px/1.35 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: pan-x pan-y; background: #F4F2FA; color: #2E2A3D; font: 14px/1.35 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 button, input, select { font: inherit; color: inherit; }
 #studio { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto 1fr; grid-template-areas: 'top top' 'floors panel' 'stage panel'; }
 

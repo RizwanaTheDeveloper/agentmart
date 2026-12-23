@@ -55,6 +55,9 @@ export function createViewer(container: HTMLElement): Viewer3D {
   const camera = new THREE.PerspectiveCamera(45, 1, 10, 200000);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = false; controls.maxPolarAngle = Math.PI / 2 - 0.03; controls.screenSpacePanning = true;
+  // Pinch or scroll zooms towards the fingers (or the pointer), not only the middle of the house, and stops short of
+  // going through it or losing it in the distance (limits set from the plot in resetCamera).
+  controls.zoomToCursor = true; controls.minDistance = 120;
   scene.add(new THREE.HemisphereLight('#FFFFFF', '#B8C3A8', 1.6));
   const sun = new THREE.DirectionalLight('#FFF4E0', 2.2);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
@@ -74,6 +77,7 @@ export function createViewer(container: HTMLElement): Viewer3D {
   function resetCamera(view: 'corner' | 'top' = 'corner') {
     if (!doc) return;
     const { w, h } = doc.plot, size = Math.max(w, h), c = new THREE.Vector3(w / 2, 150, h / 2);
+    controls.maxDistance = size * 4;
     controls.target.copy(c);
     if (view === 'top') camera.position.set(c.x, size * 1.6, c.z + 1);
     else camera.position.set(c.x + size * 0.6, size * 1.2, c.z + size * 0.85); // about 50° down, so the rooms and their furniture show over the walls

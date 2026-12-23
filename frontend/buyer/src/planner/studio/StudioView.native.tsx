@@ -10,7 +10,7 @@ export default function StudioView({ doc, channel, mode = '2d', onChange, onErro
   const html = useMemo(() => studioDocument(channel), [channel]);
   const first = useRef({ doc, mode });
   return <WebView<object> ref={browser} source={{ html }} style={{ flex: 1, backgroundColor: '#F4F2FA' }} originWhitelist={['*']} javaScriptEnabled domStorageEnabled={false} allowFileAccess={false} mixedContentMode="never" setSupportMultipleWindows={false}
-    scrollEnabled={false} bounces={false} overScrollMode="never" textZoom={100}
+    scrollEnabled={false} bounces={false} overScrollMode="never" textZoom={100} setBuiltInZoomControls={false} setDisplayZoomControls={false} scalesPageToFit={false}
     onShouldStartLoadWithRequest={request => request.url === 'about:blank' || request.url.startsWith('about:blank#')}
     onError={() => onError('The plan editor could not load. Go back and try again.')}
     onMessage={event => {

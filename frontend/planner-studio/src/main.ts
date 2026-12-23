@@ -19,6 +19,13 @@ const send = (type: string, data: Record<string, unknown> = {}) => {
   else if (window.parent !== window) window.parent.postMessage(msg, '*');
 };
 
+// The page itself never zooms or scrolls: a pinch belongs to the plan (2D) or the model (3D). iOS ignores the viewport's
+// user-scalable=no, so its page-zoom gestures, and two-finger touch moves outside the drawing, are stopped here.
+for (const type of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(type, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => { const now = Date.now(); if (now - lastTouchEnd < 300 && (e.target as HTMLElement | null)?.closest?.('canvas')) e.preventDefault(); lastTouchEnd = now; }, { passive: false }); // no double-tap page zoom on the drawing
+
 const st = createStudio();
 const root = document.getElementById('studio') || document.body.appendChild(document.createElement('div'));
 root.id = 'studio';
