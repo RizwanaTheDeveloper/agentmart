@@ -40,6 +40,7 @@ import NearbyLandmarks from '../../../NearbyLandmarks';
 import { colors, styles as s, themed } from '../../../theme';
 import { t } from '../../../i18n';
 import OriginalDocuments from '../../../OriginalDocuments';
+import SiteVisit from '../../../SiteVisit';
 
 export default function PropertyDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -153,6 +154,7 @@ export default function PropertyDetails() {
   if (!p) {
     return (
       <Screen>
+        <View style={{ height: 36 }} />
         <Empty
           title={t('Property not found.')}
           message={t(
@@ -172,6 +174,7 @@ export default function PropertyDetails() {
       behavior="padding"
     >
       <Screen>
+        <View style={{ height: 36 }} />
         {/* Property publication status */}
 
         <Text style={s.eyebrow}>
@@ -346,6 +349,8 @@ export default function PropertyDetails() {
           </View>
 
           <OriginalDocuments propertyId={p.id} />
+
+          <SiteVisit propertyId={p.id} />
 
           {/* Chat button: opens the Chats screen (the existing conversation for this property, if there is one) */}
 

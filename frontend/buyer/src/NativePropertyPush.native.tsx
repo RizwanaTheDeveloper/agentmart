@@ -17,7 +17,7 @@ export default function NativePropertyPush() {
   const token = session?.token;
   useEffect(() => {
     // Register this phone for push when either kind of property alert is on.
-    if (!token || !ready || !(prefs.listings || prefs.promotions) || Constants.executionEnvironment === 'storeClient') return;
+    if (!token || !ready || !(prefs.listings || prefs.promotions || prefs.savedSearches || prefs.priceDrops || prefs.visits) || Constants.executionEnvironment === 'storeClient') return;
     let active = true, cleanup = () => {};
     const start = async () => {
       const Notifications = await import('expo-notifications');
@@ -49,7 +49,7 @@ export default function NativePropertyPush() {
     };
     void start().catch(() => { /* OS permission or push credentials unavailable; in-app alerts still work. */ });
     return () => { active = false; cleanup(); };
-  }, [token, ready, prefs.listings, prefs.promotions, refreshEnquiries]);
+  }, [token, ready, prefs.listings, prefs.promotions, prefs.savedSearches, prefs.priceDrops, prefs.visits, refreshEnquiries]);
   return null;
 }
 

@@ -15,6 +15,9 @@ type Notice = ReturnType<typeof useNotifications>['notices'][number];
 function look(n: Notice): { icon: keyof typeof Ionicons.glyphMap; tone: string; tint: string } {
   const dark = isDarkTheme();
   if (n.kind === 'promotions') return { icon: 'megaphone-outline', tone: '#E8913B', tint: dark ? '#3A2A1C' : '#FFF1E0' };
+  if (n.kind === 'savedSearches') return { icon: 'bookmark-outline', tone: '#7A3DD8', tint: dark ? '#2A2040' : '#EFE7FB' };
+  if (n.kind === 'priceDrops') return { icon: 'trending-down-outline', tone: '#1E9E6A', tint: dark ? '#1B3229' : '#E3F6EE' };
+  if (n.kind === 'visits') return { icon: 'alarm-outline', tone: '#E8913B', tint: dark ? '#3A2A1C' : '#FFF1E0' };
   if (n.kind === 'listings') return { icon: 'home-outline', tone: '#3B8FE8', tint: dark ? '#1C2C40' : '#E6F1FD' };
   if (n.title.includes('declined')) return { icon: 'close-circle-outline', tone: '#D63A6B', tint: dark ? '#3F2030' : '#FDE8EE' };
   if (n.title.includes('accepted')) return { icon: 'checkmark-circle-outline', tone: '#1E9E6A', tint: dark ? '#1B3229' : '#E3F6EE' };
@@ -39,11 +42,11 @@ export default function Notifications() {
       : !notices.length ? empty(t('Nothing new yet.'), t('New matching properties and seller updates will appear here.'))
         : <View style={n.card}>{notices.map((x, k) => {
           const fresh = Date.parse(x.at) > (before ?? lastSeen), property = store.listings.find(p => p.id === x.propertyId), l = look(x);
-          return <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${fresh ? t('NEW') + '. ' : ''}${t(x.title)}. ${property?.title || 'Property'}`} onPress={() => x.kind === 'listings' || x.kind === 'promotions' ? router.push({ pathname: '/property/[id]', params: { id: x.propertyId } }) : router.push({ pathname: '/chats', params: { id: x.enquiryId || '' } })} style={({ pressed }) => [n.row, k > 0 && n.divider, fresh && n.fresh, pressed && n.pressed]}>
+          return <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${fresh ? t('NEW') + '. ' : ''}${t(x.title)}. ${property?.title || 'Property'}`} onPress={() => x.enquiryId === undefined && ['listings', 'promotions', 'savedSearches', 'priceDrops', 'visits'].includes(x.kind) ? router.push({ pathname: '/property/[id]', params: { id: x.propertyId } }) : router.push({ pathname: '/chats', params: { id: x.enquiryId || '' } })} style={({ pressed }) => [n.row, k > 0 && n.divider, fresh && n.fresh, pressed && n.pressed]}>
             <View style={[n.bubble, { backgroundColor: l.tint }]}><Ionicons name={l.icon} size={20} color={l.tone} /></View>
             <View style={n.body}>
               <View style={n.titleRow}><Text numberOfLines={1} style={n.title}>{t(x.title)}</Text>{fresh && <View accessibilityLabel={t('NEW')} style={n.dot} />}</View>
-              <Text numberOfLines={1} style={n.property}>{property?.title || (x.kind === 'listings' || x.kind === 'promotions' ? x.title : t('Property enquiry'))}</Text>
+              <Text numberOfLines={1} style={n.property}>{property?.title || (x.enquiryId === undefined ? x.title : t('Property enquiry'))}</Text>
               {!!x.body && <Text numberOfLines={2} style={n.text}>{t(x.body)}</Text>}
               <Text style={n.time}>{new Date(x.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</Text>
             </View>

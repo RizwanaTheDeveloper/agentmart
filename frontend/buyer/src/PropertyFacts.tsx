@@ -48,7 +48,7 @@ export default function PropertyFacts({ property: p }: { property: BuyerListing 
 const s = themed(() => StyleSheet.create({
   section: { gap: 14 }, card: { borderWidth: 1, borderColor: 'rgba(237,227,241,0.9)', backgroundColor: colors.surface, borderRadius: 22, padding: 18, gap: 14, boxShadow: '0 10px 28px rgba(101,52,220,0.09)' },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, titleIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, tile: { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 18, backgroundColor: colors.soft },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 }, tile: { flexGrow: 1, flexBasis: '45%', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 26, backgroundColor: colors.soft },
   tileIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' }, tileText: { flex: 1, fontSize: 14, fontWeight: '700', color: colors.ink },
   chev: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', gap: 16, alignItems: 'flex-start', paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: colors.soft }, label: { flex: 1, fontSize: 13, color: colors.muted, lineHeight: 20 }, value: { flex: 1, fontSize: 13, color: colors.ink, lineHeight: 20 },

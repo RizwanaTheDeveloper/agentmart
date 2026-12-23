@@ -3,7 +3,8 @@ import { createReadCache } from './request-cache';
 import type { BuyerListing } from './data/listings';
 
 // kind: "promotions" for a new listing sent to every buyer with Promotional notifications on, "listings" for one matching their interests.
-export type ListingAlert = { id: string; kind?: 'listings' | 'promotions'; propertyId: string; title: string; body: string; at: string };
+export type ListingAlert = { id: string; kind?: 'listings' | 'promotions' | 'savedSearches' | 'priceDrops' | 'visits'; propertyId: string; title: string; body: string; at: string };
+export type SavedSearch = { id: string; name: string; city: string; type: string; purpose: string; minPrice: number; maxPrice: number; enabled: boolean; created: string };
 export type BuyerUser = { id: string; name: string; email: string };
 export type BuyerSession = { token: string; user: BuyerUser; expires: number };
 export type EnquiryMessage = { from: 'buyer' | 'seller'; body: string; at: string };
@@ -164,3 +165,5 @@ export async function getPricePrediction(
   }
 }
 
+
+export type BuyerVisit = { id: string; enquiryId: string; propertyId: string; scheduled: string; status: string; proposedBy: 'buyer' | 'seller'; buyerConfirmed: boolean; rescheduleCount: number; cancelReason: string; canChange: boolean; canReschedule: boolean };

@@ -4,6 +4,14 @@ import {
   recordListingInterest,
   saveListingAlertPreferences,
 } from "../lib/listing-alerts";
+import {
+  createSavedSearch,
+  deleteSavedSearch,
+  eventAlertsFor,
+  listSavedSearches,
+  saveEventPreferences,
+  updateSavedSearch,
+} from "../lib/buyer-events";
 import { propertyViewStats, recordPropertyView } from "../lib/property-views";
 import { forgetBuyerActivity, recordSellerActivity, recordShortlistChange } from "../lib/seller-activity";
 import { legalCheck, legalMissing, readLayers, registerCache, restrictedFor } from "../lib/legal-check";
@@ -1609,7 +1617,26 @@ export function createBuyerHandler(
         return json({ ok: true });
       }
       if (path === "listing-alert-preferences" && req.method === "PUT") {
-        await saveListingAlertPreferences(database, user.id, await body(req));
+        const input = await body(req);
+        await saveListingAlertPreferences(database, user.id, input);
+        // Newer apps also send switches for saved searches, price drops and visit reminders; older apps leave them on.
+        if (input.savedSearches !== undefined || input.priceDrops !== undefined || input.visitReminders !== undefined)
+          await saveEventPreferences(database, user.id, input);
+        return json({ ok: true });
+      }
+      if (path === "saved-searches" && req.method === "GET")
+        return json({ searches: await listSavedSearches(database, user.id) });
+      if (path === "saved-searches" && req.method === "POST") {
+        await limit(`saved-search:${user.id}`, 30);
+        return json({ search: await createSavedSearch(database, user.id, await body(req)) }, 201);
+      }
+      const savedSearch = path.match(/^saved-searches\/([A-Za-z0-9_-]{1,100})$/);
+      if (savedSearch && req.method === "PUT") {
+        await updateSavedSearch(database, user.id, savedSearch[1], await body(req));
+        return json({ ok: true });
+      }
+      if (savedSearch && req.method === "DELETE") {
+        await deleteSavedSearch(database, user.id, savedSearch[1]);
         return json({ ok: true });
       }
       if (path === "push-device" && req.method === "POST") {
@@ -1662,8 +1689,9 @@ export function createBuyerHandler(
             body: string;
             created: string;
           }>();
+        const events = await eventAlertsFor(database, user.id).catch(() => []);
         return json({
-          alerts: alerts.results.map((a) => ({
+          alerts: [...events, ...alerts.results.map((a) => ({
             id: a.id,
             // "promotions": a new listing sent to everyone with Promotional notifications on; "listings": one matching the buyer's interests.
             kind: isPromotion(a.id) ? "promotions" : "listings",
@@ -1671,7 +1699,7 @@ export function createBuyerHandler(
             title: a.title,
             body: a.body,
             at: a.created,
-          })),
+          }))].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
         });
       }
       if (path === "auth/me" && req.method === "GET") return json({ user });

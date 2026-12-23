@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { useAuth } from '../../auth/AuthProvider';
 import { readBuyerPreferences } from '../../buyer-preferences';
@@ -13,6 +13,7 @@ import BuyerAd, { adAfter, firstAdAfter } from '../../BuyerAd';
 import BuyerFilters from '../../BuyerFilters';
 import { activeFilterCount, buildContext, distinct, emptyFilters, field, localityOf, matchesFilters, stateOf, type PropertyFilters } from '../../../../shared/property-filters';
 import { t } from '../../i18n';
+import { useSavedSearches } from '../../saved-searches';
 
 export default function Discover() {
   const { listings, session } = useBuyer();
@@ -26,6 +27,15 @@ export default function Discover() {
   }, [accountId]));
   // The search box opens from the search button and stays open while it holds text; closing it clears the search.
   const [searchOpen, setSearchOpen] = useState(false);
+  // A search with a city is saved automatically a moment after the buyer stops changing filters, so new matching listings alert them without any button.
+  // A repeat of an already saved search, or a full list of 20, is quietly ignored (the Notifications screen lets them delete old ones).
+  const saved = useSavedSearches(), addSearch = saved.add, signedIn = saved.signedIn;
+  const searchType = purpose === 'Commercial' ? 'Commercial' : purpose === 'Agricultural' ? 'Farm land' : adv.types.length === 1 ? adv.types[0] : '';
+  useEffect(() => {
+    if (!signedIn || !adv.city.trim()) return;
+    const timer = setTimeout(() => { void addSearch({ city: adv.city, type: searchType, purpose: purpose === 'Sale' || purpose === 'Rent' ? purpose.toLowerCase() : '', minPrice: Number(adv.minPrice) || 0, maxPrice: Number(adv.maxPrice) || 0 }).catch(() => undefined); }, 3000);
+    return () => clearTimeout(timer);
+  }, [signedIn, addSearch, adv.city, adv.minPrice, adv.maxPrice, searchType, purpose]);
   const showSearch = searchOpen || search !== '';
   function closeSearch() { setSearch(''); setSearchOpen(false); }
   function reset() { setAdv(emptyFilters); closeSearch(); setSort('Recommended'); }
@@ -36,7 +46,7 @@ export default function Discover() {
   return <Screen>
     {/* One line: the purpose pill stays in place and its choices scroll inside it; the count (with reset while something narrows the list),
         search and filters always stay visible on the right. */}
-    <View style={[s.row, { gap: 6, flexWrap: 'nowrap', paddingVertical: 6 }]}>
+    <View style={[s.row, { gap: 6, flexWrap: 'nowrap', paddingVertical: 0 }]}>
       <PurposeSwitch value={purpose} onChange={setPurpose} />
       <ResultCount count={filtered.length} onReset={narrowed ? reset : undefined} />
       <View style={[s.row, { gap: 6, flexWrap: 'nowrap', flexShrink: 0 }]}><RoundButton icon="search" label={showSearch ? t('Close search') : t('Search properties')} active={showSearch} onPress={() => (showSearch ? closeSearch() : setSearchOpen(true))} /><BuyerFilters value={adv} onChange={setAdv} lists={lists} sort={sort} onSort={setSort} /></View>

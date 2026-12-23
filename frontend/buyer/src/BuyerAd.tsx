@@ -13,7 +13,7 @@ const banners = [
   { image: require('../assets/ads/commercial-banner.jpg'), title: 'Room for your business' },
 ] as const;
 const advertiserUrl = 'https://1acre.in/buy-land';
-const slideMs = 4000;
+const slideMs = 3000;
 
 // Cards between banners: 4, then 6, 6, and 8 each time after that. So banners follow cards 4, 10, 16, 24, 32 and so on.
 // All are even numbers, so a banner never splits a row of two cards.

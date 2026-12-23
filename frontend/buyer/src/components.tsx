@@ -60,8 +60,9 @@ export function PropertyCard({ property: p, style, compact }: { property: BuyerL
 export function PropertyGrid({ properties, renderAfterPair }: { properties: BuyerListing[]; renderAfterPair?: (pair: number) => ReactNode }) {
   const [width, setWidth] = useState(0);
   // Always two cards per row; phones get the compact card like Seller Studio.
-  const compact = width < 520, gap = compact ? 8 : 16;
+  const compact = !width || width < 520, gap = compact ? 8 : 16;
   const columns = 2;
-  const cardWidth = width ? Math.floor((width - gap * (columns - 1)) / columns) : '100%';
+  // Before the width is measured the cards are already drawn two to a row (a share of the row), then set to exact sizes, so nothing flashes big or blank.
+  const cardWidth = width ? Math.floor((width - gap * (columns - 1)) / columns) : '48.5%';
   return <View style={[s.grid, { gap }]} onLayout={event => setWidth(event.nativeEvent.layout.width)}>{properties.map((p, i) => <Fragment key={p.id}><PropertyCard property={p} compact={compact} style={{ width: cardWidth }} />{i % 2 === 1 && renderAfterPair?.((i - 1) / 2)}</Fragment>)}</View>;
 }

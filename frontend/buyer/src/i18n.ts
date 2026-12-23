@@ -1,23 +1,17 @@
 import { getAppPrefs, type Language } from './app-preferences';
 import { runtimeTranslation } from './runtime-translate';
-import { hi } from './i18n/hi';
-import { te } from './i18n/te';
-import { ta } from './i18n/ta';
-import { kn } from './i18n/kn';
-import { bn } from './i18n/bn';
-import { ml } from './i18n/ml';
-import { gu } from './i18n/gu';
-import { mr } from './i18n/mr';
-import { pa } from './i18n/pa';
-import { or } from './i18n/or';
-import { as_ } from './i18n/as';
-import { ur } from './i18n/ur';
-import { sa } from './i18n/sa';
 
 // Screen text in the buyer's chosen language (Settings → Language).
 // The English text is the key: t('Saved') shows the Telugu or Hindi translation, or the English text when none exists yet.
 // Placeholders such as {count} are filled from `values`: t('{count} properties', { count: 3 }).
-const dictionaries: Record<Exclude<Language, 'en'>, Record<string, string>> = { te, hi, ta, kn, bn, ml, gu, mr, pa, or, as: as_, ur, sa };
+// Only the chosen language is loaded (the thirteen tables are about 1.7 MB together), the first time it is needed, so the app starts faster.
+const loaders: Record<Exclude<Language, 'en'>, () => Record<string, string>> = {
+  te: () => require('./i18n/te').te, hi: () => require('./i18n/hi').hi, ta: () => require('./i18n/ta').ta, kn: () => require('./i18n/kn').kn,
+  bn: () => require('./i18n/bn').bn, ml: () => require('./i18n/ml').ml, gu: () => require('./i18n/gu').gu, mr: () => require('./i18n/mr').mr,
+  pa: () => require('./i18n/pa').pa, or: () => require('./i18n/or').or, as: () => require('./i18n/as').as_, ur: () => require('./i18n/ur').ur, sa: () => require('./i18n/sa').sa,
+};
+const loaded: Partial<Record<Exclude<Language, 'en'>, Record<string, string>>> = {};
+const dictionaries = new Proxy({} as Record<Exclude<Language, 'en'>, Record<string, string>>, { get: (_, language: Exclude<Language, 'en'>) => (loaded[language] ??= loaders[language]()) });
 
 export function t(text: string, values?: Record<string, string | number>) {
   const language = getAppPrefs().language;

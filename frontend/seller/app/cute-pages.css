@@ -176,6 +176,9 @@ html[data-theme="dark"] .workspace-page.cute-page .sc-result { background: linea
 
 /* ---- Research: panels and its plot picker ---- */
 .workspace-page.cute-page .research-selector { border-radius: 18px; }
+/* Smaller tabs for Plot references, Legal search and Investment scenarios. */
+.workspace-page.cute-page .research-selector { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; overflow: visible; }
+.workspace-page.cute-page .research-selector .segmented-selector-option { min-height: 32px; padding: 5px 8px; gap: 6px; font-size: .78rem; justify-content: center; text-align: center; white-space: normal; line-height: 1.2; }
 
 /* ---- Properties: soft status pills, rounder property cards with pastel fact chips ---- */
 .workspace-page.cute-page .segmented-selector-option { border-radius: 999px; border: 1px solid var(--ov-line); background: #FFFFFF; box-shadow: 0 8px 18px -14px rgba(101, 52, 220, 0.6); }
@@ -208,6 +211,17 @@ html[data-theme="dark"] .workspace-page.cute-page .property-card .property-facts
 .workspace-page.cute-page .chat-filters .chat-count { border-radius: 999px; background: #F1EBFE; color: var(--ov-violet); }
 .workspace-page.cute-page .chat-filters button.active .chat-count { background: rgba(255, 255, 255, 0.25); color: #FFFFFF; }
 .workspace-page.cute-page .enquiry-panel { padding: 8px; }
+/* Map: smaller status cards (All properties, Published, ...) above the map. */
+.workspace-page.cute-page .map-status-selector { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 6px; margin-bottom: 8px; overflow: visible; }
+.workspace-page.cute-page .map-status-selector .segmented-selector-option { min-height: 32px; padding: 5px 6px; gap: 5px; font-size: .74rem; justify-content: center; text-align: center; white-space: normal; line-height: 1.15; }
+.workspace-page.cute-page .map-status-selector .segmented-selector-count { min-width: 18px; padding: 0 6px; font-size: .68rem; }
+.workspace-page.cute-page .page-heading:has(+ .map-status-selector) { margin-bottom: 6px; }
+/* Chats list: no extra space above or below the conversations. */
+.workspace-page.cute-page .chat-filters { padding: 0 0 10px; }
+.workspace-page.cute-page .enquiry-panel:has(.enquiry-list) { padding: 0; margin: 0; }
+.workspace-page.cute-page .enquiry-panel .enquiry-list { margin: 0; padding: 0; }
+/* Search bar a little higher: less space between the page heading and the search box. */
+.workspace-page.cute-page .page-heading:has(+ .search-field.standalone) { margin-bottom: 2px; }
 .workspace-page.cute-page .enquiry-card { border-radius: 18px; border-bottom: 0; margin: 2px 0; transition: background .15s ease, transform .15s ease; }
 .workspace-page.cute-page .enquiry-card:hover { background: linear-gradient(120deg, #F6F1FF, #FDF3FA); }
 .workspace-page.cute-page .enquiry-card:active { transform: scale(0.99); }

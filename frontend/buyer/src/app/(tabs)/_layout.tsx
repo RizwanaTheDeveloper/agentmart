@@ -28,9 +28,9 @@ export default function BuyerLayout() {
     <Stack.Screen name="record/[id]" options={{ animation: 'ios_from_right' }} />
     {/* Compact header: the built-in one added extra status-bar space under the app's own top bars. */}
     {/* Bottom-navigation pages crossfade (Stack default above); a property opens like a new page, sliding in. */}
-    <Stack.Screen name="property/[id]" options={{ animation: 'ios_from_right', headerShown: true, header: () => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.background }}>
+    <Stack.Screen name="property/[id]" options={{ animation: 'ios_from_right', headerShown: true, headerTransparent: true, header: () => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, height: 48, backgroundColor: 'transparent' }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))}><Ionicons name="arrow-back" size={24} color={colors.green} /></Pressable>
-      <Text accessibilityRole="header" style={{ fontFamily: fonts.heading, fontSize: 20, color: colors.green }}>{t('Property details')}</Text>
+      <Text accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.heading, fontSize: 20, color: colors.green, backgroundColor: '#DCEBFC', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' }}>{t('Property details')}</Text>
     </View> }} />
   </Stack></BuyerNavigation>;
 }

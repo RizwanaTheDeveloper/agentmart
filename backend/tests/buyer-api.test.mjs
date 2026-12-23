@@ -7,7 +7,7 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/seller-activity.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/seller-activity.ts', 'src/lib/buyer-events.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
 const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{seller:async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller")}:null,accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -1064,4 +1064,67 @@ test('Home Planner designs: save, list, open, update with version checks, delete
   // Preflight allows DELETE from the app.
   const pre = await mf.dispatchFetch('http://localhost:5173/api/buyer/house-plans/p_1', { method: 'OPTIONS', headers: { Origin: 'http://localhost:8081', 'Access-Control-Request-Method': 'DELETE' } });
   assert.match(pre.headers.get('access-control-allow-methods') || '', /DELETE/);
+});
+
+test('saved searches alert on new matches, price drops alert whoever saved the property, and both honour the buyer switches', async () => {
+  const register = async name => (await call('auth/register', { method: 'POST', body: { ...credentials, name, email: name + '@search.test' } })).data;
+  const hunter = await register('search-hunter'), other = await register('search-other');
+  const seed = async (id, values = {}) => db.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,'seller-one','property',?,1,?,?)")
+    .bind(id, JSON.stringify({ title: 'Search plot', type: 'Plot', city: 'Guntur', village: 'Search village', purpose: 'Sale', status: 'Available', published: false, price: 4000000, area: 200, unit: 'sq yd', phone: '9876543210', ...values }), '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z').run();
+  const publish = async id => {
+    const row = await db.prepare('SELECT version FROM seller_records WHERE id=?').bind(id).first();
+    const response = await mf.dispatchFetch('http://localhost:5173/api/workspace', { method: 'POST', headers: { 'x-test-seller': 'owner-one', 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'publish', id, version: row.version, published: true, authorized: true }) });
+    assert.equal(response.status, 200, await response.text());
+  };
+  const inbox = async (user, kind) => (await call('listing-alerts', { token: user.token })).data.alerts.filter(a => a.kind === kind && a.propertyId.startsWith('srch-'));
+
+  // Saving: validation, de-duplication and ownership.
+  const body = { name: 'Plots in Guntur under 50L', city: 'Guntur', type: 'Plot', purpose: 'sale', minPrice: 0, maxPrice: 5000000 };
+  assert.equal((await call('saved-searches', { method: 'POST', body })).status, 401);
+  assert.equal((await call('saved-searches', { method: 'POST', token: hunter.token, body: { city: '', type: '', purpose: '' } })).status, 400, 'an empty search is refused');
+  assert.equal((await call('saved-searches', { method: 'POST', token: hunter.token, body: { ...body, purpose: 'lease' } })).status, 400);
+  const made = await call('saved-searches', { method: 'POST', token: hunter.token, body });
+  assert.equal(made.status, 201); assert.equal(made.data.search.city, 'guntur');
+  assert.equal((await call('saved-searches', { method: 'POST', token: hunter.token, body })).status, 409, 'the same search twice is refused');
+  assert.equal((await call('saved-searches', { method: 'PUT', token: other.token, body: { enabled: false } })).status, 404);
+  assert.equal((await call('saved-searches/' + made.data.search.id, { method: 'DELETE', token: other.token })).status, 404, "nobody else can delete a buyer's search");
+  assert.deepEqual((await call('saved-searches', { token: hunter.token })).data.searches.map(s => s.id), [made.data.search.id]);
+  assert.equal((await call('push-device', { method: 'POST', token: hunter.token, body: { token: 'ExpoPushToken[search-hunter]' } })).status, 200);
+
+  // New listings: a match is announced once; a dearer plot or another city is not.
+  await seed('srch-match'); await seed('srch-dear', { price: 9000000 }); await seed('srch-other-city', { city: 'Vijayawada' });
+  for (const id of ['srch-match', 'srch-dear', 'srch-other-city']) await publish(id);
+  const found = await inbox(hunter, 'savedSearches');
+  assert.deepEqual(found.map(a => a.propertyId), ['srch-match']);
+  assert.match(found[0].body, /Plots in Guntur under 50L/);
+  await publish('srch-match');
+  assert.equal((await inbox(hunter, 'savedSearches')).length, 1, 'publishing again never repeats it');
+  assert.deepEqual(await inbox(other, 'savedSearches'), []);
+  assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM buyer_event_push_jobs WHERE token='ExpoPushToken[search-hunter]'").first()).n, 1, 'one push is queued');
+
+  // Pausing a search stops its alerts.
+  assert.equal((await call('saved-searches/' + made.data.search.id, { method: 'PUT', token: hunter.token, body: { enabled: false } })).status, 200);
+  await seed('srch-paused'); await publish('srch-paused');
+  assert.equal((await inbox(hunter, 'savedSearches')).length, 1);
+
+  // Price drops: tell whoever saved the property, only when republished cheaper.
+  const state = async user => (await call('state', { token: user.token })).data;
+  for (const user of [hunter, other]) assert.equal((await call('state', { method: 'PUT', token: user.token, body: { saved: user === hunter ? ['srch-match'] : [], compared: [], drafts: [], version: (await state(user)).version } })).status, 200);
+  const edit = async (id, price) => {
+    const row = await db.prepare('SELECT version,payload FROM seller_records WHERE id=?').bind(id).first();
+    await db.prepare('UPDATE seller_records SET payload=?,version=version+1 WHERE id=?').bind(JSON.stringify({ ...JSON.parse(row.payload), price }), id).run();
+  };
+  await edit('srch-match', 3600000); await publish('srch-match');
+  const drops = await inbox(hunter, 'priceDrops');
+  assert.equal(drops.length, 1); assert.match(drops[0].body, /₹36 L, down from ₹40 L \(10% lower\)/);
+  assert.deepEqual(await inbox(other, 'priceDrops'), [], 'only buyers who saved it');
+  await edit('srch-match', 3800000); await publish('srch-match');
+  assert.equal((await inbox(hunter, 'priceDrops')).length, 1, 'a price rise is not announced');
+
+  // The buyer's switch for price drops is honoured.
+  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: hunter.token, body: { enabled: true, savedSearches: true, priceDrops: false, visitReminders: true } })).status, 200);
+  await edit('srch-match', 3000000); await publish('srch-match');
+  assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: hunter.token, body: { enabled: true, savedSearches: 'yes', priceDrops: true, visitReminders: true } })).status, 400);
+  assert.equal((await call('saved-searches/' + made.data.search.id, { method: 'DELETE', token: hunter.token })).status, 200);
+  assert.deepEqual((await call('saved-searches', { token: hunter.token })).data.searches, []);
 });

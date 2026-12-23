@@ -20,7 +20,7 @@ export default function ListingAlertsBridge() {
       const work = (syncQueues.get(userId) || Promise.resolve()).catch(() => undefined).then(async () => {
         if (!active) return;
         const saved = await readBuyerPreferences(userId);
-        if (active) await buyerApi('listing-alert-preferences', { method: 'PUT', token, body: { city: saved?.city || '', type: saved?.type || '', maxPrice: saved?.maxPrice || '', enabled: prefs.listings, promotions: prefs.promotions } });
+        if (active) await buyerApi('listing-alert-preferences', { method: 'PUT', token, body: { city: saved?.city || '', type: saved?.type || '', maxPrice: saved?.maxPrice || '', enabled: prefs.listings, promotions: prefs.promotions, savedSearches: prefs.savedSearches, priceDrops: prefs.priceDrops, visitReminders: prefs.visits } });
       });
       syncQueues.set(userId, work);
       return work;
@@ -30,6 +30,6 @@ export default function ListingAlertsBridge() {
     const sub = AppState.addEventListener('change', state => { if (state === 'active') void sync().catch(() => undefined); });
     const timer = setInterval(() => { if (AppState.currentState === 'active') void sync().catch(() => undefined); }, 45000);
     return () => { active = false; unsubscribe(); sub.remove(); clearInterval(timer); };
-  }, [token, userId, ready, prefs.listings, prefs.promotions]);
+  }, [token, userId, ready, prefs.listings, prefs.promotions, prefs.savedSearches, prefs.priceDrops, prefs.visits]);
   return <NativePropertyPush />;
 }

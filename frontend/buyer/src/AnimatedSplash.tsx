@@ -12,7 +12,7 @@ const native = Platform.OS !== 'web';
 const SIZE = 132;
 // The brand sheet is on white, so the opening screen always uses the light page background (also in dark mode).
 const LIGHT_PAGE = 'radial-gradient(ellipse at 1% 0%, #C9E1FB 0%, transparent 60%), radial-gradient(ellipse at 100% 20%, #FFE4CC 0%, transparent 55%), linear-gradient(180deg, #E8E8FA 0%, #FDEBF2 55%, #FFF2F7 100%)';
-const MIN_SHOW = 2600;
+const MIN_SHOW = 1200;
 
 export default function AnimatedSplash({ ready, onDone }: { ready: boolean; onDone: () => void }) {
   const insets = useSafeAreaInsets();

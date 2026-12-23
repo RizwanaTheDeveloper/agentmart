@@ -117,6 +117,9 @@ export default function BuyerSettings() {
       {toggle('status', 'Enquiry updates', 'When an enquiry is accepted or declined', 'checkmark-done-outline')}
       {toggle('followUps', 'Site visit and follow-up reminders', 'When a seller plans a follow-up with you', 'calendar-outline')}
       {toggle('listings', 'New property recommendations', 'New listings matching properties you viewed and your preferred location', 'sparkles-outline')}
+      {toggle('savedSearches', 'Saved search alerts', 'New listings that match a search you saved', 'bookmark-outline')}
+      {toggle('priceDrops', 'Price drops', 'When a property you saved gets cheaper', 'trending-down-outline')}
+      {toggle('visits', 'Site visit reminders', 'A day before and two hours before a confirmed visit', 'alarm-outline')}
       {toggle('promotions', 'Promotional notifications', 'Every new property listed on the app, wherever it is', 'megaphone-outline')}
       {!noticeUserId ? <Note text="Sign in to choose which notifications you get." /> : notify.error ? <Note text={notify.error} error /> : null}
     </Section>
