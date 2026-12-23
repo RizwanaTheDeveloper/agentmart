@@ -38,6 +38,8 @@ export default function NativePropertyPush() {
       const previous = await Notifications.getLastNotificationResponseAsync();
       if (previous && active) open(previous);
       if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('property-alerts', { name: 'New properties', importance: Notifications.AndroidImportance.HIGH });
+      // Android push needs Firebase (google-services.json) in the build; without it, asking for a push token crashes the app on start. Set EXPO_PUBLIC_FCM_READY=1 once it is added.
+      if (Platform.OS === 'android' && process.env.EXPO_PUBLIC_FCM_READY !== '1') return;
       let permission = await Notifications.getPermissionsAsync();
       if (!permission.granted && permission.canAskAgain) permission = await Notifications.requestPermissionsAsync();
       if (!active || !permission.granted) return;
