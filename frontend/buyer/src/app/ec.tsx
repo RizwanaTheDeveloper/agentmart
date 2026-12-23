@@ -1,11 +1,13 @@
 import { gradients } from '../palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../AppText';
 import { colors, themed } from '../theme';
 import { t } from '../i18n';
+import { registerEnabled } from '../register';
 
 // The Encumbrance Certificate (EC) is searched on the state registration department's own website, free of charge.
 // The app explains what to have ready and opens the official site; it no longer uses a paid EC service.
@@ -21,6 +23,9 @@ const steps = [
 ];
 
 export default function EncumbranceCertificate() {
+  // The deeds check uses the server's government-records key: shown only when the server has one.
+  const [deeds, setDeeds] = useState(false);
+  useEffect(() => { void registerEnabled().then(setDeeds); }, []);
   return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><ScrollView contentContainerStyle={s.content}>
     <View style={s.card}>
       <Pressable accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))} style={s.back}><Text style={s.link}>{t('‹ Back')}</Text></Pressable>
@@ -33,6 +38,14 @@ export default function EncumbranceCertificate() {
         <View style={{ flex: 1 }}><Text style={s.siteState}>{t(site.state)}</Text><Text style={s.siteName}>{site.name}</Text></View>
         <Ionicons name="open-outline" size={20} color="white" />
       </Pressable>)}
+      {deeds && <>
+        <Text style={s.label}>{t('Check deeds and mortgages in the app')}</Text>
+        <Pressable accessibilityRole="button" accessibilityHint={t('Opens the deeds and mortgages check')} onPress={() => router.push({ pathname: '/record/[id]', params: { id: 'deeds' } })} style={({ pressed }) => [s.deeds, pressed && { opacity: 0.85 }]}>
+          <Ionicons name="documents-outline" size={22} color={colors.green} />
+          <View style={{ flex: 1 }}><Text style={s.deedsTitle}>{t('Deeds and mortgages')}</Text><Text style={s.siteName2}>{t('Look up a registered deed by office, document number and year: dates, amounts and any loan on the property. This is not an official EC.')}</Text></View>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Pressable>
+      </>}
       <Text style={s.hint}>{t('The EC shows registered transactions only. Unregistered agreements and court cases are not included, so also check the title documents and ask the seller for the original papers.')}</Text>
     </View>
   </ScrollView></SafeAreaView>;
@@ -50,5 +63,7 @@ const s = themed(() => StyleSheet.create({
   stepText: { flex: 1, color: colors.ink, fontSize: 15, lineHeight: 22 },
   site: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.green, backgroundImage: gradients.primary },
   siteState: { color: 'white', fontSize: 16, fontWeight: '800' }, siteName: { color: 'white', fontSize: 13, opacity: 0.9 },
+  deeds: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.soft },
+  deedsTitle: { color: colors.ink, fontSize: 16, fontWeight: '800' }, siteName2: { color: colors.muted, fontSize: 13, lineHeight: 18 },
   hint: { color: colors.muted, fontSize: 13, lineHeight: 19 },
 }));
