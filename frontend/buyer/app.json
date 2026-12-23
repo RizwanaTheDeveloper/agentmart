@@ -57,6 +57,17 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "0cc5c2ef-759e-4d90-80cc-753f0c4f41ab"
+      }
+    },
+    "owner": "kavyasri-allam"
   }
 }
