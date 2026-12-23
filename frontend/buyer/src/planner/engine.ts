@@ -6,7 +6,9 @@ import { checkCapacity, requiredRooms } from './capacity.ts';
 import { isWalledRoom, sideContact, zoneOfRect, type Contact } from './walls.ts';
 import { belowMinimum, houseMinimum, minimumFor } from './rooms.ts';
 import { houseCandidates, type HouseCandidate, type LayoutConfig, type LayoutInput } from './layout.ts';
+import { insetPolygon, largestRect, plotOutline, polygonAreaFt, type LPt, type Outline, type PlotShape } from './plot.ts';
 import { ARCH_STYLES, BUILDING_TYPES, fitProgram, layoutProgram, shrinkSpace, suggestProgram, type ArchStyle, type BuildingType, type Space } from './program.ts';
+export { plotOutline, type PlotShape } from './plot.ts';
 export { isWalledRoom, outerSides, sideContact, zoneOfRect, type Contact } from './walls.ts';
 export { ARCH_STYLES, BUILDING_TYPES, ROOM_CATALOG, STYLE_ORDER, TYPE_ORDER, newSpace, programArea, suggestProgram, type ArchStyle, type BuildingType, type Space } from './program.ts';
 
@@ -20,6 +22,9 @@ export type PlanInput = {
   name: string; city: string; unit: 'ft' | 'm';
   village?: string; mandal?: string; state?: string; // optional, so projects saved before these fields existed still open
   width: number; depth: number; // frontage width and depth from the road, in feet
+  // A four-sided plot that is not a rectangle: the rear width and the two side lengths (width is the frontage), with one
+  // front corner square to the road. depth is then kept at the longer side, for older readers.
+  shape?: PlotShape;
   facing: Facing;
   front: number; rear: number; left: number; right: number; // setbacks in feet
   levels: number; bedrooms: number; bathrooms: number; // levels: 1 to 3 for the Vastu house layout, up to the building type's limit otherwise
@@ -119,6 +124,8 @@ export type Issue = { id: string; level: 'error' | 'warn'; message: string };
 export type Alternative = { bedrooms: number; bathrooms: number; utility: boolean; parking: boolean; note: string };
 export type Plan = {
   plotE: number; plotN: number; // plot extent east-west and north-south
+  outline?: { x: number; y: number }[]; // an irregular plot's boundary, in plot feet (rectangular plots: none)
+  buildOutline?: { x: number; y: number }[]; // an irregular plot's area inside the setbacks, in plot feet
   build: Rect; // the buildable area inside the setbacks
   shell: Rect; // the building's outer walls: the whole buildable area for the automatic house, sized from the rooms otherwise
   type: BuildingType; program: boolean; // program: laid out from the room list and sizes
@@ -155,20 +162,62 @@ export function setbackSides(facing: Facing, i: Pick<PlanInput, 'front' | 'rear'
   sb[s.front] = i.front; sb[s.rear] = i.rear; sb[s.left] = i.left; sb[s.right] = i.right;
   return sb;
 }
-export function plotExtent(i: Pick<PlanInput, 'width' | 'depth' | 'facing'>) {
-  const alongEW = SIDE[i.facing] === 'N' || SIDE[i.facing] === 'S';
-  return { plotE: alongEW ? i.width : i.depth, plotN: alongEW ? i.depth : i.width };
+// An irregular plot's outline in the local frame (plot.ts), or null for a rectangle or sides that do not close.
+export function outlineOf(i: Pick<PlanInput, 'width' | 'shape'>): Outline | null {
+  if (!i.shape) return null;
+  const o = plotOutline(i.width, i.shape);
+  return typeof o === 'string' ? null : o;
+}
+export function plotExtent(i: Pick<PlanInput, 'width' | 'depth' | 'facing' | 'shape'>) {
+  const alongEW = SIDE[i.facing] === 'N' || SIDE[i.facing] === 'S', o = outlineOf(i), w = o ? o.w : i.width, d = o ? o.d : i.depth;
+  return { plotE: alongEW ? w : d, plotN: alongEW ? d : w };
+}
+// Local (across the frontage, in from the road) to plot (east, south) coordinates for the whole plot.
+function plotPoint(i: Pick<PlanInput, 'width' | 'depth' | 'facing' | 'shape'>, p: LPt) {
+  const road = SIDE[i.facing], { plotE, plotN } = plotExtent(i);
+  return road === 'N' ? { x: plotE - p.x, y: p.y } : road === 'E' ? { x: plotE - p.y, y: plotN - p.x } : road === 'S' ? { x: p.x, y: plotN - p.y } : { x: p.y, y: p.x };
+}
+// An irregular plot: its outline and the area inside the setbacks in plot feet, and the largest rectangle square to the road
+// in that area (the buildable rectangle the house is laid out in). Kept for the last few inputs: the layout asks often.
+const shapeCache = new Map<string, { outline: { x: number; y: number }[]; inset: { x: number; y: number }[]; rect: Rect } | null>();
+export function irregularPlot(i: PlanInput) {
+  if (!i.shape) return null;
+  const key = JSON.stringify([i.width, i.shape, i.facing, i.front, i.rear, i.left, i.right]);
+  if (shapeCache.has(key)) return shapeCache.get(key)!;
+  const o = outlineOf(i);
+  let out: { outline: { x: number; y: number }[]; inset: { x: number; y: number }[]; rect: Rect } | null = null;
+  if (o) {
+    const inset = insetPolygon(o.pts, [i.front, i.left, i.rear, i.right]), r = largestRect(inset);
+    const world = (p: LPt) => plotPoint(i, p);
+    let rect: Rect = { x: 0, y: 0, w: 0, h: 0 };
+    if (r) { const a = world({ x: r.x, y: r.y }), b = world({ x: r.x + r.w, y: r.y + r.h }); rect = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) }; }
+    out = { outline: o.pts.map(world), inset: inset.map(world), rect };
+  }
+  if (shapeCache.size > 32) shapeCache.clear();
+  shapeCache.set(key, out);
+  return out;
 }
 export function buildableRect(i: PlanInput): Rect {
+  if (i.shape) return irregularPlot(i)?.rect ?? { x: 0, y: 0, w: 0, h: 0 };
   const sb = setbackSides(i.facing, i), { plotE, plotN } = plotExtent(i);
   return { x: sb.W, y: sb.N, w: plotE - sb.W - sb.E, h: plotN - sb.N - sb.S };
+}
+export function plotAreaOf(i: PlanInput) { const o = outlineOf(i); return o ? o.area : i.width * i.depth; }
+// The plot's size in words: "30 × 40 ft", or the four sides of an irregular plot.
+export function plotLabel(i: Pick<PlanInput, 'width' | 'depth' | 'shape'>) {
+  const r = (n: number) => Math.round(n * 10) / 10;
+  return i.shape ? `${r(i.width)} ft front, ${r(i.shape.rear)} ft rear, sides ${r(i.shape.left)} and ${r(i.shape.right)} ft` : `${r(i.width)} × ${r(i.depth)} ft`;
 }
 
 export function validate(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): string | null {
   if (!i.name.trim()) return 'Enter a project name.';
   const nums: [string, number][] = [['Plot width', i.width], ['Plot depth', i.depth], ['Front margin', i.front], ['Rear margin', i.rear], ['Left margin', i.left], ['Right margin', i.right]];
   for (const [label, v] of nums) if (!Number.isFinite(v)) return `${label} must be a number.`;
-  if (!(i.width >= cfg.minBuild && i.depth >= cfg.minBuild)) return 'Plot width and depth must be at least 15 ft (4.6 m).';
+  if (i.shape) {
+    const o = plotOutline(i.width, i.shape);
+    if (typeof o === 'string') return o;
+    if (o.w < cfg.minBuild || o.d < cfg.minBuild) return 'Plot width and depth must be at least 15 ft (4.6 m).';
+  } else if (!(i.width >= cfg.minBuild && i.depth >= cfg.minBuild)) return 'Plot width and depth must be at least 15 ft (4.6 m).';
   for (const [label, v] of nums.slice(2)) if (v < 0) return `${label} cannot be negative.`;
   const b = buildableRect(i);
   if (b.w < cfg.minBuild || b.h < cfg.minBuild) return `The setbacks leave ${r1(Math.max(0, b.w))} × ${r1(Math.max(0, b.h))} ft to build on; at least ${cfg.minBuild} ft each way is needed. Reduce the margins or use a larger plot.`;
@@ -194,7 +243,7 @@ for (const masterRear of [true, false]) for (const privRight of [false, true]) V
 // The buildable area in the local frame (x across the frontage as seen from the road, y from the road inwards) and the
 // map from local rectangles to compass ones.
 function localFrame(i: PlanInput) {
-  const road = SIDE[i.facing], sb = setbacksOf(i), rawBuild = buildableRect(i), build: Rect = { x: sb.W, y: sb.N, w: Math.max(1, rawBuild.w), h: Math.max(1, rawBuild.h) };
+  const road = SIDE[i.facing], sb = setbacksOf(i), rawBuild = buildableRect(i), build: Rect = { x: rawBuild.x, y: rawBuild.y, w: Math.max(1, rawBuild.w), h: Math.max(1, rawBuild.h) };
   const frontAlongX = road === 'N' || road === 'S', W = frontAlongX ? build.w : build.h, D = frontAlongX ? build.h : build.w;
   const pt = (x: number, y: number) => road === 'N' ? { X: build.x + build.w - x, Y: build.y + y } : road === 'E' ? { X: build.x + build.w - y, Y: build.y + build.h - x } : road === 'S' ? { X: build.x + x, Y: build.y + build.h - y } : { X: build.x + y, Y: build.y + x };
   const toWorld = (r: Rect): Rect => { const a = pt(r.x, r.y), b = pt(r.x + r.w, r.y + r.h); return { x: Math.min(a.X, b.X), y: Math.min(a.Y, b.Y), w: Math.abs(a.X - b.X), h: Math.abs(a.Y - b.Y) }; };
@@ -424,9 +473,14 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
     checks.push({ id: 'centre', title: 'Centre kept free of kitchen, bath and stairs', tag: 'Centre', status: worst.a <= 0.1 ? 'pass' : worst.a <= 0.25 ? 'warn' : 'fail', detail: `The central ninth (${r1(center.w)} × ${r1(center.h)} ft) is ${Math.round((1 - worst.a) * 100)}% free of kitchen, bathrooms and stairs${i.levels > 1 ? ' on every floor' : ''}.` }); }
 
   // ---- Room fit: explain what does not fit and offer a valid alternative ----
-  const plotArea = i.width * i.depth, grossBuiltUp = footprint * i.levels;
+  const plotArea = plotAreaOf(i), grossBuiltUp = footprint * i.levels, irr = irregularPlot(i);
+  if (irr) {
+    // The slanting sides leave corners of the buildable area outside the house rectangle: say so, they stay open.
+    const spare = polygonAreaFt(irr.inset.map(p => ({ x: p.x, y: p.y }))) - build.w * build.h;
+    if (spare > 0.1 * build.w * build.h) issue('irregular', 'warn', `The plot's slanting sides leave about ${Math.round(spare)} sq ft inside the margins outside the ${r1(build.w)} × ${r1(build.h)} ft house rectangle; it stays as open space.`);
+  }
   return {
-    plotE, plotN, build, shell, type, program, setbacks: sb, roadSide: road, entrance, door: entryDoor ? { x: (entryDoor as Door).x, y: (entryDoor as Door).y } : { x: build.x + build.w / 2, y: build.y + build.h / 2 },
+    plotE, plotN, ...(irr ? { outline: irr.outline, buildOutline: irr.inset } : {}), build, shell, type, program, setbacks: sb, roadSide: road, entrance, door: entryDoor ? { x: (entryDoor as Door).x, y: (entryDoor as Door).y } : { x: build.x + build.w / 2, y: build.y + build.h / 2 },
     floors, checks, issues, alternative: null, warnings: issues.map(x => x.message), cols, rows, parking,
     footprint, grossBuiltUp, plotArea, openArea: plotArea - footprint,
     wallsTotal: floors.reduce((n, f) => n + f.area.walls, 0), usableTotal: floors.reduce((n, f) => n + f.area.usable, 0), circulationTotal: floors.reduce((n, f) => n + f.area.circulation, 0),
@@ -521,7 +575,7 @@ export function recommendedPlot(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): { 
   const tries: { width: number; depth: number; area: number }[] = [];
   for (let w = 15; w <= 300; w += 5) for (let d = w; d <= Math.min(400, w * 2); d += 5) tries.push({ width: w, depth: d, area: w * d });
   tries.sort((a, b) => a.area - b.area || Math.abs(a.depth / a.width - 4 / 3) - Math.abs(b.depth / b.width - 4 / 3));
-  const base: PlanInput = { ...i }; delete base.program; delete base.variant; delete base.plotId;
+  const base: PlanInput = { ...i }; delete base.program; delete base.variant; delete base.plotId; delete base.shape; // a rectangle
   for (const t of tries) {
     const input = { ...base, width: t.width, depth: t.depth };
     if (validate(input, cfg)) continue;
@@ -701,7 +755,7 @@ export const sqftOf = (w: number, h: number) => `${r1(w * h)} ft²`;
 
 export function summaryText(i: PlanInput, plan: Plan, e: Estimate) {
   const passed = plan.checks.filter(c => c.status === 'pass').length, total = plan.checks.filter(c => c.status !== 'na').length, review = plan.checks.filter(c => c.status === 'warn' || c.status === 'fail').length;
-  return [`${i.name} — iSmart Realty Home Planner`, `${i.city ? i.city + ' · ' : ''}${i.width} × ${i.depth} ft, ${i.facing}-facing plot (${Math.round(plan.plotArea)} sq ft)`,
+  return [`${i.name} — iSmart Realty Home Planner`, `${i.city ? i.city + ' · ' : ''}${plotLabel(i)}, ${i.facing}-facing plot (${Math.round(plan.plotArea)} sq ft)`,
     `${BUILDING_TYPES[i.type || 'house'].label} · ${ARCH_STYLES[i.arch || 'contemporary'].label} style`,
     plan.program ? `${i.levels} level${i.levels > 1 ? 's' : ''}, ${plan.floors.reduce((n, f) => n + f.rooms.filter(r => !r.outside && r.kind !== 'open').length, 0)} spaces` : `${i.levels} level${i.levels > 1 ? 's' : ''}, ${i.bedrooms} bedroom${i.bedrooms > 1 ? 's' : ''} and ${i.bathrooms} bathroom${i.bathrooms > 1 ? 's' : ''} per floor`,
     `Gross built-up: ${Math.round(plan.grossBuiltUp)} sq ft at ${inr(i.rate)}/sq ft`, `Indicative total: ${lakh(e.total)} (planning range ${lakh(e.range[0])} – ${lakh(e.range[1])})`,

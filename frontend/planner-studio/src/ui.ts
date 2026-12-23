@@ -1,6 +1,6 @@
 // The Planner Studio's toolbar, floor tabs, properties panel, furniture palette, toast and text dialog.
 import { CATALOG, CATALOG_BY_ID, CATALOG_GROUPS } from '../../buyer/src/planner/catalog.ts';
-import { bounds, dist, floorAreas, formatArea, formatLength, isRect, roomClear, type DocDim, type DocItem, type DocLabel, type DocOpening, type DocRoom, type DocWall } from '../../buyer/src/planner/model.ts';
+import { bounds, dist, floorAreas, formatArea, formatLength, isRect, polygonArea, roomClear, type DocDim, type DocItem, type DocLabel, type DocOpening, type DocRoom, type DocWall } from '../../buyer/src/planner/model.ts';
 import type { RoomKind } from '../../buyer/src/planner/engine.ts';
 import { copy, entity, floorAbove, paste, remove, rotateItems, setRoomSize } from './ops.ts';
 import { itemPreview } from './render.ts';
@@ -194,7 +194,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
   function floorPanel() {
     const f = floor(st), a = floorAreas(f), sq = (v: number) => unit() === 'm' ? `${(v * 0.092903).toFixed(1)} m²` : `${Math.round(v).toLocaleString('en-IN')} sq ft`;
     return [h('h3', {}, 'Plan'), text('Plan name', st.doc.name, v => change(() => { st.doc.name = v; })),
-      readout('Plot', `${formatLength(st.doc.plot.w, unit())} × ${formatLength(st.doc.plot.h, unit())} · road ${({ N: 'north', E: 'east', S: 'south', W: 'west' })[st.doc.plot.road]}`),
+      readout('Plot', `${st.doc.plot.pts ? `${st.doc.plot.pts.length} sides, ${formatArea(polygonArea(st.doc.plot.pts), unit())}` : `${formatLength(st.doc.plot.w, unit())} × ${formatLength(st.doc.plot.h, unit())}`} · road ${({ N: 'north', E: 'east', S: 'south', W: 'west' })[st.doc.plot.road]}`),
       h('h3', {}, f.name), text('Floor name', f.name, v => change(() => { f.name = v; })),
       readout('Rooms', `${f.rooms.filter(r => !r.outdoor).length} · ${sq(a.indoor)} carpet`), readout('Built-up', sq(a.builtUp)), a.outdoor ? readout('Outdoor', sq(a.outdoor)) : null,
       length('Floor height', f.height, v => change(() => { f.height = v; }), 200),

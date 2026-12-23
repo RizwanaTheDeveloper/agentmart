@@ -255,15 +255,20 @@ function slab(pts: Pt[], thick: number, color: string | THREE.Material, holes: P
 function buildGround(g: THREE.Group, doc: PlanDoc) {
   const { w, h, road } = doc.plot, size = Math.max(w, h);
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(size * 6, size * 6), mat('#A9C98F')); grass.rotation.x = -Math.PI / 2; grass.position.set(w / 2, -1, h / 2); grass.receiveShadow = true; g.add(grass);
-  const plot = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat('#D8CFBF')); plot.rotation.x = -Math.PI / 2; plot.position.set(w / 2, 0, h / 2); plot.receiveShadow = true; g.add(plot);
+  // The plot itself (its own outline when it is not a rectangle).
+  const plotGeo = doc.plot.pts ? new THREE.ShapeGeometry(shapeOf(doc.plot.pts)) : new THREE.PlaneGeometry(w, h);
+  if (doc.plot.pts) plotGeo.rotateX(Math.PI / 2); // plan (x, y) → scene (x, z), facing up
+  const plot = new THREE.Mesh(plotGeo, mat('#D8CFBF', { side: THREE.DoubleSide })); if (!doc.plot.pts) { plot.rotation.x = -Math.PI / 2; plot.position.set(w / 2, 0, h / 2); } plot.receiveShadow = true; g.add(plot);
   const R = 900, r = road === 'N' ? [w / 2, -R / 2 - 60, w * 3, R] : road === 'S' ? [w / 2, h + R / 2 + 60, w * 3, R] : road === 'E' ? [w + R / 2 + 60, h / 2, R, h * 3] : [-R / 2 - 60, h / 2, R, h * 3];
   const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(r[2], r[3]), mat('#6E6F76')); roadMesh.rotation.x = -Math.PI / 2; roadMesh.position.set(r[0], 0.5, r[1]); roadMesh.receiveShadow = true; g.add(roadMesh);
   // A low compound wall. On the road side it opens for the gates (compoundGates: the car gate in front of the car porch, the
   // walk-in gate by the main door), with a pillar each side; the car gate is shown slid open, the walk-in gate swung open.
   const cw = mat('#CFC6B8'), pillarMat = mat('#B9AE9C'), iron = mat('#3E424C', { metalness: 0.5, roughness: 0.45 });
   const [ra, rb] = roadEdge(doc.plot), len = dist(ra, rb), ux = (rb.x - ra.x) / len, uy = (rb.y - ra.y) / len, nx = -uy, ny = ux; // n: into the plot
-  const edges: [Pt, Pt][] = [[{ x: 0, y: 0 }, { x: w, y: 0 }], [{ x: w, y: 0 }, { x: w, y: h }], [{ x: w, y: h }, { x: 0, y: h }], [{ x: 0, y: h }, { x: 0, y: 0 }]];
-  for (const [a, b] of edges) if (!(a.x === ra.x && a.y === ra.y && b.x === rb.x && b.y === rb.y)) g.add(alongSeg(a, b, 0, dist(a, b), 0, 90, 15, cw));
+  const corners = doc.plot.pts ?? [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
+  const edges: [Pt, Pt][] = corners.map((a, k) => [a, corners[(k + 1) % corners.length]]);
+  const isRoad = (a: Pt, b: Pt) => (dist(a, ra) < 1 && dist(b, rb) < 1) || (dist(a, rb) < 1 && dist(b, ra) < 1);
+  for (const [a, b] of edges) if (!isRoad(a, b)) g.add(alongSeg(a, b, 0, dist(a, b), 0, 90, 15, cw));
   const gates = compoundGates(doc), P = GATE.pillar;
   let from = 0;
   for (const gt of gates) { if (gt.from - P > from) g.add(alongSeg(ra, rb, from, gt.from - P, 0, 90, 15, cw)); from = gt.to + P; }

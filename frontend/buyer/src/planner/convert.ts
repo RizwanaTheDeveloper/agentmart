@@ -210,7 +210,8 @@ export function planToDoc(plan: Plan, input: PlanInput): PlanDoc {
   });
   return {
     kind: 'ismart-house-plan', version: 1, name: input.name || 'My house plan', unit: input.unit === 'm' ? 'm' : 'ft', grid: input.unit === 'm' ? 10 : ftToCm(0.5),
-    plot: { w: cm(plan.plotE), h: cm(plan.plotN), road: plan.roadSide, setbacks: { N: cm(plan.setbacks.N), E: cm(plan.setbacks.E), S: cm(plan.setbacks.S), W: cm(plan.setbacks.W) } },
+    plot: { w: cm(plan.plotE), h: cm(plan.plotN), road: plan.roadSide, setbacks: { N: cm(plan.setbacks.N), E: cm(plan.setbacks.E), S: cm(plan.setbacks.S), W: cm(plan.setbacks.W) },
+      ...(plan.outline ? { pts: plan.outline.map(p => ({ x: cm(p.x), y: cm(p.y) })), inset: (plan.buildOutline ?? []).map(p => ({ x: cm(p.x), y: cm(p.y) })) } : {}) },
     floors, source: input, updatedAt: new Date().toISOString(),
   };
 }

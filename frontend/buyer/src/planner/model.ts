@@ -18,7 +18,9 @@ export type DocItem = { id: string; cat: string; x: number; y: number; rot: numb
 export type DocLabel = { id: string; x: number; y: number; text: string; size?: number };
 export type DocDim = { id: string; a: Pt; b: Pt; off: number };
 export type DocFloor = { id: string; name: string; level: number; height: number; ext: number; int: number; rooms: DocRoom[]; walls: DocWall[]; openings: DocOpening[]; items: DocItem[]; labels: DocLabel[]; dims: DocDim[] };
-export type DocPlot = { w: number; h: number; setbacks: Record<Side, number>; road: Side };
+// pts: an irregular plot's boundary (w × h is then its extent), with one edge on the road side; inset: its area inside the
+// setbacks. A rectangular plot has neither.
+export type DocPlot = { w: number; h: number; setbacks: Record<Side, number>; road: Side; pts?: Pt[]; inset?: Pt[] };
 export type PlanDoc = { kind: 'ismart-house-plan'; version: 1; name: string; unit: 'ft' | 'm'; plot: DocPlot; floors: DocFloor[]; grid: number; source?: PlanInput; updatedAt?: string };
 
 export const CM_PER_FT = 30.48;
@@ -46,6 +48,8 @@ const arr = <T>(v: unknown, f: (x: unknown) => T | null): T[] => Array.isArray(v
 const SIDES: Side[] = ['N', 'E', 'S', 'W'];
 
 // Fills defaults and drops anything malformed. Unknown extra fields on the document are kept.
+// A closed outline of at least three points, or null.
+const outline = (v: unknown): Pt[] | null => { if (!Array.isArray(v) || v.length < 3) return null; const ps = v.map(pt); return ps.every(Boolean) ? ps as Pt[] : null; };
 export function normalizeDoc(raw: unknown): PlanDoc | null {
   if (!raw || typeof raw !== 'object' || (raw as PlanDoc).kind !== 'ismart-house-plan') return null;
   const r = raw as PlanDoc, base = emptyDoc();
@@ -65,7 +69,8 @@ export function normalizeDoc(raw: unknown): PlanDoc | null {
   });
   return {
     ...r, kind: 'ismart-house-plan', version: 1, name: str(r.name, base.name), unit: r.unit === 'm' ? 'm' : 'ft', grid: num(r.grid, base.grid),
-    plot: { w: Math.max(100, num(plot.w, base.plot.w)), h: Math.max(100, num(plot.h, base.plot.h)), road: SIDES.includes(plot.road) ? plot.road : 'E', setbacks: { N: num(plot.setbacks?.N, 0), E: num(plot.setbacks?.E, 0), S: num(plot.setbacks?.S, 0), W: num(plot.setbacks?.W, 0) } },
+    plot: { w: Math.max(100, num(plot.w, base.plot.w)), h: Math.max(100, num(plot.h, base.plot.h)), road: SIDES.includes(plot.road) ? plot.road : 'E', setbacks: { N: num(plot.setbacks?.N, 0), E: num(plot.setbacks?.E, 0), S: num(plot.setbacks?.S, 0), W: num(plot.setbacks?.W, 0) },
+      ...(outline(plot.pts) ? { pts: outline(plot.pts)! } : {}), ...(outline(plot.pts) && outline(plot.inset) ? { inset: outline(plot.inset)! } : {}) },
     floors: floors.length ? floors : base.floors,
   };
 }
@@ -105,11 +110,21 @@ export type Gate = { from: number; to: number; kind: 'car' | 'walk' };
 export const GATE = { car: 300, carMax: 450, walk: 120, pillar: 30 }; // cm: car gate 10–15 ft, walk-in gate 4 ft, gate pillars 1 ft
 export function roadEdge(plot: DocPlot): [Pt, Pt] {
   const { w, h, road } = plot;
+  if (plot.pts) {
+    // An irregular plot: its edge on the road side of its extent, running the same way as a rectangle's would.
+    const on = (p: Pt) => Math.abs(road === 'N' ? p.y : road === 'S' ? p.y - h : road === 'E' ? p.x - w : p.x) < 0.5;
+    const k = plot.pts.findIndex((p, j) => on(p) && on(plot.pts![(j + 1) % plot.pts!.length]));
+    if (k >= 0) {
+      const a = plot.pts[k], b = plot.pts[(k + 1) % plot.pts.length], key = (p: Pt) => road === 'N' ? p.x : road === 'E' ? p.y : road === 'S' ? -p.x : -p.y;
+      return key(a) <= key(b) ? [a, b] : [b, a];
+    }
+  }
   return road === 'N' ? [{ x: 0, y: 0 }, { x: w, y: 0 }] : road === 'E' ? [{ x: w, y: 0 }, { x: w, y: h }] : road === 'S' ? [{ x: w, y: h }, { x: 0, y: h }] : [{ x: 0, y: h }, { x: 0, y: 0 }];
 }
-const alongRoad = (plot: DocPlot, p: Pt) => plot.road === 'N' ? p.x : plot.road === 'E' ? p.y : plot.road === 'S' ? plot.w - p.x : plot.h - p.y;
+// Distance along the road edge from its start.
+const alongRoad = (plot: DocPlot, p: Pt) => { const [a, b] = roadEdge(plot), l = dist(a, b) || 1; return ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l; };
 export function compoundGates(doc: PlanDoc): Gate[] {
-  const plot = doc.plot, len = plot.road === 'N' || plot.road === 'S' ? plot.w : plot.h, ground = doc.floors[0];
+  const plot = doc.plot, [ra, rb] = roadEdge(plot), len = dist(ra, rb), ground = doc.floors[0];
   const fit = (mid: number, width: number, kind: Gate['kind']): Gate => {
     const w = Math.min(width, len - GATE.pillar * 4), c = Math.max(GATE.pillar + w / 2, Math.min(len - GATE.pillar - w / 2, mid));
     return { from: c - w / 2, to: c + w / 2, kind };

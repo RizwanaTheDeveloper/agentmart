@@ -75,13 +75,30 @@ function drawPlot(ctx: CanvasRenderingContext2D, st: Studio, px: (n: number) => 
   ctx.fillRect(r[0], r[1], r[2], r[3]);
   ctx.save(); ctx.translate(r[0] + r[2] / 2, r[1] + r[3] / 2); if (road === 'E' || road === 'W') ctx.rotate(-Math.PI / 2);
   ctx.fillStyle = '#77738A'; ctx.font = `600 ${px(12)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ROAD', 0, 0); ctx.restore();
-  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#B9B4CC'; ctx.lineWidth = px(1.5); ctx.strokeRect(0, 0, w, h);
-  if (sb.N || sb.E || sb.S || sb.W) { ctx.setLineDash([px(6), px(5)]); ctx.strokeStyle = '#E0A3B8'; ctx.lineWidth = px(1); ctx.strokeRect(sb.W, sb.N, w - sb.W - sb.E, h - sb.N - sb.S); ctx.setLineDash([]); }
+  const pts = st.doc.plot.pts, inset = st.doc.plot.inset;
+  ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#B9B4CC'; ctx.lineWidth = px(1.5);
+  if (pts) { path(ctx, pts); ctx.fill(); ctx.stroke(); } else { ctx.fillRect(0, 0, w, h); ctx.strokeRect(0, 0, w, h); }
+  ctx.setLineDash([px(6), px(5)]); ctx.strokeStyle = '#E0A3B8'; ctx.lineWidth = px(1);
+  if (pts) { if (inset?.length) { path(ctx, inset); ctx.stroke(); } }
+  else if (sb.N || sb.E || sb.S || sb.W) ctx.strokeRect(sb.W, sb.N, w - sb.W - sb.E, h - sb.N - sb.S);
+  ctx.setLineDash([]);
   drawCompound(ctx, st, px);
+  if (pts) plotSides(ctx, st, pts, px);
 }
 
 // The compound wall on the plot edge, open on the road side for the gates (the same ones the 3D view builds).
+// An irregular plot: each boundary's length beside it, outside the plot.
+function plotSides(ctx: CanvasRenderingContext2D, st: Studio, pts: Pt[], px: (n: number) => number) {
+  const c = centroid(pts);
+  ctx.fillStyle = '#77738A'; ctx.font = `600 ${px(11)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  pts.forEach((a, k) => {
+    const b = pts[(k + 1) % pts.length], len = dist(a, b); if (len < 1) return;
+    const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, n0 = { x: -(b.y - a.y) / len, y: (b.x - a.x) / len }, s = (m.x - c.x) * n0.x + (m.y - c.y) * n0.y > 0 ? 1 : -1;
+    let ang = Math.atan2(b.y - a.y, b.x - a.x); if (ang > Math.PI / 2 || ang < -Math.PI / 2) ang += Math.PI;
+    ctx.save(); ctx.translate(m.x + n0.x * s * px(26), m.y + n0.y * s * px(26)); ctx.rotate(ang); ctx.fillText(formatLength(len, st.doc.unit), 0, 0); ctx.restore();
+  });
+}
+
 function drawCompound(ctx: CanvasRenderingContext2D, st: Studio, px: (n: number) => number) {
   const doc = st.doc, { w, h } = doc.plot, [ra, rb] = roadEdge(doc.plot), len = dist(ra, rb), ux = (rb.x - ra.x) / len, uy = (rb.y - ra.y) / len, nx = -uy, ny = ux;
   const at = (t: number, inward = 0): Pt => ({ x: ra.x + ux * t + nx * inward, y: ra.y + uy * t + ny * inward });
@@ -90,7 +107,16 @@ function drawCompound(ctx: CanvasRenderingContext2D, st: Studio, px: (n: number)
   // Three closed sides, drawn just inside the plot line.
   const corners: Pt[] = [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }], k = corners.findIndex(c => c.x === ra.x && c.y === ra.y);
   ctx.beginPath();
-  for (let j = 1; j <= 4; j++) { const c = corners[(k + j) % 4], q = { x: c.x === 0 ? t / 2 : w - t / 2, y: c.y === 0 ? t / 2 : h - t / 2 }; if (j === 1) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); }
+  const pts = doc.plot.pts;
+  if (pts) {
+    // An irregular plot: every boundary but the road one, just inside it.
+    const c = centroid(pts);
+    pts.forEach((a, j) => {
+      const b = pts[(j + 1) % pts.length], l = dist(a, b); if (l < 1 || (dist(a, ra) < 1 && dist(b, rb) < 1) || (dist(a, rb) < 1 && dist(b, ra) < 1)) return;
+      let n0 = { x: -(b.y - a.y) / l, y: (b.x - a.x) / l }; if ((c.x - a.x) * n0.x + (c.y - a.y) * n0.y < 0) n0 = { x: -n0.x, y: -n0.y };
+      ctx.moveTo(a.x + n0.x * t / 2, a.y + n0.y * t / 2); ctx.lineTo(b.x + n0.x * t / 2, b.y + n0.y * t / 2);
+    });
+  } else for (let j = 1; j <= 4; j++) { const c = corners[(k + j) % 4], q = { x: c.x === 0 ? t / 2 : w - t / 2, y: c.y === 0 ? t / 2 : h - t / 2 }; if (j === 1) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); }
   ctx.stroke();
   // The road side, between the gates.
   const seg = (a: number, b: number) => { if (b - a < 1) return; const p = at(a, t / 2), q = at(b, t / 2); ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke(); };

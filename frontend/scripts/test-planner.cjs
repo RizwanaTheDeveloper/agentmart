@@ -1010,3 +1010,89 @@ test('walking through: walls stop the walker, doorways let them through, and the
   }
   assert.ok(through >= 3, `walked through ${through} doors`);
 });
+
+// ---- Stage 7: irregular (four-sided) plots ----
+const loadPlot = () => import('../buyer/src/planner/plot.ts');
+// A trapezoid worked out by hand: 40 ft frontage, rear 45 ft parallel to it at 60 ft, the left side square to the road,
+// the right side slanting out 5 ft. Area (40 + 45) / 2 × 60 = 2550 sq ft.
+const TRAPEZOID = { rear: 45, left: 60, right: Math.hypot(5, 60), square: 'left' };
+
+test('irregular plot: four sides make the outline, its area and extent', async () => {
+  const P = await loadPlot(), e = await load();
+  const o = P.plotOutline(40, TRAPEZOID);
+  assert.equal(typeof o, 'object');
+  near(o.area, 2550, 1e-9); near(o.w, 45, 1e-9); near(o.d, 60, 1e-9);
+  // The front edge runs along the road (y = 0) and is the frontage long.
+  near(Math.hypot(o.pts[1].x - o.pts[0].x, o.pts[1].y - o.pts[0].y), 40, 1e-9); near(o.pts[0].y, 0); near(o.pts[1].y, 0);
+  // The same plot with the right corner square instead is the mirror image.
+  const m = P.plotOutline(40, { ...TRAPEZOID, left: Math.hypot(5, 60), right: 60, square: 'right' });
+  near(m.area, 2550, 1e-9);
+  // Sides that cannot close, and missing sides, are refused with a reason.
+  assert.equal(typeof P.plotOutline(40, { rear: 200, left: 60, right: 60 }), 'string');
+  assert.equal(typeof P.plotOutline(40, { rear: 0, left: 60, right: 60 }), 'string');
+  const i = { ...e.defaultInput(), width: 40, depth: 60, facing: 'North', shape: TRAPEZOID };
+  assert.equal(e.validate(i), null);
+  near(e.plotAreaOf(i), 2550, 1e-9);
+  assert.match(e.validate({ ...i, shape: { rear: 200, left: 60, right: 60 } }), /do not close/);
+});
+
+test('irregular plot: the margins move each side in, and the house rectangle is the largest that fits, at the front margin', async () => {
+  const P = await loadPlot(), e = await load();
+  const o = P.plotOutline(40, TRAPEZOID), inset = P.insetPolygon(o.pts, [4, 2, 3, 2]); // front, left, rear, right
+  const r = P.largestRect(inset);
+  // By hand: the slanting right side, moved 2 ft in, is at x = 5 - y / 12 + 2·√(1 + 1/144) (outline moved 5 ft right);
+  // the best rectangle runs from the front margin (y = 4) to the rear one (y = 57), from that side at y = 4 to the left margin.
+  const xr = y => 5 - y / 12 + 2 * Math.sqrt(1 + 1 / 144);
+  near(r.y, 4, 1e-9); near(r.h, 53, 1e-9); near(r.x, xr(4), 1e-6); near(r.x + r.w, 43, 1e-6);
+  // A rectangle given as four sides lays out exactly like the rectangle itself.
+  const base = { ...e.defaultInput(), width: 30, depth: 40, bedrooms: 2, bathrooms: 2, facing: 'East' };
+  const same = { ...base, shape: { rear: 30, left: 40, right: 40 } };
+  assert.deepEqual(e.buildableRect(same), e.buildableRect(base));
+  const a = e.buildPlan(base), b = e.buildPlan(same);
+  near(b.plotArea, a.plotArea);
+  assert.deepEqual(b.floors[0].rooms.map(x => [x.name, x.x, x.y, x.w, x.h]), a.floors[0].rooms.map(x => [x.name, x.x, x.y, x.w, x.h]));
+});
+
+test('irregular plot: houses on slanting plots stay inside the plot and its margins on every facing', async () => {
+  const e = await load(), m = await loadModel();
+  const inside = (p, poly) => m.pointInPolygon(p, poly) || poly.some((a, k) => m.projectOnSegment(p, a, poly[(k + 1) % poly.length]).d < 1e-6);
+  const shapes = [[40, TRAPEZOID, 2], [36, { rear: 44, left: 62, right: 60, square: 'right' }, 2], [45, { rear: 40, left: 70, right: 72, square: 'left' }, 3], [30, { rear: 34, left: 45, right: 46 }, 1]];
+  let built = 0;
+  for (const [width, shape, bhk] of shapes) for (const facing of FACINGS) {
+    const i = { ...e.defaultInput(), width, depth: Math.max(shape.left, shape.right), facing, shape, bedrooms: bhk, bathrooms: Math.min(bhk, 2), parking: false };
+    assert.equal(e.validate(i), null, `${width} ${facing}`);
+    const p = e.buildPlan(i);
+    assert.ok(p.outline && p.buildOutline, 'the plan carries the plot outline');
+    near(m.polygonArea(p.outline), p.plotArea, 1e-6);
+    // The road edge is on the road side of the plot's extent.
+    const onRoad = q => ({ N: Math.abs(q.y) < 1e-6, S: Math.abs(q.y - p.plotN) < 1e-6, W: Math.abs(q.x) < 1e-6, E: Math.abs(q.x - p.plotE) < 1e-6 })[p.roadSide];
+    assert.ok(p.outline.filter(onRoad).length === 2, 'one edge on the road');
+    const corners = r => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }];
+    for (const c of corners(p.build)) assert.ok(inside(c, p.buildOutline), `${width} ${facing}: buildable rectangle inside the margins`);
+    if (p.issues.some(x => x.level === 'error')) continue;
+    built++;
+    for (const f of p.floors) for (const r of f.rooms) for (const c of corners(r)) {
+      assert.ok(inside(c, p.outline), `${r.name} inside the plot`);
+      if (!r.outside) assert.ok(inside(c, p.buildOutline), `${r.name} inside the margins`);
+    }
+    assert.ok(p.door && inside(p.door, p.outline));
+  }
+  assert.ok(built >= 12, `${built} irregular plots got a house`);
+});
+
+test('irregular plot: the plan document keeps the outline through save and reload, with the gates on the road edge', async () => {
+  const e = await load(), c = await loadConvert(), m = await loadModel();
+  for (const facing of FACINGS) {
+    const i = { ...e.defaultInput(), width: 40, depth: 60, facing, shape: TRAPEZOID, bedrooms: 2, bathrooms: 2 }, doc = c.planToDoc(e.buildPlan(i), i);
+    assert.equal(doc.plot.pts.length, 4); assert.ok(doc.plot.inset.length >= 3);
+    near(m.polygonArea(doc.plot.pts) / (m.CM_PER_FT ** 2), 2550, 1e-3);
+    const [ra, rb] = m.roadEdge(doc.plot);
+    near(m.dist(ra, rb), 40 * m.CM_PER_FT, 1e-3); // the road edge is the frontage, not the plot's whole extent
+    for (const g of m.compoundGates(doc)) assert.ok(g.from >= 0 && g.to <= m.dist(ra, rb) + 1e-6);
+    const back = m.normalizeDoc(JSON.parse(JSON.stringify(doc)));
+    assert.deepEqual(back.plot, doc.plot);
+  }
+  // A rectangular plot's document is unchanged: no outline.
+  const plain = c.planToDoc(e.buildPlan(e.defaultInput()), e.defaultInput());
+  assert.equal(plain.plot.pts, undefined);
+});
