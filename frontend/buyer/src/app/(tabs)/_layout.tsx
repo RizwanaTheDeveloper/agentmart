@@ -11,14 +11,15 @@ export default function BuyerLayout() {
   const auth = useAuth();
   if (auth.restoring) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}><ActivityIndicator color={colors.green} /></View>;
   if (!auth.session) return <Redirect href={{ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }} />;
-  return <BuyerNavigation><Stack screenOptions={{ headerShown: false, headerTitleStyle: { fontFamily: fonts.heading }, contentStyle: { backgroundColor: colors.background } }}>
+  return <BuyerNavigation><Stack screenOptions={{ headerShown: false, animation: 'fade', animationDuration: 260, headerTitleStyle: { fontFamily: fonts.heading }, contentStyle: { backgroundColor: colors.background } }}>
     <Stack.Screen name="discover" />
     <Stack.Screen name="saved" />
     <Stack.Screen name="compare" />
     <Stack.Screen name="calculators" />
     <Stack.Screen name="legal" />
     <Stack.Screen name="chats" />
-    <Stack.Screen name="notifications" />
+    {/* Notifications opens like a new page, sliding in from the right (from Profile, the bell or Settings). */}
+    <Stack.Screen name="notifications" options={{ animation: 'ios_from_right' }} />
     <Stack.Screen name="tools" />
     <Stack.Screen name="profile" />
     <Stack.Screen name="master-plan" />
@@ -26,7 +27,8 @@ export default function BuyerLayout() {
     {/* Record services from the Legal page slide in like a new page. */}
     <Stack.Screen name="record/[id]" options={{ animation: 'ios_from_right' }} />
     {/* Compact header: the built-in one added extra status-bar space under the app's own top bars. */}
-    <Stack.Screen name="property/[id]" options={{ headerShown: true, header: () => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.background }}>
+    {/* Bottom-navigation pages crossfade (Stack default above); a property opens like a new page, sliding in. */}
+    <Stack.Screen name="property/[id]" options={{ animation: 'ios_from_right', headerShown: true, header: () => <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.background }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))}><Ionicons name="arrow-back" size={24} color={colors.green} /></Pressable>
       <Text accessibilityRole="header" style={{ fontFamily: fonts.heading, fontSize: 20, color: colors.green }}>{t('Property details')}</Text>
     </View> }} />

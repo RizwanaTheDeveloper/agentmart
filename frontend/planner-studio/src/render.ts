@@ -166,6 +166,7 @@ function drawItem(ctx: CanvasRenderingContext2D, it: DocItem, px: (n: number) =>
     case 'car': box(x0, y0, w, d, 30); ctx.fillStyle = '#E6E3F0'; box(x0 + 14, y0 + d * 0.22, w - 28, d * 0.16, 10); box(x0 + 14, y0 + d * 0.62, w - 28, d * 0.12, 10); break;
     case 'pooja': box(x0, y0, w, d, 3); ctx.beginPath(); ctx.moveTo(0, y0 + 6); ctx.lineTo(w * 0.22, y0 + d - 8); ctx.lineTo(-w * 0.22, y0 + d - 8); ctx.closePath(); ctx.stroke(); break;
     case 'washer': box(x0, y0, w, d, 4); circle(0, 4, Math.min(w, d) * 0.3); break;
+    case 'rug': ctx.fillStyle = '#F1EAFB'; box(x0, y0, w, d, 10); ctx.setLineDash([px(3), px(3)]); box(x0 + 8, y0 + 8, w - 16, d - 16, 6); ctx.setLineDash([]); break;
     default: box(x0, y0, w, d, 3);
   }
   ctx.restore();

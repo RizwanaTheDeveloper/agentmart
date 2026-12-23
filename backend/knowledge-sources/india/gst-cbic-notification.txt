@@ -1,0 +1,37 @@
+Notification No. 11/2017-Central Tax (Rate), dated 28 June 2017, updated version as amended up to 1 April 2019 (Chapter 99, Section 5, heading 9954, Construction services; and definitions), copy hosted by GST Council
+https://gstcouncil.gov.in/sites/default/files/2024-02/11-rate_notification-cgst-01.04.2019.pdf
+Notification No. 03/2019-Central Tax (Rate), dated 29.03.2019, which inserted the affordable and residential apartment entries, is referenced in the footnotes of the above copy.
+Accessed: 2026-12-22
+
+Disclaimer printed on the copy (verbatim):
+"This updated version of the notification as amended upto 1st April, 2019 has been prepared for convenience and easy reference of the trade and business and has no legal binding or force. Notifications as published in the official Gazette of Government of India have the force of law."
+
+Q1. Which entries cover construction of residential flats by a promoter?
+Heading 9954 entries (verbatim fragments; the PDF columns interleave, so read the entry numbers as labels):
+"(i) Construction of affordable residential apartments by a promoter in a Residential Real Estate Project (herein after referred to as RREP) which commences on or after 1st April, 2019 or in an ongoing RREP in respect of which the promoter has not exercised option to pay central tax on construction of apartments at the rates as specified for item (ie) or (if) below, as the case may be, in the manner prescribed therein, intended for sale to a buyer, wholly or partly, except where the entire consideration has been received after issuance of completion certificate, where required, by the competent authority or after its first occupation, whichever is earlier."
+"(ia) Construction of residential apartments other than affordable residential apartments by a promoter in an RREP which commences on or after 1st April, 2019 or in an ongoing RREP in respect of which the promoter has not exercised option to pay central tax on construction of apartments at the rates as specified for item (ie) or (if) below, as the case may be, in the manner prescribed therein, intended for sale to a buyer, wholly or partly, except where the entire consideration has been received after issuance of completion certificate, where required, by the competent authority or after its first occupation, whichever is earlier."
+"(ic) Construction of affordable residential apartments by a promoter in a Real Estate Project (herein after referred to as REP) other than RREP, which commences on or after 1st April, 2019 ..."
+"(id) Construction of residential apartments other than affordable residential apartments by a promoter in a REP other than a RREP ..."
+
+Q2. What are the central tax rates in the rate column?
+The rate column (4) shows 0.75 against the affordable entries (i) and (ic), and 3.75 against the other residential entries (ia) and (id). These are central-tax components as printed in the PDF. The 1% and 5% effective rates are stated in the GST Council release in gst-under-construction-homes.txt, Q1.
+
+Q3. What does "affordable residential apartment" mean?
+Clause (xvi) (verbatim, extract):
+"(xvi) the term "affordable residential apartment" shall mean, - (a) a residential apartment in a project which commences on or after 1st April, 2019, or in an ongoing project in respect of which the promoter has not exercised option in the prescribed form to pay central tax on construction of apartments at the rates as specified for item (ie) or (if) against serial number 3, as the case may be, having carpet area not exceeding 60 square meter in metropolitan cities or 90 square meter in cities or towns other than metropolitan cities and for which the gross amount charged is not more than forty five lakhs rupees."
+Clause (xvi) also defines metropolitan cities as Bengaluru, Chennai, Delhi NCR (limited to Delhi, Noida, Greater Noida, Ghaziabad, Gurgaon, Faridabad), Hyderabad, Kolkata and Mumbai (whole of MMR).
+
+Q4. What is a "residential apartment"?
+Clause (xxix) (verbatim):
+"(xxix) "Residential apartment" shall mean an apartment intended for residential use as declared to the Real Estate Regulatory Authority or to competent authority;"
+Clause (xxx): "(xxx) "Commercial apartment" shall mean an apartment other than a residential apartment;"
+
+Q5. When does GST stop applying to a flat sold after completion? (ready-to-use property)
+The construction entries apply to apartments "intended for sale to a buyer, wholly or partly, except where the entire consideration has been received after issuance of completion certificate, where required, by the competent authority or after its first occupation, whichever is earlier."
+So where the entire consideration is received after the completion certificate or first occupation, whichever is earlier, the construction entry does not apply. This is the notification's own wording. The notification copy does not contain a separate "no GST on completed property" clause, so this extract is the only text on that point here.
+
+Q6. Effective date
+Entries (i), (ia), (ic) and (id) apply to projects that commence on or after 1 April 2019, or to ongoing projects where the promoter has not exercised the option to pay tax at the old rates. The GST Council 33rd meeting release gives the effective date as 1 April 2019 (see gst-under-construction-homes.txt, Q6).
+
+Q7. Input tax credit
+This copy of the notification does not itself state the no-ITC condition. The condition is in the GST Council 34th meeting release, paragraph 5(a): "Input tax credit shall not be available," as quoted in gst-under-construction-homes.txt, Q3.

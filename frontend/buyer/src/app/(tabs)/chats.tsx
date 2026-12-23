@@ -2,7 +2,8 @@ import { gradients } from '../../palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams, usePathname } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, AppState, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { AppText as Text } from '../../AppText';
 import { buyerApi, type BuyerEnquiry } from '../../api';
 import type { BuyerListing } from '../../data/listings';
@@ -15,31 +16,7 @@ import { dateLocale, t } from '../../i18n';
 export default function Chats() {
   const store = useBuyer();
   const account = useAuth();
-  const { width, height: windowHeight, fontScale } = useWindowDimensions();
-  // Android draws edge to edge, so KeyboardAvoidingView cannot be trusted there: measure the keyboard and lift the page by the part that covers it.
-  const rootRef = useRef<any>(null);
-  const [keyboardLift, setKeyboardLift] = useState(0);
-  const liftRef = useRef(0);
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const show = Keyboard.addListener('keyboardDidShow', event => {
-      const keyboardHeight = event.endCoordinates.height;
-      // Wait a moment: the bottom navigation hides when the keyboard opens, which changes this page's size.
-      setTimeout(() => rootRef.current?.measureInWindow((_x: number, y: number, _w: number, h: number) => {
-        // Padding does not move this view's own bounds, so its bottom edge is stable: lift by however far it reaches below the keyboard's top.
-        const keyboardTop = windowHeight - keyboardHeight; // same frame as measureInWindow (screenY is offset by the status bar)
-        const lift = Math.max(0, Math.round(y + h - keyboardTop));
-        liftRef.current = lift; setKeyboardLift(lift);
-        // Check the result: if the typing box is still under the keyboard, lift by the difference.
-        setTimeout(() => (TextInput as any).State?.currentlyFocusedInput?.()?.measureInWindow?.((_ix: number, iy: number, _iw: number, ih: number) => {
-          const hidden = Math.round(iy + ih + 8 - keyboardTop);
-          if (hidden > 2) { liftRef.current += hidden; setKeyboardLift(liftRef.current); }
-        }), 250);
-      }), 120);
-    });
-    const hide = Keyboard.addListener('keyboardDidHide', () => { liftRef.current = 0; setKeyboardLift(0); });
-    return () => { show.remove(); hide.remove(); };
-  }, [windowHeight]);
+  const { width, fontScale } = useWindowDimensions();
   const desktop = width / Math.max(fontScale, 1) >= 1100;
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'All' | 'Unread' | 'Read'>('All');
@@ -113,8 +90,10 @@ export default function Chats() {
   const filtered = [...enquiries].sort((a, b) => Date.parse(b.updated || b.created) - Date.parse(a.updated || a.created)).filter(e => {
     return (filter === 'All' || (filter === 'Unread' ? isUnread(e) : filter === 'Read' ? !isUnread(e) : true)) && `${title(e)} ${seller(e)} ${e.messages?.at(-1)?.body || e.message}`.toLowerCase().includes(search.trim().toLowerCase());
   });
-  const Root: any = Platform.OS === 'ios' ? KeyboardAvoidingView : View;
-  return <Root ref={rootRef} style={[c.screen, Platform.OS === 'android' && { paddingBottom: keyboardLift }]} {...(Platform.OS === 'ios' ? { behavior: 'padding' } : {})}><View style={c.workspace}>
+  // The app draws edge to edge on Android, where the system no longer resizes the window for the keyboard (Expo Go still did, so
+  // the old hand-measured lift only looked right there). keyboard-controller reads the real keyboard frame on both platforms.
+  const Root: any = Platform.OS === 'web' ? View : KeyboardAvoidingView;
+  return <Root style={c.screen} {...(Platform.OS === 'web' ? {} : { behavior: 'padding' })}><View style={c.workspace}>
     {(desktop || (!id && !propertyId)) && <View style={[c.inbox, desktop ? c.desktopInbox : c.mobileInbox]}>
       <View style={c.toolbar}><Text accessibilityRole="header" style={c.title}>{t('Chats')}</Text><View style={c.actions}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Refresh chats')} disabled={loading || !token} onPress={() => void refresh()} style={c.iconButton}><Ionicons name="refresh-outline" size={22} color={colors.green} /></Pressable>

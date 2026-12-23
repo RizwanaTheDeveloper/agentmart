@@ -1136,4 +1136,6 @@ export const as_: Record<string, string> = {
   "Times buyers opened this property": "ক্ৰেতাই এই সম্পত্তি খোলা সংখ্যা",
   "Enquiries received from buyers": "ক্ৰেতাৰ পৰা পোৱা অনুসন্ধান",
   "Buyers who have this property saved": "এই সম্পত্তি সংৰক্ষণ কৰা ক্ৰেতা",
+  "Account": "একাউণ্ট",
+  "ACCOUNT": "একাউণ্ট",
 };

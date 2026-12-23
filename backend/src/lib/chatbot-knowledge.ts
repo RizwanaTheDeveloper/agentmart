@@ -78,7 +78,7 @@ const phraseIn = (text: string, phrase: string) => new RegExp(`[^a-z0-9]${escape
 const stopWords = new Set(['the', 'and', 'for', 'with', 'what', 'can', 'how', 'does', 'this', 'that', 'from', 'my', 'are', 'there', 'you', 'your', 'about', 'need', 'want', 'when', 'which', 'will', 'have', 'been', 'into', 'any', 'not']);
 
 // The notes and sections that best match the message, best first. Official sections are listed with their section number.
-export function botKnowledgeFor(message: string, limit = 4): BotKnowledgeMatch[] {
+export function botKnowledgeFor(message: string, limit = 6): BotKnowledgeMatch[] {
   const text = ` ${message.toLowerCase().replace(/\s+/g, ' ')} `;
   const words = new Set(text.match(/[a-z]{4,}/g)?.filter(word => !stopWords.has(word)) ?? []);
   const scoredNotes = botKnowledge.map(entry => ({

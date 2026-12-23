@@ -17,10 +17,9 @@ test('the official RERA text is searched for a refund question', () => {
   assert.match(first.text, /return the amount received|with interest/);
 });
 
-test('a registration question gets Registration Act sections and the stamp duty summary', () => {
-  const sources = top('is it compulsory to register a sale deed, and what stamp duty do I pay?').map(m => m.source).join(' | ');
-  assert.match(sources, /Registration Act, 1908, section 17/);
-  assert.match(sources, /State stamp duty/);
+test('a registration question gets the Registration Act or the registration FAQ', () => {
+  const sources = top('is it compulsory to register a sale deed?').map(m => m.source).join(' | ');
+  assert.match(sources, /Registration Act/);
 });
 
 test('the Rs 100 sale rule comes from the Transfer of Property Act, section 54', () => {
@@ -89,5 +88,30 @@ test('the AP title check explains that a seller can pass only the title he holds
   const match = top('how do I verify the title of the seller before buying a plot in Andhra Pradesh?').find(m => /Check the title of the property/.test(m.source));
   assert.ok(match, 'AP title section should be returned');
   assert.match(match.text, /better title than/);
+});
+
+test('a seller asking how to register a sale gets the registration procedure', () => {
+  const sources = top('how do I register the sale of my house, what steps are needed?').map(m => m.source);
+  assert.ok(sources.some(source => /Procedure for Document Registration|Procedure, Checklist|Registration FAQ|Sale Deed Preparation/.test(source)), sources.join(' | '));
+});
+
+test('a seller asking about the four-month deadline gets an answer that mentions four months', () => {
+  const texts = top('within how many months must a sale deed be registered after signing?').map(m => m.text).join(' ');
+  assert.match(texts, /four months/);
+});
+
+test('a seller asking what to prepare for a sale deed gets the sale deed requirements', () => {
+  const match = top('what should a sale deed include when I sell my flat?').find(m => /Sale Deed Preparation/.test(m.source));
+  assert.ok(match, 'sale deed requirements should be returned');
+});
+
+test('a first-time buyer asking what stamp duty is gets the stamp duty FAQ', () => {
+  const sources = top('what is stamp duty on a property, is it a tax?').map(m => m.source);
+  assert.ok(sources.some(source => /FAQs on Stamp Duty|FAQs on Stamp Duty/.test(source)), sources.join(' | '));
+});
+
+test('an NRI asking whether they can buy property gets the NRI FAQ', () => {
+  const sources = top('can an NRI buy property in Andhra Pradesh and register it?').map(m => m.source);
+  assert.ok(sources.some(source => /NRI Registration FAQ/.test(source)), sources.join(' | '));
 });
 

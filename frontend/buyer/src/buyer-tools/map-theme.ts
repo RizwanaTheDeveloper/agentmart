@@ -46,6 +46,11 @@ export const mapTheme = () => {
   #mapList .listrow small{grid-column:2;margin:0!important}
   #mapList .listrow b{grid-row:1/span 2;grid-column:3;padding:5px 10px;border-radius:999px;background:${gradients.soft};color:${colors.green};font-size:12px;white-space:nowrap}
   .panel h3 .mapcount{margin-left:8px;padding:2px 9px;border-radius:999px;background:${gradients.primary};color:white;font-size:11px;vertical-align:2px}
+  .maptiles,.mapoverlay{overflow:visible!important;will-change:transform;backface-visibility:hidden}
+  .maptiles-ghost{position:absolute;width:100%;height:100%;pointer-events:none;will-change:transform}
+  .maptiles-ghost img{position:absolute;width:256px;height:256px;max-width:none}
+  .map-dragging .mapoverlay button:before{animation:none}
+  .map-dragging .mapcontrols,.map-dragging .mapcaption,.map-dragging .mapcredit{backdrop-filter:none}
   @media(prefers-reduced-motion:reduce){.mapoverlay button:before{animation:none}}
 `;
 };

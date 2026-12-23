@@ -1090,4 +1090,5 @@ export const bn: Record<string, string> = {
   "U2- Road reserve zone": "U2 - সড়ক সংরক্ষিত অঞ্চল",
   "Arterial/Major Arterial Road": "প্রধান/মুখ্য ধমনী সড়ক",
   "Sub Arterial Road": "উপ-প্রধান সড়ক",
+  "{count} saved": "{count}টি সংরক্ষিত",
 };

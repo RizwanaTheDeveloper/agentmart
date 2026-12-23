@@ -1090,4 +1090,5 @@ export const ml: Record<string, string> = {
   "U2- Road reserve zone": "U2 - റോഡ് സംവരണ മേഖല",
   "Arterial/Major Arterial Road": "പ്രധാന റോഡ് / പ്രധാന ധമനി റോഡ്",
   "Sub Arterial Road": "ഉപ പ്രധാന റോഡ്",
+  "{count} saved": "{count} സംരക്ഷിച്ചു",
 };

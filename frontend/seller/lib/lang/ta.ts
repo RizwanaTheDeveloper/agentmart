@@ -1136,4 +1136,6 @@ export const ta: Record<string, string> = {
   "Times buyers opened this property": "வாங்குபவர்கள் இந்தச் சொத்தைத் திறந்த முறைகள்",
   "Enquiries received from buyers": "வாங்குபவர்களிடமிருந்து வந்த விசாரணைகள்",
   "Buyers who have this property saved": "இந்தச் சொத்தைச் சேமித்த வாங்குபவர்கள்",
+  "Account": "கணக்கு",
+  "ACCOUNT": "கணக்கு",
 };

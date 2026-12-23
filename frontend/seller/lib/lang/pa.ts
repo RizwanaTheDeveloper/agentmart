@@ -1136,4 +1136,6 @@ export const pa: Record<string, string> = {
   "Times buyers opened this property": "ਖਰੀਦਦਾਰਾਂ ਨੇ ਇਹ ਪ੍ਰਾਪਰਟੀ ਕਿੰਨੀ ਵਾਰ ਖੋਲ੍ਹੀ",
   "Enquiries received from buyers": "ਖਰੀਦਦਾਰਾਂ ਤੋਂ ਪ੍ਰਾਪਤ ਪੁੱਛਗਿੱਛਾਂ",
   "Buyers who have this property saved": "ਖਰੀਦਦਾਰ ਜਿਨ੍ਹਾਂ ਨੇ ਇਹ ਪ੍ਰਾਪਰਟੀ ਸੇਵ ਕੀਤੀ ਹੈ",
+  "Account": "ਖਾਤਾ",
+  "ACCOUNT": "ਖਾਤਾ",
 };

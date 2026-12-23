@@ -1,0 +1,42 @@
+The Andhra Pradesh Apartments (Promotion of Construction and Ownership) Act, 1987 (Act No. 29 of 1987)
+https://indiacode.gov.in/server/api/core/bitstreams/8d03a654-2bd8-4bc0-bf2d-0fc335b5c04e/content
+Accessed: 2026-12-22. Verbatim extracts from the India Code copy of the Act. Amendments (including the 1993 Ordinance) are not checked against this copy.
+
+Q1. What does the Act say about where it applies?
+Section 1(2): "It extends to the whole of the State of Andhra Pradesh."
+
+Q2. What are "common expenses" under the Act?
+Section 3(e): "Common expenses" means;-
+(i) all sums lawfully assessed against the apartment owners by the association of apartment owners;
+(ii) expenses of administration, maintenance, repairs or replacement of the common areas and facilities;
+(iii) Expenses agreed upon as common expenses by the association of apartment owners;
+(iv) Expenses declared as common expenses by the provisions of this Act or by the Declaration or the bye-laws.
+
+Q3. What is an "association of apartment owners"?
+Section 3(b): "Association of apartment owners" means all the apartment owners acting as a group in accordance with the provisions made by it in the bye-laws.
+
+Q4. Who pays the common expenses of an apartment property?
+Section 13: "Common profits and expenses - The common profits of the property shall be distributed among and the common expenses shall be charged to, the apartment owners according to their percentage of undivided interest in the common areas and facilities."
+
+Q5. Who carries out maintenance and repair of common areas?
+Section 9(4): "(4) The work relating to the maintenance, repair and replacement of the common areas and facilities and the making of any additions or improvements thereto shall be carried out in accordance with the provision of this chapter and bye-laws."
+
+Q6. Must the bye-laws say how common expenses are collected?
+Section 18(1): "(1) The administration of every property shall be governed by bye-laws as amended from time to time and a true copy of the bye-laws and the amendments thereto, if any shall, as soon as they are made be filed with the competent authority and be annexed to the Declaration, provided that no such bye-laws or amendments thereto shall take effect until copies thereof duly filed with the competent authority."
+Section 18(2): "(2) The bye-laws shall provide for the following matters, namely:-"
+Section 18(2)(f): "(f) manner of collecting from the apartment owners their share of the common expenses;"
+Section 18(2)(g): "(g) maintenance, repair and replacement of the common areas and facilities and payments therefor;"
+
+Q7. Do unpaid maintenance dues become a charge on the flat?
+Section 20: "Charge on property for common expenses - All sums assessed by the association of apartment owners for the share of the common expenses chargeable to any apartment shall constitute a charge on such apartment with precedence over other charges, except charges, if any, for payment of Government and Municipal Taxes and all sums remaining unpaid on a first mortgage of the apartment;"
+Explanation: "For the purposes of this section, 'Government' shall include the Central Government."
+
+Q8. Can the manager cut off services to a flat owner who does not pay?
+Section 21: "Manager to cut off withhold curtail or reduce essential supply or service - The manager or board of managers of an association of apartment owners may, after due notice of not less than seven days, for just and sufficient cause, cut off, with-hold, or in any manner curtail or reduce, any essential supply or service enjoyed by an apartment owner."
+Explanation: "In this section, essential supply or service includes the supply of water, electricity, lights in passages and on stair cases, lifts and conservancy or sanitary service."
+
+Q9. If I buy a flat, am I liable for dues owed by the seller?
+Section 22: "Joint and several liability of vendor, etc., for unpaid common expenses - Upon the sale of any apartment, the purchaser of the apartment shall be jointly and severally liable with the vendor for all unpaid assessments against the later for his share of the common expenses upto the time of the sale without prejudice to the purchaser's right to recover from the vendor the amount paid by him."
+
+Q10. Who manages insurance for the property?
+Section 23 (first sentence): "23. Insurance - The Manager or Board of Managers of an association of apartment owners if required by the Declaration or the bye-laws or by a majority of the apartment owners, shall have authority to, and shall obtain insurance coverage for the property against loss or damage by fire and such other hazards under such terms and for such amounts as shall be required."

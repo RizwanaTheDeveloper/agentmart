@@ -1241,4 +1241,5 @@ export const te: Record<string, string> = {
   "U2- Road reserve zone": "U2 - రోడ్డు రిజర్వ్ జోన్",
   "Arterial/Major Arterial Road": "ప్రధాన రహదారి / ప్రధాన ముఖ్య రహదారి",
   "Sub Arterial Road": "ఉప ప్రధాన రహదారి",
+  "{count} saved": "{count} సేవ్ చేసినవి",
 };

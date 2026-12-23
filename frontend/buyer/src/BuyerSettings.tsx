@@ -1,8 +1,8 @@
-import { gradients } from './palette';
+import { gradients, isDarkTheme } from './palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
@@ -94,17 +94,20 @@ export default function BuyerSettings() {
     <Text accessibilityRole="header" style={st.title}>{t('Settings')}</Text>
 
     {/* Profile */}
-    <View style={[st.card, st.profile]}>
-      {auth.restoring || !user ? <ActivityIndicator color={colors.green} accessibilityLabel={t('Loading your account')} /> : <>
+    <View style={st.profile}>
+      {/* Soft bubbles on the gradient card */}
+      <View pointerEvents="none" style={[st.bubble, { width: 150, height: 150, right: -40, top: -60 }]} />
+      <View pointerEvents="none" style={[st.bubble, { width: 90, height: 90, right: 70, bottom: -50, opacity: 0.7 }]} />
+      {auth.restoring || !user ? <ActivityIndicator color="white" accessibilityLabel={t('Loading your account')} /> : <>
         <View style={st.identity}>
-          <ProfileAvatar userId={user.id} name={user.name || user.email} size={60} backgroundColor={colors.green} textColor="white" />
+          <View style={st.avatarRing}><ProfileAvatar userId={user.id} name={user.name || user.email} size={60} backgroundColor="rgba(255,255,255,0.25)" textColor="white" /></View>
           <View style={st.details}>
             <View style={st.nameRow}><Text numberOfLines={1} style={st.name}>{user.name}</Text><View style={st.badge}><Text style={st.badgeText}>{t('Buyer')}</Text></View></View>
-            <Text numberOfLines={1} style={st.meta}>{user.email}</Text>
-            {!!phone && <Text numberOfLines={1} style={st.meta}>{`+91 ${phone}`}</Text>}
+            <Text numberOfLines={1} style={st.heroMeta}>{user.email}</Text>
+            {!!phone && <Text numberOfLines={1} style={st.heroMeta}>{`+91 ${phone}`}</Text>}
           </View>
         </View>
-        <Pressable accessibilityRole="button" onPress={() => setSheet('profile')} style={({ pressed }) => [st.outline, pressed && st.pressed]}><Ionicons name="create-outline" size={18} color={colors.green} /><Text style={st.outlineText}>{t('Edit profile')}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setSheet('profile')} style={({ pressed }) => [st.outline, pressed && st.pressed]}><Ionicons name="create-outline" size={18} color="#6534DC" /><Text style={st.outlineText}>{t('Edit profile')}</Text></Pressable>
       </>}
     </View>
 
@@ -145,7 +148,7 @@ export default function BuyerSettings() {
     {!!user && <>
       {/* Sign out, last on the page as in Seller Studio: asks first, then opens the login / sign-up screen. */}
       <Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={confirmSignOut} style={({ pressed }) => [st.logout, (pressed || busy) && st.pressed]}>
-        {busy ? <ActivityIndicator color={colors.danger} /> : <Ionicons name="log-out-outline" size={20} color={colors.danger} />}
+        {busy ? <ActivityIndicator color="white" /> : <Ionicons name="log-out-outline" size={22} color="white" />}
         <Text style={st.logoutText}>{busy ? t('Signing out…') : t('Sign out')}</Text>
       </Pressable>
     </>}
@@ -235,20 +238,30 @@ export default function BuyerSettings() {
 
 function Section({ title, action, children, tight }: { tight?: boolean; title: string; action?: { label: string; onPress: () => void }; children: ReactNode }) {
   return <View style={{ gap: 8, marginTop: tight ? -10 : 0 }}>
-    <View style={st.sectionHead}><Text accessibilityRole="header" style={st.sectionTitle}>{t(title)}</Text>{action && <Pressable accessibilityRole="button" accessibilityLabel={`${action.label} ${title.toLowerCase()}`} onPress={action.onPress} hitSlop={8}><Text style={st.sectionAction}>{action.label}</Text></Pressable>}</View>
-    <View style={st.card}>{children}</View>
+    <View style={st.sectionHead}><View style={st.sectionTitleRow}><View style={st.sectionDot} /><Text accessibilityRole="header" style={st.sectionTitle}>{t(title)}</Text></View>{action && <Pressable accessibilityRole="button" accessibilityLabel={`${action.label} ${title.toLowerCase()}`} onPress={action.onPress} hitSlop={8}><Text style={st.sectionAction}>{action.label}</Text></Pressable>}</View>
+    <View style={st.card}>{withTones(children)}</View>
   </View>;
 }
 
-function Row({ icon, label, caption, value, count, onPress, right, soon, danger: red }: { icon: IconName; label: string; caption?: string; value?: string; count?: number; onPress?: () => void; right?: ReactNode; soon?: boolean; danger?: boolean }) {
+// Each row in a section gets the next pastel colour for its icon (lavender, pink, sky, mint, peach).
+function withTones(children: ReactNode) {
+  let index = 0;
+  return Children.map(children, child => isValidElement(child) && child.type === Row ? cloneElement(child as ReactElement<{ tone?: number }>, { tone: index++ }) : child);
+}
+const tones = () => isDarkTheme()
+  ? [['#3A2C5C', '#C3AEFF'], ['#4A2443', '#F3A3E1'], ['#21354D', '#9CC8F7'], ['#1D3B30', '#86DDB5'], ['#45301E', '#F4B77E']]
+  : [['#EFE7FF', '#6534DC'], ['#FDE7F5', '#C02B9E'], ['#E4F0FE', '#2F7BD6'], ['#E3F7EE', '#1E9467'], ['#FFF0E0', '#D2731E']];
+
+function Row({ icon, label, caption, value, count, onPress, right, soon, danger: red, tone = 0 }: { tone?: number; icon: IconName; label: string; caption?: string; value?: string; count?: number; onPress?: () => void; right?: ReactNode; soon?: boolean; danger?: boolean }) {
+  const [tint, ink] = tones()[tone % 5];
   const body = <>
-    <View style={[st.rowIcon, red && { backgroundColor: colors.dangerSoft }]}><Ionicons name={icon} size={19} color={red ? colors.danger : colors.green} /></View>
+    <View style={[st.rowIcon, { backgroundColor: red ? colors.dangerSoft : tint }]}><Ionicons name={icon} size={20} color={red ? colors.danger : ink} /></View>
     <View style={st.rowBody}><Text style={[st.rowLabel, red && { color: colors.danger }]}>{t(label)}</Text>{!!caption && <Text style={st.rowCaption}>{t(caption)}</Text>}</View>
     {soon ? <View style={st.soon}><Text style={st.soonText}>{t('Soon')}</Text></View>
       : right ?? <>
         {!!value && <Text numberOfLines={1} style={st.rowValue}>{value}</Text>}
         {!!count && <View style={st.count}><Text style={st.countText}>{count}</Text></View>}
-        {onPress && <Ionicons name="chevron-forward" size={18} color={colors.muted} />}
+        {onPress && <Ionicons name="chevron-forward" size={18} color={colors.green} style={{ opacity: 0.55 }} />}
       </>}
   </>;
   if (onPress && !soon) return <Pressable accessibilityRole="button" accessibilityLabel={value ? `${t(label)}: ${value}` : t(label)} onPress={onPress} style={({ pressed }) => [st.row, pressed && { backgroundColor: colors.soft }]}>{body}</Pressable>;
@@ -284,36 +297,42 @@ function Sheet({ visible, title, onClose, children, instant }: { visible: boolea
   </Modal>;
 }
 
-const lift = { boxShadow: '0 2px 10px rgba(32,50,55,0.06)' } as const;
+const lift = { boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' } as const;
 const st = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   content: { padding: 16, paddingTop: 4, paddingBottom: 32, gap: 20, width: '100%', maxWidth: 720, alignSelf: 'center' },
-  title: { fontSize: 26, fontWeight: '700', color: colors.ink, letterSpacing: -0.5, marginBottom: -10 },
-  card: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', ...lift },
-  profile: { padding: 16, gap: 16 },
+  title: { fontSize: 28, fontWeight: '800', color: colors.green, letterSpacing: -0.6, marginBottom: -10 },
+  card: { backgroundColor: colors.surface, borderRadius: 22, borderWidth: 1, borderColor: isDarkTheme() ? colors.line : 'rgba(101,52,220,0.10)', overflow: 'hidden', ...lift },
+  // Profile: a gradient hero card with white text
+  profile: { padding: 20, gap: 16, borderRadius: 26, overflow: 'hidden', backgroundColor: '#8A2FD0', backgroundImage: gradients.primary, boxShadow: '0 18px 38px -18px rgba(101,52,220,0.65)' },
+  bubble: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)' },
+  avatarRing: { borderRadius: 999, padding: 3, backgroundColor: 'rgba(255,255,255,0.85)', boxShadow: '0 10px 20px -8px rgba(40,10,90,0.5)' },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   initial: { fontSize: 24, fontWeight: '700', color: 'white' },
   details: { flex: 1, minWidth: 0, gap: 3 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  name: { flexShrink: 1, fontSize: 18, fontWeight: '700', color: colors.ink },
+  name: { flexShrink: 1, fontSize: 18, fontWeight: '800', color: 'white' },
   meta: { fontSize: 13, lineHeight: 19, color: colors.muted },
-  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.sage },
-  badgeText: { fontSize: 11, fontWeight: '700', color: colors.green },
-  outline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.green },
-  outlineText: { fontSize: 15, fontWeight: '600', color: colors.green },
+  badge: { paddingHorizontal: 9, paddingVertical: 2, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.22)' },
+  badgeText: { fontSize: 11, fontWeight: '700', color: 'white' },
+  heroMeta: { fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.86)' },
+  outline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, borderRadius: 999, backgroundColor: 'white', boxShadow: '0 8px 18px -10px rgba(40,10,90,0.55)' },
+  outlineText: { fontSize: 15, fontWeight: '700', color: '#6534DC' },
   solid: { minHeight: 46, borderRadius: 12, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   solidText: { fontSize: 15, fontWeight: '600', color: 'white' },
   pressed: { opacity: 0.7 },
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
-  sectionTitle: { fontSize: 13, fontWeight: '700', letterSpacing: 0.6, color: colors.muted, textTransform: 'uppercase' },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 },
+  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sectionDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 0 0 3px rgba(101,52,220,0.14)' },
+  sectionTitle: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.5, color: colors.green, textTransform: 'uppercase' },
   sectionAction: { fontSize: 14, fontWeight: '600', color: colors.green },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-  rowIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.sage, alignItems: 'center', justifyContent: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  rowIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.sage, alignItems: 'center', justifyContent: 'center' },
   rowBody: { flex: 1, minWidth: 0, gap: 2 },
-  rowLabel: { fontSize: 15, fontWeight: '500', color: colors.ink },
+  rowLabel: { fontSize: 15, fontWeight: '600', color: colors.ink },
   rowCaption: { fontSize: 12, lineHeight: 17, color: colors.muted },
-  rowValue: { maxWidth: '45%', fontSize: 14, color: colors.muted },
+  rowValue: { maxWidth: '45%', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: isDarkTheme() ? '#3A2C5C' : '#EFE7FF', fontSize: 13, fontWeight: '700', color: colors.green },
   count: { minWidth: 22, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center' },
   countText: { fontSize: 12, fontWeight: '700', color: 'white' },
   soon: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.line },
@@ -330,8 +349,9 @@ const st = themed(() => StyleSheet.create({
   faqAnswer: { paddingHorizontal: 14, paddingBottom: 14, fontSize: 14, lineHeight: 21, color: colors.muted },
   note: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
   noteText: { flex: 1, fontSize: 13, lineHeight: 19, color: colors.muted },
-  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.dangerSoft },
-  logoutText: { fontSize: 15, fontWeight: '600', color: colors.danger },
+  // Sign out: a bold, solid rose-to-red pill.
+  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 56, marginTop: 6, borderRadius: 999, backgroundColor: '#C8303F', backgroundImage: isDarkTheme() ? 'linear-gradient(105deg, #D9456A, #A8322A)' : 'linear-gradient(105deg, #E2466B, #B3261E)', boxShadow: isDarkTheme() ? '0 14px 26px -14px rgba(0,0,0,0.8)' : '0 14px 26px -12px rgba(179,38,30,0.75)' },
+  logoutText: { fontSize: 17, fontWeight: '800', letterSpacing: 0.2, color: 'white' },
   dialogScrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: 'rgba(16,27,32,0.5)' },
   dialog: { width: '100%', maxWidth: 360, alignItems: 'center', paddingTop: 28, paddingHorizontal: 22, paddingBottom: 20, borderRadius: 24, backgroundColor: colors.surface, shadowColor: '#0C1C21', shadowOpacity: 0.28, shadowRadius: 30, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
   dialogRing: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(179,38,30,0.07)', marginBottom: 12 },
@@ -354,5 +374,5 @@ const st = themed(() => StyleSheet.create({
   pageContent: { gap: 14, padding: 16, paddingBottom: 32, width: '100%', maxWidth: 720, alignSelf: 'center' },
   body: { flex: 1, fontSize: 15, lineHeight: 22, color: colors.ink },
   fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  field: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.background },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.background },
 }));

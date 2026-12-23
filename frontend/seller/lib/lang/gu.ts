@@ -1136,4 +1136,6 @@ export const gu: Record<string, string> = {
   "Times buyers opened this property": "ખરીદદારોએ આ પ્રોપર્ટી કેટલી વાર ખોલી",
   "Enquiries received from buyers": "ખરીદદારો પાસેથી મળેલી પૂછપરછ",
   "Buyers who have this property saved": "આ પ્રોપર્ટી સેવ કરનાર ખરીદદારો",
+  "Account": "એકાઉન્ટ",
+  "ACCOUNT": "એકાઉન્ટ",
 };

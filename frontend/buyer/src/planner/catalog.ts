@@ -1,8 +1,8 @@
 // Furniture and fittings the house planner can place. Sizes are centimetres (width × depth × height).
 // `shape` picks the top-view symbol drawn in 2D. `model`: the low-poly 3D model (Kenney Furniture/Nature Kit, CC0, in
 // frontend/planner-studio/models), stretched to the item's size; without one the 3D view draws a simple block.
-export type Shape = 'bed' | 'sofa' | 'chair' | 'table' | 'dining' | 'round' | 'wc' | 'basin' | 'shower' | 'tub' | 'counter' | 'stove' | 'fridge' | 'sink' | 'wardrobe' | 'desk' | 'shelf' | 'tv' | 'plant' | 'car' | 'pooja' | 'washer' | 'box';
-export type CatalogItem = { id: string; name: string; group: 'Bedroom' | 'Living' | 'Dining' | 'Kitchen' | 'Bathroom' | 'Office' | 'Outdoor'; shape: Shape; w: number; d: number; h: number; model?: string };
+export type Shape = 'bed' | 'sofa' | 'chair' | 'table' | 'dining' | 'round' | 'wc' | 'basin' | 'shower' | 'tub' | 'counter' | 'stove' | 'fridge' | 'sink' | 'wardrobe' | 'desk' | 'shelf' | 'tv' | 'plant' | 'car' | 'pooja' | 'washer' | 'rug' | 'box';
+export type CatalogItem = { id: string; name: string; group: 'Bedroom' | 'Living' | 'Dining' | 'Kitchen' | 'Bathroom' | 'Office' | 'Outdoor'; shape: Shape; w: number; d: number; h: number; model?: string; color?: string }; // color: of the plain block drawn when there is no model
 
 export const CATALOG: CatalogItem[] = [
   { id: 'bed-king', name: 'King bed', group: 'Bedroom', shape: 'bed', w: 183, d: 203, h: 50, model: 'bedDouble' },
@@ -17,6 +17,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'coffee-table', name: 'Coffee table', group: 'Living', shape: 'table', w: 110, d: 60, h: 40, model: 'tableCoffee' },
   { id: 'tv-unit', name: 'TV unit', group: 'Living', shape: 'tv', w: 160, d: 40, h: 50, model: 'cabinetTelevision' },
   { id: 'bookshelf', name: 'Bookshelf', group: 'Living', shape: 'shelf', w: 90, d: 30, h: 180, model: 'bookcaseOpen' },
+  { id: 'rug', name: 'Rug', group: 'Living', shape: 'rug', w: 200, d: 140, h: 1, color: '#D9C7F2' },
+  { id: 'shoe-rack', name: 'Shoe rack', group: 'Living', shape: 'box', w: 90, d: 35, h: 50, model: 'sideTableDrawers' },
   { id: 'plant', name: 'Plant', group: 'Living', shape: 'plant', w: 45, d: 45, h: 100, model: 'pottedPlant' },
   { id: 'pooja-unit', name: 'Pooja unit', group: 'Living', shape: 'pooja', w: 90, d: 45, h: 150, model: 'bookcaseClosed' },
   { id: 'dining-4', name: 'Dining table (4)', group: 'Dining', shape: 'dining', w: 120, d: 80, h: 75, model: 'table' },

@@ -1136,4 +1136,6 @@ export const or: Record<string, string> = {
   "Times buyers opened this property": "କ୍ରେତାମାନେ ଏହି ପ୍ରୋପର୍ଟି ଖୋଲିଥିବା ଥର",
   "Enquiries received from buyers": "କ୍ରେତାମାନଙ୍କଠାରୁ ମିଳିଥିବା ଅନୁସନ୍ଧାନ",
   "Buyers who have this property saved": "ଏହି ପ୍ରୋପର୍ଟି ସେଭ୍ କରିଥିବା କ୍ରେତା",
+  "Account": "ଆକାଉଣ୍ଟ",
+  "ACCOUNT": "ଆକାଉଣ୍ଟ",
 };

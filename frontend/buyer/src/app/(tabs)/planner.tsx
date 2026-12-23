@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Alert, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '../../AppText';
@@ -8,6 +8,7 @@ import { useBuyer, useBuyerAuth } from '../../state';
 import { ApiError } from '../../api';
 import { deleteCloudPlan, listCloudPlans, openCloudPlan, saveCloudPlan, type CloudPlan } from '../../planner/cloud';
 import { colors, gradients, themed } from '../../theme';
+import { isDarkTheme } from '../../palette';
 import FloorPlan, { MiniPlan } from '../../planner/FloorPlan';
 import { Donut, ScoreRing } from '../../planner/Charts';
 import { ARCH_STYLES, BUILDING_TYPES, CHECKLIST, ROOM_CATALOG, STYLE_ORDER, TYPE_ORDER, buildPlan, buildableRect, emi, isProgram, layoutOptions, materials, newSpace, planVariants, PRESETS, presetInput, recommendedPlot, type PresetKey, programArea, programOf, suggestedRate, timeline, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, sqftToSqm, sqftToSqyd, summaryText, toFeet, validate, type ArchStyle, type BuildingType, type Facing, type Plan, type PlanInput, type Quality, type Space } from '../../planner/engine';
@@ -21,6 +22,14 @@ import PlanEditor, { confirmDiscard } from '../../planner/studio/PlanEditor';
 import DesignCard, { type CardInfo } from '../../planner/studio/DesignCard';
 import { PROMO, shareDesign } from '../../planner/share';
 import type { BuyerListing } from '../../data/listings';
+
+// Soft pastel colours that cycle across tiles and icon chips: [background, border / icon].
+const pastel = (k: number) => (isDarkTheme()
+  ? [['#3A2C5C', '#C3AEFF'], ['#4A2443', '#F3A3E1'], ['#21354D', '#9CC8F7'], ['#1D3B30', '#86DDB5'], ['#45301E', '#F4B77E']]
+  : [['#F3EDFF', '#6534DC'], ['#FDEEF7', '#C02B9E'], ['#EAF3FE', '#2F7BD6'], ['#E9F8F1', '#1E9467'], ['#FFF3E6', '#D2731E']])[((k % 5) + 5) % 5];
+const tile = (k: number) => { const [bg, ink] = pastel(k); return { backgroundColor: bg, borderColor: ink + '26' }; };
+// Each section title gets its own chip colour, picked from its words, so it stays the same everywhere.
+const hueOf = (text: string) => [...text].reduce((n, c) => n + c.charCodeAt(0), 0);
 
 // doc: the design changed in the 2D editor, carried through plot edits so it is not lost.
 // A wizard opened to edit a project keeps the project (back) to return to. A project's key stays the same while it is open, so
@@ -74,25 +83,33 @@ function Home({ projects, cloud, cloudNote, onNew, onOpen, onOpenCloud, onDelete
   return <Screen>
     <View style={st.hero}>
       <View style={st.orbA} /><View style={st.orbB} />
+      <View style={st.heroHouse}><Ionicons name="home" size={22} color={colors.green} /></View>
+      <Ionicons name="sparkles" size={14} color="rgba(255,255,255,0.8)" style={{ position: 'absolute', right: 70, top: 18 }} />
       <View style={st.heroBadge}><Ionicons name="sparkles" size={13} color="#fff" /><Text style={st.heroBadgeText}>NEW · HOME PLANNER</Text></View>
-      <Text accessibilityRole="header" style={st.heroTitle}>Design your dream home before you build it</Text>
+      <Text accessibilityRole="header" style={[st.heroTitle, { paddingRight: 36 }]}>Design your dream home before you build it</Text>
       <Text style={st.heroSub}>A compass-aligned layout, Vastu review and a clear budget for any plot, in a minute.</Text>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[['compass-outline', 'Vastu aware'], ['grid-outline', 'Floor plan'], ['wallet-outline', 'Cost estimate']].map(([icon, label]) => <View key={label} style={st.glass}><Ionicons name={icon as 'compass-outline'} size={14} color="#fff" /><Text style={st.glassText}>{label}</Text></View>)}</View>
       <Pressable accessibilityRole="button" onPress={() => onNew()} style={st.heroBtn}><Text style={st.heroBtnText}>Start a new project</Text><Ionicons name="arrow-forward" size={18} color={colors.green} /></Pressable>
     </View>
     {plots.length > 0 && <View style={{ gap: 10 }}>
       <SectionTitle icon="map-outline" title="Plan on a listed plot" />
-      {plots.map(p => { const f = plotFrom(p); return <View key={p.id} style={st.card}>
-        <Text style={st.cardTitle}>{p.title}</Text><Text style={st.sub}>{p.locality ? p.locality + ', ' : ''}{p.city} · {f.width} × {f.depth} ft (est.) · {f.facing}-facing</Text>
-        <View style={st.rowBetween}><Text style={st.price}>{lakh(p.price)}</Text><Pressable accessibilityRole="button" onPress={() => onNew({ ...defaultInput(), ...f, plotId: p.id } as PlanInput)} style={st.smallBtn}><Text style={st.smallBtnText}>Plan on this plot</Text></Pressable></View>
+      {plots.map((p, k) => { const f = plotFrom(p); return <View key={p.id} style={[st.card, st.cardRow]}>
+        <View style={[st.cardIcon, { backgroundColor: pastel(k + 2)[0] }]}><Ionicons name="location" size={20} color={pastel(k + 2)[1]} /></View>
+        <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+          <View style={{ gap: 2 }}><Text style={st.cardTitle}>{p.title}</Text><Text style={st.sub}>{p.locality ? p.locality + ', ' : ''}{p.city}</Text></View>
+          <View style={st.chipRow}><InfoChip icon="resize-outline" text={`${f.width} × ${f.depth} ft (est.)`} k={0} /><InfoChip icon="compass-outline" text={f.facing || ''} k={3} /></View>
+          <View style={st.rowBetween}><Text style={st.price}>{lakh(p.price)}</Text><Pressable accessibilityRole="button" onPress={() => onNew({ ...defaultInput(), ...f, plotId: p.id } as PlanInput)} style={st.smallBtn}><Text style={st.smallBtnText}>Plan on this plot</Text></Pressable></View>
+        </View>
       </View>; })}
     </View>}
     <View style={{ gap: 10 }}>
       <SectionTitle icon="bookmark-outline" title="Saved projects" />
-      {projects.length === 0 ? <View style={st.card}><Text style={st.sub}>No saved projects yet. Create a concept and press “Save project”.</Text></View> : projects.map(p => <Pressable key={p.id} accessibilityRole="button" onPress={() => onOpen(p)} style={st.card}>
-        <View style={st.rowBetween}><View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={[st.cardTitle, { flexShrink: 1 }]}>{p.input.name}</Text>{!!p.cloudVersion && <Ionicons name="cloud-done-outline" size={16} color={colors.emerald} accessibilityLabel="Also in your account" />}</View><Text style={st.sub}>{p.input.city ? p.input.city + ' · ' : ''}{p.input.width} × {p.input.depth} ft · {p.input.levels} level{p.input.levels > 1 ? 's' : ''}</Text></View>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Duplicate ${p.input.name}`} hitSlop={10} onPress={() => onDuplicate(p)} style={{ marginRight: 14 }}><Ionicons name="copy-outline" size={20} color={colors.green} /></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${p.input.name}`} hitSlop={10} onPress={() => Alert.alert('Delete project?', p.cloudVersion ? `${p.input.name}\nIt is also removed from your iSmart account.` : p.input.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => onDelete(p) }])}><Ionicons name="trash-outline" size={20} color={colors.danger} /></Pressable></View>
+      {projects.length === 0 ? <View style={[st.card, st.cardRow, { alignItems: 'center' }]}><View style={[st.cardIcon, { backgroundColor: pastel(0)[0] }]}><Ionicons name="home-outline" size={20} color={pastel(0)[1]} /></View><Text style={[st.sub, { flex: 1 }]}>No saved projects yet. Create a concept and press “Save project”.</Text></View> : projects.map((p, k) => <Pressable key={p.id} accessibilityRole="button" onPress={() => onOpen(p)} style={({ pressed }) => [st.card, st.cardRow, { alignItems: 'center' }, pressed && { transform: [{ scale: 0.98 }] }]}>
+        <View style={[st.cardIcon, { backgroundColor: pastel(k)[0] }]}><Ionicons name="home" size={20} color={pastel(k)[1]} /></View>
+        <View style={[st.rowBetween, { flex: 1, minWidth: 0 }]}><View style={{ flex: 1, minWidth: 0, gap: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text numberOfLines={1} style={[st.cardTitle, { flexShrink: 1 }]}>{p.input.name}</Text>{!!p.cloudVersion && <Ionicons name="cloud-done-outline" size={16} color={colors.emerald} accessibilityLabel="Also in your account" />}</View>
+          <View style={st.chipRow}>{!!p.input.city && <InfoChip icon="location-outline" text={p.input.city} k={2} />}<InfoChip icon="resize-outline" text={`${p.input.width} × ${p.input.depth} ft`} k={0} /><InfoChip icon="layers-outline" text={p.input.levels > 1 ? `G + ${p.input.levels - 1}` : 'Ground floor'} k={4} /></View></View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Duplicate ${p.input.name}`} hitSlop={6} onPress={() => onDuplicate(p)} style={[st.roundAction, { backgroundColor: pastel(0)[0], marginRight: 8 }]}><Ionicons name="copy-outline" size={17} color={pastel(0)[1]} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${p.input.name}`} hitSlop={10} onPress={() => Alert.alert('Delete project?', p.cloudVersion ? `${p.input.name}\nIt is also removed from your iSmart account.` : p.input.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => onDelete(p) }])} style={[st.roundAction, { backgroundColor: colors.dangerSoft }]}><Ionicons name="trash-outline" size={17} color={colors.danger} /></Pressable></View>
       </Pressable>)}
       {cloud === null ? <Text style={st.note}>Sign in to keep your plans in your iSmart account and open them on any device.</Text>
         : cloud.length > 0 && <View style={{ gap: 10 }}>
@@ -151,7 +168,12 @@ function FitNotice({ plan, input, onApply, onUse }: { plan: Plan; input: PlanInp
   </View>;
 }
 function SectionTitle({ icon, title, sub }: { icon: React.ComponentProps<typeof Ionicons>['name']; title: string; sub?: string }) {
-  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 }}><View style={st.chip}><Ionicons name={icon} size={18} color={colors.green} /></View><View style={{ flex: 1, minWidth: 0 }}><Text style={st.h2}>{title}</Text>{sub ? <Text style={st.note}>{sub}</Text> : null}</View></View>;
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 }}><View style={[st.chip, { backgroundColor: pastel(hueOf(title))[0], backgroundImage: 'none' }]}><Ionicons name={icon} size={18} color={pastel(hueOf(title))[1]} /></View><View style={{ flex: 1, minWidth: 0 }}><Text style={st.h2}>{title}</Text>{sub ? <Text style={st.note}>{sub}</Text> : null}</View></View>;
+}
+// A small pastel chip with an icon, for facts such as plot size, facing and floors.
+function InfoChip({ icon, text, k }: { icon: React.ComponentProps<typeof Ionicons>['name']; text: string; k: number }) {
+  const [bg, ink] = pastel(k);
+  return <View style={[st.infoChip, { backgroundColor: bg }]}><Ionicons name={icon} size={12} color={ink} /><Text numberOfLines={1} style={[st.infoChipText, { color: ink }]}>{text}</Text></View>;
 }
 function Num({ label, value, onChange, suffix, flex = 1 }: { label: string; value: number; onChange: (n: number) => void; suffix?: string; flex?: number }) {
   const [text, setText] = useState(String(value));
@@ -286,14 +308,18 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   const roomsLabel = i.type === 'apartment' ? 'Bedrooms per flat' : 'Bedrooms', roomsHint = i.type === 'apartment' ? 'BHK of each flat' : program ? 'In the whole building' : 'Per floor';
   const showBeds = meta.residential, showBaths = meta.residential && i.type !== 'apartment';
   return <Screen>
-    <View style={st.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={step === 0 ? onBack : () => setStep(step - 1)} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable><View><Text accessibilityRole="header" style={st.h1}>{editing ? 'Edit project' : 'New home project'}</Text><Text style={st.sub}>A home, thoughtfully planned</Text></View></View>
-    <View style={{ gap: 8 }}><View style={st.progressRow}>{['Plot', 'Spaces', 'Budget'].map((label, k) => <View key={label} style={{ flex: 1, gap: 6 }}><View style={[st.progress, k <= step && { backgroundColor: colors.green, backgroundImage: gradients.primary }]} /><Text style={[st.stepLabel, k === step && { color: colors.green, fontWeight: '800' }]}>{k + 1}. {label}</Text></View>)}</View></View>
+    <View style={st.headCard}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={step === 0 ? onBack : () => setStep(step - 1)} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable><View style={st.headBubble}><Ionicons name={editing ? 'create' : 'home'} size={20} color="#fff" /></View><View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" numberOfLines={1} style={st.h1}>{editing ? 'Edit project' : 'New home project'}</Text><Text style={st.sub}>A home, thoughtfully planned</Text></View></View>
+    {/* Steps: numbered bubbles joined by a line; finished steps show a tick. */}
+    <View style={st.stepRow}>{['Plot', 'Spaces', 'Budget'].map((label, k) => { const done = k < step, on = k === step; return <Fragment key={label}>
+      {k > 0 && <View style={[st.stepLine, k <= step && st.stepLineOn]} />}
+      <View style={st.stepItem2}><View style={[st.stepBubble, (done || on) && st.stepBubbleOn, on && st.stepBubbleNow]}>{done ? <Ionicons name="checkmark" size={15} color="#fff" /> : <Text style={[st.stepNum, on && { color: '#fff' }]}>{k + 1}</Text>}</View><Text style={[st.stepLabel, (done || on) && { color: colors.green, fontWeight: '800' }]}>{label}</Text></View>
+    </Fragment>; })}</View>
     {step === 0 && <>
       {!editing && <View style={st.card}>
         <SectionTitle icon="flash-outline" title="Quick start" sub="Pick a common home to fill in the rooms and a plot that fits. Change anything afterwards." />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PRESETS.map(p => { const on = preset === p.key; return <Pressable key={p.key} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${p.label}: ${p.sub}`} onPress={() => applyPreset(p.key)} style={[st.seg, { flexGrow: 1, flexBasis: 96, alignItems: 'center' }, on && st.typeTileOn]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>{on && <Ionicons name="checkmark-circle" size={16} color="#fff" />}<Text style={[st.segText, on && { color: '#fff' }]}>{p.label}</Text></View>
-          <Text style={[st.note, on && { color: '#fff', opacity: 0.9 }]} numberOfLines={1}>{p.sub}</Text></Pressable>; })}</View>
+          <Text style={[st.note, { textAlign: 'center' }, on && { color: '#fff', opacity: 0.9 }]} numberOfLines={2}>{p.sub}</Text></Pressable>; })}</View>
         {!!presetNote && <Text style={[st.note, { color: colors.emerald, fontWeight: '700' }]}>{presetNote}</Text>}
       </View>}
       <View style={st.card}>
@@ -331,8 +357,8 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
     {step === 1 && <>
       <View style={st.card}>
         <SectionTitle icon="color-palette-outline" title="Choose a house style" sub={`${meta.label} · ${ARCH_STYLES[i.arch || 'contemporary'].label}`} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>{STYLE_ORDER.map(a => { const on = (i.arch || 'contemporary') === a, s = ARCH_STYLES[a]; return <Pressable key={a} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => pickArch(a)} style={[st.seg, { flex: 1 }, on && st.segOn]}>
-          <Ionicons name={a === 'modern' ? 'cube-outline' : a === 'contemporary' ? 'home-outline' : 'library-outline'} size={18} color={colors.green} /><Text style={[st.segText, on && { color: colors.green }]}>{s.label}</Text><Text style={st.note}>{s.sub}</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>{STYLE_ORDER.map(a => { const on = (i.arch || 'contemporary') === a, s = ARCH_STYLES[a]; return <Pressable key={a} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => pickArch(a)} style={[st.seg, { flex: 1, paddingHorizontal: 10 }, on && st.segOn]}>
+          <Ionicons name={a === 'modern' ? 'cube-outline' : a === 'contemporary' ? 'home-outline' : 'library-outline'} size={18} color={colors.green} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[st.segText, on && { color: colors.green }]}>{s.label}</Text><Text style={st.note}>{s.sub}</Text>
         </Pressable>; })}</View>
         <Text style={st.note}>Modern opens the kitchen to the dining area and widens the windows; old / traditional adds a verandah and an open courtyard; present-day keeps balanced, separate rooms. Colours in the drawing follow the style.</Text>
       </View>
@@ -451,14 +477,15 @@ function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, o
   const docRooms = doc ? doc.floors.reduce((n, f) => n + f.rooms.filter(r => !r.outdoor).length, 0) : 0, docArea = doc ? doc.floors.reduce((n, f) => n + floorAreas(f).indoor, 0) : 0, docItems = doc ? doc.floors.reduce((n, f) => n + f.items.length, 0) : 0;
   if (editing) return <PlanEditor doc={editing.doc} mode={editing.mode} title={input.name} onCancel={() => setEditing(null)} onDone={d => { setDoc(d); setEditing(null); setSaved(false); setMessage('Design updated. Press “Update project” to keep it.'); }} />;
   return <View style={{ flex: 1 }}><Screen>
-    <View style={st.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
-      <View style={{ flex: 1 }}><Text accessibilityRole="header" numberOfLines={1} style={st.h1}>{input.name}</Text><Text style={st.sub}>{input.city ? input.city + ' · ' : ''}{input.width} × {input.depth} ft</Text></View>
+    <View style={st.headCard}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
+      <View style={st.headBubble}><Ionicons name="home" size={20} color="#fff" /></View>
+      <View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" numberOfLines={1} style={st.h1}>{input.name}</Text><Text style={st.sub}>{input.city ? input.city + ' · ' : ''}{input.width} × {input.depth} ft</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Edit plot and rooms" onPress={() => onEdit(input, doc, tab, !saved)} style={st.iconBtn}><Ionicons name="create-outline" size={20} color={colors.ink} /></Pressable></View>
-    <View style={st.tabs}>{TABS.map((label, k) => <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => onTab(k)} style={[st.tab, tab === k && st.tabOn]}><Ionicons name={(['grid-outline', 'wallet-outline', 'compass-outline', 'document-text-outline'] as const)[k]} size={15} color={tab === k ? '#fff' : colors.muted} /><Text style={[st.tabText, tab === k && { color: '#fff', fontWeight: '800' }]}>{label}</Text></Pressable>)}</View>
+    <View style={st.tabs}>{TABS.map((label, k) => <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => onTab(k)} style={[st.tab, tab === k && st.tabOn]}><Ionicons name={(['grid-outline', 'wallet-outline', 'compass-outline', 'document-text-outline'] as const)[k]} size={15} color={tab === k ? '#fff' : colors.muted} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[st.tabText, { flexShrink: 1 }, tab === k && { color: '#fff', fontWeight: '800' }]}>{label}</Text></Pressable>)}</View>
 
     {tab === 0 && <>
       <View style={st.hero}><View style={st.orbA} /><View style={st.orbB} /><View style={st.heroBadge}><Ionicons name={allPass ? 'shield-checkmark' : 'alert-circle'} size={13} color="#fff" /><Text style={st.heroBadgeText}>{allPass ? 'VASTU CHECKS PASSED' : 'VASTU REVIEW NEEDED'}</Text></View><Text style={st.heroTitle}>{input.levels === 1 ? 'Ground floor' : 'G + ' + (input.levels - 1)} · {plan.program ? typeMeta.label : `${input.bedrooms} BHK`} concept</Text><Text style={st.heroSub}>{styleLabel} style · {input.facing}-facing · {Math.round(plan.footprint).toLocaleString('en-IN')} sq ft per level · {lakh(est.total)} all-in</Text></View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>{[[Math.round(plan.plotArea).toLocaleString('en-IN'), 'Plot area', 'sq ft'], [Math.round(plan.footprint).toLocaleString('en-IN'), 'Buildable / level', 'sq ft'], [Math.round(plan.grossBuiltUp).toLocaleString('en-IN'), 'Built-up, all levels', 'sq ft']].map(([v, l, u]) => <View key={l} style={st.stat}><Text style={st.statValue}>{v}</Text><Text style={st.note}>{l}</Text><Text style={st.note}>{u}</Text></View>)}</View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>{[[Math.round(plan.plotArea).toLocaleString('en-IN'), 'Plot area', 'sq ft'], [Math.round(plan.footprint).toLocaleString('en-IN'), 'Buildable / level', 'sq ft'], [Math.round(plan.grossBuiltUp).toLocaleString('en-IN'), 'Built-up, all levels', 'sq ft']].map(([v, l, u], k) => <View key={l} style={[st.stat, tile(k)]}><Text style={st.statValue}>{v}</Text><Text style={st.note}>{l}</Text><Text style={st.note}>{u}</Text></View>)}</View>
       {plan.floors.length > 1 && <View style={{ flexDirection: 'row', gap: 8 }}>{plan.floors.map((f, k) => <Pressable key={f.label} accessibilityRole="button" onPress={() => setFloor(k)} style={[st.seg, floorIndex === k && st.segOn]}><Text style={[st.segText, floorIndex === k && { color: colors.green }]}>{f.label}</Text></Pressable>)}</View>}
       <View style={st.card}><FloorPlan plan={plan} input={input} floor={floor} /><Text style={st.note}>{`${floor.label}: ${Math.round(floor.area.gross)} sq ft gross = ${Math.round(floor.area.usable)} rooms + ${Math.round(floor.area.circulation)} circulation + ${Math.round(floor.area.walls)} walls`}</Text><Text style={st.note}>Compass-aligned concept · not a construction drawing</Text></View>
       <Segments value={input.arch || 'contemporary'} options={STYLE_ORDER.map(a => ({ value: a, label: ARCH_STYLES[a].label }))} onChange={a => { setInput(old => ({ ...old, arch: a, style: a === 'modern' ? 'open' : 'balanced', rate: suggestedRate({ ...old, arch: a }, old.quality) })); setSaved(false); }} />
@@ -472,13 +499,13 @@ function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, o
       {!plan.issues.some(x => x.level === 'error') && <VariantPicker input={input} onPick={v => { setInput(old => ({ ...old, variant: v })); setSaved(false); }} />}
       <FitNotice plan={plan} input={input} onUse={useOption} onApply={alt => { setInput(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility, parking: alt.parking })); setSaved(false); }} />
       <View style={st.card}><View style={st.rowBetween}><SectionTitle icon="apps-outline" title="Spaces in this plan" /><Text style={st.note}>Clear size inside walls</Text></View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{floor.rooms.filter(r => r.kind !== 'open').map(r => <View key={r.id} style={st.space}><Text style={st.label}>{r.name}</Text><Text style={st.note}>{dim(r.inner.w, r.inner.h)} · {sqftOf(r.inner.w, r.inner.h)}</Text></View>)}</View></View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{floor.rooms.filter(r => r.kind !== 'open').map((r, k) => <View key={r.id} style={[st.space, tile(k)]}><Text style={st.label}>{r.name}</Text><Text style={st.note}>{dim(r.inner.w, r.inner.h)} · {sqftOf(r.inner.w, r.inner.h)}</Text></View>)}</View></View>
       <View style={st.infoBox}><Ionicons name="information-circle-outline" size={18} color={colors.muted} /><Text style={[st.note, { flex: 1 }]}>Checks cover the listed traditional placement rules. An architect must review the full design before construction.</Text></View>
     </>}
 
     {tab === 1 && <>
       <View style={st.hero}><View style={st.orbA} /><View style={st.orbB} /><View style={{ gap: 4 }}><Text style={st.darkLabel}>HOME CONSTRUCTION BUDGET</Text><Text style={st.darkValue}>{lakh(est.subtotal)}</Text><Text style={st.darkNote}>Planning range {lakh(est.buildRange[0])} – {lakh(est.buildRange[1])}</Text><Text style={st.darkNote}>Illustrative ±12% range · land excluded</Text></View></View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>{[[String(Math.round(est.sqft)), 'Gross built-up ft²'], [inr(input.rate), 'Rate / sq ft'], [`${input.contingency}%`, 'Contingency']].map(([v, l]) => <View key={l} style={st.stat}><Text style={st.statValue}>{v}</Text><Text style={st.note}>{l}</Text></View>)}</View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>{[[String(Math.round(est.sqft)), 'Gross built-up ft²'], [inr(input.rate), 'Rate / sq ft'], [`${input.contingency}%`, 'Contingency']].map(([v, l], k) => <View key={l} style={[st.stat, tile(k)]}><Text style={st.statValue}>{v}</Text><Text style={st.note}>{l}</Text></View>)}</View>
       <View style={st.card}><View style={st.rowBetween}><SectionTitle icon="pie-chart-outline" title="Where your money goes" /><View style={st.pill}><Text style={st.pillText}>Illustrative</Text></View></View><View style={{ alignItems: 'center' }}><Donut slices={est.shares} center={lakh(est.construction)} sub="construction" /></View>
         {est.shares.map(s => <View key={s.label} style={{ gap: 4 }}><View style={st.rowBetween}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}><View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: s.color }} /><Text style={st.label}>{s.label} <Text style={st.note}>{s.pct}%</Text></Text></View><Text style={st.label}>{inr(s.amount)}</Text></View><View style={st.bar}><View style={{ width: `${Math.max(4, s.amount / maxShare * 100)}%`, height: 4, borderRadius: 2, backgroundColor: s.color }} /></View></View>)}
         <View style={st.divider} />
@@ -525,7 +552,6 @@ function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, o
     </>}
 
     {!!message && <Text style={st.ok}>{message}</Text>}
-    <View style={{ height: 96 }} />
   </Screen>
     <View style={st.dock}>
       <Pressable accessibilityRole="button" accessibilityLabel="Share the design" accessibilityState={{ busy: !!card }} disabled={!!card} onPress={share} style={[st.outline, { flex: 0, paddingHorizontal: 18 }, !!card && { opacity: 0.5 }]}><Ionicons name={card ? 'hourglass-outline' : 'share-social-outline'} size={20} color={colors.ink} /></Pressable>
@@ -535,57 +561,76 @@ function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, o
   </View>;
 }
 
+// The soft pastel look of the other buyer pages: pill buttons, tinted icon chips, rounded inputs and tiles.
 const st = themed(() => StyleSheet.create({
-  h1: { fontSize: 22, fontWeight: '800', color: colors.ink }, h2: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  h1: { fontSize: 22, fontWeight: '800', color: colors.ink }, h2: { fontSize: 17, fontWeight: '800', color: colors.ink, letterSpacing: -0.2 },
   sub: { fontSize: 13, color: colors.muted, lineHeight: 19 }, note: { fontSize: 12, color: colors.muted, lineHeight: 17 }, label: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  card: { backgroundColor: colors.surface, borderRadius: 24, padding: 18, gap: 14, borderWidth: 1, borderColor: 'rgba(237,227,241,0.8)', boxShadow: '0 12px 32px rgba(101,52,220,0.10)' },
+  card: { backgroundColor: colors.surface, borderRadius: 26, padding: 18, gap: 14, borderWidth: 1, borderColor: colors.line, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
   cardTitle: { fontSize: 16, fontWeight: '700', color: colors.ink }, price: { fontSize: 18, fontWeight: '800', color: colors.green },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 14, backgroundColor: colors.green, backgroundImage: gradients.primary },
+  primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 12px 24px -12px rgba(214,58,189,0.8)' },
   primaryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-  outline: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  outlineText: { color: colors.ink, fontWeight: '700', fontSize: 15 },
-  smallBtn: { minHeight: 38, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' }, smallBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 }, iconBtn: { width: 42, height: 42, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  outline: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  outlineText: { color: colors.green, fontWeight: '700', fontSize: 15 },
+  smallBtn: { minHeight: 38, paddingHorizontal: 16, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' }, smallBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 }, iconBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, boxShadow: '0 8px 18px -12px rgba(101,52,220,0.6)', borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   steps: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }, stepItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }, stepLabel: { fontSize: 13, color: colors.muted },
-  inputBox: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  inputBox2: { minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, color: colors.ink, fontSize: 15 },
+  stepDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'center', justifyContent: 'center' }, stepLabel: { fontSize: 13, color: colors.muted },
+  inputBox: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  inputBox2: { minHeight: 48, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, color: colors.ink, fontSize: 15 },
   // Typed place fields: the same wrapper and box as the Dropdown fields beside them (Dropdown.tsx wrap and field), so the rows line up.
   placeWrap: { flexGrow: 1, flexBasis: 140, minWidth: 0 },
-  placeField: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  placeField: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 38, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   placeInput: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 14, paddingVertical: 0, paddingHorizontal: 0, includeFontPadding: false, outlineStyle: 'none' } as object,
   input: { flex: 1, color: colors.ink, fontSize: 15, minWidth: 0 }, suffix: { color: colors.muted, fontSize: 12 },
-  areaBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 12, backgroundColor: colors.soft }, areaMain: { fontSize: 17, fontWeight: '800', color: colors.ink },
-  seg: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 2 }, segOn: { borderColor: colors.green, backgroundColor: colors.soft }, segText: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  stepBtn: { width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' }, stepValue: { fontSize: 16, fontWeight: '700', color: colors.ink, minWidth: 16, textAlign: 'center' },
+  areaBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.soft, backgroundImage: gradients.soft }, areaMain: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  seg: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 2 }, segOn: { borderColor: colors.green, backgroundColor: colors.soft, backgroundImage: gradients.soft, boxShadow: '0 8px 18px -12px rgba(101,52,220,0.7)' }, segText: { fontSize: 14, fontWeight: '700', color: colors.ink },
+  stepBtn: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }, stepValue: { fontSize: 16, fontWeight: '700', color: colors.ink, minWidth: 16, textAlign: 'center' },
   switch: { width: 46, height: 26, borderRadius: 13, backgroundColor: colors.line, padding: 3, justifyContent: 'center' }, knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' },
-  pill: { flexShrink: 0, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, backgroundColor: colors.soft }, pillText: { fontSize: 11, fontWeight: '700', color: colors.green },
-  infoBox: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 14, backgroundColor: colors.soft, alignItems: 'flex-start' },
-  warn: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.dangerSoft, alignItems: 'center' },
+  pill: { flexShrink: 0, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.soft, backgroundImage: gradients.soft }, pillText: { fontSize: 11, fontWeight: '700', color: colors.green },
+  infoBox: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 18, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'flex-start' },
+  warn: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.dangerSoft, alignItems: 'center' },
   dark: { flexDirection: 'row', alignItems: 'center', padding: 20, borderRadius: 26, backgroundColor: colors.green, backgroundImage: gradients.primary, gap: 12 },
   darkLabel: { color: '#fff', opacity: 0.85, fontSize: 11, fontWeight: '700', letterSpacing: 1 }, darkValue: { color: '#fff', fontSize: 26, fontWeight: '800' }, darkNote: { color: '#fff', opacity: 0.9, fontSize: 12 },
-  emiBox: { borderRadius: 16, padding: 14, gap: 3, backgroundColor: colors.green, backgroundImage: gradients.primary },
-  tabs: { flexDirection: 'row', padding: 5, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 8px 24px rgba(101,52,220,0.08)' }, tab: { flex: 1, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', paddingVertical: 11, borderRadius: 16 }, tabOn: { backgroundColor: colors.green, backgroundImage: gradients.primary }, tabText: { fontSize: 12.5, color: colors.muted, fontWeight: '600' },
-  stat: { flex: 1, padding: 12, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, gap: 2 }, statValue: { fontSize: 16, fontWeight: '800', color: colors.ink },
-  typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, typeTile: { width: '31.5%', flexGrow: 1, padding: 10, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 3 }, typeTileOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: colors.green }, typeLabel: { fontSize: 13.5, fontWeight: '800', color: colors.ink }, typeSub: { fontSize: 10.5, color: colors.muted, lineHeight: 14 },
-  optionCard: { width: 200, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 6 }, optionPreview: { alignItems: 'center', justifyContent: 'center', padding: 6, borderRadius: 12, backgroundColor: colors.soft, minHeight: 120 },
-  roomRow: { padding: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.line, gap: 8 }, miniBtn: { width: 30, height: 30, borderRadius: 9, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  sizeBox: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 38, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, sizeInput: { flex: 1, color: colors.ink, fontSize: 14, minWidth: 0 },
-  addChip: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.soft }, addChipText: { fontSize: 12, fontWeight: '700', color: colors.green },
+  emiBox: { borderRadius: 20, padding: 14, gap: 3, backgroundColor: colors.green, backgroundImage: gradients.primary },
+  tabs: { flexDirection: 'row', padding: 5, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 8px 24px rgba(101,52,220,0.08)' }, tab: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center', paddingVertical: 11, paddingHorizontal: 4, borderRadius: 999 }, tabOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 8px 18px -10px rgba(101,52,220,0.8)' }, tabText: { fontSize: 12.5, color: colors.muted, fontWeight: '600' },
+  stat: { flex: 1, padding: 12, borderRadius: 18, backgroundColor: colors.sage, borderWidth: 1, borderColor: colors.line, gap: 2 }, statValue: { fontSize: 17, fontWeight: '900', color: colors.ink },
+  typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, typeTile: { width: '31.5%', flexGrow: 1, padding: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 3 }, typeTileOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: 'transparent', boxShadow: '0 10px 22px -12px rgba(101,52,220,0.8)' }, typeLabel: { fontSize: 13.5, fontWeight: '800', color: colors.ink }, typeSub: { fontSize: 10.5, color: colors.muted, lineHeight: 14 },
+  optionCard: { width: 200, padding: 12, borderRadius: 22, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 6 }, optionPreview: { alignItems: 'center', justifyContent: 'center', padding: 6, borderRadius: 16, backgroundColor: colors.soft, backgroundImage: gradients.soft, minHeight: 120 },
+  roomRow: { padding: 12, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, gap: 8 }, miniBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.soft, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  sizeBox: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 38, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, sizeInput: { flex: 1, color: colors.ink, fontSize: 14, minWidth: 0 },
+  addChip: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.soft, backgroundImage: gradients.soft }, addChipText: { fontSize: 12, fontWeight: '700', color: colors.green },
   ghostBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.green }, ghostText: { fontSize: 12, fontWeight: '700', color: colors.green },
-  space: { width: '48%', padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line, gap: 2 },
-  bar: { height: 4, borderRadius: 2, backgroundColor: colors.soft }, divider: { height: 1, backgroundColor: colors.line }, stageNo: { width: 30, height: 30, borderRadius: 8, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  space: { width: '48%', padding: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sage, gap: 2 },
+  bar: { height: 6, borderRadius: 3, backgroundColor: colors.soft }, divider: { height: 1, backgroundColor: colors.line }, stageNo: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'center', justifyContent: 'center' },
   hero: { padding: 22, borderRadius: 28, gap: 12, overflow: 'hidden', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 16px 36px rgba(101,52,220,0.32)' },
   orbA: { position: 'absolute', right: -40, top: -50, width: 170, height: 170, borderRadius: 85, backgroundColor: 'rgba(255,255,255,0.14)' },
   orbB: { position: 'absolute', right: 40, bottom: -70, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(255,255,255,0.09)' },
-  heroBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.2)' }, heroBadgeText: { color: '#fff', fontSize: 10.5, fontWeight: '800', letterSpacing: 1 },
+  heroBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.2)' }, heroBadgeText: { color: '#fff', fontSize: 10.5, fontWeight: '800', letterSpacing: 1 },
   heroTitle: { color: '#fff', fontSize: 25, fontWeight: '800', lineHeight: 31 }, heroSub: { color: '#fff', opacity: 0.92, fontSize: 13.5, lineHeight: 20 },
-  glass: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' }, glassText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  heroBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 16, backgroundColor: '#fff', marginTop: 4 }, heroBtnText: { color: colors.green, fontWeight: '800', fontSize: 15 },
-  chip: { width: 36, height: 36, borderRadius: 12, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  glass: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' }, glassText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  heroBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: '#fff', marginTop: 4 }, heroBtnText: { color: colors.green, fontWeight: '800', fontSize: 15 },
+  chip: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'center', justifyContent: 'center' },
   progressRow: { flexDirection: 'row', gap: 8 }, progress: { height: 6, borderRadius: 3, backgroundColor: colors.line },
-  facing: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, facingOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: colors.green }, facingText: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  facing: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, facingOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: 'transparent', boxShadow: '0 10px 22px -12px rgba(101,52,220,0.8)' }, facingText: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  // Pastel extras: header card, step bubbles, card icon tiles, info chips and round actions
+  heroHouse: { position: 'absolute', right: 18, top: 16, width: 46, height: 46, borderRadius: 23, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 20px -8px rgba(40,10,90,0.45)' },
+  headCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, paddingRight: 12, borderRadius: 26, backgroundColor: colors.soft, backgroundImage: gradients.soft, borderWidth: 1, borderColor: colors.line, boxShadow: '0 12px 28px -18px rgba(101,52,220,0.5)' },
+  headBubble: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 8px 16px -8px rgba(214,58,189,0.7)' },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 6 },
+  stepItem2: { alignItems: 'center', gap: 6, width: 64 },
+  stepBubble: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.line },
+  stepBubbleOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: 'transparent' },
+  stepBubbleNow: { boxShadow: '0 0 0 5px rgba(101,52,220,0.16), 0 8px 16px -8px rgba(214,58,189,0.7)' },
+  stepNum: { fontSize: 14, fontWeight: '800', color: colors.muted },
+  stepLine: { flex: 1, height: 3, marginTop: 16, borderRadius: 2, backgroundColor: colors.line },
+  stepLineOn: { backgroundColor: colors.green, backgroundImage: gradients.primary },
+  cardRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  cardIcon: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  infoChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, maxWidth: '100%' },
+  infoChipText: { fontSize: 11.5, fontWeight: '700', flexShrink: 1 },
+  roundAction: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   dock: { flexDirection: 'row', gap: 12, paddingLeft: 16, paddingRight: 88, paddingTop: 12, paddingBottom: 14, backgroundColor: colors.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderTopWidth: 1, borderColor: colors.line, boxShadow: '0 -10px 30px rgba(101,52,220,0.10)' },
   error: { color: colors.danger, fontWeight: '700', fontSize: 13 }, ok: { color: colors.emerald, fontWeight: '700', fontSize: 13 },
 }));

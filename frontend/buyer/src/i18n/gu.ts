@@ -1090,4 +1090,5 @@ export const gu: Record<string, string> = {
   "U2- Road reserve zone": "U2 - રસ્તા અનામત ઝોન",
   "Arterial/Major Arterial Road": "મુખ્ય/મોટો ધોરી માર્ગ",
   "Sub Arterial Road": "પેટા ધોરી માર્ગ",
+  "{count} saved": "{count} સાચવેલ",
 };

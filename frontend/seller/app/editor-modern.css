@@ -207,3 +207,14 @@ html[data-theme="dark"] .lp-layers { background: #251d2d; }
 .modal:has(.editor-tabs) .form-grid { row-gap: 0; }
 .modal:has(.editor-tabs) .form-grid > .field { margin: 2px 0; }
 .modal:has(.editor-tabs) .form-grid > .field > span { margin-top: 16px; }
+/* Street / Satellite toggle on the properties map (property-map.tsx), inside the padded map panel */
+.map-layers { top: 18px; right: 18px; z-index: 500; }
+/* The map panel keeps its own stacking, so the toggle and Leaflet controls stay under the side menu and other overlays. */
+.map-panel, .lp-map-wrap { isolation: isolate; }
+/* While a map zooms, pin animations pause so the zoom stays smooth. */
+.map-zooming * { animation-play-state: paused !important; }
+
+@media (max-width: 760px) {
+  /* Eleven items no longer fit on short phones: the menu scrolls on its own, without moving the page behind it. */
+  .sidebar { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+}

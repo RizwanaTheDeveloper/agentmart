@@ -13,6 +13,15 @@ These official texts are searched by the assistant (see `src/lib/chatbot-knowled
 | `model-tenancy-act-background-note.txt` | MoHUA background note on the Model Tenancy Act (a note, not the Act) |
 | `telangana-property-purchase-precautions.txt` | Telangana Registration & Stamps Department: property purchase precautions (title, EC, POA, pledged land, plan sanction, taxes) |
 | `andhra-pradesh-property-purchase-precautions.txt` | Andhra Pradesh Registration Department (IGRS): Property Purchase - Precautions FAQ |
+| `telangana-sale-deed-requirements.txt` | Telangana: what a sale deed must contain (seller and buyer) |
+| `telangana-registration-procedure-checklist.txt` | Telangana: registration procedure, documents to bring, timelines |
+| `telangana-registration-fees.txt` | Telangana Government abstract: registration fee table (Section 78) |
+| `andhra-pradesh-document-registration-procedure.txt` | AP IGRS: step-by-step document registration procedure |
+| `andhra-pradesh-registration-faq.txt` | AP IGRS: registration FAQ |
+| `telangana-registration-faq.txt` | Telangana: FAQs on the Registration Act (one section per question) |
+| `telangana-stamps-faq.txt` | Telangana: FAQs on stamp duty |
+| `andhra-pradesh-stamp-duty-faq.txt` | AP IGRS: FAQs on stamp duty |
+| `andhra-pradesh-nri-registration-faq.txt` | AP IGRS: NRI registration FAQ (buying and selling as an NRI) |
 
 ## Updating
 

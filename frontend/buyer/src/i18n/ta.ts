@@ -1090,4 +1090,5 @@ export const ta: Record<string, string> = {
   "U2- Road reserve zone": "U2 - சாலை ஒதுக்கீட்டு மண்டலம்",
   "Arterial/Major Arterial Road": "முதன்மை/பிரதான முதன்மை சாலை",
   "Sub Arterial Road": "துணை முதன்மை சாலை",
+  "{count} saved": "{count} சேமிக்கப்பட்டவை",
 };

@@ -4,8 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import {
-  KeyboardAvoidingView,
   Linking,
   Platform,
   Pressable,
@@ -168,11 +168,8 @@ export default function PropertyDetails() {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      behavior={
-        Platform.OS === 'ios'
-          ? 'padding'
-          : 'height'
-      }
+      // keyboard-controller: the APK draws edge to edge on Android, where the built-in avoiding view mis-measures the keyboard.
+      behavior="padding"
     >
       <Screen>
         {/* Property publication status */}
