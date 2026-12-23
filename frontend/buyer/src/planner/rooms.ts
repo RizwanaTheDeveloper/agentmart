@@ -65,8 +65,11 @@ export function presetOf(r: { name: string; kind: RoomKind }, attachedTo?: { kin
 
 // The general rule for any other habitable room (study, office): NBC 7.5 m², 2.4 m wide.
 export const HABITABLE_MIN = { w: m(2.4), area: m2(7.5) };
+// NBC 2016: in a home with more than one habitable room, one is held to 9.5 m² and the others to 7.5 m². In the automatic
+// house that one room is always the main bedroom, so there the living room is held to 7.5 m².
+export const houseMinimum = (key: PresetKey) => (key === 'living' ? { ...ROOM_PRESETS.living.min, area: HABITABLE_MIN.area } : ROOM_PRESETS[key].min);
 // Small service rooms people do not live in: no habitable-room minimum (a store, meter room, guard cabin, walk-in wardrobe).
-const NON_HABITABLE = /^(Store|Linen|Meter|Pantry|Laundry|Security|Generator|Pump|Walk-in wardrobe|Shoe|Electrical|Garbage|Projection)/i;
+const NON_HABITABLE = /^(Store|Linen|Meter|Pantry|Laundry|Security|Generator|Pump|Walk-in wardrobe|Dress|Shoe|Electrical|Garbage|Projection)/i;
 // The minimum a room is held to: its preset, the habitable rule for a bedroom-like or general room, or none.
 export function minimumFor(r: { name: string; kind: RoomKind }, attachedTo?: { kind: RoomKind } | null): { key: PresetKey | null; min: { w: number; area: number } } | null {
   const key = presetOf(r, attachedTo);
@@ -76,8 +79,9 @@ export function minimumFor(r: { name: string; kind: RoomKind }, attachedTo?: { k
 }
 
 // Whether a clear w × h meets a preset's minimum, and if not, the reason in words.
-export function belowMinimum(key: PresetKey | null, clearW: number, clearH: number, name: string): string | null {
-  const p = key ? ROOM_PRESETS[key] : null, min = p ? p.min : HABITABLE_MIN;
+// min: the minimum to hold it to, when not the preset's own (houseMinimum).
+export function belowMinimum(key: PresetKey | null, clearW: number, clearH: number, name: string, min0?: { w: number; area: number }): string | null {
+  const p = key ? ROOM_PRESETS[key] : null, min = min0 ?? (p ? p.min : HABITABLE_MIN);
   // What the room has is rounded down and what it needs rounded up, so the message never reads "7.9 ft; needs 7.9 ft".
   const short = Math.min(clearW, clearH), area = clearW * clearH, down = (n: number) => Math.floor(n * 10 + 1e-6) / 10, up = (n: number) => Math.ceil(n * 10 - 1e-6) / 10;
   const what = p ? `a ${p.label.toLowerCase()}` : 'a habitable room';

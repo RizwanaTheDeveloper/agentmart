@@ -5,7 +5,7 @@
 // can fit; when it passes, the layout itself still has to place the rooms (and reports any room it cannot fit).
 // Pure functions, no UI. Lengths in feet.
 import type { PlanConfig, PlanInput } from './engine.ts';
-import { ROOM_PRESETS, type PresetKey } from './rooms.ts';
+import { ROOM_PRESETS, houseMinimum, type PresetKey } from './rooms.ts';
 
 export type Need = { name: string; key: PresetKey; area: number; footprint: number };
 export type FloorNeed = { level: number; rooms: Need[]; need: number; available: number };
@@ -34,11 +34,11 @@ export function checkCapacity(rooms: { name: string; key: PresetKey }[][], W: nu
   const te = cfg.extWall, ti = cfg.intWall, available = W * D, problems: string[] = [];
   const floors = rooms.map((list, level): FloorNeed => {
     const needs = list.map(({ name, key }): Need => {
-      const p = ROOM_PRESETS[key], side = Math.max(p.min.w, Math.sqrt(p.min.area));
+      const min = houseMinimum(key), side = Math.max(min.w, Math.sqrt(min.area));
       // A room of width w ≥ min width and area ≥ min area takes at least (side + ti)² with half an inner wall each side.
       // The car porch has no walls: a whole car bay.
-      const footprint = key === 'parking' ? p.min.area : (side + ti) ** 2;
-      return { name, key, area: p.min.area, footprint };
+      const footprint = key === 'parking' ? min.area : (side + ti) ** 2;
+      return { name, key, area: min.area, footprint };
     });
     // The outer ring: walled rooms along the edge lose a full outer wall there instead of half an inner one. A car porch on
     // the edge has no wall, so its share of the edge (at most its perimeter) is not counted.
