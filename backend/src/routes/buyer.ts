@@ -39,7 +39,7 @@ import {
   videoTypes,
 } from "../lib/cloudinary";
 import { botReply, botCleanQuery } from "../lib/chatbot";
-import { recordAiraa } from "../lib/airaa-log";
+import { recordAiraa, recordDeletedAiraaChat } from "../lib/airaa-log";
 import { botDetectLang } from "../lib/chatbot-lang";
 import { botAiAnswer, botAiDailyLimit, botAiKeys, botCleanHistory, type BotAiFetch, type BotAiKeys } from "../lib/chatbot-ai";
 import {
@@ -828,6 +828,20 @@ export function createBuyerHandler(
         }
         await note(answer.reply, "fallback", answer.listings?.length ?? 0);
         return json(answer);
+      }
+      if (path === "chat/delete" && req.method === "POST") {
+        // The person cleared the conversation on their device. The whole conversation is saved here with status 'deleted'.
+        // The device still removes its copy either way, so a failure here only tells the app the chat was not saved.
+        const b = await body(req, 262144);
+        await limit(`chat-delete-ip:${chatClientIp(req)}`, 120, 86400000);
+        const role = b.role === "seller" ? ("seller" as const) : ("buyer" as const);
+        const messages = Array.isArray(b.messages)
+          ? (b.messages as { from?: unknown; text?: unknown }[]).filter((m) => m && typeof m === "object").map((m) => ({ from: String(m.from), text: typeof m.text === "string" ? m.text : "" }))
+          : [];
+        const who = await session().then((s) => s.user.id, () => "");
+        const saved = await recordDeletedAiraaChat(database, { userId: who, role, messages }).catch(() => null);
+        if (saved === null) fail("The chat could not be saved. It was removed from this device.", 500);
+        return json({ saved });
       }
       if (path === "photo" && req.method === "GET") {
         // Public, like listings: only the picture of a published, available listing.

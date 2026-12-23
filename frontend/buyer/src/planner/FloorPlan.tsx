@@ -2,10 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { AppText as Text } from '../AppText';
 import { colors } from '../theme';
-import { type ArchStyle, type Door, type Floor, type Opening, type Plan, type PlanInput, type Room } from './engine';
+import { plotLabel, type ArchStyle, type Door, type Floor, type Opening, type Plan, type PlanInput, type Room } from './engine';
 
 // Room colours per style: cool greys and glass blues for modern, the app's lavender for present-day, terracotta and earth for old / traditional.
 const OUTSIDE = { garden: '#D7F0DA', pool: '#BFE6FF' };
@@ -100,7 +100,9 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
   const yChain = (level: number) => chainTop ? pad - 10 - level * 14 : pad + plotH + 10 + level * 14;
   const xChain = (level: number) => chainLeft ? pad - 10 - level * 14 : pad + plotW + 10 + level * 14;
   const margin = (v: number) => `${ft(v)} ft`;
-  const marks = (['N', 'S', 'E', 'W'] as const).filter(s => plan.setbacks[s] * scale >= 24);
+  // Margin labels for a rectangular plot; an irregular one shows its boundary and its area inside the setbacks instead.
+  const marks = plan.outline ? [] : (['N', 'S', 'E', 'W'] as const).filter(s => plan.setbacks[s] * scale >= 24);
+  const poly = (pts: { x: number; y: number }[]) => pts.map(p => `${sx(p.x)},${sy(p.y)}`).join(' ');
 
   const dimH = (x1: number, x2: number, y: number, label: string, key: string, size = 8.5) => <G key={key}>
     <Line x1={sx(x1)} y1={y} x2={sx(x2)} y2={y} stroke={ink} strokeWidth={0.8} />
@@ -172,7 +174,8 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
       <View>
         <Svg width={drawW} height={height} accessibilityLabel={`Floor plan, ${floor.label}, north up, road on the ${input.facing.toLowerCase()} side`}>
           <Defs><LinearGradient id="plot" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#EFE7FB" /><Stop offset="1" stopColor="#FDE6F3" /></LinearGradient></Defs>
-          <Rect x={pad} y={pad} width={plotW} height={plotH} fill="url(#plot)" stroke="#B9A4E6" strokeDasharray="5 4" />
+          {plan.outline ? <G><Polygon points={poly(plan.outline)} fill="url(#plot)" stroke="#B9A4E6" strokeWidth={1.2} />{!!plan.buildOutline?.length && <Polygon points={poly(plan.buildOutline)} fill="none" stroke="#E0A3B8" strokeDasharray="5 4" />}</G>
+            : <Rect x={pad} y={pad} width={plotW} height={plotH} fill="url(#plot)" stroke="#B9A4E6" strokeDasharray="5 4" />}
           <Rect x={roadRect.x} y={roadRect.y} width={roadRect.w} height={roadRect.h} rx={3} fill={colors.deep} />
           <SvgText x={roadRect.x + roadRect.w / 2} y={roadRect.y + roadRect.h / 2 + 3} fontSize={9} fill="#fff" textAnchor="middle" transform={road === 'E' || road === 'W' ? `rotate(${road === 'E' ? 90 : -90} ${roadRect.x + roadRect.w / 2} ${roadRect.y + roadRect.h / 2})` : undefined}>{`ROAD · ${input.facing.toUpperCase()} FACING`}</SvgText>
           {marks.map(s => {
@@ -203,7 +206,7 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
           {dimH(b.x, b.x + b.w, yChain(1), `${feetInches(b.w)} overall`, 'cw', 9)}
           {plan.rows.slice(0, -1).map((y, k) => dimV(y, plan.rows[k + 1], xChain(0), ft(plan.rows[k + 1] - y), `r${k}`))}
           {dimV(b.y, b.y + b.h, xChain(1), `${feetInches(b.h)} overall`, 'rh', 9)}
-          <SvgText x={sx(plan.plotE / 2)} y={chainTop ? height - 6 : 14} fontSize={9} fill={muted} textAnchor="middle">{`Plot ${ft(plan.plotE)} × ${ft(plan.plotN)} ft`}</SvgText>
+          <SvgText x={sx(plan.plotE / 2)} y={chainTop ? height - 6 : 14} fontSize={9} fill={muted} textAnchor="middle">{plan.outline ? `Plot: ${plotLabel(input)}` : `Plot ${ft(plan.plotE)} × ${ft(plan.plotN)} ft`}</SvgText>
           {/* Scale bar */}
           <G transform={`translate(${pad} ${height - 10})`}><Line x1={0} y1={0} x2={barFt * scale} y2={0} stroke={ink} strokeWidth={2} /><Line x1={0} y1={-3} x2={0} y2={3} stroke={ink} /><Line x1={barFt * scale} y1={-3} x2={barFt * scale} y2={3} stroke={ink} /><SvgText x={barFt * scale + 5} y={3} fontSize={8} fill={muted}>{`${barFt} ft`}</SvgText></G>
         </Svg>
@@ -285,7 +288,7 @@ export function MiniPlan({ plan, input, width = 150, floorIndex = 0 }: { plan: P
   const floor = plan.floors[Math.min(floorIndex, plan.floors.length - 1)], arch: ArchStyle = input.arch || 'contemporary', FILL = PALETTES[arch], b = plan.shell || plan.build;
   const s = width / Math.max(plan.plotE, plan.plotN), w = plan.plotE * s, h = plan.plotN * s;
   return <Svg width={w} height={h} accessibilityLabel={`Preview of ${floor.label.toLowerCase()} floor`}>
-    <Rect x={0} y={0} width={w} height={h} fill="#F4EFFB" stroke="#CFC2EA" strokeDasharray="3 2" />
+    {plan.outline ? <Polygon points={plan.outline.map(p => `${p.x * s},${p.y * s}`).join(' ')} fill="#F4EFFB" stroke="#CFC2EA" /> : <Rect x={0} y={0} width={w} height={h} fill="#F4EFFB" stroke="#CFC2EA" strokeDasharray="3 2" />}
     {floor.rooms.filter(r => r.outside).map(r => <Rect key={r.id} x={r.x * s} y={r.y * s} width={r.w * s} height={r.h * s} fill={FILL[r.kind]} />)}
     <Rect x={b.x * s} y={b.y * s} width={b.w * s} height={b.h * s} fill={WALL_BY_STYLE[arch]} />
     {floor.rooms.filter(r => !r.outside).map(r => <Rect key={r.id} x={r.inner.x * s} y={r.inner.y * s} width={Math.max(0, r.inner.w * s)} height={Math.max(0, r.inner.h * s)} fill={FILL[r.kind]} />)}

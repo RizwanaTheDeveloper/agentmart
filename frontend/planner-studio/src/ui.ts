@@ -1,6 +1,6 @@
 // The Planner Studio's toolbar, floor tabs, properties panel, furniture palette, toast and text dialog.
 import { CATALOG, CATALOG_BY_ID, CATALOG_GROUPS } from '../../buyer/src/planner/catalog.ts';
-import { bounds, dist, floorAreas, formatArea, formatLength, isRect, polygonArea, type DocDim, type DocItem, type DocLabel, type DocOpening, type DocRoom, type DocWall } from '../../buyer/src/planner/model.ts';
+import { bounds, dist, floorAreas, formatArea, formatLength, isRect, polygonArea, roomClear, type DocDim, type DocItem, type DocLabel, type DocOpening, type DocRoom, type DocWall } from '../../buyer/src/planner/model.ts';
 import type { RoomKind } from '../../buyer/src/planner/engine.ts';
 import { copy, entity, floorAbove, paste, remove, rotateItems, setRoomSize } from './ops.ts';
 import { itemPreview } from './render.ts';
@@ -148,12 +148,13 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
 
   // ---- The details panel for the selection, or the floor when nothing is selected ----
   function roomPanel(r: DocRoom) {
-    const b = bounds(r.pts), rect = isRect(r.pts);
+    // Width and length are the clear room inside its walls; the outline (wall centre-lines) moves by the same amount.
+    const b = bounds(r.pts), clear = roomClear(floor(st), r), c = clear.rect, rect = isRect(r.pts) && c;
     return [h('h3', {}, 'Room'),
       text('Name', r.name, v => change(() => { r.name = v; })),
       select('Type', r.kind, KINDS, v => change(() => { r.kind = v as RoomKind; if (v === 'garden' || v === 'pool') { r.outdoor = true; r.walls = false; } })),
-      rect ? h('div', { class: 'row two' }, length('Width (E–W)', b.w, v => change(() => setRoomSize(floor(st), r.id, v, b.h)), 45), length('Length (N–S)', b.h, v => change(() => setRoomSize(floor(st), r.id, b.w, v)), 45)) : null,
-      readout('Area', formatArea(polygonArea(r.pts), unit())),
+      rect ? h('div', { class: 'row two' }, length('Width (E–W)', c.w, v => change(() => setRoomSize(floor(st), r.id, v + b.w - c.w, b.h)), 30), length('Length (N–S)', c.h, v => change(() => setRoomSize(floor(st), r.id, b.w, v + b.h - c.h)), 30)) : null,
+      readout('Area', formatArea(clear.area, unit())),
       check('Walls around it', r.walls !== false && !r.outdoor, v => change(() => { r.walls = v; if (v) r.outdoor = false; })),
       check('Open to the sky (outdoor)', !!r.outdoor, v => change(() => { r.outdoor = v; if (v) r.walls = false; })),
       actionsRow(btn('Duplicate', 'copy', dupSel), btn('Delete', 'trash', delSel, 'danger'))];
@@ -176,7 +177,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
     const c = CATALOG_BY_ID.get(it.cat);
     return [h('h3', {}, c?.name || 'Furniture'),
       h('div', { class: 'row two' }, length('Width', it.w, v => change(() => { it.w = v; }), 10), length('Depth', it.d, v => change(() => { it.d = v; }), 10)),
-      readout('Turned', `${Math.round(it.rot)}°`),
+      num('Turned', Math.round(it.rot * 10) / 10, '°', v => change(() => { it.rot = ((v % 360) + 360) % 360; }), -360, 15),
       actionsRow(btn('Turn left', 'rotate', () => change(() => rotateItems(floor(st), new Set([it.id]), -90)), 'mirror'), btn('Turn right', 'rotate', () => change(() => rotateItems(floor(st), new Set([it.id]), 90)))),
       actionsRow(btn('Duplicate', 'copy', dupSel), btn('Delete', 'trash', delSel, 'danger'))];
   }
@@ -193,17 +194,18 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
   function floorPanel() {
     const f = floor(st), a = floorAreas(f), sq = (v: number) => unit() === 'm' ? `${(v * 0.092903).toFixed(1)} m²` : `${Math.round(v).toLocaleString('en-IN')} sq ft`;
     return [h('h3', {}, 'Plan'), text('Plan name', st.doc.name, v => change(() => { st.doc.name = v; })),
-      readout('Plot', `${formatLength(st.doc.plot.w, unit())} × ${formatLength(st.doc.plot.h, unit())} · road ${({ N: 'north', E: 'east', S: 'south', W: 'west' })[st.doc.plot.road]}`),
+      readout('Plot', `${st.doc.plot.pts ? `${st.doc.plot.pts.length} sides, ${formatArea(polygonArea(st.doc.plot.pts), unit())}` : `${formatLength(st.doc.plot.w, unit())} × ${formatLength(st.doc.plot.h, unit())}`} · road ${({ N: 'north', E: 'east', S: 'south', W: 'west' })[st.doc.plot.road]}`),
       h('h3', {}, f.name), text('Floor name', f.name, v => change(() => { f.name = v; })),
-      readout('Rooms', `${f.rooms.filter(r => !r.outdoor).length} · ${sq(a.indoor)}`), a.outdoor ? readout('Outdoor', sq(a.outdoor)) : null,
+      readout('Rooms', `${f.rooms.filter(r => !r.outdoor).length} · ${sq(a.indoor)} carpet`), readout('Built-up', sq(a.builtUp)), a.outdoor ? readout('Outdoor', sq(a.outdoor)) : null,
       length('Floor height', f.height, v => change(() => { f.height = v; }), 200),
       h('div', { class: 'row two' }, num('Outer walls', toThick(f.ext), thickUnit(), v => change(() => { f.ext = fromThick(v); }), 2, 0.5), num('Inner walls', toThick(f.int), thickUnit(), v => change(() => { f.int = fromThick(v); }), 2, 0.5)),
       h('h3', {}, 'Drawing'),
       select('Units', unit(), [['ft', 'Feet'], ['m', 'Metres']], v => { st.doc.unit = v as 'ft' | 'm'; st.doc.grid = v === 'm' ? 10 : 15.24; app.changed(); }),
       check('Snap to grid and corners', st.snap, v => { st.snap = v; }),
       check('Show the floor below', st.ghost, v => { st.ghost = v; app.redraw(); }),
+      check('Show dimensions around the building', st.dims, v => { st.dims = v; app.redraw(); }),
       actionsRow(btn('Furnish empty rooms', 'item', furnishAll)),
-      h('p', { class: 'help' }, 'Keys: Delete removes · Ctrl+Z undo · Ctrl+D duplicate · R turns furniture · arrows nudge · hold Shift to draw at any angle · Alt turns snapping off.')];
+      h('p', { class: 'help' }, 'Keys: Delete removes · Ctrl+Z undo · Ctrl+D duplicate · R turns furniture · arrows nudge · hold Shift to draw or turn at any angle · Alt turns snapping off. Drag the round knob behind a piece to turn it (15° steps), a corner to resize it; brought near a wall, it backs onto it.')];
   }
   function refreshPanel() {
     const f = floor(st), ids = [...st.sel].filter(id => entity(f, id));
@@ -226,8 +228,9 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
   function panel3d(): Child[] {
     const v = st.view3d, set = (fn: () => void) => { fn(); app.update3d(); refreshPanel(); };
     return [h('h3', {}, '3D view'),
-      h('p', { class: 'help' }, 'Drag to turn around the house · pinch or scroll to zoom · two fingers (or right-drag) to move.'),
-      actionsRow(btn('Corner view', 'fit', () => app.camera3d('corner')), btn('From above', 'room', () => app.camera3d('top'))),
+      h('p', { class: 'help' }, v.walk ? 'Walking at eye level: drag to look round · hold the arrow buttons (or W A S D / arrow keys) to walk and turn · doors let you through, walls do not. The floor tabs above choose the floor you walk on.' : 'Drag to turn around the house · pinch or scroll to zoom · two fingers (or right-drag) to move.'),
+      check('Walk through at eye level', v.walk, x => set(() => { v.walk = x; refreshFloors(); })),
+      ...(v.walk ? [] : [actionsRow(btn('Corner view', 'fit', () => app.camera3d('corner')), btn('From above', 'room', () => app.camera3d('top')))]),
       check('Show furniture', v.furniture, x => set(() => { v.furniture = x; })),
       check('Show the roof', v.roof, x => set(() => { v.roof = x; })),
       actionsRow(btn('Furnish empty rooms', 'item', furnishAll)),
@@ -240,6 +243,11 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
     if (st.mode === '3d') {
       // In 3D the tabs choose how far up the building is shown.
       const pick = (f: number | 'all') => { st.view3d.floor = f; app.update3d(); refreshFloors(); };
+      if (st.view3d.walk) { // walking: the tabs choose the floor walked on
+        const on = st.view3d.floor === 'all' ? 0 : st.view3d.floor;
+        floors.replaceChildren(...st.doc.floors.map((f, k) => h('button', { class: `tab${on === k ? ' on' : ''}`, onclick: () => pick(k) }, `Walk: ${f.name}`)));
+        return;
+      }
       floors.replaceChildren(h('button', { class: `tab${st.view3d.floor === 'all' ? ' on' : ''}`, onclick: () => pick('all') }, 'Whole building'),
         ...st.doc.floors.map((f, k) => h('button', { class: `tab${st.view3d.floor === k ? ' on' : ''}`, onclick: () => pick(k) }, st.doc.floors.length > 1 ? `Up to ${f.name}` : f.name)));
       return;

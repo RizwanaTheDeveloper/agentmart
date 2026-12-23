@@ -95,6 +95,8 @@ export default function SellerAssistant({isOwn,onOpenProperty,userId}:{isOwn?:(i
   useEffect(()=>{if(!confirmClear)return;const timer=setTimeout(()=>setConfirmClear(false),4000);return()=>clearTimeout(timer)},[confirmClear]);
   function clearChat(){
     if(!confirmClear){setConfirmClear(true);return}
+    // The conversation is saved on the server as deleted, and it is removed from this browser either way.
+    fetch('/api/buyer/chat/delete',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({role:'seller',messages:messages.map(m=>({from:m.from,text:m.text}))})}).catch(()=>{});
     setConfirmClear(false);stopSpeaking();voice.current?.cancel();voice.current=null;setListening(false);
     setMessages([{id:0,from:'bot',text:''}]);setSuggestions(null);nextId.current=1;context.current=undefined;focus.current=undefined;
   }

@@ -103,6 +103,8 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
 
   function clearChat() {
     if (!confirmClear) { setConfirmClear(true); return; }
+    // The conversation is saved on the server as deleted, and it is removed from this device either way.
+    void buyerApi('chat/delete', { method: 'POST', body: { role: 'buyer', messages: messages.map(m => ({ from: m.from, text: m.text })) } }).catch(() => undefined);
     setConfirmClear(false); stopSpeaking(); cancelVoice(); resetChat();
   }
   const voice = useRef<VoiceSession | null>(null);

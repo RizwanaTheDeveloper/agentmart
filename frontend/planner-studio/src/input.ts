@@ -1,7 +1,7 @@
 // Mouse, touch, pinch, wheel and keyboard handling of the Planner Studio canvas.
 // A drag works on a copy of the floor taken when it began and is one undo step.
 import { dist, type DocFloor, type Pt } from '../../buyer/src/planner/model.ts';
-import { addDim, addItem, addLabel, addOpening, addRoom, addWall, carried, clone, copy, entity, hitTest, inRect, paste, remove, resizeRoom, rotateItems, slideOpening, snapPoint, translate, type Handle } from './ops.ts';
+import { addDim, addItem, addLabel, addOpening, addRoom, addWall, carried, clone, copy, entity, hitTest, inRect, paste, remove, resizeItem, resizeRoom, rotateItems, rotationToward, slideOpening, snapItemToWall, snapPoint, translate, type Handle } from './ops.ts';
 import { handles } from './render.ts';
 import { floor, toWorld, zoomAt, type Studio, type Tool } from './state.ts';
 
@@ -22,6 +22,7 @@ type Gesture =
   | { kind: 'move'; start: Pt; ref: Pt; orig: DocFloor; ids: Set<string>; before: string; moved: boolean; slide: string | null }
   | { kind: 'resize'; orig: DocFloor; id: string; h: Handle; before: string; moved: boolean }
   | { kind: 'wallEnd'; orig: DocFloor; id: string; end: 'a' | 'b'; before: string; moved: boolean }
+  | { kind: 'item'; orig: DocFloor; id: string; h: string; before: string; moved: boolean } // turning or resizing a piece
   | { kind: 'rect' } | { kind: 'marquee'; base: Set<string> }
   | { kind: 'tap'; x: number; y: number; moved: boolean };
 
@@ -46,7 +47,7 @@ export function attachInput(app: App) {
 
   // Cancels a drag in progress, putting the floor back (used when a second finger lands).
   function cancel() {
-    if (g && (g.kind === 'move' || g.kind === 'resize' || g.kind === 'wallEnd') && g.moved) setFloor(clone(g.orig));
+    if (g && (g.kind === 'move' || g.kind === 'resize' || g.kind === 'wallEnd' || g.kind === 'item') && g.moved) setFloor(clone(g.orig));
     if (g?.kind === 'rect' || g?.kind === 'marquee') st.draft = null;
     g = null; st.snapAt = null;
   }
@@ -67,6 +68,7 @@ export function attachInput(app: App) {
       const hd = handles(st, f).find(h => dist(h.p, p) <= tolFor(e) * 1.4);
       if (hd) {
         const id = [...st.sel][0];
+        if (id.startsWith('f_')) { g = { kind: 'item', orig: clone(f), id, h: hd.h, before: json(), moved: false }; return; }
         g = id.startsWith('w_') ? { kind: 'wallEnd', orig: clone(f), id, end: hd.h as 'a' | 'b', before: json(), moved: false } : { kind: 'resize', orig: clone(f), id, h: hd.h as Handle, before: json(), moved: false };
         return;
       }
@@ -116,7 +118,15 @@ export function attachInput(app: App) {
       else {
         const target = snap({ x: g.ref.x + p.x - g.start.x, y: g.ref.y + p.y - g.start.y }, e, g.ids);
         translate(f, g.ids, target.x - g.ref.x, target.y - g.ref.y);
+        // One piece of furniture on its own backs onto a wall it is brought close to (Alt or snapping off: it does not).
+        const one = g.ids.size === 1 && [...g.ids][0].startsWith('f_') ? f.items.find(x => g!.kind === 'move' && g!.ids.has(x.id)) : null;
+        if (one && st.snap && !e.altKey) { const hit = snapItemToWall(f, one, tolFor(e) * 1.5); if (hit) st.snapAt = null; }
       }
+      setFloor(f); app.redraw(); return;
+    }
+    if (g.kind === 'item') {
+      g.moved = true; const f = clone(g.orig), id = g.id, o = g.orig.items.find(x => x.id === id), it = f.items.find(x => x.id === id);
+      if (o && it) { if (g.h === 'rot') it.rot = rotationToward(o, p, e.shiftKey || !st.snap); else resizeItem(o, it, Number(g.h.slice(1)), p, st.snap && !e.altKey ? 5 : 0); }
       setFloor(f); app.redraw(); return;
     }
     if (g.kind === 'resize') { g.moved = true; const f = clone(g.orig); resizeRoom(g.orig, f, g.id, g.h, snap(p, e, new Set([g.id]))); setFloor(f); app.redraw(); return; }
@@ -134,7 +144,7 @@ export function attachInput(app: App) {
     g = null;
     const s = local(e), p = toWorld(st, s.x, s.y), f = floor(st);
     if (cur.kind === 'pan') { if (cur.tapClear && st.sel.size) { st.sel = new Set(); app.selectionChanged(); } return; }
-    if (cur.kind === 'move' || cur.kind === 'resize' || cur.kind === 'wallEnd') { st.snapAt = null; finishDrag(cur.before, cur.moved); return; }
+    if (cur.kind === 'move' || cur.kind === 'resize' || cur.kind === 'wallEnd' || cur.kind === 'item') { st.snapAt = null; finishDrag(cur.before, cur.moved); return; }
     if (cur.kind === 'marquee') { st.draft = null; app.selectionChanged(); return; }
     if (cur.kind === 'rect' && st.draft?.kind === 'rect') {
       const { a, b } = st.draft; st.draft = null; st.snapAt = null;

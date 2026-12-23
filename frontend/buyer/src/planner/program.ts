@@ -3,6 +3,7 @@
 // The layout keeps each room's area, sizes the building from those areas, and leaves the rest of the plot as garden.
 // Pure functions, no UI. Lengths in feet. Local frame: x runs across the frontage, y runs from the road to the back.
 import type { PlanInput, RoomKind } from './engine';
+import { HABITABLE_MIN, ROOM_PRESETS, minimumFor, presetOf } from './rooms.ts';
 
 export type BuildingType = 'house' | 'villa' | 'mansion' | 'apartment' | 'shop' | 'theatre' | 'resort';
 export type ArchStyle = 'modern' | 'contemporary' | 'traditional';
@@ -224,10 +225,14 @@ export function layoutProgram(i: PlanInput, spaces: Space[], W: number, D: numbe
   if (!edge && stacks.every(s => s[1].length === 0)) edge = true;
   if (edge) stacks.forEach(s => { s[0] = order([...s[0], ...s[1]]); s[1] = []; });
   const widest = (k: 0 | 1) => Math.max(0, ...stacks.map(s => Math.max(0, ...s[k].map(x => x.w))));
-  let SL = Math.max(stacks.some(s => s[0].length) ? 8 : 0, widest(0)), SR = edge ? 0 : Math.max(8, widest(1)), lawn = 0;
+  let SL = Math.max(stacks.some(s => s[0].length) ? 8 : 0, widest(0)), SR = edge ? 0 : Math.max(8, widest(1)), lawn = 0, wscale = 1;
   if (SL + SR === 0) SL = Math.max(8, W - c);
   // Width: squeeze the rooms when the plot is narrow; on a wide plot widen them a little and leave side lawns.
-  if (SL + c + SR > W) { const k = (W - c) / (SL + SR); SL *= k; SR *= k; }
+  // Rooms are never narrowed silently: the layout is drawn so it can be seen, and marked as not fitting.
+  if (SL + c + SR > W) {
+    const k = (W - c) / (SL + SR); SL *= k; SR *= k; wscale = k;
+    notes.push({ level: 'error', message: `The rooms beside the corridor need ${Math.round((SL + SR) / k + c)} ft across, but the building can be ${Math.round(W)} ft wide. They are drawn at ${Math.round(k * 100)}% of their widths to show the problem — reduce room widths or counts, add a floor, or use a wider plot.` });
+  }
   else {
     let extra = W - (SL + c + SR), grow = Math.min(extra, (meta.lawns ? 0.2 : 0.6) * (SL + SR));
     if (extra - grow < 6) grow = extra;
@@ -246,7 +251,8 @@ export function layoutProgram(i: PlanInput, spaces: Space[], W: number, D: numbe
   // Depth: the front row is as deep as its deepest room; each stack keeps its rooms' areas.
   const fd = clamp(Math.max(...parts.map(p => Math.max(p.entry.l, ...p.front.map(x => x.l)))), 6, D * 0.65);
   // A room is never shorter than it needs to be usable (a bath keeps 4 ft clear, a stair a full flight), even when that adds area.
-  const along = (x: Inst, S: number) => Math.max(MIN_ALONG[x.kind] ?? 5, area(x) / Math.max(1, S));
+  // Nor narrower than its preset minimum width (rooms.ts): a room stretched across a wide stack still keeps a usable depth.
+  const along = (x: Inst, S: number) => Math.max(MIN_ALONG[x.kind] ?? 5, minWidthOf(x), area(x) / Math.max(1, S));
   const lens = stacks.map(s => s.map((list, k) => list.reduce((n, x) => n + along(x, stackW[k]), 0)));
   const Lmax = Math.max(0, ...lens.flat());
   let Do = Math.max(0, ...parts[0].out.map(x => x.l)), k = 1, dropped = false;
@@ -255,7 +261,7 @@ export function layoutProgram(i: PlanInput, spaces: Space[], W: number, D: numbe
     if (!Do && parts[0].out.length) notes.push({ level: 'warn', message: `There is no room left behind the building for: ${parts[0].out.map(x => x.name.toLowerCase()).join(', ')}. Make the rooms smaller or use a larger plot.` }); }
   if (Lmax > room) {
     k = room / Lmax;
-    notes.push({ level: k < 0.75 ? 'error' : 'warn', message: `Your rooms need about ${Math.round(Lmax * (SL + SR) + fd * Wb)} sq ft on the largest floor, but the plot allows about ${Math.round(room * (SL + SR) + fd * Wb)} sq ft. Rooms are drawn at ${Math.round(k * 100)}% of the sizes you asked for — reduce sizes or counts, add a floor, or use a larger plot.` });
+    notes.push({ level: 'error', message: `Your rooms need about ${Math.round(Lmax * (SL + SR) + fd * Wb)} sq ft on the largest floor, but the plot allows about ${Math.round(room * (SL + SR) + fd * Wb)} sq ft. Rooms are drawn at ${Math.round(k * 100)}% of the sizes you asked for — reduce sizes or counts, add a floor, or use a larger plot.` });
   }
   const Db = fd + Lmax * k, out: LRoomP[][] = [];
   parts.forEach((p, f) => {
@@ -275,7 +281,8 @@ export function layoutProgram(i: PlanInput, spaces: Space[], W: number, D: numbe
     let ex1 = ex + ew;
     if (!fl.length) ex = x0;
     if (!fr.length) ex1 = x0 + Wb;
-    if (fr.length && x0 + Wb - ex1 < 4) ex1 = Math.max(ex + Math.min(c, ew), x0 + Wb - 4 * fr.length);
+    // The entry gives up width to the rooms beside it down to the corridor, never below its own minimum (a foyer stays 4 ft clear).
+    if (fr.length && x0 + Wb - ex1 < 4) ex1 = Math.max(ex + Math.min(ew, Math.max(c, minWidthOf(p.entry))), x0 + Wb - 4 * fr.length);
     row(fl, x0, ex); row(fr, ex1, x0 + Wb);
     put({ name: p.entry.name, kind: p.entry.kind, x: ex, y: 0, w: ex1 - ex, h: fd, transit: true, entry: true });
     // Corridor and the two stacks of rooms.
@@ -311,7 +318,30 @@ export function layoutProgram(i: PlanInput, spaces: Space[], W: number, D: numbe
   const frontEdges = [...new Set([0, x0, corX, corX + c, x0 + Wb, W].map(fx).map(v => Math.round(v * 1000) / 1000))].sort((p1, p2) => p1 - p2);
   const ground = out[0].filter(r => !r.outside && r.x === Math.min(...out[0].filter(q => q.kind !== 'open' && !q.outside && q.y >= fd - 1e-6).map(q => q.x)));
   const depthEdges = [...new Set([0, fd, Db, D, ...ground.flatMap(r => [r.y, r.y + r.h])].map(v => Math.round(v * 1000) / 1000))].filter(v => v <= D).sort((p1, p2) => p1 - p2);
-  return { floors: out, shell: { x: x0, y: 0, w: Wb, h: Db }, frontEdges, depthEdges, notes, scale: k, dropped };
+  return { floors: out, shell: { x: x0, y: 0, w: Wb, h: Db }, frontEdges, depthEdges, notes, scale: Math.min(k, wscale), dropped };
+}
+
+// The smallest clear width a room of this name and kind may have (rooms.ts), plus the walls on both sides.
+function minWidthOf(x: { name: string; kind: RoomKind }) {
+  if (x.kind === 'open' || x.kind === 'garden' || x.kind === 'pool' || x.kind === 'parking' || x.kind === 'stairs' || x.kind === 'lift' || x.kind === 'unit' || x.kind === 'hall') return 0;
+  const min = minimumFor(x)?.min.w ?? 0;
+  return min ? min + 1.5 : 0; // room for a full outer wall on both sides, wherever the room ends up
+}
+
+// Scales a room by f, keeping it at least as wide as its preset minimum inside its walls and as large as its minimum area.
+// Sizes in the list run wall to wall, so the minimum width gets the walls added (WALLS: an outer wall on one side and half
+// an inner one on the other); the area follows the stack the room is stretched across, and the planner checks it.
+const WALLS = 1;
+export function shrinkSpace(s: Space, f: number): Space {
+  const key = presetOf({ name: s.name, kind: s.kind }), min = key ? ROOM_PRESETS[key].min : s.kind === 'bed' || s.kind === 'room' ? HABITABLE_MIN : { w: 4, area: 16 };
+  // Half-foot steps, rounded to the nearest so repeated small shrinks still take effect; the minimum is rounded up.
+  const up = (n: number) => Math.ceil(n * 2 - 1e-9) / 2, nearest = (n: number) => Math.round(n * 2) / 2;
+  // Never below the minimum, and never grown past the size asked for.
+  const lo = (n: number) => Math.min(n, up(min.w + WALLS));
+  const w = Math.max(lo(s.w), nearest(s.w * f));
+  let l = Math.max(lo(s.l), nearest(s.l * f));
+  if (w * l < min.area) l = up(min.area / w);
+  return { ...s, w, l };
 }
 
 // Shrinks a suggested programme until it fits the plot: fewer repeated units first (guest rooms, shops, flats), then smaller rooms.
@@ -319,16 +349,18 @@ export function fitProgram(i: PlanInput, spaces: Space[], W: number, D: number):
   let list = spaces.map(s => ({ ...s })), shrunk = 1;
   for (let step = 0; step < 12; step++) {
     const lay = layoutProgram(i, list, W, D, false, false), k = lay.dropped ? Math.min(lay.scale, 0.85) : lay.scale;
-    if (k >= 0.97 && !lay.dropped) break;
+    if (k >= 0.999 && !lay.dropped) break; // every suggested room at its full size: a suggestion is never drawn smaller
     // Outdoor spaces (pool, parking yard, play area) give way first: shorter, then left out.
     if (lay.dropped) { const outs = list.filter(s => s.zone === 'outdoor'); if (outs.some(s => s.l > 12)) list = list.map(s => s.zone === 'outdoor' ? { ...s, l: half(Math.max(10, s.l * 0.75)) } : s); else list = list.filter(s => s.zone !== 'outdoor'); continue; }
     const many = list.filter(s => s.count > 1 && (s.kind === 'unit' || s.name === 'Guest room' || s.name === 'Shop')).sort((a, b) => b.count - a.count)[0];
     if (many && k < 0.9 && step < 8) { many.count = Math.max(1, Math.floor(many.count * Math.max(0.5, k))); continue; }
     // Rooms shrink to 75% of the suggestion at most; past that the plot is simply too small and the planner says so.
-    const f = Math.max(0.75 / shrunk, Math.sqrt(k));
+    // At least 3% a step, so half-foot rounding cannot stall it just short of fitting.
+    const f = Math.max(0.75 / shrunk, Math.min(0.97, Math.sqrt(k)));
     if (f >= 0.999) break;
     shrunk *= f;
-    list = list.map(s => s.kind === 'stairs' || s.kind === 'lift' || s.kind === 'parking' ? s : { ...s, w: half(Math.max(4, s.w * f)), l: half(Math.max(4, s.l * f)) });
+    // A suggested room never goes below its preset minimum (rooms.ts); past that the planner says the plot is too small.
+    list = list.map(s => s.kind === 'stairs' || s.kind === 'lift' || s.kind === 'parking' ? s : shrinkSpace(s, f));
   }
   return list;
 }

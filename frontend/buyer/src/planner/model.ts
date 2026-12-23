@@ -18,7 +18,9 @@ export type DocItem = { id: string; cat: string; x: number; y: number; rot: numb
 export type DocLabel = { id: string; x: number; y: number; text: string; size?: number };
 export type DocDim = { id: string; a: Pt; b: Pt; off: number };
 export type DocFloor = { id: string; name: string; level: number; height: number; ext: number; int: number; rooms: DocRoom[]; walls: DocWall[]; openings: DocOpening[]; items: DocItem[]; labels: DocLabel[]; dims: DocDim[] };
-export type DocPlot = { w: number; h: number; setbacks: Record<Side, number>; road: Side };
+// pts: an irregular plot's boundary (w × h is then its extent), with one edge on the road side; inset: its area inside the
+// setbacks. A rectangular plot has neither.
+export type DocPlot = { w: number; h: number; setbacks: Record<Side, number>; road: Side; pts?: Pt[]; inset?: Pt[] };
 export type PlanDoc = { kind: 'ismart-house-plan'; version: 1; name: string; unit: 'ft' | 'm'; plot: DocPlot; floors: DocFloor[]; grid: number; source?: PlanInput; updatedAt?: string };
 
 export const CM_PER_FT = 30.48;
@@ -46,6 +48,8 @@ const arr = <T>(v: unknown, f: (x: unknown) => T | null): T[] => Array.isArray(v
 const SIDES: Side[] = ['N', 'E', 'S', 'W'];
 
 // Fills defaults and drops anything malformed. Unknown extra fields on the document are kept.
+// A closed outline of at least three points, or null.
+const outline = (v: unknown): Pt[] | null => { if (!Array.isArray(v) || v.length < 3) return null; const ps = v.map(pt); return ps.every(Boolean) ? ps as Pt[] : null; };
 export function normalizeDoc(raw: unknown): PlanDoc | null {
   if (!raw || typeof raw !== 'object' || (raw as PlanDoc).kind !== 'ismart-house-plan') return null;
   const r = raw as PlanDoc, base = emptyDoc();
@@ -65,7 +69,8 @@ export function normalizeDoc(raw: unknown): PlanDoc | null {
   });
   return {
     ...r, kind: 'ismart-house-plan', version: 1, name: str(r.name, base.name), unit: r.unit === 'm' ? 'm' : 'ft', grid: num(r.grid, base.grid),
-    plot: { w: Math.max(100, num(plot.w, base.plot.w)), h: Math.max(100, num(plot.h, base.plot.h)), road: SIDES.includes(plot.road) ? plot.road : 'E', setbacks: { N: num(plot.setbacks?.N, 0), E: num(plot.setbacks?.E, 0), S: num(plot.setbacks?.S, 0), W: num(plot.setbacks?.W, 0) } },
+    plot: { w: Math.max(100, num(plot.w, base.plot.w)), h: Math.max(100, num(plot.h, base.plot.h)), road: SIDES.includes(plot.road) ? plot.road : 'E', setbacks: { N: num(plot.setbacks?.N, 0), E: num(plot.setbacks?.E, 0), S: num(plot.setbacks?.S, 0), W: num(plot.setbacks?.W, 0) },
+      ...(outline(plot.pts) ? { pts: outline(plot.pts)! } : {}), ...(outline(plot.pts) && outline(plot.inset) ? { inset: outline(plot.inset)! } : {}) },
     floors: floors.length ? floors : base.floors,
   };
 }
@@ -105,11 +110,21 @@ export type Gate = { from: number; to: number; kind: 'car' | 'walk' };
 export const GATE = { car: 300, carMax: 450, walk: 120, pillar: 30 }; // cm: car gate 10–15 ft, walk-in gate 4 ft, gate pillars 1 ft
 export function roadEdge(plot: DocPlot): [Pt, Pt] {
   const { w, h, road } = plot;
+  if (plot.pts) {
+    // An irregular plot: its edge on the road side of its extent, running the same way as a rectangle's would.
+    const on = (p: Pt) => Math.abs(road === 'N' ? p.y : road === 'S' ? p.y - h : road === 'E' ? p.x - w : p.x) < 0.5;
+    const k = plot.pts.findIndex((p, j) => on(p) && on(plot.pts![(j + 1) % plot.pts!.length]));
+    if (k >= 0) {
+      const a = plot.pts[k], b = plot.pts[(k + 1) % plot.pts.length], key = (p: Pt) => road === 'N' ? p.x : road === 'E' ? p.y : road === 'S' ? -p.x : -p.y;
+      return key(a) <= key(b) ? [a, b] : [b, a];
+    }
+  }
   return road === 'N' ? [{ x: 0, y: 0 }, { x: w, y: 0 }] : road === 'E' ? [{ x: w, y: 0 }, { x: w, y: h }] : road === 'S' ? [{ x: w, y: h }, { x: 0, y: h }] : [{ x: 0, y: h }, { x: 0, y: 0 }];
 }
-const alongRoad = (plot: DocPlot, p: Pt) => plot.road === 'N' ? p.x : plot.road === 'E' ? p.y : plot.road === 'S' ? plot.w - p.x : plot.h - p.y;
+// Distance along the road edge from its start.
+const alongRoad = (plot: DocPlot, p: Pt) => { const [a, b] = roadEdge(plot), l = dist(a, b) || 1; return ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / l; };
 export function compoundGates(doc: PlanDoc): Gate[] {
-  const plot = doc.plot, len = plot.road === 'N' || plot.road === 'S' ? plot.w : plot.h, ground = doc.floors[0];
+  const plot = doc.plot, [ra, rb] = roadEdge(plot), len = dist(ra, rb), ground = doc.floors[0];
   const fit = (mid: number, width: number, kind: Gate['kind']): Gate => {
     const w = Math.min(width, len - GATE.pillar * 4), c = Math.max(GATE.pillar + w / 2, Math.min(len - GATE.pillar - w / 2, mid));
     return { from: c - w / 2, to: c + w / 2, kind };
@@ -167,10 +182,54 @@ export function nearestWall(f: DocFloor, p: Pt, reach = 60, segs = floorWalls(f)
 }
 export const onAnyWall = (f: DocFloor, o: DocOpening, segs = floorWalls(f)) => !!nearestWall(f, o, 2, segs);
 
-// Floor area summary in sq ft: rooms (indoor), outdoor spaces and the built outline.
+// ---- Clear (carpet) sizes ----
+// A room outline runs along wall centre-lines, so the usable room is the outline less half of each wall around it.
+// Generated plans place the outer walls so their outside face is on the buildable edge (see convert.ts).
+export const isWalled = (r: DocRoom) => r.walls !== false && !r.outdoor;
+// Thickness of the wall along the side a–b of a room: the wall covering most of that side (a short end piece of another
+// thickness, where a neighbour's outer wall is set back, does not count), 0 when it has none. Matches engine.ts sideContact.
+export function sideThickness(a: Pt, b: Pt, segs: WallSeg[]) {
+  const horizontal = Math.abs(a.y - b.y) < 0.05, vertical = Math.abs(a.x - b.x) < 0.05;
+  if (!horizontal && !vertical) return segs.find(s => dist(s.a, a) < 0.5 && dist(s.b, b) < 0.5 || dist(s.a, b) < 0.5 && dist(s.b, a) < 0.5)?.t ?? 0;
+  const lo = horizontal ? Math.min(a.x, b.x) : Math.min(a.y, b.y), hi = horizontal ? Math.max(a.x, b.x) : Math.max(a.y, b.y);
+  const cover = new Map<number, number>();
+  for (const s of segs) {
+    const on = horizontal ? Math.abs(s.a.y - a.y) < 0.5 && Math.abs(s.b.y - a.y) < 0.5 : Math.abs(s.a.x - a.x) < 0.5 && Math.abs(s.b.x - a.x) < 0.5;
+    if (!on) continue;
+    const s0 = horizontal ? Math.min(s.a.x, s.b.x) : Math.min(s.a.y, s.b.y), s1 = horizontal ? Math.max(s.a.x, s.b.x) : Math.max(s.a.y, s.b.y);
+    const len = Math.min(hi, s1) - Math.max(lo, s0);
+    if (len > 1) cover.set(s.t, (cover.get(s.t) ?? 0) + len);
+  }
+  let t = 0, best = 0;
+  // Within a foot (30.48 cm) of even the thicker wall counts, as engine.ts sideContact does.
+  for (const [k, len] of [...cover].sort((p, q) => q[0] - p[0])) if (t === 0 || len > best + 30.48) { t = k; best = len; }
+  return t;
+}
+// The usable rectangle of a rectangular room inside its walls, or for any room its clear area (sq cm).
+// For a room that is not a rectangle the area is the outline less a half-wall strip along each side (corners are not netted off).
+export function roomClear(f: DocFloor, r: DocRoom, segs = floorWalls(f)): { rect: { x: number; y: number; w: number; h: number } | null; area: number } {
+  if (!isWalled(r)) { const b = bounds(r.pts); return { rect: isRect(r.pts) ? b : null, area: polygonArea(r.pts) }; }
+  if (isRect(r.pts)) {
+    const b = bounds(r.pts), c = [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x + b.w, y: b.y + b.h }, { x: b.x, y: b.y + b.h }];
+    const n = sideThickness(c[0], c[1], segs) / 2, e = sideThickness(c[1], c[2], segs) / 2, s = sideThickness(c[2], c[3], segs) / 2, w = sideThickness(c[3], c[0], segs) / 2;
+    const rect = { x: b.x + w, y: b.y + n, w: Math.max(0, b.w - w - e), h: Math.max(0, b.h - n - s) };
+    return { rect, area: rect.w * rect.h };
+  }
+  let strip = 0;
+  for (let k = 0; k < r.pts.length; k++) { const a = r.pts[k], b = r.pts[(k + 1) % r.pts.length]; strip += dist(a, b) * sideThickness(a, b, segs) / 2; }
+  return { rect: null, area: Math.max(0, polygonArea(r.pts) - strip) };
+}
+
+// Floor area summary in sq ft. indoor: the clear (carpet) area of the rooms inside the walls. builtUp: the floor's footprint
+// to the outside face of the outer walls. outdoor: open spaces (lawn, porch, courtyard).
 export function floorAreas(f: DocFloor) {
-  const indoor = f.rooms.filter(r => !r.outdoor).reduce((n, r) => n + polygonArea(r.pts), 0), outdoor = f.rooms.filter(r => r.outdoor).reduce((n, r) => n + polygonArea(r.pts), 0);
-  return { indoor: sqft(indoor), outdoor: sqft(outdoor) };
+  const segs = floorWalls(f), walled = f.rooms.filter(isWalled);
+  const indoor = f.rooms.filter(r => !r.outdoor).reduce((n, r) => n + roomClear(f, r, segs).area, 0), outdoor = f.rooms.filter(r => r.outdoor).reduce((n, r) => n + polygonArea(r.pts), 0);
+  // Outlines run along wall centres: add the outer half of every outer wall plus the corner squares. For one right-angled
+  // footprint (rectangle, L, notched for a porch) outside corners less inside corners is always 4, so this is exact.
+  const outerHalf = segs.filter(s => s.ext && !s.manual).reduce((n, s) => n + dist(s.a, s.b) * s.t / 2, 0);
+  const builtUp = walled.reduce((n, r) => n + polygonArea(r.pts), 0) + outerHalf + (walled.length ? 4 * (f.ext / 2) ** 2 : 0);
+  return { indoor: sqft(indoor), outdoor: sqft(outdoor), builtUp: sqft(builtUp) };
 }
 
 // Lengths as people read them: 12'6" or 3.81 m.

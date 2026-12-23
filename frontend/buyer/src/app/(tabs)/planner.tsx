@@ -11,7 +11,7 @@ import { colors, gradients, themed } from '../../theme';
 import { isDarkTheme } from '../../palette';
 import FloorPlan, { MiniPlan } from '../../planner/FloorPlan';
 import { Donut, ScoreRing } from '../../planner/Charts';
-import { ARCH_STYLES, BUILDING_TYPES, CHECKLIST, ROOM_CATALOG, STYLE_ORDER, TYPE_ORDER, buildPlan, buildableRect, emi, isProgram, layoutOptions, materials, newSpace, planVariants, PRESETS, presetInput, recommendedPlot, type PresetKey, programArea, programOf, suggestedRate, timeline, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, sqftToSqm, sqftToSqyd, summaryText, toFeet, validate, type ArchStyle, type BuildingType, type Facing, type Plan, type PlanInput, type Quality, type Space } from '../../planner/engine';
+import { ARCH_STYLES, BUILDING_TYPES, CHECKLIST, ROOM_CATALOG, STYLE_ORDER, TYPE_ORDER, buildPlan, buildableRect, emi, isProgram, layoutOptions, materials, newSpace, planVariants, plotAreaOf, plotLabel, plotOutline, CORNER_WORDS, PRESETS, presetInput, recommendedPlot, type PresetKey, programArea, programOf, suggestedRate, timeline, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, sqftToSqm, sqftToSqyd, summaryText, toFeet, validate, type ArchStyle, type BuildingType, type Facing, type Plan, type PlanInput, type PlotCorner, type PlotShape, type Quality, type Space } from '../../planner/engine';
 import Dropdown, { type Option } from '../../Dropdown';
 import { MANDALS } from '../../../../shared/mandals';
 import { INDIAN_STATES, districtOf, lookupPlace, matchName, offlineMatch } from '../../planner/places';
@@ -107,7 +107,7 @@ function Home({ projects, cloud, cloudNote, onNew, onOpen, onOpenCloud, onDelete
       {projects.length === 0 ? <View style={[st.card, st.cardRow, { alignItems: 'center' }]}><View style={[st.cardIcon, { backgroundColor: pastel(0)[0] }]}><Ionicons name="home-outline" size={20} color={pastel(0)[1]} /></View><Text style={[st.sub, { flex: 1 }]}>No saved projects yet. Create a concept and press “Save project”.</Text></View> : projects.map((p, k) => <Pressable key={p.id} accessibilityRole="button" onPress={() => onOpen(p)} style={({ pressed }) => [st.card, st.cardRow, { alignItems: 'center' }, pressed && { transform: [{ scale: 0.98 }] }]}>
         <View style={[st.cardIcon, { backgroundColor: pastel(k)[0] }]}><Ionicons name="home" size={20} color={pastel(k)[1]} /></View>
         <View style={[st.rowBetween, { flex: 1, minWidth: 0 }]}><View style={{ flex: 1, minWidth: 0, gap: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text numberOfLines={1} style={[st.cardTitle, { flexShrink: 1 }]}>{p.input.name}</Text>{!!p.cloudVersion && <Ionicons name="cloud-done-outline" size={16} color={colors.emerald} accessibilityLabel="Also in your account" />}</View>
-          <View style={st.chipRow}>{!!p.input.city && <InfoChip icon="location-outline" text={p.input.city} k={2} />}<InfoChip icon="resize-outline" text={`${p.input.width} × ${p.input.depth} ft`} k={0} /><InfoChip icon="layers-outline" text={p.input.levels > 1 ? `G + ${p.input.levels - 1}` : 'Ground floor'} k={4} /></View></View>
+          <View style={st.chipRow}>{!!p.input.city && <InfoChip icon="location-outline" text={p.input.city} k={2} />}<InfoChip icon="resize-outline" text={plotLabel(p.input)} k={0} /><InfoChip icon="layers-outline" text={p.input.levels > 1 ? `G + ${p.input.levels - 1}` : 'Ground floor'} k={4} /></View></View>
           <Pressable accessibilityRole="button" accessibilityLabel={`Duplicate ${p.input.name}`} hitSlop={6} onPress={() => onDuplicate(p)} style={[st.roundAction, { backgroundColor: pastel(0)[0], marginRight: 8 }]}><Ionicons name="copy-outline" size={17} color={pastel(0)[1]} /></Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${p.input.name}`} hitSlop={10} onPress={() => Alert.alert('Delete project?', p.cloudVersion ? `${p.input.name}\nIt is also removed from your iSmart account.` : p.input.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => onDelete(p) }])} style={[st.roundAction, { backgroundColor: colors.dangerSoft }]}><Ionicons name="trash-outline" size={17} color={colors.danger} /></Pressable></View>
       </Pressable>)}
@@ -187,6 +187,7 @@ function Stepper({ label, hint, value, min, max, onChange }: { label: string; hi
 function Toggle({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
   return <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={st.rowBetween}><View style={{ flex: 1 }}><Text style={st.label}>{label}</Text><Text style={st.note}>{hint}</Text></View><View style={[st.switch, value && { backgroundColor: colors.green }]}><View style={[st.knob, value && { alignSelf: 'flex-end' }]} /></View></Pressable>;
 }
+type ShapeKind = 'rect' | 'four' | 'cut' | 'notch';
 function Segments<T extends string | number>({ value, options, onChange }: { value: T; options: { value: T; label: string; sub?: string }[]; onChange: (v: T) => void }) {
   return <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{options.map(o => <Pressable key={String(o.value)} accessibilityRole="button" accessibilityState={{ selected: o.value === value }} onPress={() => onChange(o.value)} style={[st.seg, o.value === value && st.segOn]}><Text style={[st.segText, o.value === value && { color: colors.green }]}>{o.label}</Text>{o.sub ? <Text style={st.note}>{o.sub}</Text> : null}</Pressable>)}</View>;
 }
@@ -281,6 +282,25 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   }, [search]);
   const unitSuffix = i.unit === 'ft' ? 'ft' : 'm', shown = (ft: number) => Math.round(fromFeet(ft, i.unit) * 10) / 10;
   const dimension = (label: string, key: 'width' | 'depth' | 'front' | 'rear' | 'left' | 'right') => <Num key={`${key}-${i.unit}`} label={label} value={shown(i[key])} suffix={unitSuffix} onChange={n => set(key, toFeet(n, i.unit))} />;
+  // A plot that is not a rectangle: four unequal sides (the frontage is the width), or a rectangle with a corner cut off or
+  // notched out. The depth follows the plot's (the longer side of a four-sided one), for older readers.
+  const irregular = !!i.shape, shapeKind: ShapeKind = i.shape ? i.shape.kind ?? 'four' : 'rect';
+  const shapeDepth = (sh: PlotShape) => sh.kind === 'cut' || sh.kind === 'notch' ? sh.depth : Math.max(sh.left, sh.right);
+  const pickShape = (k: ShapeKind) => setI(old => {
+    if (k === 'rect') { const next = { ...old, depth: old.shape ? shapeDepth(old.shape) : old.depth }; delete next.shape; return next; }
+    const W = old.width, D = old.shape ? shapeDepth(old.shape) : old.depth, q = (n: number) => Math.max(1, Math.round(n));
+    const shape: PlotShape = k === 'four' ? { rear: W, left: D, right: D, square: 'left' } : k === 'cut' ? { kind: 'cut', depth: D, corner: 'front-left', a: q(W / 4), b: q(W / 4) } : { kind: 'notch', depth: D, corner: 'rear-left', w: q(W / 3), d: q(D / 3) };
+    return { ...old, shape, depth: D, program: undefined };
+  });
+  const setShape = (patch: Record<string, number | string>) => setI(old => {
+    if (!old.shape) return old;
+    const shape = { ...old.shape, ...patch } as PlotShape;
+    return { ...old, shape, depth: shapeDepth(shape), program: undefined };
+  });
+  const side = (label: string, key: 'rear' | 'left' | 'right' | 'depth' | 'a' | 'b' | 'w' | 'd') => <Num key={`${key}-${i.unit}`} label={label} value={shown(Number((i.shape as Record<string, unknown> | undefined)?.[key]) || 0)} suffix={unitSuffix} onChange={n => setShape({ [key]: toFeet(n, i.unit) })} />;
+  const cornerPick = i.shape && (i.shape.kind === 'cut' || i.shape.kind === 'notch') ? <View style={{ gap: 6 }}><Text style={st.label}>{i.shape.kind === 'cut' ? 'Corner cut off' : 'Corner notched out'}</Text><Segments value={i.shape.corner} options={(['front-left', 'front-right', 'rear-left', 'rear-right'] as PlotCorner[]).map(c => ({ value: c, label: CORNER_WORDS[c][0].toUpperCase() + CORNER_WORDS[c].slice(1) }))} onChange={v => setShape({ corner: v })} /></View> : null;
+  const outlineProblem = i.shape ? (o => typeof o === 'string' ? o : '')(plotOutline(i.width, i.shape)) : '';
+  const plotArea = outlineProblem ? 0 : plotAreaOf(i);
   const next = () => {
     if (step === 0) { const problem = validate(i); if (problem) { setError(problem); return; } }
     setError(''); if (step < 2) setStep(step + 1); else onCreate(i);
@@ -297,7 +317,7 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   const useOption = useCallback((next: PlanInput) => setI(next), []);
   // A quick start fills the rooms and the smallest plot that fits them; a plot chosen from a listing keeps its size.
   const applyPreset = (key: PresetKey) => {
-    const next = presetInput(key, i), out = i.plotId ? { ...next, width: i.width, depth: i.depth } : next;
+    const next = presetInput(key, i), out: PlanInput = i.plotId ? { ...next, width: i.width, depth: i.depth } : { ...next, shape: undefined }; // a quick start sets a rectangular plot
     setI(out); setPlotHint(null); setPreset(key);
     setPresetNote(key === 'custom' ? 'Add your own rooms and sizes on the next step.' : i.plotId ? 'Rooms set. The listed plot keeps its size.' : `Plot set to ${out.width} × ${out.depth} ft (frontage × depth), the smallest on which this home fits with the usual margins. Change it if yours differs.`);
   };
@@ -344,8 +364,21 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
           {(locating || !!locationNote) && <Text style={st.note}>{locating ? 'Finding mandal, city and state…' : locationNote}</Text>}
         </View>
         <View style={st.rowBetween}><Text style={st.label}>Plot measurements</Text><Segments value={i.unit} options={[{ value: 'ft', label: 'Feet' }, { value: 'm', label: 'Metres' }]} onChange={v => set('unit', v)} /></View>
-        <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage width', 'width')}{dimension('Plot depth', 'depth')}</View>
-        <View style={st.areaBox}><Ionicons name="expand-outline" size={22} color={colors.green} /><View style={{ flex: 1 }}><Text style={st.areaMain}>{(Math.round(i.width * i.depth * 10) / 10).toLocaleString('en-IN')} sq ft</Text><Text style={st.note}>Plot area = frontage × depth</Text></View><View><Text style={st.note}>{sqftToSqyd(i.width * i.depth).toFixed(1)} sq yd</Text><Text style={st.note}>{sqftToSqm(i.width * i.depth).toFixed(1)} sq m</Text></View></View>
+        <View style={{ gap: 6 }}><Text style={st.label}>Plot shape</Text><Segments value={shapeKind} options={[{ value: 'rect', label: 'Rectangle' }, { value: 'four', label: 'Four unequal sides' }, { value: 'cut', label: 'Corner cut' }, { value: 'notch', label: 'L-shaped' }]} onChange={pickShape} /></View>
+        {!irregular ? <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage width', 'width')}{dimension('Plot depth', 'depth')}</View> : shapeKind === 'cut' || shapeKind === 'notch' ? <>
+          <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage (road side)', 'width')}{side('Plot depth', 'depth')}</View>
+          {cornerPick}
+          {shapeKind === 'cut' ? <View style={{ flexDirection: 'row', gap: 12 }}>{side('Cut along front / rear', 'a')}{side('Cut along the side', 'b')}</View> : <View style={{ flexDirection: 'row', gap: 12 }}>{side('Notch width', 'w')}{side('Notch depth', 'd')}</View>}
+          <Text style={st.note}>{shapeKind === 'cut' ? 'A corner cut off on the slant, as at a road junction: how far the cut runs along the front (or rear) and along the side.' : 'An L-shaped plot: the bite out of one corner, its width across the plot and its depth from the front or rear.'} Left and right are as you stand in the plot facing the road. Each boundary keeps the margin of the side it faces; the house is laid out in the largest rectangle that fits inside the margins.</Text>
+          {!!outlineProblem && <Text style={[st.note, { color: colors.danger }]}>{outlineProblem}</Text>}
+        </> : <>
+          <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage (road side)', 'width')}{side('Rear width', 'rear')}</View>
+          <View style={{ flexDirection: 'row', gap: 12 }}>{side('Left side', 'left')}{side('Right side', 'right')}</View>
+          <View style={st.rowBetween}><Text style={[st.label, { flex: 1 }]}>Square to the road</Text><Segments value={i.shape && i.shape.kind !== 'cut' && i.shape.kind !== 'notch' ? i.shape.square ?? 'left' : 'left'} options={[{ value: 'left', label: 'Left corner' }, { value: 'right', label: 'Right corner' }]} onChange={v => setShape({ square: v })} /></View>
+          <Text style={st.note}>Enter the four boundary lengths from your sale deed or survey sketch. Left and right are as you stand in the plot facing the road, the same as the margins below. One front corner is taken as square to the road; the house is laid out in the largest rectangle that fits inside the margins.</Text>
+          {!!outlineProblem && <Text style={[st.note, { color: colors.danger }]}>{outlineProblem}</Text>}
+        </>}
+        <View style={st.areaBox}><Ionicons name="expand-outline" size={22} color={colors.green} /><View style={{ flex: 1 }}><Text style={st.areaMain}>{outlineProblem ? '—' : `${(Math.round(plotArea * 10) / 10).toLocaleString('en-IN')} sq ft`}</Text><Text style={st.note}>{shapeKind === 'four' ? 'Plot area from the four sides' : shapeKind === 'cut' ? 'Frontage × depth less the corner cut' : shapeKind === 'notch' ? 'Frontage × depth less the notch' : 'Plot area = frontage × depth'}</Text></View><View><Text style={st.note}>{sqftToSqyd(plotArea).toFixed(1)} sq yd</Text><Text style={st.note}>{sqftToSqm(plotArea).toFixed(1)} sq m</Text></View></View>
         <View style={{ gap: 8 }}><Text style={st.label}>Road / plot facing</Text><View style={{ flexDirection: 'row', gap: 8 }}>{FACINGS.map(f => <Pressable key={f} accessibilityRole="button" accessibilityState={{ selected: i.facing === f }} onPress={() => set('facing', f)} style={[st.facing, i.facing === f && st.facingOn]}><Ionicons name={f === 'North' ? 'arrow-up' : f === 'South' ? 'arrow-down' : f === 'East' ? 'arrow-forward' : 'arrow-back'} size={18} color={i.facing === f ? '#fff' : colors.green} /><Text style={[st.facingText, i.facing === f && { color: '#fff' }]}>{f}</Text></Pressable>)}</View><Text style={st.note}>Width is the frontage. Depth runs from the road to the rear.</Text></View>
       </View>
       <View style={st.card}>
@@ -383,11 +416,11 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
         {homeLike && !program && <Text style={st.note}>Stairs and an upstairs balcony come with extra floors. Turn on “Set my own room sizes” for a utility area, a sit-out, stairs to the terrace or a duplex.</Text>}
       </View>
       {!i.plotId && <View style={st.card}>
-        <SectionTitle icon="resize-outline" title="Plot size check" sub={`Your plot: ${i.width} × ${i.depth} ft (frontage × depth)`} />
+        <SectionTitle icon="resize-outline" title="Plot size check" sub={irregular ? `Your plot: ${plotLabel(i)}. The suggestion is a rectangular plot.` : `Your plot: ${i.width} × ${i.depth} ft (frontage × depth)`} />
         <Pressable accessibilityRole="button" onPress={findPlot} style={st.outline}><Ionicons name="search-outline" size={18} color={colors.ink} /><Text style={st.outlineText}>Smallest plot for these rooms</Text></Pressable>
         {plotHint === 'none' && <Text style={st.note}>No plot up to 300 × 400 ft fits these rooms with these margins. Reduce rooms or margins.</Text>}
         {plotHint && plotHint !== 'none' && <View style={st.rowBetween}><Text style={[st.label, { flex: 1 }]}>{plotHint.width} × {plotHint.depth} ft · {(plotHint.width * plotHint.depth).toLocaleString('en-IN')} sq ft</Text>
-          <Pressable accessibilityRole="button" onPress={() => { setI(old => ({ ...old, width: plotHint.width, depth: plotHint.depth, program: undefined })); setPlotHint(null); }} style={st.smallBtn}><Text style={st.smallBtnText}>Use this size</Text></Pressable></View>}
+          <Pressable accessibilityRole="button" onPress={() => { setI(old => ({ ...old, width: plotHint.width, depth: plotHint.depth, shape: undefined, program: undefined })); setPlotHint(null); }} style={st.smallBtn}><Text style={st.smallBtnText}>Use this size</Text></Pressable></View>}
       </View>}
       {program && <RoomsEditor input={i} onChange={p => setI(old => ({ ...old, program: p }))} />}
       {plan && <FitNotice plan={plan} input={i} onUse={useOption} onApply={alt => setI(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility, parking: alt.parking }))} />}
@@ -416,7 +449,7 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
 }
 
 // The settings that shape the generated layout: when they change, a design edited from the old layout no longer matches it.
-const layoutKey = (i: PlanInput) => JSON.stringify([i.width, i.depth, i.facing, i.front, i.rear, i.left, i.right, i.levels, i.bedrooms, i.bathrooms, i.parking, i.pooja, i.utility, i.style, i.type, i.arch, i.customSizes, i.program]);
+const layoutKey = (i: PlanInput) => JSON.stringify([i.width, i.depth, i.shape, i.facing, i.front, i.rear, i.left, i.right, i.levels, i.bedrooms, i.bathrooms, i.parking, i.pooja, i.utility, i.style, i.type, i.arch, i.customSizes, i.program]);
 
 function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, onEdit, onBack, onSaved }: { input: PlanInput; doc?: PlanDoc; id?: string; dirty: boolean; tab: number; onTab: (t: number) => void; onEdit: (input: PlanInput, doc: PlanDoc | undefined, tab: number, unsaved: boolean) => void; onBack: () => void; onSaved: (id: string, doc: PlanDoc | undefined, input: PlanInput) => void }) {
   const [doc, setDoc] = useState(initialDoc), [editing, setEditing] = useState<{ doc: PlanDoc; mode: '2d' | '3d' } | null>(null);
@@ -447,7 +480,7 @@ function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, o
     const design = doc ?? planToDoc(plan, input), level = input.levels === 1 ? 'Ground floor' : `G + ${input.levels - 1}`;
     const info: CardInfo = {
       title: input.name || 'My home design',
-      subtitle: `${plan.program ? typeMeta.label : `${input.bedrooms} BHK`} · ${styleLabel} · ${level} · ${input.width} × ${input.depth} ft ${input.facing}-facing${input.city ? ` · ${input.city}` : ''}`,
+      subtitle: `${plan.program ? typeMeta.label : `${input.bedrooms} BHK`} · ${styleLabel} · ${level} · ${plotLabel(input)} ${input.facing}-facing${input.city ? ` · ${input.city}` : ''}`,
       facts: [[`Built-up, ${plan.floors.length > 1 ? 'all floors' : 'one floor'}`, `${Math.round(plan.grossBuiltUp).toLocaleString('en-IN')} sq ft`], ['Estimated total', lakh(est.total)], ['Vastu checks passed', `${passed} of ${applicable}`]],
     };
     setMessage('Preparing your design picture…');
@@ -479,7 +512,7 @@ function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, o
   return <View style={{ flex: 1 }}><Screen>
     <View style={st.headCard}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
       <View style={st.headBubble}><Ionicons name="home" size={20} color="#fff" /></View>
-      <View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" numberOfLines={1} style={st.h1}>{input.name}</Text><Text style={st.sub}>{input.city ? input.city + ' · ' : ''}{input.width} × {input.depth} ft</Text></View>
+      <View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" numberOfLines={1} style={st.h1}>{input.name}</Text><Text style={st.sub}>{input.city ? input.city + ' · ' : ''}{plotLabel(input)}</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Edit plot and rooms" onPress={() => onEdit(input, doc, tab, !saved)} style={st.iconBtn}><Ionicons name="create-outline" size={20} color={colors.ink} /></Pressable></View>
     <View style={st.tabs}>{TABS.map((label, k) => <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => onTab(k)} style={[st.tab, tab === k && st.tabOn]}><Ionicons name={(['grid-outline', 'wallet-outline', 'compass-outline', 'document-text-outline'] as const)[k]} size={15} color={tab === k ? '#fff' : colors.muted} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[st.tabText, { flexShrink: 1 }, tab === k && { color: '#fff', fontWeight: '800' }]}>{label}</Text></Pressable>)}</View>
 
@@ -543,7 +576,7 @@ function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, o
 
     {tab === 3 && <>
       <View style={st.card}><SectionTitle icon="document-text-outline" title="Project overview" />
-        <Text style={st.sub}>{plan.program ? `A ${styleLabel.toLowerCase()} ${typeMeta.label.toLowerCase()} concept${input.city ? ' in ' + input.city : ''} with ${plan.floors.reduce((n, f) => n + f.rooms.filter(r => !r.outside && r.kind !== 'open').length, 0)} spaces sized from your room list, on a ${input.width} × ${input.depth} ft ${input.facing.toLowerCase()}-facing plot, ${input.levels} level${input.levels > 1 ? 's' : ''}.` : `A ${input.bedrooms}-bedroom concept per floor${input.city ? ' in ' + input.city : ''}, on a ${input.width} × ${input.depth} ft ${input.facing.toLowerCase()}-facing plot. ${input.levels} level${input.levels > 1 ? 's' : ''} with ${input.bathrooms} bathroom${input.bathrooms > 1 ? 's' : ''} per floor${input.pooja ? ' and a pooja space beside the kitchen' : ''}.`}</Text>
+        <Text style={st.sub}>{plan.program ? `A ${styleLabel.toLowerCase()} ${typeMeta.label.toLowerCase()} concept${input.city ? ' in ' + input.city : ''} with ${plan.floors.reduce((n, f) => n + f.rooms.filter(r => !r.outside && r.kind !== 'open').length, 0)} spaces sized from your room list, on a ${plotLabel(input)} ${input.facing.toLowerCase()}-facing plot, ${input.levels} level${input.levels > 1 ? 's' : ''}.` : `A ${input.bedrooms}-bedroom concept per floor${input.city ? ' in ' + input.city : ''}, on a ${plotLabel(input)} ${input.facing.toLowerCase()}-facing plot. ${input.levels} level${input.levels > 1 ? 's' : ''} with ${input.bathrooms} bathroom${input.bathrooms > 1 ? 's' : ''} per floor${input.pooja ? ' and a pooja space beside the kitchen' : ''}.`}</Text>
         {([['Plot area', `${(Math.round(plan.plotArea * 10) / 10).toLocaleString('en-IN')} sq ft / ${sqftToSqyd(plan.plotArea).toFixed(1)} sq yd / ${sqftToSqm(plan.plotArea).toFixed(1)} sq m`], ['Buildable area (after setbacks)', `${Math.round(plan.build.w * 10) / 10} × ${Math.round(plan.build.h * 10) / 10} ft = ${Math.round(plan.footprint)} sq ft`], ...plan.floors.map(f => [`${f.label} floor area`, `${Math.round(f.area.gross)} sq ft (${Math.round(f.area.usable)} rooms + ${Math.round(f.area.circulation)} circulation + ${Math.round(f.area.walls)} walls)`] as [string, string]), ['Gross built-up', `${Math.round(plan.grossBuiltUp)} sq ft`], ['Open plot area', `${Math.round(plan.openArea)} sq ft`], ['Setbacks (F / R / L / R)', `${Math.round(input.front * 10) / 10} / ${Math.round(input.rear * 10) / 10} / ${Math.round(input.left * 10) / 10} / ${Math.round(input.right * 10) / 10} ft`], ['Facing', input.facing], ['Vastu checks', allPass ? 'Selected rules passed' : `${failed} failed · ${warned} to review`], ['Construction rate', `${inr(input.rate)} / sq ft`], ['Build budget', inr(est.subtotal)], ['Land', inr(est.land)], ['All-in estimate', inr(est.total)]] as [string, string][]).map(([l, v], k) => <View key={l} style={[st.rowBetween, { paddingVertical: 8 }, k > 0 && { borderTopWidth: 1, borderTopColor: colors.line }]}><Text style={st.sub}>{l}</Text><Text style={[st.label, { textAlign: 'right', flexShrink: 1 }]}>{v}</Text></View>)}</View>
       <View style={st.card}><View style={st.rowBetween}><SectionTitle icon="checkbox-outline" title="Before you build" /><View style={st.pill}><Text style={st.pillText}>{(input.checklist || []).filter(k => CHECKLIST.some(c => c.key === k)).length} / {CHECKLIST.length}</Text></View></View>
         {CHECKLIST.map(c => { const on = (input.checklist || []).includes(c.key); return <Pressable key={c.key} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggleStep(c.key)} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 6 }}><Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? colors.green : colors.muted} /><View style={{ flex: 1 }}><Text style={[st.label, on && { textDecorationLine: 'line-through', color: colors.muted }]}>{c.label}</Text><Text style={st.note}>{c.hint}</Text></View></Pressable>; })}
