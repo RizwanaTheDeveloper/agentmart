@@ -1,7 +1,7 @@
 // Draws the plan on a canvas: plot, road and setbacks, rooms, walls, doors and windows, furniture, labels, dimensions and the selection.
 import { CATALOG_BY_ID, type Shape } from '../../buyer/src/planner/catalog.ts';
 import { bounds, centroid, compoundGates, dist, GATE, roadEdge, floorWalls, formatArea, formatLength, isRect, roomClear, type DocDim, type DocFloor, type DocItem, type DocOpening, type DocRoom, type Pt, type WallSeg } from '../../buyer/src/planner/model.ts';
-import { dimOffset, entity, itemCorners, labelBox, roomHandles } from './ops.ts';
+import { buildingDims, dimOffset, entity, itemCorners, itemRotateHandle, labelBox, roomHandles, type AutoDim } from './ops.ts';
 import { floor, toScreen, type Studio } from './state.ts';
 
 export const BRAND = '#6534DC';
@@ -33,6 +33,7 @@ export function render(ctx: CanvasRenderingContext2D, st: Studio, dpr: number) {
   ctx.lineCap = 'butt';
   for (const o of f.openings) drawOpening(ctx, o, segs.reduce((t, w) => Math.max(t, dist(w.a, w.b) && distToSeg(o, w.a, w.b) < 3 ? w.t : t), f.int), px);
   for (const it of f.items) drawItem(ctx, it, px);
+  if (st.dims) for (const d of buildingDims(f, px(26), segs, st.doc.plot.road)) drawDim(ctx, st, d, px, true);
   for (const d of f.dims) drawDim(ctx, st, d, px);
   for (const l of f.labels) { ctx.fillStyle = INK; ctx.font = `600 ${l.size || 28}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(l.text, l.x, l.y); }
   drawSelection(ctx, st, f, px);
@@ -180,16 +181,24 @@ export function itemPreview(canvas: HTMLCanvasElement, cat: string, dpr: number)
   drawItem(ctx, { id: 'preview', cat, x: 0, y: 0, rot: 0, w: c.w, d: c.d }, n => n / k);
 }
 
-function drawDim(ctx: CanvasRenderingContext2D, st: Studio, d: DocDim, px: (n: number) => number) {
-  const o = dimOffset(d), tick = px(6);
-  ctx.strokeStyle = BRAND; ctx.lineWidth = px(1.2); ctx.beginPath();
+// auto: a dimension line the planner draws around the building (grey, with extension lines back to the wall).
+function drawDim(ctx: CanvasRenderingContext2D, st: Studio, d: DocDim | AutoDim, px: (n: number) => number, auto = false) {
+  const o = dimOffset({ id: '', ...d }), tick = px(auto ? 4 : 6), color = auto ? '#77738A' : BRAND;
+  if (auto) {
+    ctx.strokeStyle = 'rgba(119,115,138,0.45)'; ctx.lineWidth = px(0.8); ctx.beginPath();
+    for (const [p, q] of [[d.a, o.a], [d.b, o.b]]) { ctx.moveTo(p.x + o.n.x * Math.sign(d.off) * px(4), p.y + o.n.y * Math.sign(d.off) * px(4)); ctx.lineTo(q.x + o.n.x * Math.sign(d.off) * px(3), q.y + o.n.y * Math.sign(d.off) * px(3)); }
+    ctx.stroke();
+  }
+  ctx.strokeStyle = color; ctx.lineWidth = px(auto ? 1 : 1.2); ctx.beginPath();
   ctx.moveTo(o.a.x, o.a.y); ctx.lineTo(o.b.x, o.b.y);
-  for (const p of [o.a, o.b]) { ctx.moveTo(p.x - o.n.x * tick, p.y - o.n.y * tick); ctx.lineTo(p.x + o.n.x * tick, p.y + o.n.y * tick); }
+  // Architect's ticks: a short slash at each end.
+  for (const p of [o.a, o.b]) { const ux = (o.b.x - o.a.x) / (dist(o.a, o.b) || 1), uy = (o.b.y - o.a.y) / (dist(o.a, o.b) || 1); ctx.moveTo(p.x - (o.n.x + ux) * tick * 0.7, p.y - (o.n.y + uy) * tick * 0.7); ctx.lineTo(p.x + (o.n.x + ux) * tick * 0.7, p.y + (o.n.y + uy) * tick * 0.7); }
   ctx.stroke();
+  if (auto && dist(d.a, d.b) * st.view.s < 38) return; // too short to label at this zoom
   const m = { x: (o.a.x + o.b.x) / 2, y: (o.a.y + o.b.y) / 2 }, text = formatLength(dist(d.a, d.b), st.doc.unit);
   ctx.save(); ctx.translate(m.x, m.y); let a = Math.atan2(o.b.y - o.a.y, o.b.x - o.a.x); if (a > Math.PI / 2 || a < -Math.PI / 2) a += Math.PI; ctx.rotate(a);
-  ctx.font = `600 ${px(12)}px system-ui, sans-serif`; const tw = ctx.measureText(text).width + px(8);
-  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(-tw / 2, -px(9), tw, px(18)); ctx.fillStyle = BRAND; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 0, 0); ctx.restore();
+  ctx.font = `${'overall' in d && d.overall ? 700 : 600} ${px(auto ? 10.5 : 12)}px system-ui, sans-serif`; const tw = ctx.measureText(text).width + px(8);
+  ctx.fillStyle = auto ? '#F4F2FA' : '#FFFFFF'; ctx.fillRect(-tw / 2, -px(8), tw, px(16)); ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 0, 0); ctx.restore();
 }
 
 // Sizes are the clear room inside its walls (carpet size), the same figures the planner screen shows.
@@ -223,13 +232,26 @@ function drawSelection(ctx: CanvasRenderingContext2D, st: Studio, f: DocFloor, p
     else { ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y); ctx.lineWidth = e.t + px(4); ctx.strokeStyle = 'rgba(101,52,220,0.45)'; }
     ctx.stroke(); ctx.strokeStyle = BRAND; ctx.lineWidth = px(2);
   }
-  for (const h of handles(st, f)) { ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = BRAND; ctx.lineWidth = px(2); const r = px(6); ctx.fillRect(h.p.x - r, h.p.y - r, r * 2, r * 2); ctx.strokeRect(h.p.x - r, h.p.y - r, r * 2, r * 2); }
+  for (const h of handles(st, f)) {
+    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = BRAND; ctx.lineWidth = px(2); const r = px(6);
+    if (h.h === 'rot') {
+      // The turn handle: a round knob on a stem from the back of the piece.
+      const it = entity(f, [...st.sel][0]) as DocItem, base = itemRotateHandle(it, 0);
+      ctx.lineWidth = px(1.5); ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(h.p.x, h.p.y); ctx.stroke();
+      ctx.beginPath(); ctx.arc(h.p.x, h.p.y, r * 1.15, 0, Math.PI * 2); ctx.fill(); ctx.lineWidth = px(2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(h.p.x, h.p.y, r * 0.5, -Math.PI * 0.9, Math.PI * 0.4); ctx.stroke();
+      continue;
+    }
+    ctx.fillRect(h.p.x - r, h.p.y - r, r * 2, r * 2); ctx.strokeRect(h.p.x - r, h.p.y - r, r * 2, r * 2);
+  }
 }
-// Drag handles of a single selected room (corners and sides) or drawn wall (its ends).
+// Drag handles of a single selected room (corners and sides), drawn wall (its ends) or piece of furniture (corners to
+// resize it, and a knob behind it to turn it).
 export function handles(st: Studio, f: DocFloor): { h: string; p: Pt }[] {
   if (st.sel.size !== 1 || st.tool !== 'select') return [];
   const e = entity(f, [...st.sel][0]);
   if (e && 'pts' in e) return roomHandles(e);
+  if (e && 'cat' in e) return [...itemCorners(e).map((p, k) => ({ h: `c${k}`, p })), { h: 'rot', p: itemRotateHandle(e, 34 / st.view.s) }];
   if (e && 't' in e && 'a' in e) return [{ h: 'a', p: e.a }, { h: 'b', p: e.b }];
   return [];
 }

@@ -812,3 +812,67 @@ test('generator: an arrangement that does not fit is never squeezed: its rooms k
     assert.ok(Math.min(w, h) >= min.w - 1e-6 && w * h >= min.area - 1e-6, `${c.title}: ${room.name} ${w.toFixed(2)} x ${h.toFixed(2)}`);
   }
 });
+
+// ---- Stage 5: the 2D editor's furniture handles, wall snapping and dimension lines (planner-studio/src/ops.ts) ----
+test('furniture: the turn handle turns in 15° steps (or freely, holding square turns), a corner resizes with the opposite corner fixed', async () => {
+  const ops = await loadOps();
+  const it = { id: 'f_1', cat: 'bed-king', x: 100, y: 100, rot: 0, w: 180, d: 200 };
+  // The handle sits behind the back (-d/2); pointing it east turns the piece 90°.
+  near(ops.itemRotateHandle(it, 30).y, 100 - 100 - 30); near(ops.itemRotateHandle(it, 30).x, 100);
+  assert.equal(ops.rotationToward(it, { x: 300, y: 100 }), 90);
+  assert.equal(ops.rotationToward(it, { x: 300, y: 152 }), 105); // atan(52/200) = 14.6° past east: one 15° step
+  assert.equal(ops.rotationToward(it, { x: 300, y: 108 }, true), 90); // free, but within 3° of square
+  near(ops.rotationToward(it, { x: 300, y: 152 }, true), 104.6, 1e-2);
+  assert.equal(ops.rotationToward(it, { x: 100, y: 300 }), 180);
+  // Resize by the south-east corner (k = 2) of a piece turned 90°: its north-west corner (in its own frame) stays put.
+  const turned = { ...it, rot: 90 }, before = ops.itemCorners(turned)[0], out = { ...turned };
+  const se = ops.itemCorners(turned)[2];
+  ops.resizeItem(turned, out, 2, { x: se.x - 40, y: se.y + 22 }, 5);
+  near(ops.itemCorners(out)[0].x, before.x, 1e-9); near(ops.itemCorners(out)[0].y, before.y, 1e-9);
+  assert.equal(out.w, 200); assert.equal(out.d, 240); // 22 cm more across its width (rounded to 5 cm), 40 more in depth
+  ops.resizeItem(turned, out, 2, { x: -1000, y: -1000 }, 5);
+  assert.ok(out.w >= 10 && out.d >= 10, 'never smaller than 10 cm');
+});
+
+test('furniture brought near a wall backs onto its face, facing the room, and slides into a corner', async () => {
+  const m = await loadModel(), ops = await loadOps(), f = m.emptyFloor(0);
+  ops.addRoom(f, { x: 0, y: 0 }, { x: 400, y: 300 }); // outer walls f.ext thick, centred on the outline
+  const t = f.ext, wd = { id: 'f_w', cat: 'wardrobe', x: 200, y: t / 2 + 30 + 8, rot: 37, w: 120, d: 60 };
+  assert.ok(ops.snapItemToWall(f, wd, 12));
+  assert.equal(wd.rot, 0); // back to the north wall, facing south into the room
+  near(wd.y - wd.d / 2, t / 2, 1e-9); // its back on the wall's inside face
+  // Near the west wall too: it slides into the corner.
+  const c = { id: 'f_c', cat: 'wardrobe', x: t / 2 + 60 + 9, y: 300 - t / 2 - 30 - 5, rot: 0, w: 120, d: 60 };
+  assert.ok(ops.snapItemToWall(f, c, 12));
+  assert.equal(c.rot, 180); // back to the south wall
+  near(c.y + c.d / 2, 300 - t / 2, 1e-9); near(c.x - c.w / 2, t / 2, 1e-9);
+  // In the middle of the room nothing happens.
+  const mid = { id: 'f_m', cat: 'rug', x: 200, y: 150, rot: 20, w: 100, d: 60 };
+  assert.equal(ops.snapItemToWall(f, mid, 12), false); assert.equal(mid.rot, 20);
+});
+
+test('dimension lines: each side chains its rooms from outer face to wall centre-lines, and the overall size adds up', async () => {
+  const m = await loadModel(), ops = await loadOps(), e = await load(), c = await loadConvert();
+  const f = m.emptyFloor(0); ops.addRoom(f, { x: 0, y: 0 }, { x: 400, y: 300 }); ops.addRoom(f, { x: 400, y: 0 }, { x: 700, y: 300 });
+  const d = ops.buildingDims(f, 50), t = f.ext, len = x => m.dist(x.a, x.b);
+  const top = d.filter(x => !x.overall && Math.abs(x.a.y + t / 2) < 1e-6 && Math.abs(x.b.y + t / 2) < 1e-6);
+  assert.deepEqual(top.map(x => Math.round(len(x) * 100) / 100), [400 + t / 2, 300 + t / 2]); // face to the shared wall's centre, and on
+  const overall = d.filter(x => x.overall);
+  assert.equal(overall.length, 2); near(len(overall[0]), 700 + t); near(len(overall[1]), 300 + t);
+  assert.ok(d.every(x => (x.off < 0) === (Math.abs(x.a.y - x.b.y) < 1e-6 ? x.a.y < 150 : x.a.x > 350)), 'every line sits outside the building');
+  // On a generated plan each side's chain covers the whole side.
+  for (const facing of FACINGS) {
+    const i = { ...e.defaultInput(), facing, width: 40, depth: 60, bedrooms: 3, bathrooms: 3 }, doc = c.planToDoc(e.buildPlan(i), i), g = doc.floors[0];
+    const dims = ops.buildingDims(g), [w, h] = dims.filter(x => x.overall).map(len);
+    const sum = pick => dims.filter(x => !x.overall && pick(x)).reduce((n, x) => n + len(x), 0);
+    const ys = dims.filter(x => !x.overall && Math.abs(x.a.y - x.b.y) < 1e-6).map(x => x.a.y), xs = dims.filter(x => !x.overall && Math.abs(x.a.x - x.b.x) < 1e-6).map(x => x.a.x);
+    for (const y of new Set(ys)) near(sum(x => Math.abs(x.a.y - y) < 1e-6 && Math.abs(x.b.y - y) < 1e-6), w, 1e-3);
+    for (const x0 of new Set(xs)) near(sum(x => Math.abs(x.a.x - x0) < 1e-6 && Math.abs(x.b.x - x0) < 1e-6), h, 1e-3);
+  }
+});
+
+test('dimension lines: the overall sizes keep off the road side, where the gates are', async () => {
+  const m = await loadModel(), ops = await loadOps(), f = m.emptyFloor(0); ops.addRoom(f, { x: 0, y: 0 }, { x: 400, y: 300 });
+  const side = road => ops.buildingDims(f, 50, undefined, road).filter(x => x.overall).map(x => Math.abs(x.a.y - x.b.y) < 1e-6 ? (x.a.y < 150 ? 'N' : 'S') : (x.a.x < 200 ? 'W' : 'E')).sort().join('');
+  assert.equal(side('S'), 'NW'); assert.equal(side('E'), 'NW'); assert.equal(side('N'), 'SW'); assert.equal(side('W'), 'EN'.split('').sort().join(''));
+});

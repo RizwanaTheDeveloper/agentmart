@@ -16,12 +16,13 @@ export type Studio = {
   doc: PlanDoc; fi: number; sel: Set<string>; tool: Tool; itemCat: string;
   view: View; draft: Draft; snapAt: Pt | null; history: History; clip: Clip | null;
   snap: boolean; multi: boolean; ghost: boolean; // multi: taps add to the selection (touch); ghost: show the floor below
+  dims: boolean; // dimension lines around the building
   width: number; height: number;
   mode: '2d' | '3d'; view3d: { floor: number | 'all'; furniture: boolean; roof: boolean }; loading3d: boolean;
 };
 
 export function createStudio(): Studio {
-  return { doc: emptyDoc(), fi: 0, sel: new Set(), tool: 'select', itemCat: 'sofa-3', view: { s: 1, ox: 0, oy: 0 }, draft: null, snapAt: null, history: new History(), clip: null, snap: true, multi: false, ghost: true, width: 300, height: 300, mode: '2d', view3d: { floor: 'all', furniture: true, roof: false }, loading3d: false };
+  return { doc: emptyDoc(), fi: 0, sel: new Set(), tool: 'select', itemCat: 'sofa-3', view: { s: 1, ox: 0, oy: 0 }, draft: null, snapAt: null, history: new History(), clip: null, snap: true, multi: false, ghost: true, dims: true, width: 300, height: 300, mode: '2d', view3d: { floor: 'all', furniture: true, roof: false }, loading3d: false };
 }
 export const floor = (st: Studio): DocFloor => st.doc.floors[Math.min(st.fi, st.doc.floors.length - 1)];
 export const toWorld = (st: Studio, x: number, y: number): Pt => ({ x: (x - st.view.ox) / st.view.s, y: (y - st.view.oy) / st.view.s });

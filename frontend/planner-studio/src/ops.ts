@@ -1,7 +1,7 @@
 // Editing operations of the iSmart Realty Planner Studio. Pure functions on a floor, no DOM, so they can be tested.
 // A drag re-applies its operation to a copy of the floor taken when the drag began, so nothing drifts.
 import { CATALOG_BY_ID } from '../../buyer/src/planner/catalog.ts';
-import { bounds, dist, emptyFloor, floorWalls, isRect, kindOfId, nearestWall, newId, pointInPolygon, polygonArea, projectOnSegment, rectPts, type DocDim, type DocFloor, type DocItem, type DocLabel, type DocOpening, type DocRoom, type DocWall, type PlanDoc, type Pt } from '../../buyer/src/planner/model.ts';
+import { bounds, dist, emptyFloor, floorWalls, isRect, kindOfId, nearestWall, newId, pointInPolygon, polygonArea, projectOnSegment, rectPts, type DocDim, type DocFloor, type DocItem, type DocLabel, type DocOpening, type DocRoom, type DocWall, type PlanDoc, type Pt, type WallSeg } from '../../buyer/src/planner/model.ts';
 
 export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -158,6 +158,87 @@ export function paste(f: DocFloor, clip: Clip, dx: number, dy: number): string[]
   return ids;
 }
 export function rotateItems(f: DocFloor, ids: Set<string>, deg: number) { for (const it of f.items) if (ids.has(it.id)) it.rot = ((it.rot + deg) % 360 + 360) % 360; }
+
+// ---- Furniture: turning by its handle, resizing by a corner, backing onto a wall ----
+const norm = (deg: number) => ((deg % 360) + 360) % 360;
+// The turn handle sits behind the piece (its back is at -d/2 in its own frame), `gap` beyond the back edge.
+export function itemRotateHandle(it: DocItem, gap: number): Pt { const q = rotate({ x: 0, y: -it.d / 2 - gap }, it.rot); return { x: it.x + q.x, y: it.y + q.y }; }
+export const ROT_STEP = 15;
+// The turn that points the handle at p: in 15° steps, or freely (still holding a square turn within 3°).
+export function rotationToward(it: DocItem, p: Pt, free = false): number {
+  const deg = Math.atan2(p.y - it.y, p.x - it.x) * 180 / Math.PI + 90, square = Math.round(deg / 90) * 90;
+  if (free) return norm(Math.abs(deg - square) <= 3 ? square : Math.round(deg * 10) / 10);
+  return norm(Math.round(deg / ROT_STEP) * ROT_STEP);
+}
+// Drags corner k (0..3, as itemCorners) of the piece as it was (`orig`) to p; the opposite corner stays put.
+// Sizes go in steps of `step` cm (1 cm when 0) and never below `min`.
+export function resizeItem(orig: DocItem, it: DocItem, k: number, p: Pt, step = 5, min = 10) {
+  const [sx, sy] = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const)[k], l = rotate({ x: p.x - orig.x, y: p.y - orig.y }, -orig.rot);
+  const fx = -sx * orig.w / 2, fy = -sy * orig.d / 2, q = (v: number) => (step ? Math.round(v / step) * step : v);
+  const w = Math.max(min, q((l.x - fx) * sx)), d = Math.max(min, q((l.y - fy) * sy));
+  const c = rotate({ x: fx + sx * w / 2, y: fy + sy * d / 2 }, orig.rot);
+  it.w = w; it.d = d; it.x = orig.x + c.x; it.y = orig.y + c.y;
+}
+// A piece dragged near a wall turns to face the room with its back on the wall's face, and slides into a corner when a
+// wall across its end is close too. Returns whether it snapped.
+export function snapItemToWall(f: DocFloor, it: DocItem, tol: number, segs: WallSeg[] = floorWalls(f)): boolean {
+  let best: { foot: Pt; n: Pt; u: Pt; gap: number; seg: WallSeg } | null = null;
+  for (const seg of segs) {
+    const len = dist(seg.a, seg.b); if (len < 1) continue;
+    const u = { x: (seg.b.x - seg.a.x) / len, y: (seg.b.y - seg.a.y) / len }, q = projectOnSegment(it, seg.a, seg.b);
+    if (q.t <= 0 || q.t >= 1 || q.d < 1) continue; // beside the wall, not past its ends
+    const n = { x: (it.x - q.point.x) / q.d, y: (it.y - q.point.y) / q.d };
+    // Compare with the piece already turned to face away from this wall: its back would be d/2 from its centre.
+    const gap = Math.abs(q.d - seg.t / 2 - it.d / 2);
+    if (gap <= tol && (!best || gap < best.gap)) best = { foot: q.point, n, u, gap, seg };
+  }
+  if (!best) return false;
+  const { foot, n, u } = best, off = best.seg.t / 2 + it.d / 2;
+  it.rot = norm(Math.round((Math.atan2(-n.y, -n.x) * 180 / Math.PI + 90) * 10) / 10);
+  it.x = foot.x + n.x * off; it.y = foot.y + n.y * off;
+  // Into the corner: a wall across the piece's end, within tol of its side.
+  for (const seg of segs) {
+    if (seg === best.seg) continue;
+    const len = dist(seg.a, seg.b); if (len < 1) continue;
+    const v = { x: (seg.b.x - seg.a.x) / len, y: (seg.b.y - seg.a.y) / len };
+    if (Math.abs(v.x * u.x + v.y * u.y) > 0.05) continue; // only walls square to this one
+    const q = projectOnSegment(it, seg.a, seg.b), side = (it.x - q.point.x) * u.x + (it.y - q.point.y) * u.y;
+    if (q.t <= 0 || q.t >= 1 || Math.abs(side) < 1) continue;
+    const want = seg.t / 2 + it.w / 2, move = (Math.abs(side) - want) * Math.sign(side);
+    if (Math.abs(Math.abs(side) - want) <= tol) { it.x -= u.x * move; it.y -= u.y * move; break; }
+  }
+  return true;
+}
+
+// ---- Dimension lines drawn around the building: each side's chain of rooms (outer face to wall centre-lines to outer
+// face) and the overall size on the two sides away from the road (top and left when the road is south or east). Lines run
+// from a to b and sit `off` outside the building. ----
+export type AutoDim = { a: Pt; b: Pt; off: number; overall?: boolean };
+export function buildingDims(f: DocFloor, gap = 70, segs: WallSeg[] = floorWalls(f), road: 'N' | 'E' | 'S' | 'W' = 'S'): AutoDim[] {
+  const ext = segs.filter(s => s.ext && !s.manual); if (!ext.length) return [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const s of ext) for (const p of [s.a, s.b]) { x0 = Math.min(x0, p.x - s.t / 2); y0 = Math.min(y0, p.y - s.t / 2); x1 = Math.max(x1, p.x + s.t / 2); y1 = Math.max(y1, p.y + s.t / 2); }
+  const out: AutoDim[] = [], near = (a: number, b: number, t: number) => Math.abs(a - b) <= t;
+  // Where walls meet a side: ends of walls running into it, at their centre-lines.
+  const breaks = (horizontal: boolean, edge: number, lo: number, hi: number) => {
+    const at = new Set<number>([lo, hi]);
+    for (const s of segs) {
+      const vertical = Math.abs(s.a.x - s.b.x) < 0.05, flat = Math.abs(s.a.y - s.b.y) < 0.05;
+      if (horizontal && vertical) { for (const p of [s.a, s.b]) if (near(p.y, edge, s.t + 30) && s.a.x > lo + 30 && s.a.x < hi - 30) at.add(Math.round(s.a.x * 10) / 10); }
+      if (!horizontal && flat) { for (const p of [s.a, s.b]) if (near(p.x, edge, s.t + 30) && s.a.y > lo + 30 && s.a.y < hi - 30) at.add(Math.round(s.a.y * 10) / 10); }
+    }
+    return [...at].sort((p, q) => p - q);
+  };
+  const chain = (horizontal: boolean, edge: number, lo: number, hi: number, off: number) => {
+    const xs = breaks(horizontal, edge, lo, hi);
+    for (let k = 0; k + 1 < xs.length; k++) if (xs[k + 1] - xs[k] > 30) out.push(horizontal ? { a: { x: xs[k], y: edge }, b: { x: xs[k + 1], y: edge }, off } : { a: { x: edge, y: xs[k] }, b: { x: edge, y: xs[k + 1] }, off });
+  };
+  // Along a line left to right the offset normal points down, along a line top to bottom it points left (ops dimOffset).
+  chain(true, y0, x0, x1, -gap); chain(true, y1, x0, x1, gap); chain(false, x0, y0, y1, gap); chain(false, x1, y0, y1, -gap);
+  const top = road !== 'N', left = road !== 'W';
+  out.push({ a: { x: x0, y: top ? y0 : y1 }, b: { x: x1, y: top ? y0 : y1 }, off: (top ? -gap : gap) * 2, overall: true }, { a: { x: left ? x0 : x1, y: y0 }, b: { x: left ? x0 : x1, y: y1 }, off: (left ? gap : -gap) * 2, overall: true });
+  return out;
+}
 
 // Sets a rectangular room's width (east-west) and length (north-south), keeping its north-west corner.
 export function setRoomSize(f: DocFloor, id: string, w: number, h: number) {

@@ -177,7 +177,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
     const c = CATALOG_BY_ID.get(it.cat);
     return [h('h3', {}, c?.name || 'Furniture'),
       h('div', { class: 'row two' }, length('Width', it.w, v => change(() => { it.w = v; }), 10), length('Depth', it.d, v => change(() => { it.d = v; }), 10)),
-      readout('Turned', `${Math.round(it.rot)}°`),
+      num('Turned', Math.round(it.rot * 10) / 10, '°', v => change(() => { it.rot = ((v % 360) + 360) % 360; }), -360, 15),
       actionsRow(btn('Turn left', 'rotate', () => change(() => rotateItems(floor(st), new Set([it.id]), -90)), 'mirror'), btn('Turn right', 'rotate', () => change(() => rotateItems(floor(st), new Set([it.id]), 90)))),
       actionsRow(btn('Duplicate', 'copy', dupSel), btn('Delete', 'trash', delSel, 'danger'))];
   }
@@ -203,8 +203,9 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
       select('Units', unit(), [['ft', 'Feet'], ['m', 'Metres']], v => { st.doc.unit = v as 'ft' | 'm'; st.doc.grid = v === 'm' ? 10 : 15.24; app.changed(); }),
       check('Snap to grid and corners', st.snap, v => { st.snap = v; }),
       check('Show the floor below', st.ghost, v => { st.ghost = v; app.redraw(); }),
+      check('Show dimensions around the building', st.dims, v => { st.dims = v; app.redraw(); }),
       actionsRow(btn('Furnish empty rooms', 'item', furnishAll)),
-      h('p', { class: 'help' }, 'Keys: Delete removes · Ctrl+Z undo · Ctrl+D duplicate · R turns furniture · arrows nudge · hold Shift to draw at any angle · Alt turns snapping off.')];
+      h('p', { class: 'help' }, 'Keys: Delete removes · Ctrl+Z undo · Ctrl+D duplicate · R turns furniture · arrows nudge · hold Shift to draw or turn at any angle · Alt turns snapping off. Drag the round knob behind a piece to turn it (15° steps), a corner to resize it; brought near a wall, it backs onto it.')];
   }
   function refreshPanel() {
     const f = floor(st), ids = [...st.sel].filter(id => entity(f, id));
