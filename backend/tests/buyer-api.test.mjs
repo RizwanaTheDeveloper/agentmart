@@ -156,6 +156,19 @@ test('every Airaa exchange is saved in the database', async () => {
   assert.equal(rows[0].reply, sent.data.reply);
 });
 
+test('a cleared Airaa conversation is saved in the database with status deleted', async () => {
+  const messages = [{ from: 'bot', text: 'Hello!' }, { from: 'user', text: 'plots in Lucky Lane' }, { from: 'bot', text: 'No match.' }, { from: 'system', text: 'ignored' }, { from: 'user', text: '   ' }];
+  const cleared = await call('chat/delete', { method: 'POST', body: { role: 'buyer', messages } });
+  assert.equal(cleared.status, 200);
+  assert.deepEqual(cleared.data, { saved: true });
+  const rows = (await db.prepare("SELECT role,status,message_count,messages FROM airaa_chats WHERE role='buyer' AND messages LIKE ?").bind('%plots in Lucky Lane%').all()).results;
+  assert.equal(rows.length, 1);
+  assert.deepEqual([rows[0].role, rows[0].status, Number(rows[0].message_count)], ['buyer', 'deleted', 3]);
+  assert.deepEqual(JSON.parse(rows[0].messages), [{ from: 'bot', text: 'Hello!' }, { from: 'user', text: 'plots in Lucky Lane' }, { from: 'bot', text: 'No match.' }]);
+  // A conversation with nothing to keep is not saved, and the request still succeeds.
+  assert.deepEqual((await call('chat/delete', { method: 'POST', body: { role: 'seller', messages: [{ from: 'bot', text: '' }] } })).data, { saved: false });
+});
+
 test('the assistant searches only published listings and answers app questions without an account', async () => {
   const found = await call('chat', { method: 'POST', body: { message: 'plots in Guntur under 20 lakhs' } });
   assert.equal(found.status, 200);
