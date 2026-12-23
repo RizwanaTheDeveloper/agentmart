@@ -61,7 +61,6 @@ export default function MobileNumberForm() {
   const canStart = valid && changed && !busy;
   return <View style={s.form}>
     <Text accessibilityRole="header" style={s.heading}>{t('Mobile number')}</Text>
-    <Text style={s.note}>{t('Sellers use this to call you back about your enquiries.')}</Text>
     <View style={s.row}>
       <TextInput accessibilityLabel={t('Mobile number')} placeholder={t('10-digit mobile number')} placeholderTextColor={colors.muted} value={phone} onChangeText={changePhone} keyboardType="number-pad" autoComplete="tel" maxLength={10} editable={!busy} style={[s.input, s.rowInput]} />
       {phoneOtpAvailable && (!changed && saved
@@ -84,11 +83,11 @@ export default function MobileNumberForm() {
 }
 
 const s = themed(() => StyleSheet.create({
-  form: { gap: 12, borderTopWidth: 1, borderColor: colors.line, paddingTop: 20 }, heading: { fontSize: 18, fontWeight: '600', color: colors.ink }, note: { color: colors.muted, fontSize: 13, lineHeight: 20 },
-  input: { minHeight: 48, padding: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 8, color: colors.ink },
+  form: { gap: 4 }, heading: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.green, paddingLeft: 6 }, note: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+  input: { minHeight: 54, paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: 'rgba(101,52,220,0.1)', boxShadow: '0 10px 26px -18px rgba(101,52,220,0.55)', fontSize: 15, color: colors.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 }, rowInput: { flex: 1 },
-  verify: { backgroundColor: colors.green, backgroundImage: gradients.primary, minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  verify: { backgroundColor: colors.green, backgroundImage: gradients.primary, minHeight: 54, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   savedTag: { minHeight: 48, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
-  save: { backgroundColor: colors.green, backgroundImage: gradients.primary, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8 }, saveText: { color: 'white', fontWeight: '600' }, error: { color: colors.danger },
+  save: { backgroundColor: colors.green, backgroundImage: gradients.primary, minHeight: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 18, marginTop: 6 }, saveText: { color: 'white', fontWeight: '600' }, error: { color: colors.danger },
   link: { color: colors.green, fontWeight: '600' }, disabled: { opacity: 0.5 },
 }));

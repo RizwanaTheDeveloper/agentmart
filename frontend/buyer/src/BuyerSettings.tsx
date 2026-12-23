@@ -2,8 +2,9 @@ import { gradients, isDarkTheme } from './palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
+import { KeyboardAwareScrollView, KeyboardProvider } from 'react-native-keyboard-controller';
 import { Children, cloneElement, isValidElement, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
 import { useAuth } from './auth/AuthProvider';
@@ -188,11 +189,13 @@ export default function BuyerSettings() {
     </Modal>
 
     <Sheet visible={sheet === 'profile'} title="Edit profile" onClose={() => setSheet('')}>
-      {user && <View style={{ gap: 14 }}>
-        <Field label="Name" value={user.name} />
-        <Field label="Email" value={user.email} />
-        <Text style={st.meta}>{t('Your name and email come from the account you signed in with.')}</Text>
+      {user && <View style={{ gap: 5, marginTop: -8 }}>
+        <View style={st.epPhoto}><View style={st.epRing}><ProfileAvatar userId={user.id} name={user.name || user.email} size={92} backgroundColor="#EBB28C" textColor="#2E2945" /></View></View>
+        <ProfileField label="Name" value={user.name} />
+        <ProfileField label="Email" value={user.email} />
+        <ProfileField label="Account type" value={t('Buyer')} />
         {auth.session ? <MobileNumberForm /> : <Note text="Sign in with your iSmart Realty account to add a mobile number." />}
+        {!!auth.session && <ProfileLink icon="key-outline" label="Change password" onPress={() => setSheet('password')} />}
       </View>}
     </Sheet>
     <Sheet instant visible={sheet === 'password'} title="Change password" onClose={() => setSheet('')}>
@@ -275,8 +278,11 @@ function Note({ text, action, error }: { text: string; action?: { label: string;
   return <View style={st.note}><Text accessibilityRole={error ? 'alert' : undefined} style={[st.noteText, error && { color: colors.danger }]}>{t(text)}</Text>{action && <Pressable accessibilityRole="button" onPress={action.onPress} hitSlop={8}><Text style={st.sectionAction}>{action.label}</Text></Pressable>}</View>;
 }
 
-function Field({ label, value }: { label: string; value: string }) {
-  return <View style={{ gap: 4 }}><Text style={st.fieldLabel}>{t(label)}</Text><View style={st.field}><Text style={st.body}>{value}</Text><Ionicons name="lock-closed-outline" size={16} color={colors.muted} /></View></View>;
+function ProfileField({ label, value }: { label: string; value: string }) {
+  return <View style={{ gap: 4 }}><Text style={st.epLabel}>{t(label)}</Text><View style={st.epField}><Text style={st.body}>{value || '—'}</Text><Ionicons name="lock-closed-outline" size={16} color="#C02B9E" /></View></View>;
+}
+function ProfileLink({ icon, label, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [st.epLink, pressed && { transform: [{ scale: 0.985 }] }]}><Ionicons name={icon} size={20} color="white" /><Text style={st.epLinkText}>{t(label)}</Text><Ionicons name="chevron-forward" size={18} color="white" /></Pressable>;
 }
 
 // Each Settings item opens as its own full page: a header with a back arrow, then the content. Android's back button closes it too.
@@ -284,7 +290,7 @@ function Field({ label, value }: { label: string; value: string }) {
 function Sheet({ visible, title, onClose, children, instant }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; instant?: boolean }) {
   // Translucent bars so the modal covers the status bar: otherwise Android starts it below the bar and the top inset is added twice.
   return <Modal visible={visible} animationType={instant ? 'none' : 'slide'} statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
-    <SafeAreaProvider><View style={st.pageRoot}>
+    <SafeAreaProvider><KeyboardProvider><View style={st.pageRoot}>
       <SafeAreaView edges={['top', 'left', 'right']} style={st.pageTop}>
         <View style={st.pageHead}>
           <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={onClose} hitSlop={10} style={({ pressed }) => [st.back, pressed && st.pressed]}><Ionicons name="arrow-back" size={22} color="white" /></Pressable>
@@ -292,11 +298,9 @@ function Sheet({ visible, title, onClose, children, instant }: { visible: boolea
         </View>
       </SafeAreaView>
       <SafeAreaView edges={['bottom', 'left', 'right']} style={st.page}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={st.pageContent}>{children}</ScrollView>
-        </KeyboardAvoidingView>
+        <KeyboardAwareScrollView bottomOffset={24} keyboardShouldPersistTaps="handled" contentContainerStyle={st.pageContent}>{children}</KeyboardAwareScrollView>
       </SafeAreaView>
-    </View></SafeAreaProvider>
+    </View></KeyboardProvider></SafeAreaProvider>
   </Modal>;
 }
 
@@ -376,6 +380,12 @@ const st = themed(() => StyleSheet.create({
   pageTitle: { flex: 1, fontSize: 19, fontWeight: '700', color: 'white' },
   pageContent: { gap: 14, padding: 16, paddingBottom: 32, width: '100%', maxWidth: 720, alignSelf: 'center' },
   body: { flex: 1, fontSize: 15, lineHeight: 22, color: colors.ink },
+  epPhoto: { alignItems: 'center', paddingVertical: 0 },
+  epRing: { borderRadius: 60, padding: 4, backgroundColor: '#fff', borderWidth: 3, borderColor: 'rgba(201,35,195,0.28)', boxShadow: '0 12px 24px -10px rgba(101,52,220,0.55)' },
+  epLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.green, paddingLeft: 6 },
+  epField: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 54, paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: 'rgba(101,52,220,0.1)', boxShadow: '0 10px 26px -18px rgba(101,52,220,0.55)' },
+  epLink: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingHorizontal: 18, borderRadius: 18, backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 14px 26px -14px rgba(101,52,220,0.7)' },
+  epLinkText: { flex: 1, color: 'white', fontSize: 15, fontWeight: '700' },
   fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.muted },
   field: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.background },
 }));

@@ -898,6 +898,9 @@ dialog.modal .send-btn:disabled { opacity: .6; }
 /* Keyboard open/close: no sudden jumps. The bottom menu slides away instead of vanishing, and the chat's spacing and message bar ease into place. */
 @media (max-width: 760px) {
   .mobile-nav { transition: transform .2s ease, opacity .15s ease, visibility 0s; }
+  /* After sign-in the phone keyboard is still closing, which briefly lifts the bottom menu. Keep it hidden for that moment, then fade it in at its final place. */
+  .mobile-nav { animation: nav-settle .2s ease .35s backwards; }
+  @keyframes nav-settle { from { opacity: 0; } to { opacity: 1; } }
   .chat-page { transition: padding-bottom .2s ease; }
   .chat-page form:has(> textarea[name="body"]) { transition: bottom .2s ease; }
 }

@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Redirect, Stack, router } from 'expo-router';
+import { Redirect, Stack, router, usePathname } from 'expo-router';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import BuyerNavigation from '../../BuyerNavigation';
 import { useAuth } from '../../auth/AuthProvider';
@@ -9,7 +9,10 @@ import { t } from '../../i18n';
 export default function BuyerLayout() {
   // There is no guest mode: every buyer page needs a signed-in account.
   const auth = useAuth();
+  const pathname = usePathname();
   if (auth.restoring) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}><ActivityIndicator color={colors.green} /></View>;
+  // Signing out of Seller Studio happens on top of this layout; its own sign-in screen opens there, so do not flash the buyer one.
+  if (!auth.session && (pathname === "/seller" || pathname === "/login")) return null;
   if (!auth.session) return <Redirect href={{ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }} />;
   return <BuyerNavigation><Stack screenOptions={{ headerShown: false, animation: 'fade', animationDuration: 260, headerTitleStyle: { fontFamily: fonts.heading }, contentStyle: { backgroundColor: colors.background } }}>
     <Stack.Screen name="discover" />

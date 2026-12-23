@@ -171,7 +171,7 @@ export default function SellerSettings(p: Props) {
 
     <button type="button" className="ss-logout" onClick={() => setConfirmOut(true)}><LogOut size={19} />{t('Sign out')}</button>
 
-    {sheet === 'profile' && <Page t={t} title="Edit profile" onClose={() => setSheet('')}>
+    {sheet === 'profile' && <Page t={t} title="Edit profile" className="ss-editprofile" onClose={() => setSheet('')}>
       <div className="ss-photo-row"><EditableAvatar userId={user.userId} name={user.name || user.email} size={84} /></div>
       <Locked t={t} label="Name" value={user.name} />
       <Locked t={t} label="Email" value={user.email} />
@@ -181,7 +181,7 @@ export default function SellerSettings(p: Props) {
     </Page>}
 
     {sheet === 'business' && <Page t={t} title="Business information" onClose={() => setSheet('')}>
-      {p.admin ? <form className="ss-form" onSubmit={async event => {
+      {p.admin ? <form className="ss-form ss-business-form" onSubmit={async event => {
         event.preventDefault();
         const name = String(new FormData(event.currentTarget).get('name') || '').trim();
         if (!name) { setNameError(t('Enter a business name.')); return; }
