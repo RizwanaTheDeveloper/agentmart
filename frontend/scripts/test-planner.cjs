@@ -1096,3 +1096,18 @@ test('irregular plot: the plan document keeps the outline through save and reloa
   const plain = c.planToDoc(e.buildPlan(e.defaultInput()), e.defaultInput());
   assert.equal(plain.plot.pts, undefined);
 });
+
+// ---- Stage 8: the brief's validation matrix (planner-validation.mjs; planner-report.mjs writes it as a table) ----
+test('validation matrix: every brief plot, BHK, facing, two-storey house and irregular plot passes every check, or is refused with a reason', async () => {
+  const v = await import('./planner-validation.mjs');
+  let fitted = 0;
+  for (const cfg of v.matrix()) {
+    const r = v.validateConfig(cfg.input), name = `${cfg.plot} ${cfg.bhk}BHK${cfg.levels > 1 ? ' G+1' : ''} ${cfg.facing}`;
+    for (const k of v.CHECKS) assert.ok(r.res[k].ok, `${name}: ${v.CHECK_TITLES[k]}: ${r.res[k].detail}`);
+    if (r.fits) fitted++; else assert.ok(r.reason && r.reason.length > 10, `${name}: refused without a reason`);
+  }
+  assert.ok(fitted >= 48, `${fitted} configurations fit`);
+  // The rooms that fit on each brief plot, as the brief asks: 1BHK everywhere, 3BHK with a car porch from 40 × 60.
+  const fits = (w, d, bhk) => v.validateConfig({ ...(v.matrix().find(x => x.plot === `${w} × ${d}` && x.bhk === bhk && x.levels === 1).input), facing: 'East' }).fits;
+  assert.ok(fits(20, 30, 1) && fits(30, 40, 2) && fits(40, 60, 3) && fits(50, 80, 3));
+});

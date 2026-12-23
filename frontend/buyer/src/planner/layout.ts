@@ -374,6 +374,13 @@ function upperFloor(ground: Placed[], cfg: LayoutConfig, i: LayoutInput): { plac
     if (s.kind === 'kitchen' || s.kind === 'pooja' || s.key === 'utility') { keep({ name: s.kind === 'kitchen' ? 'Study' : 'Store', key: null, kind: 'room', transit: false }); continue; }
     keep({});
   }
+  // The lounge over the dining room needs an outer wall for a window; one boxed in by other rooms is an upper lobby (the
+  // landing hall the bedrooms open from), not a room to sit in. Worked out on a copy, so the list's contact cache stays clean.
+  const snapshot = [...out];
+  for (const p of out) if (p.spec.name === 'Lounge') {
+    const c = contacts(p, snapshot), sides: [Contact, number][] = [[c.N, p.r.w], [c.S, p.r.w], [c.W, p.r.h], [c.E, p.r.h]];
+    if (!sides.some(([k, len]) => k !== 'shared' && len - 2 * cfg.extWall >= 3)) p.spec = { ...p.spec, name: 'Upper lobby', key: null, kind: 'open', transit: true };
+  }
   // A study too small to live in becomes a store.
   for (const p of out) if (p.spec.name === 'Study') { const c = inner(p, out, cfg); if (Math.min(c.w, c.h) < HABITABLE_MIN.w || c.w * c.h < HABITABLE_MIN.area) p.spec = { ...p.spec, name: 'Store' }; }
   const problems = out.filter(p => p.spec.key === 'living' || p.spec.key === 'balcony').flatMap(p => { const c = inner(p, out, cfg), m = houseMinimum(p.spec.key!); return Math.min(c.w, c.h) < m.w - 1e-6 || c.w * c.h < m.area - 1e-6 ? [`${p.spec.name} upstairs is too small.`] : []; });
