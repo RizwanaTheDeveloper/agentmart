@@ -139,3 +139,82 @@ html[data-theme="dark"] .ss-show { color: #E0B5E9; }
 /* Buyer activity the seller has not seen yet in Settings → Notifications. */
 .ss-row.ss-fresh { background: var(--rd-sage, #F4EBFA); }
 .ss-row.ss-fresh b::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: var(--rd-navy, #6534DC); vertical-align: middle; }
+
+/* ===== Soft pastel look (matches the cute pages: Overview, Map, Reports…). Colours come from the
+   --ov-* variables that .workspace-page.cute-page sets (light and dark), with light fallbacks. ===== */
+.ss-settings, .ss-page { --ss-tint-1: #EFE7FF; --ss-ink-1: #6534DC; --ss-tint-2: #FDE7F5; --ss-ink-2: #C02B9E; --ss-tint-3: #E4F0FE; --ss-ink-3: #2F7BD6;
+  --ss-tint-4: #E3F7EE; --ss-ink-4: #1E9467; --ss-tint-5: #FFF0E0; --ss-ink-5: #D2731E; --ss-grad: linear-gradient(105deg, var(--ov-violet, #6534DC), var(--ov-pink, #D63ABD)); }
+html[data-theme="dark"] .ss-settings, html[data-theme="dark"] .ss-page { --ss-tint-1: hsl(262 32% 24%); --ss-ink-1: #C3AEFF; --ss-tint-2: hsl(318 30% 23%); --ss-ink-2: #F3A3E1;
+  --ss-tint-3: hsl(212 32% 23%); --ss-ink-3: #9CC8F7; --ss-tint-4: hsl(155 28% 20%); --ss-ink-4: #86DDB5; --ss-tint-5: hsl(28 34% 21%); --ss-ink-5: #F4B77E; }
+
+/* Profile: a gradient hero card with soft bubbles */
+.ss-settings .ss-card.ss-profile { position: relative; isolation: isolate; padding: 20px; border: 0; border-radius: 26px; background: var(--ss-grad); color: #fff; box-shadow: 0 18px 38px -18px rgba(101, 52, 220, .65); }
+.ss-settings .ss-card.ss-profile::before, .ss-settings .ss-card.ss-profile::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; background: rgba(255, 255, 255, .14); pointer-events: none; }
+.ss-settings .ss-card.ss-profile::before { width: 150px; height: 150px; right: -40px; top: -60px; }
+.ss-settings .ss-card.ss-profile::after { width: 90px; height: 90px; right: 70px; bottom: -50px; background: rgba(255, 255, 255, .1); }
+.ss-settings .ss-profile .ss-identity > :first-child { border-radius: 50%; box-shadow: 0 0 0 3px rgba(255, 255, 255, .85), 0 10px 20px -8px rgba(40, 10, 90, .5); }
+.ss-settings .ss-profile .ss-name-row strong { color: #fff; }
+.ss-settings .ss-profile .ss-details p { color: rgba(255, 255, 255, .86); }
+.ss-settings .ss-profile .ss-badge { background: rgba(255, 255, 255, .22); color: #fff; backdrop-filter: blur(6px); }
+.ss-settings .ss-profile .ss-outline { border: 0; border-radius: 999px; background: #fff; color: #6534DC; font-weight: 700; box-shadow: 0 8px 18px -10px rgba(40, 10, 90, .55); }
+.ss-settings .ss-profile .ss-outline:hover { background: #F6F0FF; }
+
+/* Section titles: a little gradient dot, softer letters */
+.ss-settings .ss-section > h2 { display: flex; align-items: center; gap: 8px; padding: 0 6px; font-size: .78rem; letter-spacing: .5px; color: var(--ov-violet, #6534DC); }
+.ss-settings .ss-section > h2::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ss-grad); box-shadow: 0 0 0 3px rgba(101, 52, 220, .14); }
+
+/* Cards and rows */
+.ss-settings .ss-card, .ss-page .ss-card { border: 0; border-radius: 22px; background: var(--ov-card, #fff); box-shadow: var(--ov-shadow, 0 14px 34px -18px rgba(101, 52, 220, .45)), 0 0 0 1px var(--ov-line, rgba(101, 52, 220, .12)); }
+.ss-settings .ss-row, .ss-page .ss-row { min-height: 60px; padding: 10px 16px; border-bottom-color: var(--ov-line, rgba(101, 52, 220, .1)); }
+.ss-settings .ss-press, .ss-page .ss-press { transition: background-color .15s, transform .1s; }
+.ss-settings .ss-press:hover, .ss-settings .ss-press:focus-visible, .ss-page .ss-press:hover, .ss-page .ss-press:focus-visible { background: var(--ss-tint-1); }
+.ss-settings .ss-press:active, .ss-page .ss-press:active { transform: scale(.99); }
+.ss-settings .ss-row-body b { font-weight: 600; color: var(--ov-ink, #2E2A3D); }
+.ss-settings .ss-row-body small { color: var(--ov-soft, #7C7791); }
+
+/* Row icons: each row gets its own pastel colour, cycling lavender, pink, sky, mint, peach */
+.ss-settings .ss-card .ss-row-icon, .ss-page .ss-card .ss-row-icon { width: 40px; height: 40px; border-radius: 14px; background: var(--ss-tint-1); color: var(--ss-ink-1); }
+.ss-settings .ss-card > :nth-child(5n+2) .ss-row-icon { background: var(--ss-tint-2); color: var(--ss-ink-2); }
+.ss-settings .ss-card > :nth-child(5n+3) .ss-row-icon { background: var(--ss-tint-3); color: var(--ss-ink-3); }
+.ss-settings .ss-card > :nth-child(5n+4) .ss-row-icon { background: var(--ss-tint-4); color: var(--ss-ink-4); }
+.ss-settings .ss-card > :nth-child(5n+5) .ss-row-icon { background: var(--ss-tint-5); color: var(--ss-ink-5); }
+.ss-settings .ss-card > * .ss-row-icon.danger { background: var(--ss-danger-soft); color: var(--ss-danger); }
+
+/* Values, counts, chevrons */
+.ss-settings .ss-card .ss-value { padding: 4px 10px; border-radius: 999px; background: var(--ss-tint-1); color: var(--ss-ink-1); font-size: .8rem; font-weight: 700; }
+.ss-settings .ss-count, .ss-page .ss-count { background: var(--ss-grad); box-shadow: 0 6px 12px -6px rgba(101, 52, 220, .7); }
+.ss-settings .ss-chevron { color: var(--ov-violet, #6534DC); opacity: .55; }
+
+/* Switches: gradient when on, a bouncy knob */
+.ss-settings .ss-switch, .ss-page .ss-switch { width: 48px; height: 28px; background: #DCD3EC; transition: background .2s; }
+.ss-settings .ss-switch > span, .ss-page .ss-switch > span { width: 22px; height: 22px; box-shadow: 0 2px 6px rgba(60, 20, 120, .3); transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); }
+.ss-settings .ss-switch.on, .ss-page .ss-switch.on { background: var(--ss-grad); }
+.ss-settings .ss-switch.on > span, .ss-page .ss-switch.on > span { transform: translateX(20px); }
+html[data-theme="dark"] .ss-settings .ss-switch:not(.on), html[data-theme="dark"] .ss-page .ss-switch:not(.on) { background: #46364F; }
+
+/* Sign out: a soft rose pill */
+.ss-settings .ss-logout { border: 0; border-radius: 999px; background: var(--ss-danger-soft, #FBECEA); color: var(--ss-danger, #B4473A); font-weight: 700; box-shadow: 0 10px 22px -16px rgba(180, 71, 58, .8); }
+.ss-settings .ss-logout:hover { filter: brightness(.97); }
+
+/* Settings pages (opened from a row): pastel background and rounder fields */
+.ss-page { background: linear-gradient(180deg, #F6F0FF 0%, #FDF0F8 60%, #FFF6F0 100%); }
+html[data-theme="dark"] .ss-page { background: var(--rd-page, #1B1520); }
+.ss-page .ss-field input, .ss-page .ss-locked { border-radius: 14px; }
+.ss-page .ss-radio.on { border-color: var(--ov-violet, #6534DC); background: var(--ov-violet, #6534DC); }
+.ss-page .ss-row.selected { background: var(--ss-tint-1); }
+.ss-page .ss-row.selected b { color: var(--ss-ink-1); }
+
+/* Sign out: a bold, solid rose-to-red pill at the bottom of Settings. Strong enough selector to win over
+   cute-pages.css and the dark-theme rules, which loaded later and painted it white. */
+html .workspace-page .ss-settings button.ss-logout { min-height: 56px; margin-top: 6px; border: 0; border-radius: 999px; background: linear-gradient(105deg, #E2466B, #B3261E); color: #fff;
+  font-size: 1.0625rem; font-weight: 800; letter-spacing: .2px; box-shadow: 0 14px 26px -12px rgba(179, 38, 30, .75), inset 0 1px 0 rgba(255, 255, 255, .25); transition: transform .1s, filter .15s; }
+html .workspace-page .ss-settings button.ss-logout:hover { filter: brightness(1.06); background: linear-gradient(105deg, #E2466B, #B3261E); }
+html .workspace-page .ss-settings button.ss-logout:active { transform: scale(.98); }
+html .workspace-page .ss-settings button.ss-logout svg { color: #fff; }
+html[data-theme="dark"] .workspace-page .ss-settings button.ss-logout { background: linear-gradient(105deg, #D9456A, #A8322A); color: #fff; box-shadow: 0 14px 26px -14px rgba(0, 0, 0, .8); }
+
+/* Settings pages (Notifications, Edit profile, Language…) slide in from the right like a new page, also when Notifications
+   is opened from Profile, the bell or the menu. Only the sheet itself moves, so nothing inside it is thrown off. */
+.ss-page { animation: ss-page-in .3s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes ss-page-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ss-page { animation: none; } }

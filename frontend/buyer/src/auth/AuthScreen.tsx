@@ -3,7 +3,8 @@ import { BrandLockup } from '../BrandLogo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../AppText';
 import { colors, fonts, themed } from '../theme';
@@ -113,7 +114,7 @@ export default function AuthScreen() {
   const [contentH, setContentH] = useState(0);
   // While the saved sign-in is restored, or while a signed-in user is being sent on, show a blank screen so the sign-in and Welcome back cards never flash.
   if (auth.restoring || (user && !busy)) return <View style={[s.screen, { alignItems: 'center', justifyContent: 'center' }]}><ActivityIndicator color={colors.green} /></View>;
-  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><ScrollView keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} scrollEnabled={contentH > viewH + 1} onLayout={e => setViewH(e.nativeEvent.layout.height)} onContentSizeChange={(_w, h) => setContentH(h)} contentContainerStyle={[s.content, { padding: pad }]}>
+  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><KeyboardAvoidingView style={s.screen} behavior="padding"><ScrollView keyboardShouldPersistTaps="handled" bounces={false} overScrollMode="never" showsVerticalScrollIndicator={false} scrollEnabled={contentH > viewH + 1} onLayout={e => setViewH(e.nativeEvent.layout.height)} onContentSizeChange={(_w, h) => setContentH(h)} contentContainerStyle={[s.content, { padding: pad }]}>
     <View style={[s.shell, { flexDirection: wide ? 'row' : 'column' }]}>
     {wide && <View style={s.story}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Ionicons name="layers-outline" size={28} color={colors.gold} /><Text style={s.storyBrand}>iSmart Realty</Text></View>

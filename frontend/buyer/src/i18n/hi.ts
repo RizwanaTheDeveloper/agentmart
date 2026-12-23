@@ -1241,4 +1241,5 @@ export const hi: Record<string, string> = {
   "U2- Road reserve zone": "U2 - सड़क आरक्षित क्षेत्र",
   "Arterial/Major Arterial Road": "मुख्य/प्रमुख मार्ग सड़क",
   "Sub Arterial Road": "उप-मुख्य मार्ग सड़क",
+  "{count} saved": "{count} सहेजे गए",
 };

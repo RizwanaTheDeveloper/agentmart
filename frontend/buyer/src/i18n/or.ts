@@ -1090,4 +1090,5 @@ export const or: Record<string, string> = {
   "U2- Road reserve zone": "U2 - ରାସ୍ତା ସଂରକ୍ଷିତ ଜୋନ୍",
   "Arterial/Major Arterial Road": "ମୁଖ୍ୟ/ପ୍ରମୁଖ ମୁଖ୍ୟ ରାସ୍ତା",
   "Sub Arterial Road": "ଉପ ମୁଖ୍ୟ ରାସ୍ତା",
+  "{count} saved": "{count}ଟି ସଞ୍ଚିତ",
 };

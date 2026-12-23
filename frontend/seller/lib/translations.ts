@@ -19,6 +19,8 @@ export const tr: Record<string, Record<string, string>> = {
     'Better together.': 'కలిసి మరింత మంచిగా.', 'Give every person and property a place in your business.': 'ప్రతి వ్యక్తికి, ప్రాపర్టీకి మీ వ్యాపారంలో చోటు ఇవ్వండి.',
     'Make yourself at home.': 'మీ ఇంట్లా ఉండండి.', 'Manage your workspace, account access and display preferences.': 'మీ వర్క్‌స్పేస్, ఖాతా యాక్సెస్, ప్రదర్శన ప్రాధాన్యతలను నిర్వహించండి.',
     'Search location, title or plot code': 'ప్రాంతం, శీర్షిక లేదా ప్లాట్ కోడ్ వెతకండి',
+    // Side menu account items (studio.tsx)
+    'Profile': 'ప్రొఫైల్', 'Account': 'ఖాతా', 'ACCOUNT': 'ఖాతా',
   },
   hi: {
     'Workspace': 'वर्कस्पेस', 'YOUR SELLER WORKSPACE': 'आपका विक्रेता वर्कस्पेस', 'Search your workspace': 'अपने वर्कस्पेस में खोजें',
@@ -39,5 +41,7 @@ export const tr: Record<string, Record<string, string>> = {
     'Better together.': 'साथ मिलकर बेहतर।', 'Give every person and property a place in your business.': 'हर व्यक्ति और प्रॉपर्टी को अपने कारोबार में जगह दें।',
     'Make yourself at home.': 'अपने घर जैसा महसूस करें।', 'Manage your workspace, account access and display preferences.': 'अपना वर्कस्पेस, खाता एक्सेस और डिस्प्ले प्राथमिकताएं प्रबंधित करें।',
     'Search location, title or plot code': 'स्थान, शीर्षक या प्लॉट कोड खोजें',
+    // Side menu account items (studio.tsx)
+    'Profile': 'प्रोफ़ाइल', 'Account': 'खाता', 'ACCOUNT': 'खाता',
   },
 };

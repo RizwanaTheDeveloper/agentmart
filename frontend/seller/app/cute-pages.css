@@ -432,3 +432,55 @@ html[data-theme="dark"] .workspace-page.cute-page .inventory-mix .section-headin
 
 /* Chats: more room between message bubbles. */
 .chat-page .conversation, dialog.modal .conversation { gap: 12px; }
+
+/* ---- Calculator, cuter: a pastel colour per tool, icon bubbles, a gradient result card ---- */
+.workspace-page.cute-page .sc-tiles { gap: 12px; }
+.workspace-page.cute-page .sc-tile { --t: #EFE7FF; --i: #6534DC; min-height: 92px; gap: 8px; font-weight: 700; color: var(--ov-ink); background: linear-gradient(160deg, var(--t), #FFFFFF 75%); }
+.workspace-page.cute-page .sc-tile:nth-child(6n+2) { --t: #FDE7F5; --i: #C02B9E; }
+.workspace-page.cute-page .sc-tile:nth-child(6n+3) { --t: #E4F0FE; --i: #2F7BD6; }
+.workspace-page.cute-page .sc-tile:nth-child(6n+4) { --t: #E3F7EE; --i: #1E9467; }
+.workspace-page.cute-page .sc-tile:nth-child(6n+5) { --t: #FFF0E0; --i: #D2731E; }
+.workspace-page.cute-page .sc-tile:nth-child(6n+6) { --t: #F1E8FF; --i: #8A2FD0; }
+.workspace-page.cute-page .sc-tile svg { width: 38px; height: 38px; padding: 9px; border-radius: 50%; background: #fff; color: var(--i); box-shadow: 0 6px 14px -8px rgba(101, 52, 220, .55); flex-shrink: 0; }
+.workspace-page.cute-page .sc-tile[aria-pressed="true"] { box-shadow: 0 16px 28px -14px rgba(214, 58, 189, .85); }
+.workspace-page.cute-page .sc-tile[aria-pressed="true"] svg { background: rgba(255, 255, 255, .25); color: #fff; box-shadow: none; }
+.workspace-page.cute-page .sc-blurb { display: flex; align-items: center; gap: 8px; color: var(--ov-soft); }
+.workspace-page.cute-page .sc-blurb::before { content: "✨"; }
+.workspace-page.cute-page .sc-card { padding: 22px; gap: 12px; }
+.workspace-page.cute-page .sc-card h2 { display: flex; align-items: center; gap: 8px; font-size: 1.1rem; }
+.workspace-page.cute-page .sc-card h2::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, var(--ov-violet), var(--ov-pink)); box-shadow: 0 0 0 4px rgba(101, 52, 220, .14); }
+.workspace-page.cute-page .sc-card input, .workspace-page.cute-page .sc-card select { border-radius: 14px; transition: border-color .15s, box-shadow .15s; }
+.workspace-page.cute-page .sc-card input:focus, .workspace-page.cute-page .sc-card select:focus { border-color: var(--ov-violet); box-shadow: 0 0 0 4px rgba(101, 52, 220, .14); outline: none; }
+.workspace-page.cute-page .sc-modes { padding: 5px; border-radius: 999px; background: #F3EDFF; }
+.workspace-page.cute-page .sc-modes button { border-radius: 999px; color: var(--ov-soft); font-weight: 700; }
+.workspace-page.cute-page .sc-modes button[aria-pressed="true"] { background: linear-gradient(105deg, var(--ov-violet), var(--ov-pink)); color: #fff; box-shadow: 0 8px 16px -10px rgba(101, 52, 220, .8); }
+.workspace-page.cute-page .sc-primary { min-height: 52px; font-size: 1.02rem; letter-spacing: .2px; transition: transform .1s, filter .15s; }
+.workspace-page.cute-page .sc-primary:active { transform: scale(.98); }
+.workspace-page.cute-page .sc-result { position: relative; overflow: hidden; padding: 18px 20px; border-radius: 22px; background: linear-gradient(115deg, var(--ov-violet), var(--ov-pink)); box-shadow: 0 16px 30px -16px rgba(214, 58, 189, .8); }
+.workspace-page.cute-page .sc-result::before, .workspace-page.cute-page .sc-result::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .14); pointer-events: none; }
+.workspace-page.cute-page .sc-result::before { width: 130px; height: 130px; right: -30px; top: -60px; }
+.workspace-page.cute-page .sc-result::after { width: 70px; height: 70px; right: 90px; bottom: -40px; }
+.workspace-page.cute-page .sc-result span, .workspace-page.cute-page .sc-result strong, .workspace-page.cute-page .sc-result.gain strong, .workspace-page.cute-page .sc-result.loss strong { position: relative; color: #fff; }
+.workspace-page.cute-page .sc-result span { opacity: .9; letter-spacing: .3px; }
+.workspace-page.cute-page .sc-result strong { font-size: 1.7rem; font-weight: 900; }
+.workspace-page.cute-page .sc-result.loss { background: linear-gradient(115deg, #E2466B, #B3261E); }
+.workspace-page.cute-page .sc-details { padding: 6px; border: 0; border-radius: 18px; background: var(--ov-card); box-shadow: 0 0 0 1px var(--ov-line); }
+.workspace-page.cute-page .sc-details div { padding: 9px 12px; border-top: 0; border-radius: 12px; }
+.workspace-page.cute-page .sc-details div:nth-child(odd) { background: #F7F3FF; }
+.workspace-page.cute-page .sc-details .strong { color: var(--ov-violet); }
+.workspace-page.cute-page .sc-copy { border-radius: 999px; padding: 7px 14px; background: #F3EDFF; border-color: transparent; }
+.workspace-page.cute-page .sc-reset { border-radius: 999px; padding: 6px 14px; }
+.workspace-page.cute-page .sc-reset:hover { background: #F3EDFF; }
+html[data-theme="dark"] .workspace-page.cute-page .sc-tile { --t: hsl(265 30% 22%); background: linear-gradient(160deg, var(--t), hsl(280 18% 15.5%) 75%); color: var(--ov-ink); }
+html[data-theme="dark"] .workspace-page.cute-page .sc-tile:nth-child(6n+2) { --t: hsl(318 30% 22%); }
+html[data-theme="dark"] .workspace-page.cute-page .sc-tile:nth-child(6n+3) { --t: hsl(212 32% 22%); }
+html[data-theme="dark"] .workspace-page.cute-page .sc-tile:nth-child(6n+4) { --t: hsl(155 28% 19%); }
+html[data-theme="dark"] .workspace-page.cute-page .sc-tile:nth-child(6n+5) { --t: hsl(28 34% 20%); }
+html[data-theme="dark"] .workspace-page.cute-page .sc-tile:nth-child(6n+6) { --t: hsl(285 28% 22%); }
+html[data-theme="dark"] .workspace-page.cute-page .sc-tile svg { background: hsl(280 18% 13%); }
+html[data-theme="dark"] .workspace-page.cute-page .sc-tile[aria-pressed="true"] { background: linear-gradient(135deg, #6534DC, #C026B4); color: #fff; }
+html[data-theme="dark"] .workspace-page.cute-page .sc-modes, html[data-theme="dark"] .workspace-page.cute-page .sc-copy { background: hsl(265 30% 20%); }
+html[data-theme="dark"] .workspace-page.cute-page .sc-result { background: linear-gradient(115deg, #6534DC, #C026B4); }
+html[data-theme="dark"] .workspace-page.cute-page .sc-details div:nth-child(odd) { background: hsl(265 25% 18%); }
+@media (max-width: 560px) { .workspace-page.cute-page .sc-tile { min-height: 84px; } .workspace-page.cute-page .sc-tile svg { width: 34px; height: 34px; padding: 8px; } }
+html[data-theme="dark"] .workspace-page.cute-page .sc-result.loss { background: linear-gradient(115deg, #D9456A, #A8322A); }

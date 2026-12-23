@@ -1090,4 +1090,5 @@ export const sa: Record<string, string> = {
   "U2- Road reserve zone": "U2 - मार्गारक्षितक्षेत्रम्",
   "Arterial/Major Arterial Road": "मुख्यमार्गः / महामार्गः",
   "Sub Arterial Road": "उपमुख्यमार्गः",
+  "{count} saved": "{count} रक्षितानि",
 };

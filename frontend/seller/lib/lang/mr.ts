@@ -1136,4 +1136,6 @@ export const mr: Record<string, string> = {
   "Times buyers opened this property": "खरेदीदारांनी ही मालमत्ता किती वेळा उघडली",
   "Enquiries received from buyers": "खरेदीदारांकडून मिळालेल्या चौकशी",
   "Buyers who have this property saved": "ही मालमत्ता सेव्ह केलेले खरेदीदार",
+  "Account": "खाते",
+  "ACCOUNT": "खाते",
 };

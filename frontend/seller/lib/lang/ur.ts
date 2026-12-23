@@ -1136,4 +1136,6 @@ export const ur: Record<string, string> = {
   "Times buyers opened this property": "خریداروں نے یہ پراپرٹی کتنی بار کھولی",
   "Enquiries received from buyers": "خریداروں سے موصول انکوائریاں",
   "Buyers who have this property saved": "جن خریداروں نے یہ پراپرٹی محفوظ کی",
+  "Account": "اکاؤنٹ",
+  "ACCOUNT": "اکاؤنٹ",
 };

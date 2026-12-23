@@ -1090,4 +1090,5 @@ export const kn: Record<string, string> = {
   "U2- Road reserve zone": "U2 - ರಸ್ತೆ ಮೀಸಲು ವಲಯ",
   "Arterial/Major Arterial Road": "ಮುಖ್ಯ/ಪ್ರಮುಖ ಮುಖ್ಯ ರಸ್ತೆ",
   "Sub Arterial Road": "ಉಪ ಮುಖ್ಯ ರಸ್ತೆ",
+  "{count} saved": "{count} ಉಳಿಸಲಾಗಿದೆ",
 };

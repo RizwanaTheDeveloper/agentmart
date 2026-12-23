@@ -1136,4 +1136,6 @@ export const bn: Record<string, string> = {
   "Times buyers opened this property": "ক্রেতারা কতবার এই প্রপার্টি খুলেছেন",
   "Enquiries received from buyers": "ক্রেতাদের কাছ থেকে পাওয়া জিজ্ঞাসা",
   "Buyers who have this property saved": "যে ক্রেতারা এই প্রপার্টি সংরক্ষণ করেছেন",
+  "Account": "অ্যাকাউন্ট",
+  "ACCOUNT": "অ্যাকাউন্ট",
 };

@@ -1136,4 +1136,6 @@ export const kn: Record<string, string> = {
   "Times buyers opened this property": "ಖರೀದಿದಾರರು ಈ ಆಸ್ತಿಯನ್ನು ತೆರೆದ ಬಾರಿ",
   "Enquiries received from buyers": "ಖರೀದಿದಾರರಿಂದ ಬಂದ ವಿಚಾರಣೆಗಳು",
   "Buyers who have this property saved": "ಈ ಆಸ್ತಿಯನ್ನು ಉಳಿಸಿದ ಖರೀದಿದಾರರು",
+  "Account": "ಖಾತೆ",
+  "ACCOUNT": "ಖಾತೆ",
 };

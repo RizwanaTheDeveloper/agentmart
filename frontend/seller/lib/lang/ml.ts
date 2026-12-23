@@ -1136,4 +1136,6 @@ export const ml: Record<string, string> = {
   "Times buyers opened this property": "വാങ്ങുന്നവർ ഈ പ്രോപ്പർട്ടി തുറന്ന തവണകൾ",
   "Enquiries received from buyers": "വാങ്ങുന്നവരിൽ നിന്ന് ലഭിച്ച അന്വേഷണങ്ങൾ",
   "Buyers who have this property saved": "ഈ പ്രോപ്പർട്ടി സേവ് ചെയ്ത വാങ്ങുന്നവർ",
+  "Account": "അക്കൗണ്ട്",
+  "ACCOUNT": "അക്കൗണ്ട്",
 };

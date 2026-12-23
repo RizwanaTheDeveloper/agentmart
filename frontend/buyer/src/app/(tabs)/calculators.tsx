@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { gradients } from '../../palette';
+import { gradients, isDarkTheme } from '../../palette';
 import { AppText as Text } from '../../AppText';
 import Area from '../../calculators/Area';
 import Emi from '../../calculators/Emi';
@@ -14,6 +14,11 @@ import { CalculatorScreen } from '../../calculators/CalculatorScreen';
 import CurrencyConverter from '../../CurrencyConverter';
 import { t } from '../../i18n';
 import { colors, themed } from '../../theme';
+
+// Each tool's own pastel colour: [tile tint, icon colour].
+const tint = (k: number) => (isDarkTheme()
+  ? [['#3A2C5C', '#C3AEFF'], ['#4A2443', '#F3A3E1'], ['#21354D', '#9CC8F7'], ['#1D3B30', '#86DDB5'], ['#45301E', '#F4B77E'], ['#3F2650', '#E0A8F5']]
+  : [['#EFE7FF', '#6534DC'], ['#FDE7F5', '#C02B9E'], ['#E4F0FE', '#2F7BD6'], ['#E3F7EE', '#1E9467'], ['#FFF0E0', '#D2731E'], ['#F3E6FF', '#8A2FD0']])[k % 6];
 
 type Tool = 'emi' | 'area' | 'price' | 'cost' | 'yield' | 'currency';
 const tools: { id: Tool; title: string; blurb: string; icon: keyof typeof Ionicons.glyphMap }[] = [
@@ -37,18 +42,22 @@ export default function Calculators() {
   const fromListing = !!(price || area);
   const open = tools.find(item => item.id === tool)!;
   return <CalculatorScreen>
+    {/* A soft gradient header card with a calculator bubble */}
     <View style={st.top}>
-      {fromListing && <Pressable accessibilityRole="button" accessibilityLabel={t('Back to property')} hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))}><Ionicons name="arrow-back" size={22} color={colors.green} /></Pressable>}
-      <Text accessibilityRole="header" style={st.heading}>{t('Property Calculator')}</Text>
+      <View style={st.orb} />
+      {fromListing && <Pressable accessibilityRole="button" accessibilityLabel={t('Back to property')} hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))} style={st.back}><Ionicons name="arrow-back" size={20} color={colors.green} /></Pressable>}
+      <View style={st.bubble}><Ionicons name="calculator" size={22} color="#fff" /></View>
+      <Text accessibilityRole="header" style={[st.heading, { flex: 1 }]}>{t('Property Calculator')}</Text>
     </View>
-    <View style={st.grid}>{tools.map(item => {
-      const on = item.id === tool;
-      return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t(item.title)} onPress={() => setTool(item.id)} style={[st.tile, on && st.tileOn]}>
-        <Ionicons name={item.icon} size={20} color={on ? 'white' : colors.green} />
+    {/* Tool tiles, each in its own pastel colour; the chosen one turns into the gradient */}
+    <View style={st.grid}>{tools.map((item, k) => {
+      const on = item.id === tool, [bg, ink] = tint(k);
+      return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={t(item.title)} onPress={() => setTool(item.id)} style={({ pressed }) => [st.tile, { backgroundColor: bg }, on && st.tileOn, pressed && { transform: [{ scale: 0.96 }] }]}>
+        <View style={[st.tileIcon, on && st.tileIconOn]}><Ionicons name={item.icon} size={19} color={on ? 'white' : ink} /></View>
         <Text numberOfLines={2} style={[st.tileText, on && st.tileTextOn]}>{t(item.title)}</Text>
       </Pressable>;
     })}</View>
-    <Text style={st.blurb}>{t(open.blurb)}</Text>
+    <View style={st.blurbRow}><Ionicons name="sparkles" size={14} color={colors.green} /><Text style={st.blurb}>{t(open.blurb)}</Text></View>
     <View style={st.panel} key={tool}>
       {tool === 'emi' && <Emi price={price} />}
       {tool === 'area' && <Area area={area} unit={unit} />}
@@ -61,13 +70,19 @@ export default function Calculators() {
 }
 
 const st = themed(() => StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  heading: { fontSize: 22, fontWeight: '800', color: colors.ink },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  tile: { flexGrow: 1, flexBasis: '30%', minHeight: 66, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 6, paddingVertical: 8, borderRadius: 12, borderWidth: 1, borderColor: colors.green, backgroundColor: colors.surface },
-  tileOn: { backgroundColor: colors.green, backgroundImage: gradients.primary },
-  tileText: { fontSize: 12, fontWeight: '700', color: colors.green, textAlign: 'center' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 26, overflow: 'hidden', backgroundColor: colors.soft, backgroundImage: gradients.soft, borderWidth: 1, borderColor: colors.line, boxShadow: '0 12px 28px -18px rgba(101,52,220,0.5)' },
+  orb: { position: 'absolute', right: -30, top: -40, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(255,255,255,0.45)' },
+  back: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+  bubble: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 8px 16px -8px rgba(214,58,189,0.7)' },
+  heading: { fontSize: 22, fontWeight: '900', color: colors.ink, letterSpacing: -0.3 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: { flexGrow: 1, flexBasis: '30%', minHeight: 92, alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 6, paddingVertical: 10, borderRadius: 22, borderWidth: 1, borderColor: isDarkTheme() ? colors.line : 'rgba(101,52,220,0.10)', boxShadow: '0 10px 22px -16px rgba(101,52,220,0.55)' },
+  tileOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: 'transparent', boxShadow: '0 14px 26px -12px rgba(214,58,189,0.8)' },
+  tileIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: '0 6px 12px -8px rgba(101,52,220,0.6)' },
+  tileIconOn: { backgroundColor: 'rgba(255,255,255,0.25)', boxShadow: 'none' },
+  tileText: { fontSize: 12.5, fontWeight: '800', color: colors.ink, textAlign: 'center' },
   tileTextOn: { color: 'white' },
-  blurb: { fontSize: 15, color: colors.muted },
-  panel: { gap: 14, backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.line, padding: 18 },
+  blurbRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  blurb: { flex: 1, fontSize: 14, color: colors.muted },
+  panel: { gap: 14, backgroundColor: colors.surface, borderRadius: 26, borderWidth: 1, borderColor: isDarkTheme() ? colors.line : 'rgba(101,52,220,0.10)', padding: 18, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
 }));

@@ -1090,4 +1090,5 @@ export const ur: Record<string, string> = {
   "U2- Road reserve zone": "U2 - سڑک کے لیے محفوظ زون",
   "Arterial/Major Arterial Road": "مرکزی/بڑی شاہراہ",
   "Sub Arterial Road": "ذیلی شاہراہ",
+  "{count} saved": "{count} محفوظ",
 };

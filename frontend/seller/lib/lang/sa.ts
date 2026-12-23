@@ -1136,4 +1136,6 @@ export const sa: Record<string, string> = {
   "Times buyers opened this property": "क्रेतारः एतां सम्पत्तिं कतिवारम् उद्घाटितवन्तः",
   "Enquiries received from buyers": "क्रेतृभ्यः प्राप्ताः पृच्छाः",
   "Buyers who have this property saved": "एतां सम्पत्तिं सुरक्षितां कृतवन्तः क्रेतारः",
+  "Account": "खातम्",
+  "ACCOUNT": "खातम्",
 };

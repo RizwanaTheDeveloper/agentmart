@@ -5,6 +5,11 @@ import { darkStyles } from './dark-css';
 import { mapAdapter } from './maps';
 import { mapTheme } from './map-theme';
 
+// Load one extra ring of street tiles around the visible map, so dragging reveals map instead of empty edges.
+const TILE_LOOP = 'for(let x=Math.floor(left/256);x<=Math.floor((left+w)/256);x++)for(let y=Math.floor(top/256);y<=Math.floor((top+h)/256);y++)';
+const paddedTiles = (source: string) => source.replace(TILE_LOOP,
+  'for(let x=Math.floor(left/256)-1;x<=Math.floor((left+w)/256)+1;x++)for(let y=Math.floor(top/256)-1;y<=Math.floor((top+h)/256)+1;y++)');
+
 // The APK's UI is kept in an isolated document. Its storage and Android-only
 // bridges are adapted here; it never receives access to the current app store.
 export function toolsDocument(storage: Record<string, string>, channel: string) {
@@ -132,5 +137,5 @@ export function toolsDocument(storage: Record<string, string>, channel: string) 
     ${mapTheme()}
     @media(max-width:500px){#app{padding:12px!important}.hero{padding:18px!important}.grid{grid-template-columns:1fr!important}.facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}h1{font-size:28px!important}}
     .mapcredit{flex-wrap:wrap;gap:4px 8px}.mapretry{min-height:32px;padding:4px 10px;border-radius:6px;background:${colors.green};color:white}.mapretry[hidden]{display:none}
-    </style></head><body><header id="header"></header><main id="app"></main><nav id="nav"></nav><div id="toast" role="status"></div><script>${script(bootstrap)}</script><script>${script(assets.locales)}</script><script>${script(assets.script.replace('src="https://tile.openstreetmap.org/', 'data-osm-tile="https://tile.openstreetmap.org/'))}</script><script>${script(adaptation)}</script></body></html>`);
+    </style></head><body><header id="header"></header><main id="app"></main><nav id="nav"></nav><div id="toast" role="status"></div><script>${script(bootstrap)}</script><script>${script(assets.locales)}</script><script>${script(paddedTiles(assets.script.replace('src="https://tile.openstreetmap.org/', 'data-osm-tile="https://tile.openstreetmap.org/')))}</script><script>${script(adaptation)}</script></body></html>`);
 }

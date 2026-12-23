@@ -1090,4 +1090,5 @@ export const pa: Record<string, string> = {
   "U2- Road reserve zone": "U2 - ਸੜਕ ਰਾਖਵਾਂ ਜ਼ੋਨ",
   "Arterial/Major Arterial Road": "ਮੁੱਖ / ਵੱਡੀ ਮੁੱਖ ਸੜਕ",
   "Sub Arterial Road": "ਉਪ-ਮੁੱਖ ਸੜਕ",
+  "{count} saved": "{count} ਸੰਭਾਲੇ ਗਏ",
 };
