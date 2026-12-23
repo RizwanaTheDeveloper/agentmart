@@ -575,8 +575,9 @@ test('starter furniture: rooms are furnished inside their clear area, and old de
       const has = (kind, item) => f.rooms.filter(r => r.kind === kind).every(r => { const b = m.bounds(r.pts); return f.items.some(it => it.cat === item && it.x > b.x && it.x < b.x + b.w && it.y > b.y && it.y < b.y + b.h); });
       assert.ok(has('bath', 'wc'), 'every bathroom has a WC');
       if (f.level === 0) { assert.ok(f.items.some(it => it.cat.startsWith('sofa')), 'the living room has a sofa'); assert.ok(f.items.some(it => it.cat === 'rug')); }
-      // Things against the south wall face into the room.
-      for (const it of f.items.filter(x => ['wardrobe', 'fridge', 'bookshelf'].includes(x.cat))) assert.equal(it.rot, 180, `${it.cat} faces into the room`);
+      // Things against the south wall face into the room; the fridge backs onto whichever wall it stands against.
+      for (const it of f.items.filter(x => ['wardrobe', 'bookshelf'].includes(x.cat))) assert.equal(it.rot, 180, `${it.cat} faces into the room`);
+      for (const it of f.items.filter(x => x.cat === 'fridge')) assert.ok(backsOntoWall(m, f, it), 'the fridge backs onto a wall');
     }
     // A design saved without furniture gets it back; a furnished one is left alone.
     const bare = structuredClone(doc); for (const f of bare.floors) f.items = [];
@@ -875,4 +876,137 @@ test('dimension lines: the overall sizes keep off the road side, where the gates
   const m = await loadModel(), ops = await loadOps(), f = m.emptyFloor(0); ops.addRoom(f, { x: 0, y: 0 }, { x: 400, y: 300 });
   const side = road => ops.buildingDims(f, 50, undefined, road).filter(x => x.overall).map(x => Math.abs(x.a.y - x.b.y) < 1e-6 ? (x.a.y < 150 ? 'N' : 'S') : (x.a.x < 200 ? 'W' : 'E')).sort().join('');
   assert.equal(side('S'), 'NW'); assert.equal(side('E'), 'NW'); assert.equal(side('N'), 'SW'); assert.equal(side('W'), 'EN'.split('').sort().join(''));
+});
+
+// ---- Stage 6: the 3D house — dog-leg stairs shared by 2D and 3D, the Indian kitchen platform, wet rooms, walking through ----
+const loadStairs = () => import('../buyer/src/planner/stairs.ts');
+const loadWalk = () => import('../planner-studio/src/walk.ts');
+// The side an item's back is on (rotation 0: back to the north), and whether that back is against its room's clear edge.
+function backSide(it) { return ['N', 'E', 'S', 'W'][Math.round(((it.rot % 360) + 360) % 360 / 90) % 4]; }
+function backsOntoWall(m, f, it, tol = 10) {
+  const segs = m.floorWalls(f), room = f.rooms.find(r => m.isWalled(r) && m.pointInPolygon(it, r.pts)), c = room && m.roomClear(f, room, segs).rect;
+  if (!c) return false;
+  const half = it.d / 2, side = backSide(it);
+  const gap = { N: it.y - half - c.y, S: c.y + c.h - it.y - half, W: it.x - half - c.x, E: c.x + c.w - it.x - half }[side];
+  return gap >= -1e-6 && gap <= tol;
+}
+const footprint = it => { const sw = it.rot % 180 ? it.d : it.w, sh = it.rot % 180 ? it.w : it.d; return { x: it.x - sw / 2, y: it.y - sh / 2, w: sw, h: sh }; };
+
+test('stairs: a dog-leg with risers under 19 cm and 22–30 cm treads fits a 7½ × 11 ft stair room, and ends at the floor above', async () => {
+  const S = await loadStairs(), H = 304.8;
+  for (const rect of [{ x: 0, y: 0, w: 320, h: 213 }, { x: 50, y: 20, w: 213, h: 320 }, { x: 0, y: 0, w: 412, h: 290 }]) {
+    const sp = S.stairPlan(rect, H);
+    assert.equal(sp.kind, 'dogleg');
+    assert.ok(sp.rise <= S.MAX_RISE + 1e-9, `rise ${sp.rise}`); near(sp.rise * sp.risers, H);
+    assert.ok(sp.tread >= S.MIN_TREAD && sp.tread <= S.MAX_TREAD, `tread ${sp.tread}`); assert.equal(sp.steep, false);
+    const inside = b => b.x >= rect.x - 1e-6 && b.y >= rect.y - 1e-6 && b.x + b.w <= rect.x + rect.w + 1e-6 && b.y + b.h <= rect.y + rect.h + 1e-6;
+    for (const st of sp.steps) assert.ok(inside(st), 'step inside the room');
+    assert.ok(inside(sp.landing));
+    for (let a = 0; a < sp.steps.length; a++) { assert.ok(overlap(sp.steps[a], sp.landing) < 1e-6); for (let b = a + 1; b < sp.steps.length; b++) assert.ok(overlap(sp.steps[a], sp.steps[b]) < 1e-6, 'steps overlap'); }
+    // Every riser is the same: tread tops climb one rise at a time, flight 1, the landing, then flight 2 to one rise short of the floor above.
+    const tops = [...sp.steps.filter(x => x.flight === 1).map(x => x.top), sp.landing.top, ...sp.steps.filter(x => x.flight === 2).map(x => x.top), H];
+    tops.forEach((t, k) => near(t, (k + 1) * sp.rise, 1e-6));
+    // Upstairs there is a strip to step off onto, and the well leaves it out.
+    assert.ok(sp.arrival && Math.min(sp.arrival.w, sp.arrival.h) >= 25, 'arrival strip');
+    assert.ok(sp.up.length >= 2 && sp.rails.length === 3);
+  }
+  // A narrow room gets one straight flight with an arrival landing.
+  const narrow = S.stairPlan({ x: 0, y: 0, w: 120, h: 500 }, H);
+  assert.equal(narrow.kind, 'straight'); assert.ok(narrow.arrival.h >= 60); near(narrow.steps.at(-1).top, H - narrow.rise);
+  // A room too short for comfortable treads says so instead of hiding it.
+  assert.equal(S.stairPlan({ x: 0, y: 0, w: 220, h: 213 }, H).steep, true);
+});
+
+test('stairs: the first step is by the door, and every floor turns its stair like the one below', async () => {
+  const S = await loadStairs(), rect = { x: 0, y: 0, w: 320, h: 213 };
+  const first = sp => sp.steps.find(x => x.flight === 1 && x.top === sp.rise);
+  const east = S.stairPlan(rect, 304.8, { x: 325, y: 180 }), west = S.stairPlan(rect, 304.8, { x: -5, y: 30 });
+  assert.ok(first(east).x > 200 && first(east).y > 100, 'starts at the east end, on the door side');
+  assert.ok(first(west).x < 100 && first(west).y < 100, 'starts at the west end, on the door side');
+  const e = await load(), c = await loadConvert();
+  const i = { ...e.defaultInput(), width: 40, depth: 60, levels: 2 }, doc = c.planToDoc(e.buildPlan(i), i);
+  const stairsOn = k => doc.floors[k].rooms.filter(r => r.kind === 'stairs').map(r => S.roomStairs(doc, k, r)).filter(Boolean);
+  const g = stairsOn(0), up = stairsOn(1);
+  assert.ok(g.length >= 1 && up.length >= 1, 'a two-storey house has a stair on each floor');
+  const a = first(g[0]), b = first(up[0]);
+  assert.ok(Math.abs(a.x - b.x) < 30 && Math.abs(a.y - b.y) < 30, 'the upper stair starts above the lower one');
+});
+
+test('kitchen: an Indian platform on walls without doors, the hob and sink on it, an L where the room allows', async () => {
+  const e = await load(), m = await loadModel(), c = await loadConvert();
+  let ls = 0, kitchens = 0;
+  for (const [w, d, bhk] of [[30, 40, 2], [40, 60, 3], [50, 80, 3], [20, 30, 1], [40, 60, 2]]) {
+    for (const facing of FACINGS) {
+      const i = { ...e.defaultInput(), width: w, depth: d, bedrooms: bhk, bathrooms: Math.min(bhk, 2), facing }, plan = e.buildPlan(i);
+      if (plan.issues.some(x => x.level === 'error')) continue;
+      const doc = c.planToDoc(plan, i), f = doc.floors[0], segs = m.floorWalls(f);
+      for (const r of f.rooms.filter(x => x.kind === 'kitchen')) {
+        kitchens++;
+        const clear = m.roomClear(f, r, segs).rect, doors = new Set(c.openingSides(f.openings, clear).doors);
+        const ins = it => it.x > clear.x && it.x < clear.x + clear.w && it.y > clear.y && it.y < clear.y + clear.h;
+        const items = f.items.filter(ins), counters = items.filter(x => x.cat === 'counter');
+        assert.ok(counters.length >= 1, `${w}x${d} ${facing}: the kitchen has a platform`);
+        for (const k of counters) {
+          assert.equal(k.d, c.KITCHEN_DEPTH);
+          assert.ok(backsOntoWall(m, f, k), 'the platform runs along a wall');
+          assert.ok(!doors.has(backSide(k)), `${w}x${d} ${facing}: no platform on the wall with the door`);
+        }
+        if (counters.length === 2) { ls++; assert.ok(overlap(footprint(counters[0]), footprint(counters[1])) < 1e-6, 'the L runs do not overlap'); assert.notEqual(backSide(counters[0]), backSide(counters[1])); }
+        for (const it of items.filter(x => x.cat === 'stove' || x.cat === 'kitchen-sink')) assert.ok(counters.some(k => overlap(footprint(k), footprint(it)) >= footprint(it).w * footprint(it).h - 1e-6), `${it.cat} sits on the platform`);
+        assert.ok(items.some(x => x.cat === 'stove'), 'a hob');
+        for (const fr of items.filter(x => x.cat === 'fridge')) for (const k of counters) assert.ok(overlap(footprint(fr), footprint(k)) < 1e-6, 'the fridge stands clear of the platform');
+      }
+    }
+  }
+  assert.ok(kitchens >= 12 && ls >= kitchens / 3, `${ls} of ${kitchens} kitchens have an L platform`);
+  // With the doors elsewhere the cook faces east (Vastu): the hob's run backs onto the east wall.
+  const it = c.furnishArea('kitchen', 'Kitchen', 0, 0, 260, 320, { doors: ['S'] });
+  assert.equal(it.filter(x => x.cat === 'counter').length, 2); assert.equal(backSide(it.find(x => x.cat === 'stove')), 'E');
+  // A door on the east wall moves the L off it.
+  for (const x of c.furnishArea('kitchen', 'Kitchen', 0, 0, 260, 320, { doors: ['E'] }).filter(x => x.cat === 'counter')) assert.notEqual(backSide(x), 'E');
+});
+
+test('bathrooms and the wash area: the WC and basin keep off the wall with the door', async () => {
+  const e = await load(), m = await loadModel(), c = await loadConvert();
+  for (const [w, d, bhk] of [[30, 40, 2], [40, 60, 3], [50, 80, 3]]) {
+    const i = { ...e.defaultInput(), width: w, depth: d, bedrooms: bhk, bathrooms: bhk }, doc = c.planToDoc(e.buildPlan(i), i);
+    for (const f of doc.floors) {
+      const segs = m.floorWalls(f);
+      for (const r of f.rooms.filter(x => x.kind === 'bath')) {
+        const clear = m.roomClear(f, r, segs).rect, doors = new Set(c.openingSides(f.openings, clear).doors);
+        const wc = f.items.find(it => it.cat === 'wc' && m.pointInPolygon(it, r.pts));
+        assert.ok(wc && backsOntoWall(m, f, wc), 'the WC backs onto a wall');
+        if (doors.size < 4) assert.ok(!doors.has(backSide(wc)), `${w}x${d}: WC not on the door wall`);
+      }
+    }
+  }
+  const u = c.furnishArea('room', 'Utility', 0, 0, 150, 180, { doors: ['N'] });
+  assert.ok(u.some(x => x.cat === 'washer') && u.every(x => backSide(x) !== 'N'), 'the washing machine is in the wash area, off the door wall');
+});
+
+test('walking through: walls stop the walker, doorways let them through, and the walk starts inside the main door', async () => {
+  const e = await load(), c = await loadConvert(), W = await loadWalk(), m = await loadModel();
+  const i = { ...e.defaultInput(), width: 40, depth: 60, bedrooms: 3, bathrooms: 2 }, doc = c.planToDoc(e.buildPlan(i), i), f = doc.floors[0];
+  const bl = W.walkBlockers(f), start = W.walkStart(f);
+  assert.ok(f.rooms.some(r => m.isWalled(r) && m.pointInPolygon(start.p, r.pts)), 'the walk starts inside the house');
+  assert.ok(W.clearance(bl, start.p) >= 0, 'not inside a wall');
+  // Walking straight at an outer wall stops short of it.
+  const seg = m.floorWalls(f).find(s => s.ext && Math.abs(s.a.y - s.b.y) < 0.1 && Math.abs(s.a.x - s.b.x) > 300 && !f.openings.some(o => m.projectOnSegment(o, s.a, s.b).d < 3));
+  if (seg) {
+    const mid = { x: (seg.a.x + seg.b.x) / 2, y: seg.a.y }, inward = f.rooms.some(r => m.isWalled(r) && m.pointInPolygon({ x: mid.x, y: mid.y + 60 }, r.pts)) ? 1 : -1;
+    let p = { x: mid.x, y: mid.y + inward * 80 };
+    for (let k = 0; k < 40; k++) p = W.walkMove(bl, p, { x: p.x, y: p.y - inward * 5 });
+    assert.ok(Math.abs(p.y - mid.y) >= seg.t / 2 + W.WALKER - 1e-6, 'stopped at the wall');
+  }
+  // Every inner door can be walked through, from one side to the other.
+  let through = 0;
+  for (const o of f.openings.filter(x => x.kind === 'door' && x.style !== 'main')) {
+    const a = o.angle * Math.PI / 180, n = { x: -Math.sin(a), y: Math.cos(a) };
+    const from = { x: o.x + n.x * 60, y: o.y + n.y * 60 }, to = { x: o.x - n.x * 60, y: o.y - n.y * 60 };
+    if (W.clearance(bl, from) < 0 || W.clearance(bl, to) < 0) continue; // furniture-free but a wall is too close to stand there
+    let p = from;
+    for (let k = 0; k < 30; k++) { const d = Math.hypot(to.x - p.x, to.y - p.y); if (d < 1) break; const s = Math.min(5, d); p = W.walkMove(bl, p, { x: p.x + (to.x - p.x) / d * s, y: p.y + (to.y - p.y) / d * s }); }
+    assert.ok(Math.hypot(to.x - p.x, to.y - p.y) < 1, 'walked through the door'); through++;
+  }
+  assert.ok(through >= 3, `walked through ${through} doors`);
 });

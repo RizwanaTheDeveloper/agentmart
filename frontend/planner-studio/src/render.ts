@@ -1,6 +1,7 @@
 // Draws the plan on a canvas: plot, road and setbacks, rooms, walls, doors and windows, furniture, labels, dimensions and the selection.
 import { CATALOG_BY_ID, type Shape } from '../../buyer/src/planner/catalog.ts';
 import { bounds, centroid, compoundGates, dist, GATE, roadEdge, floorWalls, formatArea, formatLength, isRect, roomClear, type DocDim, type DocFloor, type DocItem, type DocOpening, type DocRoom, type Pt, type WallSeg } from '../../buyer/src/planner/model.ts';
+import { roomStairs, type StairPlan } from '../../buyer/src/planner/stairs.ts';
 import { buildingDims, dimOffset, entity, itemCorners, itemRotateHandle, labelBox, roomHandles, type AutoDim } from './ops.ts';
 import { floor, toScreen, type Studio } from './state.ts';
 
@@ -27,6 +28,7 @@ export function render(ctx: CanvasRenderingContext2D, st: Studio, dpr: number) {
     ctx.setLineDash([]);
   }
   for (const r of f.rooms) { path(ctx, r.pts); ctx.fillStyle = roomFill(r); ctx.fill(); if (r.walls === false || r.outdoor) { ctx.setLineDash([px(5), px(4)]); ctx.strokeStyle = r.outdoor ? '#7DB37A' : SOFT; ctx.lineWidth = px(1.2); ctx.stroke(); ctx.setLineDash([]); } }
+  for (const r of f.rooms) { const sp = roomStairs(st.doc, st.fi, r); if (sp) drawStairs(ctx, sp, px); }
   const segs = floorWalls(f);
   ctx.lineCap = 'square';
   for (const w of segs) { ctx.strokeStyle = w.manual ? '#4A4566' : WALL; ctx.lineWidth = w.t; ctx.beginPath(); ctx.moveTo(w.a.x, w.a.y); ctx.lineTo(w.b.x, w.b.y); ctx.stroke(); }
@@ -46,6 +48,20 @@ export function render(ctx: CanvasRenderingContext2D, st: Studio, dpr: number) {
   draftText(ctx, st);
   scaleBar(ctx, st);
   compass(ctx, st);
+}
+
+// The stair's treads and half landing (the same geometry the 3D view builds), with the walking line and an arrow going up.
+function drawStairs(ctx: CanvasRenderingContext2D, sp: StairPlan, px: (n: number) => number) {
+  ctx.lineWidth = px(1); ctx.strokeStyle = '#8C8FA0'; ctx.fillStyle = '#E4E6EC';
+  for (const s of sp.steps) { ctx.fillRect(s.x, s.y, s.w, s.h); ctx.strokeRect(s.x, s.y, s.w, s.h); }
+  if (sp.landing) { const l = sp.landing; ctx.fillStyle = '#EDEEF2'; ctx.fillRect(l.x, l.y, l.w, l.h); ctx.strokeRect(l.x, l.y, l.w, l.h); }
+  const u = sp.up; if (u.length < 2) return;
+  ctx.strokeStyle = INK; ctx.lineWidth = px(1.3); ctx.beginPath(); u.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+  const a = u[u.length - 2], b = u[u.length - 1], ang = Math.atan2(b.y - a.y, b.x - a.x), hd = px(9);
+  ctx.fillStyle = INK; ctx.beginPath(); ctx.moveTo(b.x, b.y);
+  ctx.lineTo(b.x - hd * Math.cos(ang - 0.4), b.y - hd * Math.sin(ang - 0.4)); ctx.lineTo(b.x - hd * Math.cos(ang + 0.4), b.y - hd * Math.sin(ang + 0.4)); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(u[0].x, u[0].y, px(2.5), 0, Math.PI * 2); ctx.fill();
+  ctx.font = `700 ${px(10)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText('UP', u[0].x, u[0].y + px(5));
 }
 
 function path(ctx: CanvasRenderingContext2D, pts: Pt[]) { ctx.beginPath(); pts.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); }

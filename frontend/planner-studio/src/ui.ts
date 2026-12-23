@@ -228,8 +228,9 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
   function panel3d(): Child[] {
     const v = st.view3d, set = (fn: () => void) => { fn(); app.update3d(); refreshPanel(); };
     return [h('h3', {}, '3D view'),
-      h('p', { class: 'help' }, 'Drag to turn around the house · pinch or scroll to zoom · two fingers (or right-drag) to move.'),
-      actionsRow(btn('Corner view', 'fit', () => app.camera3d('corner')), btn('From above', 'room', () => app.camera3d('top'))),
+      h('p', { class: 'help' }, v.walk ? 'Walking at eye level: drag to look round · hold the arrow buttons (or W A S D / arrow keys) to walk and turn · doors let you through, walls do not. The floor tabs above choose the floor you walk on.' : 'Drag to turn around the house · pinch or scroll to zoom · two fingers (or right-drag) to move.'),
+      check('Walk through at eye level', v.walk, x => set(() => { v.walk = x; refreshFloors(); })),
+      ...(v.walk ? [] : [actionsRow(btn('Corner view', 'fit', () => app.camera3d('corner')), btn('From above', 'room', () => app.camera3d('top')))]),
       check('Show furniture', v.furniture, x => set(() => { v.furniture = x; })),
       check('Show the roof', v.roof, x => set(() => { v.roof = x; })),
       actionsRow(btn('Furnish empty rooms', 'item', furnishAll)),
@@ -242,6 +243,11 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
     if (st.mode === '3d') {
       // In 3D the tabs choose how far up the building is shown.
       const pick = (f: number | 'all') => { st.view3d.floor = f; app.update3d(); refreshFloors(); };
+      if (st.view3d.walk) { // walking: the tabs choose the floor walked on
+        const on = st.view3d.floor === 'all' ? 0 : st.view3d.floor;
+        floors.replaceChildren(...st.doc.floors.map((f, k) => h('button', { class: `tab${on === k ? ' on' : ''}`, onclick: () => pick(k) }, `Walk: ${f.name}`)));
+        return;
+      }
       floors.replaceChildren(h('button', { class: `tab${st.view3d.floor === 'all' ? ' on' : ''}`, onclick: () => pick('all') }, 'Whole building'),
         ...st.doc.floors.map((f, k) => h('button', { class: `tab${st.view3d.floor === k ? ' on' : ''}`, onclick: () => pick(k) }, st.doc.floors.length > 1 ? `Up to ${f.name}` : f.name)));
       return;
