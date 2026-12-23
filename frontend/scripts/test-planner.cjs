@@ -1111,3 +1111,84 @@ test('validation matrix: every brief plot, BHK, facing, two-storey house and irr
   const fits = (w, d, bhk) => v.validateConfig({ ...(v.matrix().find(x => x.plot === `${w} × ${d}` && x.bhk === bhk && x.levels === 1).input), facing: 'East' }).fits;
   assert.ok(fits(20, 30, 1) && fits(30, 40, 2) && fits(40, 60, 3) && fits(50, 80, 3));
 });
+
+// ---- Stage 9: walking up the stairs, the kitchen window above the platform ----
+test('walking through: the stairs carry the walker up to the next floor and back down, and the stair well is open', async () => {
+  const e = await load(), c = await loadConvert(), W = await loadWalk();
+  const walk = (world, wk, line) => {
+    for (let k = 1; k < line.length; k++) {
+      const to = line[k];
+      for (let n = 0; n < 400; n++) { const d = Math.hypot(to.x - wk.p.x, to.y - wk.p.y); if (d < 0.5) break; const s = Math.min(5, d); wk = W.walkStep(world, wk, { x: wk.p.x + (to.x - wk.p.x) / d * s, y: wk.p.y + (to.y - wk.p.y) / d * s }); }
+    }
+    return wk;
+  };
+  for (const facing of FACINGS) {
+    const i = { ...e.defaultInput(), width: 40, depth: 60, levels: 2, bedrooms: 3, bathrooms: 2, facing }, doc = c.planToDoc(e.buildPlan(i), i);
+    const world = W.walkWorld(doc), s = world.stairs.find(x => x.floor === 0);
+    assert.ok(s, `${facing}: a stair on the ground floor`);
+    const up = s.sp.up, top = walk(world, { p: up[0], z: s.sp.rise, floor: 0 }, up);
+    assert.equal(top.floor, 1, `${facing}: reached the first floor`); near(top.z, world.levels[1], 1e-6);
+    const down = walk(world, top, [...up].reverse());
+    assert.equal(down.floor, 0, `${facing}: back on the ground floor`); assert.ok(down.z < 25);
+    // Over the low steps there is no first-floor slab to stand on, and no jumping from the floor onto a step a riser too high.
+    for (const st of s.sp.steps.filter(x => x.top < world.levels[1] - 50)) {
+      const mid = { x: st.x + st.w / 2, y: st.y + st.h / 2 };
+      assert.ok(!W.surfacesAt(world, mid).some(x => x.floor === 1 && Math.abs(x.z - world.levels[1]) < 1e-6), 'the well is open over the flight');
+    }
+    const high = s.sp.steps.find(x => x.top > 60 && x.top < 200);
+    if (high) { const mid = { x: high.x + high.w / 2, y: high.y + high.h / 2 }, from = { p: { x: mid.x, y: mid.y }, z: 0, floor: 0 }; assert.equal(W.walkStep(world, from, mid).z, 0); }
+  }
+});
+
+test('kitchen windows sit above the platform and its splash-back', async () => {
+  const e = await load(), c = await loadConvert(), m = await loadModel();
+  let seen = 0;
+  for (const [w, d, bhk] of [[30, 40, 2], [40, 60, 3], [50, 80, 3]]) for (const facing of FACINGS) {
+    const i = { ...e.defaultInput(), width: w, depth: d, bedrooms: bhk, bathrooms: 2, facing }, plan = e.buildPlan(i);
+    if (plan.issues.some(x => x.level === 'error')) continue;
+    const doc = c.planToDoc(plan, i);
+    for (const f of doc.floors) for (const o of f.openings.filter(x => x.kind === 'window')) {
+      // The room the window lights: the one just inside it (either side of the wall line).
+      const t = o.angle * Math.PI / 180, n = { x: -Math.sin(t), y: Math.cos(t) };
+      const lit = f.rooms.filter(r => m.isWalled(r) && [1, -1].some(k => m.pointInPolygon({ x: o.x + n.x * k * 25, y: o.y + n.y * k * 25 }, r.pts)));
+      if (lit.length === 1 && lit[0].kind === 'kitchen') { seen++; assert.equal(o.sill, c.KITCHEN_SILL); assert.ok(o.sill + o.height <= f.height - 30, 'below the lintel'); }
+      else if (!lit.some(r => r.kind === 'kitchen')) assert.equal(o.sill ?? 90, 90);
+    }
+  }
+  assert.ok(seen >= 8, `${seen} kitchen windows`);
+});
+
+test('plot shapes: a corner cut and an L-shaped plot, each edge keeping the margin of the side it faces', async () => {
+  const P = await loadPlot(), e = await load();
+  const cut = P.plotOutline(40, { kind: 'cut', depth: 60, corner: 'front-left', a: 10, b: 10 });
+  assert.equal(cut.pts.length, 5); near(cut.area, 2400 - 50); near(P.polygonAreaFt(cut.pts), cut.area);
+  const notch = P.plotOutline(40, { kind: 'notch', depth: 60, corner: 'rear-left', w: 15, d: 20 });
+  assert.equal(notch.pts.length, 6); near(notch.area, 2400 - 300);
+  // Every corner can be cut or notched; the area does not depend on which.
+  for (const corner of ['front-left', 'front-right', 'rear-left', 'rear-right']) {
+    near(P.plotOutline(40, { kind: 'cut', depth: 60, corner, a: 8, b: 6 }).area, 2400 - 24);
+    near(P.plotOutline(40, { kind: 'notch', depth: 60, corner, w: 8, d: 6 }).area, 2400 - 48);
+  }
+  assert.equal(typeof P.plotOutline(40, { kind: 'notch', depth: 60, corner: 'rear-left', w: 40, d: 10 }), 'string', 'a notch as wide as the plot is refused');
+  assert.equal(typeof P.plotOutline(40, { kind: 'cut', depth: 60, corner: 'rear-left', a: 0, b: 10 }), 'string');
+  // Margins by the way each edge faces: front 4, left 2, rear 3, right 2.
+  const mg = { front: 4, left: 2, rear: 3, right: 2 };
+  assert.deepEqual(P.edgeSetbacks(notch.pts, mg), [4, 2, 3, 2, 3, 2]); // front, left, notch's rear-facing edge, its left-facing edge, rear, right
+  assert.deepEqual(P.edgeSetbacks(cut.pts, mg), [4, 4, 2, 3, 2]); // the 45° splay keeps the larger of front and left
+  // The L-shaped plot: the notch grown by its inner edges' margins (to x ≥ 23, y ≥ 37) leaves 36 × 33 across the width.
+  const b = P.buildArea(notch, mg);
+  assert.deepEqual(b.rect, { x: 2, y: 4, w: 36, h: 33 }); assert.equal(b.inset.length, 6); near(P.polygonAreaFt(b.inset), 36 * 53 - 15 * 20);
+  // With a notch at the front the house goes beside it, nearest the road, when that is as big.
+  const fr = P.buildArea(P.plotOutline(40, { kind: 'notch', depth: 60, corner: 'front-right', w: 10, d: 15 }), mg);
+  assert.deepEqual(fr.rect, { x: 12, y: 4, w: 26, h: 53 });
+  // Through the planner, on every road side: the house inside the plot and its margins.
+  const m = await loadModel();
+  for (const shape of [{ kind: 'cut', depth: 60, corner: 'rear-right', a: 12, b: 8 }, { kind: 'notch', depth: 60, corner: 'front-left', w: 14, d: 18 }]) for (const facing of FACINGS) {
+    const i = { ...e.defaultInput(), width: 40, depth: 60, shape, facing, bedrooms: 2, bathrooms: 2 };
+    assert.equal(e.validate(i), null); const plan = e.buildPlan(i);
+    assert.ok(noErrors(plan), `${shape.kind} ${facing}`); near(plan.plotArea, P.plotOutline(40, shape).area);
+    for (const f of plan.floors) for (const r of f.rooms) for (const q of [{ x: r.x + 0.01, y: r.y + 0.01 }, { x: r.x + r.w - 0.01, y: r.y + r.h - 0.01 }, { x: r.x + 0.01, y: r.y + r.h - 0.01 }, { x: r.x + r.w - 0.01, y: r.y + 0.01 }])
+      assert.ok(m.pointInPolygon(q, plan.outline), `${r.name} inside the plot`);
+    assert.ok(/corner cut|notch/.test(e.plotLabel(i)));
+  }
+});

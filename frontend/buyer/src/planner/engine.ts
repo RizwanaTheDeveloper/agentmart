@@ -6,9 +6,9 @@ import { checkCapacity, requiredRooms } from './capacity.ts';
 import { isWalledRoom, sideContact, zoneOfRect, type Contact } from './walls.ts';
 import { belowMinimum, houseMinimum, minimumFor } from './rooms.ts';
 import { houseCandidates, type HouseCandidate, type LayoutConfig, type LayoutInput } from './layout.ts';
-import { insetPolygon, largestRect, plotOutline, polygonAreaFt, type LPt, type Outline, type PlotShape } from './plot.ts';
+import { buildArea, CORNER_WORDS, plotOutline, polygonAreaFt, type LPt, type Outline, type PlotShape } from './plot.ts';
 import { ARCH_STYLES, BUILDING_TYPES, fitProgram, layoutProgram, shrinkSpace, suggestProgram, type ArchStyle, type BuildingType, type Space } from './program.ts';
-export { plotOutline, type PlotShape } from './plot.ts';
+export { CORNER_WORDS, plotOutline, type PlotCorner, type PlotShape } from './plot.ts';
 export { isWalledRoom, outerSides, sideContact, zoneOfRect, type Contact } from './walls.ts';
 export { ARCH_STYLES, BUILDING_TYPES, ROOM_CATALOG, STYLE_ORDER, TYPE_ORDER, newSpace, programArea, suggestProgram, type ArchStyle, type BuildingType, type Space } from './program.ts';
 
@@ -187,7 +187,7 @@ export function irregularPlot(i: PlanInput) {
   const o = outlineOf(i);
   let out: { outline: { x: number; y: number }[]; inset: { x: number; y: number }[]; rect: Rect } | null = null;
   if (o) {
-    const inset = insetPolygon(o.pts, [i.front, i.left, i.rear, i.right]), r = largestRect(inset);
+    const { inset, rect: r } = buildArea(o, i);
     const world = (p: LPt) => plotPoint(i, p);
     let rect: Rect = { x: 0, y: 0, w: 0, h: 0 };
     if (r) { const a = world({ x: r.x, y: r.y }), b = world({ x: r.x + r.w, y: r.y + r.h }); rect = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) }; }
@@ -203,10 +203,14 @@ export function buildableRect(i: PlanInput): Rect {
   return { x: sb.W, y: sb.N, w: plotE - sb.W - sb.E, h: plotN - sb.N - sb.S };
 }
 export function plotAreaOf(i: PlanInput) { const o = outlineOf(i); return o ? o.area : i.width * i.depth; }
-// The plot's size in words: "30 × 40 ft", or the four sides of an irregular plot.
+// The plot's size in words: "30 × 40 ft", the four sides of an irregular plot, or the size and its cut or notched corner.
 export function plotLabel(i: Pick<PlanInput, 'width' | 'depth' | 'shape'>) {
   const r = (n: number) => Math.round(n * 10) / 10;
-  return i.shape ? `${r(i.width)} ft front, ${r(i.shape.rear)} ft rear, sides ${r(i.shape.left)} and ${r(i.shape.right)} ft` : `${r(i.width)} × ${r(i.depth)} ft`;
+  const s = i.shape;
+  if (!s) return `${r(i.width)} × ${r(i.depth)} ft`;
+  if (s.kind === 'cut') return `${r(i.width)} × ${r(s.depth)} ft, ${CORNER_WORDS[s.corner]} corner cut ${r(s.a)} × ${r(s.b)} ft`;
+  if (s.kind === 'notch') return `${r(i.width)} × ${r(s.depth)} ft less a ${r(s.w)} × ${r(s.d)} ft notch at the ${CORNER_WORDS[s.corner]}`;
+  return `${r(i.width)} ft front, ${r(s.rear)} ft rear, sides ${r(s.left)} and ${r(s.right)} ft`;
 }
 
 export function validate(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): string | null {
@@ -363,7 +367,14 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
         // Entry door on the road wall of the foyer.
         const w = cfg.mainDoor, e = onEdge(r);
         if (!e[road]) continue;
-        const horizontal = road === 'N' || road === 'S', lo = horizontal ? r.x : r.y, hi = horizontal ? r.x + r.w : r.y + r.h, mid = (lo + hi) / 2;
+        const horizontal = road === 'N' || road === 'S', lo = horizontal ? r.x : r.y, hi = horizontal ? r.x + r.w : r.y + r.h;
+        // In the middle of the wall, or slid towards one end when only then is there room for a window beside it (the room
+        // needs daylight); among those, in a good third of the road wall for Vastu, then nearest the middle.
+        const centre = (lo + hi) / 2, windowFits = (c: number) => Math.max(c - w / 2 - 0.75 - (lo + te), hi - te - (c + w / 2 + 0.75)) >= 3.5;
+        const zoneRank = (c: number) => { const z = entranceZone(road, horizontal ? (c - shell.x) / shell.w : (c - shell.y) / shell.h); return E_SET[road].good.includes(z) ? 0 : E_SET[road].bad.includes(z) ? 2 : 1; };
+        const spots = [centre, lo + te + 0.5 + w / 2, hi - te - 0.5 - w / 2].filter(c => c - w / 2 >= lo + te - 1e-9 && c + w / 2 <= hi - te + 1e-9);
+        spots.sort((p1, p2) => Number(windowFits(p2)) - Number(windowFits(p1)) || zoneRank(p1) - zoneRank(p2) || Math.abs(p1 - centre) - Math.abs(p2 - centre));
+        const mid = spots[0] ?? centre;
         const x = horizontal ? mid : road === 'W' ? shell.x : shell.x + shell.w, y = horizontal ? (road === 'N' ? shell.y : shell.y + shell.h) : mid;
         const inward = { x: road === 'W' ? 1 : road === 'E' ? -1 : 0, y: road === 'N' ? 1 : road === 'S' ? -1 : 0 };
         if (hi - lo >= w + 0.5) { entryDoor = { id: 'entry', room: r.id, from: null, x, y, wall: horizontal ? 'h' : 'v', width: w, t: te, swing: inward, hinge: 'lo', entry: true }; f.doors.push(entryDoor); }
@@ -386,7 +397,8 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
   // ---- Every room against its Indian room preset (rooms.ts): smallest clear width and area. A bathroom whose door opens
   // from a bedroom is an attached bathroom; other rooms with no preset (study, store, shops) use the habitable-room rule.
   for (const f of floors) for (const r of f.rooms) {
-    if (r.kind === 'parking' || r.outdoor || r.outside || r.kind === 'garden' || r.kind === 'pool' || r.kind === 'lift' || (r.transit && r.kind !== 'open')) continue;
+    // Rooms people walk through are checked by layout.ts for the automatic house; a room-list plan checks them here too.
+    if (r.kind === 'parking' || r.outdoor || r.outside || r.kind === 'garden' || r.kind === 'pool' || r.kind === 'lift' || (r.transit && r.kind !== 'open' && !program)) continue;
     if (program && !BUILDING_TYPES[type].residential && !/^(Bath|Toilet|Kitchen|Stairs)/.test(r.name)) continue; // shops, halls: their own sizes
     const door = f.doors.find(d => d.room === r.id), from = door?.from ? f.rooms.find(x => x.id === door.from) : null;
     const found = minimumFor(r, from);
@@ -424,6 +436,8 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
     if (!got) {
       if (r.kind === 'bath' || small) f.windows.push({ id: `v-${r.id}`, room: r.id, x: r.inner.x + r.inner.w / 2, y: r.inner.y + r.inner.h / 2, wall: 'h', width: 1, t: 0, type: 'vent' });
       else if (!f.doors.some(d => d.entry && d.room === r.id)) issue(`light-${r.name}`, 'warn', `${r.name} has no external wall for a window; add a light well or skylight.`);
+      // The room the main door opens into, its only outer wall taken by the door: no daylight in the living room.
+      else if ((!program || BUILDING_TYPES[type].residential) && (r.kind === 'living' || r.kind === 'bed' || r.kind === 'kitchen') && !/lobby/i.test(r.name)) issue(`light-${r.name}`, 'error', `${r.name} has no room for a window beside the main door.`);
     }
   }
 
@@ -475,9 +489,9 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
   // ---- Room fit: explain what does not fit and offer a valid alternative ----
   const plotArea = plotAreaOf(i), grossBuiltUp = footprint * i.levels, irr = irregularPlot(i);
   if (irr) {
-    // The slanting sides leave corners of the buildable area outside the house rectangle: say so, they stay open.
+    // Slanting sides, a cut corner or a notch leave parts of the buildable area outside the house rectangle: say so, they stay open.
     const spare = polygonAreaFt(irr.inset.map(p => ({ x: p.x, y: p.y }))) - build.w * build.h;
-    if (spare > 0.1 * build.w * build.h) issue('irregular', 'warn', `The plot's slanting sides leave about ${Math.round(spare)} sq ft inside the margins outside the ${r1(build.w)} × ${r1(build.h)} ft house rectangle; it stays as open space.`);
+    if (spare > 0.1 * build.w * build.h) issue('irregular', 'warn', `The plot's shape leaves about ${Math.round(spare)} sq ft inside the margins outside the ${r1(build.w)} × ${r1(build.h)} ft house rectangle; it stays as open space.`);
   }
   return {
     plotE, plotN, ...(irr ? { outline: irr.outline, buildOutline: irr.inset } : {}), build, shell, type, program, setbacks: sb, roadSide: road, entrance, door: entryDoor ? { x: (entryDoor as Door).x, y: (entryDoor as Door).y } : { x: build.x + build.w / 2, y: build.y + build.h / 2 },
@@ -489,7 +503,9 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
 function setbacksOf(i: PlanInput) { return setbackSides(i.facing, i); }
 
 // Builds every variant and keeps the one with the fewest problems and the best Vastu result (the first wins a tie).
-const planScore = (p: Plan) => p.issues.filter(x => x.level === 'error').length * 100 + p.issues.filter(x => x.level === 'warn').length * 2 + p.checks.reduce((n, c) => n + (c.status === 'fail' ? 6 : c.status === 'warn' ? 2 : 0), 0);
+// The main Vastu rules (kitchen, main bedroom, pooja, entrance) weigh half as much again as the others, as in layout.ts.
+const MAIN_CHECKS = new Set(['kitchen', 'master', 'pooja', 'entrance']);
+const planScore = (p: Plan) => p.issues.filter(x => x.level === 'error').length * 100 + p.issues.filter(x => x.level === 'warn').length * 2 + p.checks.reduce((n, c) => n + (c.status === 'fail' ? 6 : c.status === 'warn' ? 2 : 0) * (MAIN_CHECKS.has(c.id) ? 1.5 : 1), 0);
 export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
   const program = isProgram(i);
   i = { ...i, utility: false, levels: Math.max(1, Math.min(program ? BUILDING_TYPES[i.type || 'house'].maxLevels : 3, Math.round(i.levels) || 1)) }; // no utility room (or upstairs linen store) in the 2D design

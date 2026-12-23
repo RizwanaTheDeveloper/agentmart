@@ -11,7 +11,7 @@ import { colors, gradients, themed } from '../../theme';
 import { isDarkTheme } from '../../palette';
 import FloorPlan, { MiniPlan } from '../../planner/FloorPlan';
 import { Donut, ScoreRing } from '../../planner/Charts';
-import { ARCH_STYLES, BUILDING_TYPES, CHECKLIST, ROOM_CATALOG, STYLE_ORDER, TYPE_ORDER, buildPlan, buildableRect, emi, isProgram, layoutOptions, materials, newSpace, planVariants, plotAreaOf, plotLabel, plotOutline, PRESETS, presetInput, recommendedPlot, type PresetKey, programArea, programOf, suggestedRate, timeline, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, sqftToSqm, sqftToSqyd, summaryText, toFeet, validate, type ArchStyle, type BuildingType, type Facing, type Plan, type PlanInput, type PlotShape, type Quality, type Space } from '../../planner/engine';
+import { ARCH_STYLES, BUILDING_TYPES, CHECKLIST, ROOM_CATALOG, STYLE_ORDER, TYPE_ORDER, buildPlan, buildableRect, emi, isProgram, layoutOptions, materials, newSpace, planVariants, plotAreaOf, plotLabel, plotOutline, CORNER_WORDS, PRESETS, presetInput, recommendedPlot, type PresetKey, programArea, programOf, suggestedRate, timeline, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, sqftToSqm, sqftToSqyd, summaryText, toFeet, validate, type ArchStyle, type BuildingType, type Facing, type Plan, type PlanInput, type PlotCorner, type PlotShape, type Quality, type Space } from '../../planner/engine';
 import Dropdown, { type Option } from '../../Dropdown';
 import { MANDALS } from '../../../../shared/mandals';
 import { INDIAN_STATES, districtOf, lookupPlace, matchName, offlineMatch } from '../../planner/places';
@@ -187,6 +187,7 @@ function Stepper({ label, hint, value, min, max, onChange }: { label: string; hi
 function Toggle({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
   return <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={st.rowBetween}><View style={{ flex: 1 }}><Text style={st.label}>{label}</Text><Text style={st.note}>{hint}</Text></View><View style={[st.switch, value && { backgroundColor: colors.green }]}><View style={[st.knob, value && { alignSelf: 'flex-end' }]} /></View></Pressable>;
 }
+type ShapeKind = 'rect' | 'four' | 'cut' | 'notch';
 function Segments<T extends string | number>({ value, options, onChange }: { value: T; options: { value: T; label: string; sub?: string }[]; onChange: (v: T) => void }) {
   return <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{options.map(o => <Pressable key={String(o.value)} accessibilityRole="button" accessibilityState={{ selected: o.value === value }} onPress={() => onChange(o.value)} style={[st.seg, o.value === value && st.segOn]}><Text style={[st.segText, o.value === value && { color: colors.green }]}>{o.label}</Text>{o.sub ? <Text style={st.note}>{o.sub}</Text> : null}</Pressable>)}</View>;
 }
@@ -281,14 +282,23 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   }, [search]);
   const unitSuffix = i.unit === 'ft' ? 'ft' : 'm', shown = (ft: number) => Math.round(fromFeet(ft, i.unit) * 10) / 10;
   const dimension = (label: string, key: 'width' | 'depth' | 'front' | 'rear' | 'left' | 'right') => <Num key={`${key}-${i.unit}`} label={label} value={shown(i[key])} suffix={unitSuffix} onChange={n => set(key, toFeet(n, i.unit))} />;
-  // An irregular plot: its four sides (the frontage is the width); depth follows the longer side, for older readers.
-  const irregular = !!i.shape;
-  const setShape = (patch: Partial<PlotShape>) => setI(old => {
-    const shape: PlotShape = { ...(old.shape ?? { rear: old.width, left: old.depth, right: old.depth, square: 'left' }), ...patch };
-    return { ...old, shape, depth: Math.max(shape.left, shape.right), program: undefined };
+  // A plot that is not a rectangle: four unequal sides (the frontage is the width), or a rectangle with a corner cut off or
+  // notched out. The depth follows the plot's (the longer side of a four-sided one), for older readers.
+  const irregular = !!i.shape, shapeKind: ShapeKind = i.shape ? i.shape.kind ?? 'four' : 'rect';
+  const shapeDepth = (sh: PlotShape) => sh.kind === 'cut' || sh.kind === 'notch' ? sh.depth : Math.max(sh.left, sh.right);
+  const pickShape = (k: ShapeKind) => setI(old => {
+    if (k === 'rect') { const next = { ...old, depth: old.shape ? shapeDepth(old.shape) : old.depth }; delete next.shape; return next; }
+    const W = old.width, D = old.shape ? shapeDepth(old.shape) : old.depth, q = (n: number) => Math.max(1, Math.round(n));
+    const shape: PlotShape = k === 'four' ? { rear: W, left: D, right: D, square: 'left' } : k === 'cut' ? { kind: 'cut', depth: D, corner: 'front-left', a: q(W / 4), b: q(W / 4) } : { kind: 'notch', depth: D, corner: 'rear-left', w: q(W / 3), d: q(D / 3) };
+    return { ...old, shape, depth: D, program: undefined };
   });
-  const toRectangle = () => setI(old => { const next = { ...old }; delete next.shape; return next; });
-  const side = (label: string, key: 'rear' | 'left' | 'right') => <Num key={`${key}-${i.unit}`} label={label} value={shown(i.shape?.[key] ?? 0)} suffix={unitSuffix} onChange={n => setShape({ [key]: toFeet(n, i.unit) })} />;
+  const setShape = (patch: Record<string, number | string>) => setI(old => {
+    if (!old.shape) return old;
+    const shape = { ...old.shape, ...patch } as PlotShape;
+    return { ...old, shape, depth: shapeDepth(shape), program: undefined };
+  });
+  const side = (label: string, key: 'rear' | 'left' | 'right' | 'depth' | 'a' | 'b' | 'w' | 'd') => <Num key={`${key}-${i.unit}`} label={label} value={shown(Number((i.shape as Record<string, unknown> | undefined)?.[key]) || 0)} suffix={unitSuffix} onChange={n => setShape({ [key]: toFeet(n, i.unit) })} />;
+  const cornerPick = i.shape && (i.shape.kind === 'cut' || i.shape.kind === 'notch') ? <View style={{ gap: 6 }}><Text style={st.label}>{i.shape.kind === 'cut' ? 'Corner cut off' : 'Corner notched out'}</Text><Segments value={i.shape.corner} options={(['front-left', 'front-right', 'rear-left', 'rear-right'] as PlotCorner[]).map(c => ({ value: c, label: CORNER_WORDS[c][0].toUpperCase() + CORNER_WORDS[c].slice(1) }))} onChange={v => setShape({ corner: v })} /></View> : null;
   const outlineProblem = i.shape ? (o => typeof o === 'string' ? o : '')(plotOutline(i.width, i.shape)) : '';
   const plotArea = outlineProblem ? 0 : plotAreaOf(i);
   const next = () => {
@@ -354,15 +364,21 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
           {(locating || !!locationNote) && <Text style={st.note}>{locating ? 'Finding mandal, city and state…' : locationNote}</Text>}
         </View>
         <View style={st.rowBetween}><Text style={st.label}>Plot measurements</Text><Segments value={i.unit} options={[{ value: 'ft', label: 'Feet' }, { value: 'm', label: 'Metres' }]} onChange={v => set('unit', v)} /></View>
-        <View style={st.rowBetween}><Text style={st.label}>Plot shape</Text><Segments value={irregular ? 'four' : 'rect'} options={[{ value: 'rect', label: 'Rectangle' }, { value: 'four', label: 'Four unequal sides' }]} onChange={v => v === 'four' ? setShape({}) : toRectangle()} /></View>
-        {!irregular ? <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage width', 'width')}{dimension('Plot depth', 'depth')}</View> : <>
+        <View style={{ gap: 6 }}><Text style={st.label}>Plot shape</Text><Segments value={shapeKind} options={[{ value: 'rect', label: 'Rectangle' }, { value: 'four', label: 'Four unequal sides' }, { value: 'cut', label: 'Corner cut' }, { value: 'notch', label: 'L-shaped' }]} onChange={pickShape} /></View>
+        {!irregular ? <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage width', 'width')}{dimension('Plot depth', 'depth')}</View> : shapeKind === 'cut' || shapeKind === 'notch' ? <>
+          <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage (road side)', 'width')}{side('Plot depth', 'depth')}</View>
+          {cornerPick}
+          {shapeKind === 'cut' ? <View style={{ flexDirection: 'row', gap: 12 }}>{side('Cut along front / rear', 'a')}{side('Cut along the side', 'b')}</View> : <View style={{ flexDirection: 'row', gap: 12 }}>{side('Notch width', 'w')}{side('Notch depth', 'd')}</View>}
+          <Text style={st.note}>{shapeKind === 'cut' ? 'A corner cut off on the slant, as at a road junction: how far the cut runs along the front (or rear) and along the side.' : 'An L-shaped plot: the bite out of one corner, its width across the plot and its depth from the front or rear.'} Left and right are as you stand in the plot facing the road. Each boundary keeps the margin of the side it faces; the house is laid out in the largest rectangle that fits inside the margins.</Text>
+          {!!outlineProblem && <Text style={[st.note, { color: colors.danger }]}>{outlineProblem}</Text>}
+        </> : <>
           <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage (road side)', 'width')}{side('Rear width', 'rear')}</View>
           <View style={{ flexDirection: 'row', gap: 12 }}>{side('Left side', 'left')}{side('Right side', 'right')}</View>
-          <View style={st.rowBetween}><Text style={[st.label, { flex: 1 }]}>Square to the road</Text><Segments value={i.shape?.square ?? 'left'} options={[{ value: 'left', label: 'Left corner' }, { value: 'right', label: 'Right corner' }]} onChange={v => setShape({ square: v })} /></View>
+          <View style={st.rowBetween}><Text style={[st.label, { flex: 1 }]}>Square to the road</Text><Segments value={i.shape && i.shape.kind !== 'cut' && i.shape.kind !== 'notch' ? i.shape.square ?? 'left' : 'left'} options={[{ value: 'left', label: 'Left corner' }, { value: 'right', label: 'Right corner' }]} onChange={v => setShape({ square: v })} /></View>
           <Text style={st.note}>Enter the four boundary lengths from your sale deed or survey sketch. Left and right are as you stand in the plot facing the road, the same as the margins below. One front corner is taken as square to the road; the house is laid out in the largest rectangle that fits inside the margins.</Text>
           {!!outlineProblem && <Text style={[st.note, { color: colors.danger }]}>{outlineProblem}</Text>}
         </>}
-        <View style={st.areaBox}><Ionicons name="expand-outline" size={22} color={colors.green} /><View style={{ flex: 1 }}><Text style={st.areaMain}>{outlineProblem ? '—' : `${(Math.round(plotArea * 10) / 10).toLocaleString('en-IN')} sq ft`}</Text><Text style={st.note}>{irregular ? 'Plot area from the four sides' : 'Plot area = frontage × depth'}</Text></View><View><Text style={st.note}>{sqftToSqyd(plotArea).toFixed(1)} sq yd</Text><Text style={st.note}>{sqftToSqm(plotArea).toFixed(1)} sq m</Text></View></View>
+        <View style={st.areaBox}><Ionicons name="expand-outline" size={22} color={colors.green} /><View style={{ flex: 1 }}><Text style={st.areaMain}>{outlineProblem ? '—' : `${(Math.round(plotArea * 10) / 10).toLocaleString('en-IN')} sq ft`}</Text><Text style={st.note}>{shapeKind === 'four' ? 'Plot area from the four sides' : shapeKind === 'cut' ? 'Frontage × depth less the corner cut' : shapeKind === 'notch' ? 'Frontage × depth less the notch' : 'Plot area = frontage × depth'}</Text></View><View><Text style={st.note}>{sqftToSqyd(plotArea).toFixed(1)} sq yd</Text><Text style={st.note}>{sqftToSqm(plotArea).toFixed(1)} sq m</Text></View></View>
         <View style={{ gap: 8 }}><Text style={st.label}>Road / plot facing</Text><View style={{ flexDirection: 'row', gap: 8 }}>{FACINGS.map(f => <Pressable key={f} accessibilityRole="button" accessibilityState={{ selected: i.facing === f }} onPress={() => set('facing', f)} style={[st.facing, i.facing === f && st.facingOn]}><Ionicons name={f === 'North' ? 'arrow-up' : f === 'South' ? 'arrow-down' : f === 'East' ? 'arrow-forward' : 'arrow-back'} size={18} color={i.facing === f ? '#fff' : colors.green} /><Text style={[st.facingText, i.facing === f && { color: '#fff' }]}>{f}</Text></Pressable>)}</View><Text style={st.note}>Width is the frontage. Depth runs from the road to the rear.</Text></View>
       </View>
       <View style={st.card}>

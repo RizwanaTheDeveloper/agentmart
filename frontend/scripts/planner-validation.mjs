@@ -1,5 +1,5 @@
 // The Home Planner validation matrix (the brief's section 8): every brief plot × 1/2/3 BHK × every facing, two-storey houses
-// and irregular plots, each checked for plot area, buildable area, room sizes, overlaps, wall connectivity, door and window
+// irregular plots (four unequal sides, a corner cut, L-shaped) and room-list homes (villa, duplex, own rooms), each checked for plot area, buildable area, room sizes, overlaps, wall connectivity, door and window
 // placement, 2D/3D synchronisation and save-and-reload accuracy. Used by the tests (test-planner.cjs) and by
 // planner-report.mjs, which writes the results table. Run with node --experimental-strip-types (it imports the TypeScript).
 const R = '../buyer/src/planner/';
@@ -11,6 +11,10 @@ const IRREGULAR = [
   { width: 40, shape: { rear: 45, left: 60, right: Math.hypot(5, 60), square: 'left' }, label: '40 front / 45 rear, sides 60 & 60.2' },
   { width: 36, shape: { rear: 44, left: 62, right: 60, square: 'right' }, label: '36 front / 44 rear, sides 62 & 60' },
   { width: 45, shape: { rear: 40, left: 70, right: 72, square: 'left' }, label: '45 front / 40 rear, sides 70 & 72' },
+  { width: 40, shape: { kind: 'cut', depth: 60, corner: 'front-left', a: 10, b: 10 }, label: '40 × 60, front-left corner cut 10 × 10' },
+  { width: 30, shape: { kind: 'cut', depth: 45, corner: 'rear-right', a: 8, b: 6 }, label: '30 × 45, rear-right corner cut 8 × 6' },
+  { width: 40, shape: { kind: 'notch', depth: 60, corner: 'rear-left', w: 15, d: 20 }, label: '40 × 60 L-shaped, 15 × 20 notch rear-left' },
+  { width: 45, shape: { kind: 'notch', depth: 65, corner: 'front-right', w: 12, d: 15 }, label: '45 × 65 L-shaped, 12 × 15 notch front-right' },
 ];
 export const CHECKS = ['plot', 'buildable', 'sizes', 'overlap', 'walls', 'openings', 'sync', 'reload'];
 export const CHECK_TITLES = { plot: 'Plot area', buildable: 'Buildable area', sizes: 'Room sizes', overlap: 'No overlap', walls: 'Wall connectivity', openings: 'Doors & windows', sync: '2D/3D sync', reload: 'Save & reload' };
@@ -23,7 +27,10 @@ export function matrix() {
   for (const [width, depth] of [[40, 60], [50, 80]]) for (const facing of FACINGS)
     out.push({ plot: `${width} × ${depth}`, bhk: 3, levels: 2, facing, input: { ...base, width, depth, facing, bedrooms: 3, bathrooms: 3, pooja: true, parking: true, levels: 2 } });
   for (const p of IRREGULAR) for (const facing of ['North', 'East'])
-    out.push({ plot: p.label, bhk: 2, levels: 1, facing, irregular: true, input: { ...base, width: p.width, depth: Math.max(p.shape.left, p.shape.right), shape: p.shape, facing, bedrooms: 2, bathrooms: 2, pooja: true, parking: false, levels: 1 } });
+    out.push({ plot: p.label, bhk: 2, levels: 1, facing, irregular: true, input: { ...base, width: p.width, depth: p.shape.depth ?? Math.max(p.shape.left, p.shape.right), shape: p.shape, facing, bedrooms: 2, bathrooms: 2, pooja: true, parking: false, levels: 1 } });
+  // Room-list homes (the person's own rooms and sizes): the villa and duplex quick starts and a custom 3 BHK.
+  for (const [key, width, depth, home, extra] of [['villa', 35, 65, 'Villa G+1 (room list)', {}], ['duplex', 45, 65, 'Duplex G+1 (room list)', {}], ['custom', 40, 60, '3 BHK + porch (own room list)', { bedrooms: 3, bathrooms: 3, pooja: true, parking: true }]])
+    for (const facing of FACINGS) { const input = { ...e.presetInput(key, base), ...extra, width, depth, facing }; out.push({ plot: `${width} × ${depth}`, bhk: input.bedrooms, levels: input.levels, facing, custom: true, home, input }); }
   return out;
 }
 

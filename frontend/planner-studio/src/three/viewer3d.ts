@@ -8,7 +8,7 @@ import models from 'virtual:models';
 import { CATALOG_BY_ID } from '../../../buyer/src/planner/catalog.ts';
 import { bounds, compoundGates, dist, floorWalls, GATE, isRect, roadEdge, pointInPolygon, projectOnSegment, roomClear, type DocFloor, type DocItem, type DocOpening, type DocRoom, type PlanDoc, type Pt, type WallSeg } from '../../../buyer/src/planner/model.ts';
 import { roomStairs, type StairPlan } from '../../../buyer/src/planner/stairs.ts';
-import { walkBlockers, walkMove, walkStart, type Blocker } from '../walk.ts';
+import { walkStart, walkStep, walkWorld, type WalkWorld } from '../walk.ts';
 
 // walk: look round at eye level and walk through the floor picked (floor), instead of turning round the model.
 export type View3DOptions = { floor: number | 'all'; furniture: boolean; roof: boolean; walk?: boolean };
@@ -116,7 +116,9 @@ export function createViewer(container: HTMLElement): Viewer3D {
   }
 
   // ---- Walking through ----
-  let walking = false, wFloor = -1, wDoc: PlanDoc | null = null, levelsY: number[] = [], yaw = 0, pitch = -0.08, pos: Pt = { x: 0, y: 0 }, blockers: Blocker[] = [];
+  // wFloor: the floor the walker is on (the stairs can take them to another); wTab: the floor last picked in the tabs; z: the
+  // height of the surface under their feet above the ground floor.
+  let walking = false, wFloor = -1, wTab = -1, wDoc: PlanDoc | null = null, levelsY: number[] = [], yaw = 0, pitch = -0.08, pos: Pt = { x: 0, y: 0 }, z = 0, world: WalkWorld | null = null;
   const drive = { fwd: 0, turn: 0 }, keys = new Set<string>();
   let tickAt = 0, ticking = 0;
   const pad = document.createElement('div');
@@ -138,26 +140,27 @@ export function createViewer(container: HTMLElement): Viewer3D {
 
   function enterWalk(d: PlanDoc, k: number) {
     const f = d.floors[k];
-    blockers = walkBlockers(f);
-    if (!walking || k !== wFloor || wDoc === null) {
-      // A new walk, or another floor: start at the main door (ground floor) or in the floor's biggest room; on another floor
-      // stay put when that spot is inside a room there.
+    world = walkWorld(d);
+    if (!walking || k !== wTab || wDoc === null) {
+      // A new walk, or another floor picked: start at the main door (ground floor) or in the floor's biggest room; on another
+      // floor stay put when that spot is inside a room there.
       const keep = walking && f.rooms.some(r => r.walls !== false && !r.outdoor && pointInPolygon(pos, r.pts));
       if (!keep) { const s = walkStart(f); pos = s.p; yaw = s.yaw; pitch = -0.08; }
-    }
-    walking = true; wFloor = k; wDoc = d;
+      wFloor = k; z = world.levels[k] ?? 0;
+    } else if (wFloor >= d.floors.length) { wFloor = k; z = world.levels[k] ?? 0; }
+    walking = true; wTab = k; wDoc = d;
     controls.enabled = false; camera.fov = 70; camera.near = 5; camera.updateProjectionMatrix();
     pad.style.display = 'grid'; roomLight.intensity = 1.1;
     placeEye();
   }
   function leaveWalk() {
-    walking = false; wFloor = -1; wDoc = null; drive.fwd = drive.turn = 0; keys.clear();
+    walking = false; wFloor = wTab = -1; wDoc = null; world = null; drive.fwd = drive.turn = 0; keys.clear();
     pad.style.display = 'none'; roomLight.intensity = 0;
     controls.enabled = true; camera.fov = 45; camera.near = 10; camera.updateProjectionMatrix();
     resetCamera('corner');
   }
   function placeEye() {
-    const y = (levelsY[wFloor] ?? PLINTH) + EYE;
+    const y = (levelsY[0] ?? PLINTH) + z + EYE;
     camera.position.set(pos.x, y, pos.y);
     camera.lookAt(pos.x + Math.cos(yaw) * Math.cos(pitch), y + Math.sin(pitch), pos.y + Math.sin(yaw) * Math.cos(pitch));
     render();
@@ -171,7 +174,14 @@ export function createViewer(container: HTMLElement): Viewer3D {
     const dt = Math.min(0.1, (now - tickAt) / 1000); tickAt = now;
     yaw += turn * TURN_SPEED * dt;
     const step = fwd * WALK_SPEED * dt;
-    pos = walkMove(blockers, pos, { x: pos.x + Math.cos(yaw) * step, y: pos.y + Math.sin(yaw) * step });
+    if (world) {
+      // Long steps are taken in short strides so each riser is met on the way up or down.
+      const n = Math.max(1, Math.ceil(Math.abs(step) / 8));
+      for (let i = 0; i < n; i++) {
+        const w = walkStep(world, { p: pos, z, floor: wFloor }, { x: pos.x + Math.cos(yaw) * step / n, y: pos.y + Math.sin(yaw) * step / n });
+        pos = w.p; z = w.z; wFloor = w.floor;
+      }
+    }
     placeEye();
     ticking = requestAnimationFrame(tick);
   }
@@ -202,6 +212,8 @@ export function createViewer(container: HTMLElement): Viewer3D {
       const c = CATALOG_BY_ID.get(it.cat), h = it.h ?? c?.h ?? 80, y = low.some(r => pointInPolygon(it, r.pts)) ? -PLINTH + (r0(low, it)?.kind === 'parking' ? 6 : 3) : 0;
       // The kitchen platform, hob and sink are built here (granite top, shutters, upper cabinets), not stretched models.
       if (c && (c.shape === 'counter' || c.shape === 'stove' || c.shape === 'sink')) { const k = kitchenPiece(it, c.shape, h, f); k.position.y += y; g.add(k); continue; }
+      // The fridge too: a stretched model of one looks bulky at the sizes people give it.
+      if (c?.shape === 'fridge') { const k = fridgePiece(it, h); k.position.y += y; g.add(k); continue; }
       const fx = fixtureExtras(it, c?.shape); if (fx) { fx.position.y += y; g.add(fx); }
       if (!c?.model) { const b = block(it, h, c?.color ?? (c?.shape === 'car' ? '#8E9AB0' : '#C8BBA8')); b.position.y = y; if (c?.shape === 'rug') b.traverse(o => { o.castShadow = false; }); g.add(b); continue; }
       for (const extra of extras(it, c.shape)) pending.push(template(extra.model).then(t => { if (gen !== generation || !t) return; const m = fitted(t, extra.item, extra.h); m.position.y = y + extra.lift; g.add(m); render(); }));
@@ -494,6 +506,23 @@ function baseCabinet(g: THREE.Group, w: number, d: number, h: number) {
   const top = boxAt(w, 2.5, d + 2, mat(GRANITE, { roughness: 0.22, metalness: 0.1 })); top.position.set(0, h - 1.25, 1); g.add(top);
 }
 
+// A two-door fridge: freezer above (a third of the height), a seam between the doors, upright handles on the opening side,
+// a dark kick plate at the bottom. Its back is to the wall (local -y), its doors face the room.
+function fridgePiece(it: DocItem, h: number) {
+  const g = local(it), body = mat('#E4E6E8', { roughness: 0.35, metalness: 0.25 }), dark = mat('#2E3136', { roughness: 0.6 }), st = steelMat();
+  const kick = 6, gap = 1.2, freezer = (h - kick) / 3;
+  const shell = boxAt(it.w, h - kick, it.d - 4, body); shell.position.set(0, kick + (h - kick) / 2, -2); g.add(shell);
+  const plinth = boxAt(it.w - 4, kick, it.d - 10, dark); plinth.position.set(0, kick / 2, -4); g.add(plinth);
+  const front = it.d / 2 - 2;
+  for (const [y0, y1] of [[kick, h - freezer - gap / 2], [h - freezer + gap / 2, h]] as const) {
+    const door = boxAt(it.w - 1, y1 - y0 - 0.6, 3, body); door.position.set(0, (y0 + y1) / 2, front + 1.5); g.add(door);
+    const handle = boxAt(2, Math.min(30, (y1 - y0) * 0.45), 2.5, st), hy = y0 === kick ? y1 - 6 - Math.min(30, (y1 - y0) * 0.45) / 2 : y0 + 6 + Math.min(30, (y1 - y0) * 0.45) / 2;
+    handle.position.set(it.w / 2 - 6, hy, front + 4.3); g.add(handle);
+  }
+  const seam = boxAt(it.w - 1, gap, 0.6, dark); seam.position.set(0, h - freezer, front + 0.4); g.add(seam);
+  return g;
+}
+
 function kitchenPiece(it: DocItem, shape: string, h: number, f: DocFloor) {
   const g = local(it), host = shape === 'counter' ? null : hostOf(f, it), top = host ? (host.h ?? CATALOG_BY_ID.get(host.cat)?.h ?? h) : h;
   if (shape === 'counter' || !host) baseCabinet(g, it.w, it.d, top);
@@ -512,17 +541,19 @@ function kitchenPiece(it: DocItem, shape: string, h: number, f: DocFloor) {
   }
   if (shape === 'counter') {
     // Tiled splash-back and upper cabinets along the wall, left open over windows and over the hob (a chimney there).
-    const gaps: [number, number][] = [];
+    const gaps: [number, number][] = [], sills: { a: number; b: number; sill: number }[] = [];
     for (const o of f.openings) {
       if (o.kind !== 'window') continue;
       const q = toLocal(it, o);
-      if (q.y < -it.d / 2 + 5 && q.y > -it.d / 2 - 45 && Math.abs(q.x) < it.w / 2 + o.width / 2) gaps.push([q.x - o.width / 2 - 5, q.x + o.width / 2 + 5]);
+      if (q.y < -it.d / 2 + 5 && q.y > -it.d / 2 - 45 && Math.abs(q.x) < it.w / 2 + o.width / 2) { gaps.push([q.x - o.width / 2 - 5, q.x + o.width / 2 + 5]); sills.push({ a: Math.max(-it.w / 2, q.x - o.width / 2 - 5), b: Math.min(it.w / 2, q.x + o.width / 2 + 5), sill: o.sill ?? 90 }); }
     }
     const hobs: number[] = [];
     for (const s of f.items) if (s !== it && isShape(s, 'stove') && hostOf(f, s) === it) { const q = toLocal(it, s); hobs.push(q.x); }
     const runs = (cuts: [number, number][]) => { const out: [number, number][] = []; let at = -it.w / 2; for (const [lo, hi] of [...cuts].sort((p, q) => p[0] - q[0])) { if (lo > at) out.push([at, Math.min(lo, it.w / 2)]); at = Math.max(at, hi); } if (at < it.w / 2) out.push([at, it.w / 2]); return out.filter(([a, b]) => b - a > 1); };
     const tile = mat('#F2EFE9', { roughness: 0.4 });
     for (const [a, b] of runs(gaps)) { const t = boxAt(b - a, 55, 1, tile); t.position.set((a + b) / 2, top + 27.5, -it.d / 2 + 0.5); g.add(t); }
+    // Under a window the tiles stop at its sill.
+    for (const w of sills) { const hh = Math.min(55, w.sill - top); if (hh > 2 && w.b - w.a > 1) { const t = boxAt(w.b - w.a, hh, 1, tile); t.position.set((w.a + w.b) / 2, top + hh / 2, -it.d / 2 + 0.5); g.add(t); } }
     const up = runs([...gaps, ...hobs.map(x => [x - 40, x + 40] as [number, number])]), seam = mat('#B9B0A2');
     for (const [a, b] of up) {
       if (b - a < 30) continue;

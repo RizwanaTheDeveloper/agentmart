@@ -201,7 +201,8 @@ export function sideThickness(a: Pt, b: Pt, segs: WallSeg[]) {
     if (len > 1) cover.set(s.t, (cover.get(s.t) ?? 0) + len);
   }
   let t = 0, best = 0;
-  for (const [k, len] of cover) if (len > best + 0.5 || (Math.abs(len - best) <= 0.5 && k > t)) { t = k; best = len; }
+  // Within a foot (30.48 cm) of even the thicker wall counts, as engine.ts sideContact does.
+  for (const [k, len] of [...cover].sort((p, q) => q[0] - p[0])) if (t === 0 || len > best + 30.48) { t = k; best = len; }
   return t;
 }
 // The usable rectangle of a rectangular room inside its walls, or for any room its clear area (sq cm).

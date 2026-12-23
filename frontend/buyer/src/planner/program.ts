@@ -281,7 +281,8 @@ export function layoutProgram(i: PlanInput, spaces: Space[], W: number, D: numbe
     let ex1 = ex + ew;
     if (!fl.length) ex = x0;
     if (!fr.length) ex1 = x0 + Wb;
-    if (fr.length && x0 + Wb - ex1 < 4) ex1 = Math.max(ex + Math.min(c, ew), x0 + Wb - 4 * fr.length);
+    // The entry gives up width to the rooms beside it down to the corridor, never below its own minimum (a foyer stays 4 ft clear).
+    if (fr.length && x0 + Wb - ex1 < 4) ex1 = Math.max(ex + Math.min(ew, Math.max(c, minWidthOf(p.entry))), x0 + Wb - 4 * fr.length);
     row(fl, x0, ex); row(fr, ex1, x0 + Wb);
     put({ name: p.entry.name, kind: p.entry.kind, x: ex, y: 0, w: ex1 - ex, h: fd, transit: true, entry: true });
     // Corridor and the two stacks of rooms.
@@ -327,13 +328,18 @@ function minWidthOf(x: { name: string; kind: RoomKind }) {
   return min ? min + 1.5 : 0; // room for a full outer wall on both sides, wherever the room ends up
 }
 
-// Scales a room by f, keeping it at least as wide and as large as its preset minimum.
+// Scales a room by f, keeping it at least as wide as its preset minimum inside its walls and as large as its minimum area.
+// Sizes in the list run wall to wall, so the minimum width gets the walls added (WALLS: an outer wall on one side and half
+// an inner one on the other); the area follows the stack the room is stretched across, and the planner checks it.
+const WALLS = 1;
 export function shrinkSpace(s: Space, f: number): Space {
   const key = presetOf({ name: s.name, kind: s.kind }), min = key ? ROOM_PRESETS[key].min : s.kind === 'bed' || s.kind === 'room' ? HABITABLE_MIN : { w: 4, area: 16 };
   // Half-foot steps, rounded to the nearest so repeated small shrinks still take effect; the minimum is rounded up.
   const up = (n: number) => Math.ceil(n * 2 - 1e-9) / 2, nearest = (n: number) => Math.round(n * 2) / 2;
-  const w = Math.max(up(min.w), nearest(s.w * f));
-  let l = Math.max(up(min.w), nearest(s.l * f));
+  // Never below the minimum, and never grown past the size asked for.
+  const lo = (n: number) => Math.min(n, up(min.w + WALLS));
+  const w = Math.max(lo(s.w), nearest(s.w * f));
+  let l = Math.max(lo(s.l), nearest(s.l * f));
   if (w * l < min.area) l = up(min.area / w);
   return { ...s, w, l };
 }

@@ -84,7 +84,7 @@ export function belowMinimum(key: PresetKey | null, clearW: number, clearH: numb
   const p = key ? ROOM_PRESETS[key] : null, min = min0 ?? (p ? p.min : HABITABLE_MIN);
   // What the room has is rounded down and what it needs rounded up, so the message never reads "7.9 ft; needs 7.9 ft".
   const short = Math.min(clearW, clearH), area = clearW * clearH, down = (n: number) => Math.floor(n * 10 + 1e-6) / 10, up = (n: number) => Math.ceil(n * 10 - 1e-6) / 10;
-  const what = p ? `a ${p.label.toLowerCase()}` : 'a habitable room';
+  const what = p ? `${/^[aeiou]/i.test(p.label) ? 'an' : 'a'} ${p.label.toLowerCase()}` : 'a habitable room';
   if (short < min.w - 1e-6) return `${name} is only ${down(short)} ft wide inside the walls; ${what} needs at least ${up(min.w)} ft.`;
   if (min.area && area < min.area - 1e-6) return `${name} is only ${Math.floor(area)} sq ft inside the walls; ${what} needs at least ${Math.ceil(min.area)} sq ft.`;
   return null;

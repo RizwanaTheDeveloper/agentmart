@@ -66,7 +66,11 @@ function bedrooms(i: LayoutInput) {
 // bedrooms (no dining), or in the front row beside the living room (small plots).
 // stack: the small rooms of the middle row (pooja, common bathrooms, stairs) one behind another instead of side by side.
 // lobby: (back row, bathroom not beside the bedroom) the bathroom and a lobby at the front of the pair, the bedroom behind.
-type Opt = { topo: 'rows' | 'side'; mirror: boolean; dining: boolean; passage: boolean; kitchen: 'outer' | 'inner' | 'back' | 'front'; poojaFront: boolean; frontBed: boolean; pair: boolean; masterFirst: boolean; unitAcross: boolean; dress: boolean; stack: boolean; lobby: boolean; porchEnd: boolean };
+// poojaBack: (rows) the pooja room at the end of the back row, away from a back kitchen: the north-east corner on a south- or
+// west-facing plot, where the back of the plot is north or east.
+// frontSolo: (rows, one bedroom) the bedroom in the front row beside the living room, the kitchen and dining behind: the main
+// bedroom in the south-west on a south- or west-facing plot. Its bathroom is on the living room side, the bedroom at the corner.
+type Opt = { topo: 'rows' | 'side'; mirror: boolean; dining: boolean; passage: boolean; kitchen: 'outer' | 'inner' | 'back' | 'front'; poojaFront: boolean; poojaBack?: boolean; frontSolo?: boolean; frontBed: boolean; pair: boolean; masterFirst: boolean; unitAcross: boolean; dress: boolean; stack: boolean; lobby: boolean; porchEnd: boolean };
 
 function unitNode(bed: Spec, bath: Spec | null, bathFirst: boolean, across: boolean, dress: boolean, lobby = false): Node {
   if (lobby && bath && !across) return split('y', [split('x', bathFirst ? [leaf(S.lobby()), leaf(bath)] : [leaf(bath), leaf(S.lobby())]), leaf(bed)])!;
@@ -82,19 +86,22 @@ function groundTree(i: LayoutInput, o: Opt): Node | null {
   const kitchenCol = () => split('y', [leaf(S.kitchen()), i.utility && leaf(S.utility())]);
   const pooja = i.pooja ? leaf(S.pooja()) : null;
   if (o.topo === 'rows') {
-    const front = o.frontBed && ordered.length >= 2 ? ordered[ordered.length - 1] : null, back = front ? ordered.slice(0, -1) : ordered;
+    const front = (o.frontBed && ordered.length >= 2) || o.frontSolo ? ordered[ordered.length - 1] : null, back = front ? ordered.slice(0, -1) : ordered;
     // Front row: the car porch at one end, a front kitchen at the corner beside the living room.
-    const frontRow = split('x', [i.parking && !o.porchEnd && leaf(S.porch()), o.kitchen === 'front' && kitchenCol(), leaf(S.living(!o.dining)), o.poojaFront && pooja, front && unitNode(front.bed, front.bath, false, true, o.dress), i.parking && o.porchEnd && leaf(S.porch())]);
+    const frontRow = split('x', [i.parking && !o.porchEnd && leaf(S.porch()), o.kitchen === 'front' && kitchenCol(), leaf(S.living(!o.dining)), o.poojaFront && pooja, front && unitNode(front.bed, front.bath, !!o.frontSolo, true, o.dress), i.parking && o.porchEnd && leaf(S.porch())]);
     // Kitchen at the back corner beside the bedrooms (south-east or north-west for Vastu on many plots): with a dining room
     // it sits right behind the dining, which then takes the same side of the middle row.
     const kitchenBack = o.kitchen === 'back', inMiddle = o.kitchen === 'outer' || o.kitchen === 'inner';
-    const small = [!o.poojaFront && pooja, ...common.map(leaf), stairs].filter((n): n is Leaf => !!n);
+    const small = [!o.poojaFront && !o.poojaBack && pooja, ...common.map(leaf), stairs].filter((n): n is Leaf => !!n);
     const middleRest = o.stack && small.length ? [split('y', small.length === 1 && small[0].spec.kind === 'pooja' ? [small[0], leaf(S.store())] : small)] : small;
     const middle = !inMiddle ? split('x', kitchenBack ? [...middleRest.reverse(), o.dining && leaf(S.dining())] : [o.dining && leaf(S.dining()), ...middleRest]) : split('x', o.dining ? (o.kitchen === 'outer' ? [kitchenCol(), leaf(S.dining()), ...middleRest] : [leaf(S.dining()), kitchenCol(), ...middleRest]) : (o.kitchen === 'outer' ? [kitchenCol(), ...middleRest] : [...middleRest, kitchenCol()]));
     // Bathrooms beside their bedrooms (neighbouring ones back to back, one plumbing wall, or each on the same side), or
     // behind them on the outer wall, which keeps each bedroom-and-bath pair as narrow as the bedroom.
     const backUnits: Node[] = back.map((u, k) => unitNode(u.bed, u.bath, o.pair ? k % 2 === 1 : false, o.unitAcross, o.dress, o.lobby));
     if (kitchenBack) backUnits.push(kitchenCol()!);
+    // A pooja room in the back row opens onto the passage or dining in front; the depth behind it is a store opening from the
+    // bedroom beside it (the first bedroom of the row, whose room always reaches that side).
+    if (o.poojaBack && pooja && back.length) backUnits.unshift(split('y', [pooja, leaf(S.dress('Store', back[0].bed.name))])!);
     return split('y', [frontRow, middle, o.passage && leaf(S.passage()), split('x', backUnits)]);
   }
   // Side column: the bedrooms one behind another along one side, opening onto a passage beside them; the living room at the
@@ -105,7 +112,14 @@ function groundTree(i: LayoutInput, o: Opt): Node | null {
   return split('x', [privSide, pubSide]);
 }
 
+// Every arrangement, in a fixed order: the id of each is its place in the list and a saved project keeps the arrangement it
+// picked by that id, so options added later come after all the earlier ones (the second pass).
 function* options(i: LayoutInput): Generator<Opt> {
+  yield* optionPass(i, false);
+  if (i.pooja) yield* optionPass(i, true);
+  if (Math.round(i.bedrooms) <= 1) yield* optionPass(i, false, true);
+}
+function* optionPass(i: LayoutInput, poojaBack: boolean, frontSolo = false): Generator<Opt> {
   const beds = Math.min(4, Math.max(1, Math.round(i.bedrooms))), b = [false, true];
   for (const topo of ['rows', 'side'] as const) for (const mirror of b) for (const dining of i.openPlan ? [false] : b) for (const passage of b) for (const kitchen of ['outer', 'inner', 'back', 'front'] as const)
     for (const poojaFront of i.pooja ? b : [false]) for (const frontBed of topo === 'rows' && beds >= 2 ? b : [false]) for (const pair of beds >= 2 ? b : [false]) for (const masterFirst of beds >= 2 ? b : [true]) for (const unitAcross of b) for (const dress of b) for (const lobby of topo === 'rows' && !unitAcross ? b : [false]) for (const porchEnd of topo === 'rows' && i.parking ? b : [false]) for (const stack of topo === 'rows' && (i.pooja || i.levels > 1 || i.terraceStairs || i.bathrooms > i.bedrooms) ? b : [false]) {
@@ -115,17 +129,20 @@ function* options(i: LayoutInput): Generator<Opt> {
       if (!unitAcross && topo === 'rows' && (dress || (pair && !lobby))) continue; // behind the bedroom: no dressing column
       if (dress && topo === 'side' && !unitAcross) continue;
       if (stack && poojaFront && !(i.levels > 1 || i.terraceStairs || i.bathrooms > i.bedrooms)) continue;
-      yield { topo, mirror, dining, passage, kitchen, poojaFront, frontBed, pair, masterFirst, unitAcross, dress, stack, lobby, porchEnd };
+      if (frontSolo && (topo !== 'rows' || passage || (kitchen !== 'back' && !dining))) continue; // nothing behind for a passage to serve
+      if (poojaBack && (topo !== 'rows' || poojaFront || (stack && !(i.levels > 1 || i.terraceStairs || i.bathrooms > i.bedrooms)))) continue;
+      yield { topo, mirror, dining, passage, kitchen, poojaFront, frontBed, pair, masterFirst, unitAcross, dress, stack, lobby, porchEnd, ...(poojaBack ? { poojaBack } : {}), ...(frontSolo ? { frontSolo } : {}) };
     }
 }
 
 function describe(o: Opt): string {
   const side = (left: boolean) => (left !== o.mirror ? 'left' : 'right');
   const parts = o.topo === 'rows'
-    ? [o.kitchen === 'front' ? 'Living room and kitchen at the front' : 'Living room at the front', o.kitchen === 'back' ? 'kitchen at the back' : o.kitchen === 'front' ? (o.dining ? 'dining in the middle' : '') : o.dining ? 'kitchen and dining in the middle' : 'kitchen in the middle', o.passage ? 'bedrooms off a passage at the back' : 'bedrooms at the back', ...(o.frontBed ? ['one bedroom beside the living room'] : [])]
+    ? [o.kitchen === 'front' ? 'Living room and kitchen at the front' : 'Living room at the front', o.kitchen === 'back' ? 'kitchen at the back' : o.kitchen === 'front' ? (o.dining ? 'dining in the middle' : '') : o.dining ? 'kitchen and dining in the middle' : 'kitchen in the middle', o.passage ? 'bedrooms off a passage at the back' : 'bedrooms at the back', ...(o.frontBed || o.frontSolo ? ['one bedroom beside the living room'] : [])]
     : [`Bedrooms along the ${side(true)} side`, 'living room at the front', o.dining ? 'dining and kitchen behind it' : 'kitchen behind it'];
   if (o.topo === 'rows' && !o.unitAcross) parts.push(o.lobby ? 'each bedroom through a lobby beside its bathroom' : 'bathrooms behind the bedrooms');
   if (o.dress) parts.push('dressing beside the bathrooms');
+  if (o.poojaBack) parts.push('pooja room at the back');
   if (o.stack) parts.push(o.poojaFront || !o.dining ? 'small rooms stacked' : 'pooja with a store behind it');
   return parts.filter(Boolean).join(', ');
 }
@@ -420,6 +437,7 @@ export function houseCandidates(i: LayoutInput, cfg: LayoutConfig, W: number, D:
   // First every arrangement on the whole buildable area, or (on a plot much larger than its rooms want) at most 30% past
   // what they want, the rest left as lawn.
   const cap = (full: number, r: Range) => { const c = Math.max(r.lo, r.want * 1.3); return full - c >= 4 ? c : full; };
+  const snug = (full: number, r: Range) => { const c = Math.max(r.lo, r.want); return full - c >= 4 ? c : full; };
   const opts: Opt[] = [], out: HouseCandidate[] = [];
   let id = -1;
   // An arrangement whose smallest room sizes already add up to more than the plot (plus the outer walls the size ranges
@@ -431,7 +449,11 @@ export function houseCandidates(i: LayoutInput, cfg: LayoutConfig, W: number, D:
     if (!t) continue;
     const rx = range(t, 'x', cfg, new Map()), ry = range(t, 'y', cfg, new Map());
     if (rx.lo > W + slack || ry.lo > D + slack) { hopeless.push(id); continue; }
-    out.push(build(o, id, cap(W, rx), cap(D, ry)));
+    // One that breaks a rule at that size (a bathroom stretched into a strip beside a deep room) is tried once more near the
+    // size its rooms want.
+    let c = build(o, id, cap(W, rx), cap(D, ry));
+    if (!c.fits && c.problems.every(m => m.includes('long strip'))) { const Wb = snug(W, rx), Db = snug(D, ry); if (Wb !== c.house.w || Db !== c.house.h) { const c2 = build(o, id, Wb, Db); if (c2.fits || c2.score < c.score) c = c2; } }
+    out.push(c);
   }
   if (!out.length) for (const k of hopeless.slice(0, 24)) out.push(build(opts[k], k, W, D)); // enough to show why it does not fit
   const order = (x: HouseCandidate, y: HouseCandidate) => Number(y.fits) - Number(x.fits) || x.score - y.score || x.id - y.id;

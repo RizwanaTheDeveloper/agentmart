@@ -18,6 +18,7 @@ export function outerSides(r: Rect, rooms: (Rect & Walled)[]): Record<Side, bool
 // or less than half (mostly against the outside, for example beside a car porch: an outer wall centred on the side).
 // model.ts sideThickness reads the drawn walls the same way, so clear sizes agree.
 export type Contact = 'outer' | 'partial' | 'shared';
+const TIE = 1; // ft
 export function sideContact(r: Rect, rooms: (Rect & Walled)[]): Record<Side, Contact> {
   const others = rooms.filter(o => o !== r && isWalledRoom(o));
   const cover = (lo: number, hi: number, spans: [number, number][]): Contact => {
@@ -25,7 +26,9 @@ export function sideContact(r: Rect, rooms: (Rect & Walled)[]): Record<Side, Con
     if (!parts.length) return 'outer';
     let reach = lo, covered = 0;
     for (const [a, b] of parts) { covered += Math.max(0, b - Math.max(a, reach)); reach = Math.max(reach, b); }
-    return covered * 2 < hi - lo - 1e-4 ? 'partial' : 'shared';
+    // Mostly open (outer wall) or mostly against rooms (inner walls); within a foot of even, the outer wall's thickness counts,
+    // as model.ts sideThickness does (there the outer wall's corner takes a few inches of the inner stretch).
+    return covered * 2 < hi - lo + TIE ? 'partial' : 'shared';
   };
   return {
     N: cover(r.x, r.x + r.w, others.filter(o => near(o.y + o.h, r.y)).map(o => [o.x, o.x + o.w])),

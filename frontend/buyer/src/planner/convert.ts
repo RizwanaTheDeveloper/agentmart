@@ -46,7 +46,7 @@ function sideMap(k: number, m: boolean) {
 // The Indian kitchen platform: a 60 cm deep granite counter along one wall (the sink on it, under the window when there is
 // one) and, where the room is deep enough, a return along the next wall with the hob, an L that leaves the cook facing east
 // when the doors allow it (Vastu). Both runs keep off walls with a door; the fridge stands clear of the platform.
-export const KITCHEN_DEPTH = 60;
+export const KITCHEN_DEPTH = 60, KITCHEN_SILL = 110, KITCHEN_SILL_HEIGHT = 100;
 function kitchenFittings(x0: number, y0: number, w: number, h: number, gap: number, open: RoomOpenings, withDining: boolean): DocItem[] {
   const doors = new Set(open.doors ?? []), windows = new Set(open.windows ?? []), D = KITCHEN_DEPTH;
   const mainLen = (vw: number) => Math.min(360, vw - 2 * gap), retLen = (vh: number) => Math.min(240, vh - 2 * gap - D - 100);
@@ -200,7 +200,8 @@ export function planToDoc(plan: Plan, input: PlanInput): PlanDoc {
         // engine: the leaf swings towards `swing`; the model swings to the wall's left normal (-sin, cos) unless flip.
         flip: d.wall === 'h' ? d.swing.y < 0 : d.swing.x > 0, hingeEnd: d.hinge === 'hi',
       })),
-      ...f.windows.filter(w => w.type === 'window').map((w): DocOpening => ({ id: newId('o'), kind: 'window', style: input.arch === 'modern' ? 'sliding' : 'standard', x: cm(w.x), y: cm(w.y), angle: w.wall === 'h' ? 0 : 90, width: cm(w.width), height: 120, sill: 90 })),
+      // A kitchen window clears the 90 cm platform and its splash-back: sill at 110 cm, the head at the usual 210 cm.
+      ...f.windows.filter(w => w.type === 'window').map((w): DocOpening => { const kitchen = f.rooms.find(r => r.id === w.room)?.kind === 'kitchen'; return { id: newId('o'), kind: 'window', style: input.arch === 'modern' ? 'sliding' : 'standard', x: cm(w.x), y: cm(w.y), angle: w.wall === 'h' ? 0 : 90, width: cm(w.width), height: kitchen ? KITCHEN_SILL_HEIGHT : 120, sill: kitchen ? KITCHEN_SILL : 90 }; }),
     ];
     // Doors and windows on the outer walls were placed on the building edge: put them on the wall centre-line.
     const segs = floorWalls(floor);

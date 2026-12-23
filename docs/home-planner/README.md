@@ -1,6 +1,6 @@
 # Home Planner rebuild: report and results
 
-The buyer app's 2D/3D Indian house planner was rebuilt in eight stages on the `praveen` branch. This document is the
+The buyer app's 2D/3D Indian house planner was rebuilt in nine stages on the `praveen` branch. This document is the
 brief's final deliverables in one place:
 - the root-cause report;
 - the architecture;
@@ -23,7 +23,8 @@ the person enters.
 | 5 | 513ad4a | 2D editor: furniture turn and resize handles, wall snapping, dimension lines |
 | 6 | aac5ca2 | 3D: dog-leg stairs, Indian kitchen platform, wet-room fittings, walk-through |
 | 7 | b970300 | Irregular four-sided plots |
-| 8 | (this) | Validation matrix, results, screenshots, this report |
+| 8 | 1f84eb3 | Validation matrix, results, screenshots, this report |
+| 9 | (this) | Known limits fixed (stairs in the walk-through, kitchen window sill, fridge), corner-cut and L-shaped plots, better Vastu on south- and west-facing plots, room-list homes checked and fixed |
 
 ## 1. Root causes found (stage 1)
 
@@ -171,39 +172,53 @@ The 3D view (three.js) is built from the same document, so it always matches the
   There is an opening in the floor above, and a headroom (mumty) on the terrace.
 - **Indian kitchen:** an L-shaped 60 cm granite platform on walls without doors. Base cabinets with shutters, a
   splash-back, and upper cabinets left open over windows. A gas hob with a chimney (where there's no window behind it),
-  and a steel sink. The cook faces east where the doors allow.
+  and a steel sink. The cook faces east where the doors allow. Kitchen windows have a 110 cm sill (head at 210 cm), so
+  they clear the 90 cm platform, and the splash-back tiles run up to the sill.
+- **Fridge:** built in the scene (body, freezer door above, seam, handles, kick plate) at the size given, instead of a
+  stretched model.
 - **Bathrooms:** tiled walls to 7 ft, WC and basin off the door wall, a shower with geyser and bucket, and a mirror. The
   wash area has a washing machine and sink.
 - **Furniture:** beds, sofas, dining tables with chairs, wardrobes, TV units, and so on (Kenney CC0 models).
 - **Multiple floors:** a floor-by-floor view.
 - **Camera:** orbit, top and corner views, and a walk-through at eye level. You drag to look and use the arrow buttons
-  or W A S D to move. Walls stop you, doorways let you through, and the floor tabs choose the floor.
+  or W A S D to move. Walls stop you, doorways let you through, and you can walk up and down the stairs to the next
+  floor, riser by riser. You can't step off the side of a flight or into the stair well. The floor tabs still jump
+  straight to a floor.
 
-## 7. Irregular plots
+## 7. Plots that are not rectangles
 
-Four-sided plots are entered as the sale deed gives them: frontage, rear width, left and right sides, and which front
-corner is square to the road. Each setback moves its own side in, measured square to slanting sides too. The house is
-laid out in the largest rectangle, square to the road, that fits inside the margins; the remaining corners stay open,
-and the plan says so. Plot area, the compound wall and the gates follow the real boundary.
+Three shapes can be entered on the planner's plot step (Plot shape):
+- **Four unequal sides,** as the sale deed gives them: frontage, rear width, left and right sides, and which front corner
+  is square to the road.
+- **Corner cut:** a rectangle with one corner cut off on the slant, as at a road junction. You give how far the cut runs
+  along the front (or rear) and along the side.
+- **L-shaped:** a rectangle with a rectangular notch out of one corner. You give the notch's width and depth.
 
-**Limits:** only straight sides are supported, with the frontage straight along the road. A plot with a corner bent
-inwards, or with more than four sides, is not supported.
+Each boundary keeps the margin of the side it faces: an edge facing the road keeps the front margin, the inner edges of
+a notch keep the rear (or front) and side margins, and a 45° splay keeps the larger of its two. Margins are measured
+square to each edge, and a notch's inner corner stays square. The house is laid out in the largest rectangle, square to
+the road, that fits inside the margins (nearest the road when two are within 2%). The rest stays open, and the plan says
+so. Plot area, the compound wall, the gates, the 2D outline and the 3D ground follow the real boundary.
+
+**Limits:** sides are straight and the frontage runs straight along the road. A four-sided plot with a corner bent
+inwards is not supported, and a notch or cut is one per plot.
 
 ## 8. Automated tests and results
 
 Run from `frontend/`:
 
 ```
-node --experimental-strip-types --test scripts/test-planner.cjs        # 63 tests
+node --experimental-strip-types --test scripts/test-planner.cjs        # 66 tests
 node --experimental-strip-types scripts/planner-report.mjs --write     # validation matrix → validation-results.md
 npx tsc --noEmit -p buyer && npx tsc -p planner-studio --noEmit
 ```
 
-**Latest run:** 63 of 63 tests pass. Both TypeScript projects compile and lint is clean.
+**Latest run:** 66 of 66 tests pass. Both TypeScript projects compile and lint is clean.
 
 The **validation matrix** covers the brief's section 8. It runs every brief plot (20 × 30, 30 × 40, 40 × 60, 50 × 80)
-× 1/2/3 BHK × all four facings, two-storey 3BHK houses, and three irregular plots: 62 configurations in all. It checks
-each one for:
+× 1/2/3 BHK × all four facings, two-storey 3BHK houses, seven irregular plots (four unequal sides, corner cuts and
+L-shapes), and room-list homes (the villa and duplex quick starts and a 3BHK from the person's own room list, each on
+all four facings): 82 configurations in all. It checks each one for:
 - **Plot area:** frontage × depth, or the irregular outline's area.
 - **Buildable area:** exactly the plot less its setbacks, or inside the inset outline.
 - **Room sizes:** every room at or above its preset minimum, and none narrower than asked.
@@ -220,7 +235,7 @@ each one for:
   - each stair stays inside its room and rises exactly one floor.
 - **Save and reload:** the document survives a JSON round trip unchanged, and the saved inputs rebuild the same plan.
 
-**Result:** 50 configurations fit and pass every check. The other 12 are refused with the reason:
+**Result:** 70 configurations fit and pass every check. The other 12 are refused with the reason:
 
 | Plot | 2BHK | 3BHK with car porch |
 |---|---|---|
@@ -229,7 +244,43 @@ each one for:
 
 The full table is in [validation-results.md](validation-results.md).
 
-Building this matrix found one real problem, now fixed. On some two-storey houses the room over the dining room was
+The report also counts the Vastu review of the automatic house by road side. Stage 9 changes (rectangular plots that
+fit, 11 per road side; plans passing / needing review / failing each check):
+
+| Road side | Kitchen SE | Main bedroom SW | Pooja NE | Bathrooms W/NW | Entrance | Failed checks in all |
+|---|---|---|---|---|---|---|
+| South, before | 6 / 2 / 3 | 2 / 0 / 9 | 1 / 1 / 5 | 3 / 4 / 4 | 10 / 0 / 1 | 22 |
+| South, after | 6 / 1 / 4 | 4 / 1 / 6 | 5 / 1 / 1 | 5 / 2 / 4 | 11 / 0 / 0 | 15 |
+| West, before | 3 / 4 / 4 | 2 / 0 / 9 | 1 / 1 / 5 | 0 / 7 / 4 | 10 / 0 / 1 | 23 |
+| West, after | 5 / 3 / 3 | 3 / 1 / 7 | 5 / 2 / 0 | 0 / 6 / 5 | 11 / 0 / 0 | 15 |
+
+North- and East-facing plots change little. The main bedroom stays in the south-west on all 22. On North-facing plots
+one kitchen goes from review to fail, while one more pooja reaches the north-east and two more plans keep the centre
+free. On East-facing plots two more kitchens reach the south-east and three more plans keep the centre free, and one
+bathroom goes from review to fail. On both, one stair goes from south/west to review. What changed:
+- two new arrangements: a pooja room at the end of the back row (the north-east on these plots), with a store behind it
+  opening from the bedroom beside it; and on a 1BHK, the bedroom in the front row with the kitchen and dining behind;
+- an arrangement that breaks a rule only because it was stretched (a bathroom drawn as a long strip beside a deep
+  room) is tried again at the size its rooms want;
+- the main rules (kitchen, main bedroom, pooja, entrance) weigh half as much again as the others when plans are compared;
+- the main door slides along its wall, still in a good third where it can, when only then is there room for a window
+  beside it (a living room is never left without daylight).
+
+The main bedroom still misses the south-west on most of these plots: there it has to be at the front beside the
+living room, and on plots up to 40 ft wide the front row can't take the living room, the kitchen and the main bedroom
+with its bathroom at their sizes. The review says so for each plan.
+
+Building this matrix found real problems, all fixed:
+- **Room-list homes:** shrinking a suggested room list to fit the plot kept each room at its minimum clear size, but list
+  sizes run wall to wall, so a foyer could end up 3.5 ft clear. The shrink now allows for the walls, the entry never
+  narrows below its minimum, and rooms people walk through are checked against their minimums too.
+- **Living room daylight:** a living room whose only outer wall held the main door could be left without a window. The
+  door now slides along the wall to leave room for one, and a home room still left without a window is an error, so such
+  an arrangement is never picked.
+- **Wall thickness:** where one side of a room faced an open car porch for half its length and rooms for the other half,
+  the generator and the 2D/3D document could take different wall thicknesses (a 6 cm difference). Both now count the
+  outer wall when the two lengths are within a foot.
+- **Upper lounge:** on some two-storey houses the room over the dining room was
 named "Lounge" but had no outer wall for a window. It now becomes an "Upper lobby", the hall the bedrooms open from, and
 stays a lounge wherever it can have a window.
 
@@ -242,16 +293,15 @@ Taken from the built planner studio with headless Chrome.
 | ![20 × 30 1BHK](screenshots/2d-20x30-1bhk-east.png) 20 × 30 ft, 1BHK, east-facing | ![30 × 40 2BHK](screenshots/2d-30x40-2bhk-north.png) 30 × 40 ft, 2BHK, north-facing |
 | ![40 × 60 3BHK](screenshots/2d-40x60-3bhk-east.png) 40 × 60 ft, 3BHK with car porch, east-facing | ![50 × 80 G+1](screenshots/2d-50x80-3bhk-g1-south.png) 50 × 80 ft, 3BHK G+1 ground floor, south-facing |
 | ![Irregular plot 2D](screenshots/2d-irregular-3bhk-north.png) Irregular plot (40 ft front, 48 ft rear), 2D | ![Irregular plot 3D](screenshots/3d-irregular-3bhk-north.png) The same plot in 3D |
-| ![3D house](screenshots/3d-40x60-3bhk-g1-ground.png) 40 × 60 3BHK G+1, ground floor in 3D | ![Kitchen](screenshots/3d-kitchen.png) Indian kitchen: granite L platform, hob and chimney, sink, upper cabinets |
+| ![3D house](screenshots/3d-40x60-3bhk-g1-ground.png) 40 × 60 3BHK G+1, ground floor in 3D | ![Kitchen](screenshots/3d-kitchen.png) Indian kitchen: granite L platform, hob and chimney, sink, upper cabinets, the window above the platform, fridge |
 | ![Stairs](screenshots/3d-stairs.png) Dog-leg stair with half landing and handrail | ![Bathroom](screenshots/3d-bathroom.png) Bathroom: wall tiles, shower with geyser, WC |
-| ![Walk-through](screenshots/3d-walkthrough.png) Walk-through at eye level, from the main door | |
+| ![Walk-through](screenshots/3d-walkthrough.png) Walk-through at eye level, from the main door | ![Corner cut](screenshots/2d-cornercut-2bhk-east.png) 40 × 60 ft with the front-left corner cut 10 × 10 ft, east-facing |
+| ![L-shaped plot 2D](screenshots/2d-lshaped-2bhk-east.png) L-shaped 45 × 65 ft plot, 12 × 15 ft notch at the front right, east-facing | ![L-shaped plot 3D](screenshots/3d-lshaped-2bhk-north.png) L-shaped 40 × 60 ft plot, 15 × 20 ft notch at the rear left, in 3D |
 
 ## 10. Known limits
 
-- **Vastu:** placement is scored, so on West- and South-facing plots some rooms can't all reach their best zones at once.
-  The Vastu review says which.
-- **Walk-through:** doesn't climb stairs; the floor tabs change floors.
-- **Kitchen windows:** they have a 90 cm sill, so the sill ledge meets the granite top.
-- **Models:** stretched to catalogue sizes, so some (the fridge, for example) look bulky.
+- **Vastu:** placement is scored, so on West- and South-facing plots some rooms can't all reach their best zones at once
+  (see section 8). The Vastu review says which.
+- **Models:** furniture other than the kitchen pieces and the fridge is stretched to its catalogue size.
 - **Speed:** a configuration that doesn't fit takes up to about 1 s, while it looks for alternatives.
-- **Irregular plots:** see section 7.
+- **Plot shapes:** see section 7.
