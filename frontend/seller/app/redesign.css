@@ -888,7 +888,7 @@ dialog.modal .send-btn:disabled { opacity: .6; }
 .loading h2 { margin: 18px 0 0; text-align: center; }
 .load-bar { margin: 14px auto 0; align-self: center; flex: none; }
 
-/* WhatsApp-style chat: day dividers, grouped bubbles (tail only on the first of a run), pending messages. */
+/* Chat layout: day dividers, grouped bubbles (tail only on the first of a run), pending messages. */
 .chat-page .day-sep { align-self: center; margin: 10px 0 4px; }
 .chat-page .day-sep span { display: inline-block; padding: 4px 12px; border-radius: 8px; background: #fff; color: #54656F; font-size: .75rem; box-shadow: 0 1px .5px rgba(11,20,26,.13); }
 .chat-page .conversation .bubble.cont { border-radius: 9px !important; margin-top: -4px; }

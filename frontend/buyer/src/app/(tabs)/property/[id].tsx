@@ -6,7 +6,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import {
-  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -68,54 +67,6 @@ export default function PropertyDetails() {
   useEffect(() => {
     if (p?.id && viewToken) void buyerApi('property-interest', { method: 'POST', token: viewToken, body: { propertyId: p.id } }).catch(() => undefined);
   }, [p?.id, viewToken]);
-
-  // WhatsApp seller contact
-  async function whatsapp() {
-    if (!p) return;
-
-    setError('');
-
-    try {
-      const active = await store.ensureSession();
-
-      if (!active) {
-        router.push({
-          pathname: '/login',
-          params: {
-            workspace: 'buyer',
-            mode: 'login',
-          },
-        });
-
-        return;
-      }
-
-      const contact = await buyerApi<{
-        seller: string;
-        phone: string;
-      }>(
-        `contact?id=${encodeURIComponent(p.id)}`,
-        {
-          token: active.token,
-        },
-      );
-
-      const text =
-        `Hello${contact.seller ? ` ${contact.seller}` : ''}, ` +
-        `I am interested in "${p.title}" ` +
-        `(${p.locality}, ${p.city}) listed on iSmart Realty. ` +
-        `Please share more details.`;
-
-      await Linking.openURL(
-        `https://wa.me/91${contact.phone}?text=${encodeURIComponent(text)}`,
-      );
-    } catch (e) {
-      setError(
-        (e as Error).message ||
-          t('Could not open WhatsApp.'),
-      );
-    }
-  }
 
   // Send property enquiry
   async function send() {
@@ -372,7 +323,7 @@ export default function PropertyDetails() {
               else router.push({ pathname: '/chats', params: { propertyId: p.id } });
             }}
             style={({ pressed }) => [
-              cc.whatsapp,
+              cc.chatButton,
               { backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 6px 16px rgba(101,52,220,0.28)' },
               pressed && cc.pressed,
             ]}
@@ -383,7 +334,7 @@ export default function PropertyDetails() {
               color="white"
             />
 
-            <Text style={cc.whatsappText}>
+            <Text style={cc.chatButtonText}>
               {t('Chat')}
             </Text>
           </Pressable>
@@ -397,20 +348,17 @@ export default function PropertyDetails() {
 
 const cc = themed(() =>
   StyleSheet.create({
-    whatsapp: {
+    chatButton: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 10,
       minHeight: 52,
       borderRadius: 14,
-      backgroundColor: '#1FA855',
       paddingHorizontal: 18,
-      boxShadow:
-        '0 6px 16px rgba(31,168,85,0.30)',
     },
 
-    whatsappText: {
+    chatButtonText: {
       color: 'white',
       fontSize: 16,
       fontWeight: '700',
