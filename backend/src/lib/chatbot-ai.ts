@@ -67,7 +67,7 @@ export async function botAiAnswer(input: { message: string; role: BotRole; citie
     try {
       const response = await (options.fetcher || fetch)(service.url, {
         method: 'POST', headers: { Authorization: `Bearer ${service.key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: service.model, messages }),
+        body: JSON.stringify({ model: service.model, messages, reasoning_effort: 'low' }),
       });
       if (!response.ok) { console.error(`Assistant AI: ${service.name} answered ${response.status}`); continue; }
       const choice = ((await response.json()) as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0];
