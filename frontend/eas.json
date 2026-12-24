@@ -14,7 +14,8 @@
         "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "973890138628-tomndh0d214sbs8ccsh9q8ugj44b67m7.apps.googleusercontent.com",
         "EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID": "973890138628-ti07grq435doh0hddh565877eo23k8l0.apps.googleusercontent.com",
         "EXPO_PUBLIC_API_URL": "https://agentmart-seller.onrender.com",
-        "EXPO_PUBLIC_SELLER_URL": "https://agentmart-seller.onrender.com"
+        "EXPO_PUBLIC_SELLER_URL": "https://agentmart-seller.onrender.com",
+        "EXPO_PUBLIC_FCM_READY": "1"
       }
     },
     "development": {
