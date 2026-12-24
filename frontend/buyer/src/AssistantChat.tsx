@@ -1,6 +1,5 @@
-// Airaa, the iSmart Realty assistant, searches published listings and answers app FAQs using server-side rules, with an optional AI backup on the
-// server for messages the rules do not understand.
-// It opens full screen on every screen size with a back arrow; the Android back button also closes it.
+// Airaa, the iSmart Realty assistant. Gemini writes every reply and picks the search filters; the server finds the matching
+// listings and returns them as cards. It opens full screen on every screen size with a back arrow; the Android back button also closes it.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
@@ -21,16 +20,10 @@ import { speakAvailable, startSpeaking, type SpeakSession } from './speak';
 import { spokenLang } from '../../shared/spoken-text';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useBuyer } from './state';
-import { areaRates, chatAction, riskCheck, type ChatAction, type CheckPoint } from './chat-actions';
 
 type BotListing = { id: string; title: string; type: string; purpose: string; price: number; area: number; unit: string; city: string; locality: string; bedrooms?: number; photo?: string };
-type BotStats = { count: number; avg: number; min: number; max: number; rate?: number; unit?: string };
-type BotAnswer = { reply: string; listings: BotListing[]; total: number; suggestions: string[]; query?: Record<string, unknown>; stats?: BotStats; ai?: boolean };
-type Message = { id: number; from: 'user' | 'bot'; text: string; ai?: boolean; listings?: BotListing[]; stats?: BotStats; checks?: CheckPoint[] };
-
-// Follow-up questions about the property in focus; chatAction() understands each of them.
-const followUps: Record<ChatAction, string> = { risk: 'Is this property safe?', rates: 'What is the rate here?', save: 'Save this property' };
-const checkIcons = { ok: ['checkmark-circle', '#1E8E3E'], warn: ['warning', '#B26A00'], info: ['information-circle', '#6534DC'] } as const;
+type BotAnswer = { reply: string; listings: BotListing[]; total: number; query?: Record<string, unknown>; ai?: boolean };
+type Message = { id: number; from: 'user' | 'bot'; text: string; ai?: boolean; listings?: BotListing[] };
 
 const welcome = "Hi! I'm Airaa, your iSmart Realty assistant. Tell me what you're looking for, like \"2 BHK flat in Guntur under 60 lakhs\", or ask how something in the app works.";
 const starters = ['2 BHK flats under 60 lakhs', 'Plots for sale', 'How do I contact a seller?', 'How do I check the EC?'];
@@ -62,8 +55,6 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const context = useRef<Record<string, unknown> | undefined>(undefined);
-  // The property that "this" means: the first card of the latest answer, or the last one acted on.
-  const focus = useRef<string | undefined>(undefined);
   const store = useBuyer();
   const nextId = useRef(1);
   // The conversation is kept on this device, separately for each account and for guests, so it is still there after the app
@@ -82,7 +73,6 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
         setMessages(list);
         nextId.current = Math.max(...list.map(m => m.id)) + 1;
         context.current = saved.context && typeof saved.context === 'object' ? saved.context : undefined;
-        focus.current = typeof saved.focus === 'string' ? saved.focus : undefined;
         if (Array.isArray(saved.suggestions) && saved.suggestions.every((x: unknown) => typeof x === 'string')) setSuggestions(saved.suggestions.slice(0, 6));
       } else resetChat();
     }).catch(() => { if (active) resetChat(); }).finally(() => { if (active) setRestored(historyKey); });
@@ -90,7 +80,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   }, [historyKey]);
   useEffect(() => {
     if (restored !== historyKey) return; // Wait until this account's history is loaded, so it is never overwritten by another's.
-    const text = JSON.stringify({ messages: messages.slice(-100), context: context.current, focus: focus.current, suggestions });
+    const text = JSON.stringify({ messages: messages.slice(-100), context: context.current, suggestions });
     void AsyncStorage.setItem(historyKey, text).catch(() => undefined);
   }, [messages, suggestions, restored, historyKey]);
   useEffect(() => { if (!confirmClear) return; const timer = setTimeout(() => setConfirmClear(false), 4000); return () => clearTimeout(timer); }, [confirmClear]);
@@ -98,7 +88,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   function resetChat() {
     setMessages([{ id: 0, from: 'bot', text: t(welcome) }]);
     setSuggestions(starters.map(x => t(x)));
-    nextId.current = 1; context.current = undefined; focus.current = undefined;
+    nextId.current = 1; context.current = undefined;
   }
 
   function clearChat() {
@@ -213,42 +203,19 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     cancelVoice(); stopSpeaking();
     setDraft('');
     setMessages(list => [...list, { id: nextId.current++, from: 'user', text: message }]);
-    const action = focus.current ? chatAction(message) : undefined;
-    if (action) return runAction(action, focus.current!);
+    return ask(message);
+  }
+
+  // Every question goes to Gemini, which writes the reply and, for a property search, the filters. The last few messages let it follow the conversation.
+  async function ask(message: string) {
     setBusy(true);
-    // The last few messages let the AI backup follow the conversation. The welcome is left out.
     const history = messages.filter(m => m.id).slice(-6).map(m => ({ from: m.from, text: m.text }));
     try {
       const answer = await buyerApi<BotAnswer>('chat', { method: 'POST', body: { message, role: 'buyer', lang: voiceLang.value, context: context.current, history } });
       context.current = answer.query;
-      if (answer.listings?.length) focus.current = answer.listings[0].id;
-      setMessages(list => [...list, { id: nextId.current++, from: 'bot', text: answer.reply, ai: answer.ai, listings: answer.listings, stats: answer.listings?.length ? answer.stats : undefined }]);
-      setSuggestions(answer.suggestions?.length ? answer.suggestions : starters.map(x => t(x)));
+      setMessages(list => [...list, { id: nextId.current++, from: 'bot', text: answer.reply, ai: answer.ai, listings: answer.listings }]);
     } catch (error) {
       setMessages(list => [...list, { id: nextId.current++, from: 'bot', text: error instanceof Error ? error.message : 'Something went wrong. Please try again.' }]);
-    } finally { setBusy(false); }
-  }
-
-  // A button under a card, or a follow-up such as "is this safe?". The question is shown as the buyer's message first.
-  async function runAction(action: ChatAction, id: string, asked?: string) {
-    if (busy) return;
-    if (asked) { cancelVoice(); stopSpeaking(); setMessages(list => [...list, { id: nextId.current++, from: 'user', text: asked }]); }
-    focus.current = id;
-    const p = store.listings.find(x => x.id === id);
-    const say = (text: string, checks?: CheckPoint[]) => setMessages(list => [...list, { id: nextId.current++, from: 'bot', text, checks }]);
-    setSuggestions((Object.keys(followUps) as ChatAction[]).filter(x => x !== action).map(x => t(followUps[x])));
-    if (!p) { say(t('This property is no longer listed. Ask me to search again.')); return; }
-    if (action === 'save') {
-      // Saving never removes: a second "save this" just says it is already saved.
-      if (!store.ready) say(t('Your saved list is still loading. Try again in a moment.'));
-      else if (store.saved.includes(p.id)) say(t('"{title}" is already in your Saved list.', { title: p.title }));
-      else { store.save(p.id); say(t('Saved "{title}". Find it under Saved in the menu.', { title: p.title })); }
-      return;
-    }
-    setBusy(true);
-    try {
-      if (action === 'risk') say(t('Here is what the records say about "{title}":', { title: p.title }), await riskCheck(p, store.session?.token));
-      else say(await areaRates(p));
     } finally { setBusy(false); }
   }
 
@@ -292,16 +259,6 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
                   {m.from === 'bot' && canReadAloud && <Pressable accessibilityRole="button" accessibilityLabel={t(speakingId === m.id ? 'Stop reading' : 'Read aloud')} accessibilityState={{ selected: speakingId === m.id }} hitSlop={6} onPress={() => toggleSpeaker(m)} style={({ pressed }) => [s.speaker, speakingId === m.id && s.speakerOn, pressed && { opacity: 0.7 }]}><Ionicons name={speakingId === m.id ? 'stop' : 'volume-high'} size={18} color={speakingId === m.id ? 'white' : colors.green} /></Pressable>}
                 </View>
                 {m.ai && <Text style={s.aiNote}>{t('AI answer. It can be wrong, so check important details.')}</Text>}
-                {!!m.checks?.length && <View style={s.report}>{m.checks.map((c, i) => <View key={i} style={s.checkRow}>
-                  <Ionicons name={checkIcons[c.level][0]} size={20} color={checkIcons[c.level][1]} />
-                  <Text selectable style={s.checkText}>{c.text}</Text>
-                </View>)}</View>}
-                {m.stats && <View accessibilityRole="summary" style={s.stats}>
-                  <View style={s.stat}><Text style={s.statValue}>{m.stats.count}</Text><Text style={s.statLabel}>{t(m.stats.count === 1 ? 'match' : 'matches')}</Text></View>
-                  <View style={s.stat}><Text style={s.statValue}>{money(m.stats.avg)}</Text><Text style={s.statLabel}>{t('average')}</Text></View>
-                  {m.stats.count > 1 && <View style={s.stat}><Text style={s.statValue}>{money(m.stats.min)} – {money(m.stats.max)}</Text><Text style={s.statLabel}>{t('range')}</Text></View>}
-                  {!!m.stats.rate && <View style={s.stat}><Text style={s.statValue}>{money(m.stats.rate)}</Text><Text style={s.statLabel}>{t('per {unit}', { unit: m.stats.unit || '' })}</Text></View>}
-                </View>}
                 {m.listings?.map(p => <View key={p.id} style={s.cardWrap}>
                   <Pressable accessibilityRole="button" accessibilityLabel={`${p.title}, ${money(p.price)}`} onPress={() => openListing(p.id)} style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}>
                     {p.photo ? <Image source={{ uri: p.photo }} style={s.photo} /> : <View style={[s.photo, s.noPhoto]}><Ionicons name="home-outline" size={22} color={colors.green} /></View>}
@@ -312,13 +269,6 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
                     </View>
                     <Text style={s.price}>{money(p.price)}{p.purpose === 'Rent' ? t('/mo') : ''}</Text>
                   </Pressable>
-                  <View style={s.actions}>
-                    {([['risk', 'shield-checkmark-outline', 'Check risks'], ['rates', 'trending-up-outline', 'Area rate'], ['save', store.saved.includes(p.id) ? 'heart' : 'heart-outline', store.saved.includes(p.id) ? 'Saved' : 'Save']] as const).map(([action, icon, label]) =>
-                      <Pressable key={action} accessibilityRole="button" accessibilityLabel={`${t(label)}: ${p.title}`} disabled={busy} onPress={() => void runAction(action, p.id, `${t(followUps[action])} (${p.title})`)} style={({ pressed }) => [s.action, (pressed || busy) && { opacity: 0.6 }]}>
-                        <Ionicons name={icon} size={16} color={action === 'save' && store.saved.includes(p.id) ? colors.saved : colors.green} />
-                        <Text style={s.actionText}>{t(label)}</Text>
-                      </Pressable>)}
-                  </View>
                 </View>)}
               </View>)}
               {busy && <View style={s.bubbleRow}><View style={s.botIcon}><MaterialCommunityIcons name="robot-outline" size={20} color="white" /></View><View style={[s.bubble, s.botBubble]}><ActivityIndicator size="small" color={colors.green} /></View></View>}
@@ -379,17 +329,7 @@ const s = themed(() => StyleSheet.create({
   userBubble: { backgroundColor: brand, backgroundImage: gradients.primary, borderBottomRightRadius: 4 },
   botText: { color: colors.ink, fontSize: 17, lineHeight: 25 },
   userText: { color: 'white', fontSize: 17, lineHeight: 25 },
-  report: { width: '92%', gap: 10, padding: 14, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
-  checkRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  checkText: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.ink },
-  stats: { width: '92%', flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  stat: { flexGrow: 1, minWidth: 90, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: colors.soft },
-  statValue: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  statLabel: { fontSize: 12, color: colors.ink, opacity: 0.8 },
   cardWrap: { width: '92%', gap: 6 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingLeft: 4 },
-  action: { minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, borderRadius: 17, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  actionText: { fontSize: 13, fontWeight: '600', color: colors.green },
   card: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   photo: { width: 56, height: 56, borderRadius: 10, backgroundColor: colors.soft },
   noPhoto: { alignItems: 'center', justifyContent: 'center' },

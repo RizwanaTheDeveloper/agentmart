@@ -38,10 +38,9 @@ import {
   videoPoster,
   videoTypes,
 } from "../lib/cloudinary";
-import { botReply, botCleanQuery } from "../lib/chatbot";
+import { botCleanQuery, botMatches } from "../lib/chatbot-search";
 import { recordAiraa, recordDeletedAiraaChat } from "../lib/airaa-log";
-import { botDetectLang } from "../lib/chatbot-lang";
-import { botAiAnswer, botAiDailyLimit, botAiKeys, botCleanHistory, type BotAiFetch, type BotAiKeys } from "../lib/chatbot-ai";
+import { botAiAnswer, botAiKeys, botCleanHistory, type BotAiFetch, type BotAiKeys } from "../lib/chatbot-ai";
 import {
   iprAuctions,
   iprCall,
@@ -737,10 +736,10 @@ export function createBuyerHandler(
         return json({ translations: result });
       }
       if (path === "chat" && req.method === "POST") {
-        // Airaa, the iSmart Realty assistant: free rule-based chatbot over the same public listing projection. No account.
-        // Only a message the rules do not understand goes to the AI backup (chatbot-ai.ts), and only when a key is set.
+        // Airaa, the iSmart Realty assistant. Gemini writes the reply and, when the person asks to find properties, the search
+        // filters. The server applies the filters to the published listings and returns the matches as cards. No account.
         const b = await body(req),
-          message = text(b.message, "Message", 500);
+          message = text(b.message, "Message", 100000);
         const listings = (await publishedRows(2000))
           .map((row) => listing(row, url.origin))
           .map((p) => ({
@@ -759,75 +758,41 @@ export function createBuyerHandler(
           }));
         const role = b.role === "seller" ? ("seller" as const) : ("buyer" as const),
           lang = b.lang === "te" || b.lang === "hi" ? b.lang : ("en" as const),
-          context = botCleanQuery(b.context);
-        const { unknown, ...answer } = botReply({
-          message,
-          role,
-          lang,
-          listings,
-          context,
-        });
+          previous = botCleanQuery(b.context);
         // Every exchange is saved in the database (see lib/airaa-log.ts). A signed-in buyer is recorded by id.
         const who = await session().then((s) => s.user.id, () => "");
-        const note = (reply: string, source: "rules" | "ai" | "fallback", count: number) =>
+        const note = (reply: string, source: "ai" | "fallback", count: number) =>
           recordAiraa(database, { userId: who, role, lang, message, reply, source, answered: source !== "fallback", listings: count });
         const keys = options.ai?.keys ?? botAiKeys();
-        if (unknown) {
-          // Logs only whether each key is present, never the key itself, so a missing key shows up in the logs.
-          console.info(`Assistant AI keys present: gemini=${Boolean(keys.gemini)} openrouter=${Boolean(keys.openrouter)} huggingface=${Boolean(keys.huggingface)}`);
-        }
-        if (!unknown || !Object.values(keys).some(Boolean)) {
-          await note(answer.reply, unknown ? "fallback" : "rules", answer.listings?.length ?? 0);
-          return json(answer);
-        }
-        try {
-          await limit(`chat-ai-ip:${chatClientIp(req)}`, 40, 86400000);
-          await limit("chat-ai-all", botAiDailyLimit(), 86400000);
-        } catch (error) {
-          // Over a daily AI limit: the rule-based reply still answers. Logged, so a silent cut-off is visible.
-          console.error("Assistant AI limit reached:", error instanceof Error ? error.message : "limit");
-          delete headers["Retry-After"];
-          await note(answer.reply, "fallback", answer.listings?.length ?? 0);
-          return json(answer);
-        }
+        const unavailable = "Airaa could not answer right now. Please try again in a moment.";
+        const fallback = async (reply: string) => {
+          await note(reply, "fallback", 0);
+          return json({ reply, listings: [], total: 0 });
+        };
+        // Gemini writes every reply. Without a Gemini key, or if Gemini fails, the reply says so.
+        if (!keys.gemini) return fallback(unavailable);
         const ai = await botAiAnswer(
           {
             message,
             role,
-            lang,
             cities: [...new Set(listings.map((p) => p.city).filter(Boolean))],
             history: botCleanHistory(b.history),
+            previous,
           },
           { keys, fetcher: options.ai?.fetcher },
         );
-        if (ai?.reply) {
-          await note(ai.reply, "ai", 0);
-          return json({
-            ...answer,
-            reply: ai.reply,
-            listings: [],
-            total: 0,
-            stats: undefined,
-            query: context,
-            ai: true,
-          });
-        }
-        if (ai?.search) {
-          // The AI understood a property search: the rules run it, so listings and prices are always real.
-          const { unknown: missed, ...found } = botReply({
-            message: ai.search,
-            role,
-            lang: botDetectLang(message) || lang,
-            listings,
-            context,
-          });
-          if (!missed || found.listings.length) {
-            await note(found.reply, "ai", found.listings?.length ?? 0);
-            return json(found);
-          }
-        }
-        await note(answer.reply, "fallback", answer.listings?.length ?? 0);
-        return json(answer);
+        if (!ai?.reply) return fallback(unavailable);
+        // The cards are the published listings that match the search Gemini picked. A search with no match says so.
+        const matches = ai.search ? listings.filter((p) => botMatches(p, ai.search!)) : [];
+        const reply = ai.reply;
+        await note(reply, "ai", matches.length);
+        return json({
+          reply,
+          listings: matches.slice(0, 5),
+          total: matches.length,
+          ...(ai.search ? { query: ai.search } : {}),
+          ai: true,
+        });
       }
       if (path === "chat/delete" && req.method === "POST") {
         // The person cleared the conversation on their device. The whole conversation is saved here with status 'deleted'.

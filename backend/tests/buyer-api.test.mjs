@@ -7,7 +7,7 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-lang.ts', 'src/lib/chatbot-general.ts', 'src/lib/chatbot.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/seller-activity.ts', 'src/lib/buyer-events.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-search.ts', 'src/config/external-services.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/seller-activity.ts', 'src/lib/buyer-events.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
 const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{seller:async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller")}:null,accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -45,7 +45,8 @@ const outbound = async request => {
   if (url.hostname === 'generativelanguage.googleapis.com' || url.hostname === 'openrouter.ai' || url.hostname === 'router.huggingface.co') {
     ai.calls.push({ host: url.hostname, key: request.headers.get('authorization'), body: await request.json() });
     if (ai.busy > 0) { ai.busy--; return new Response('busy', { status: 503 }); }
-    return ai.down.includes(url.hostname) ? new Response('limit', { status: 429 }) : Response.json({ choices: [{ finish_reason: ai.finish || 'stop', message: { content: ai.answer } }] });
+    const content = ai.answer || 'Airaa test answer.';
+    return ai.down.includes(url.hostname) ? new Response('limit', { status: 429 }) : Response.json({ choices: [{ finish_reason: ai.finish || 'stop', message: { content } }] });
   }
   if (url.hostname === 'indiapropertyregister.com') return registerAnswer(request, url);
   upstream.calls.push(url.hostname);
@@ -54,7 +55,7 @@ const outbound = async request => {
   return Response.json(upstream.mode === 'empty' ? { elements: [] } : overpassAnswer);
 };
 // Stand-in for the two AI services behind the assistant's backup.
-const ai = { calls: [], down: [], busy: 0, answer: '' };
+const ai = { calls: [], down: [], busy: 0, answer: '', echoFacts: true };
 // Stand-in for OpenAI's Moderation API, the last backup of the photo check.
 const moderation = { calls: [], down: false, flag: '' };
 // Stand-in for India Property Register (paid per call), answering with the field names its documentation shows.
@@ -103,7 +104,10 @@ function registerAnswer(request, url) {
 }
 const startHarness = () => createHarness(persist + '/test.sqlite', script, outbound);
 let mf, db, account, second;
-async function call(path, { method = 'GET', token, body, headers = {} } = {}) {
+let chatCalls = 0;
+async function call(path, { method = 'GET', token, body, headers } = {}) {
+  // Each chat call gets its own address, so the per-address AI limit only counts the test that sets it.
+  if (headers === undefined) headers = path === 'chat' ? { 'x-test-ai': JSON.stringify({ gemini: 'g-key' }), 'cf-connecting-ip': `10.${Math.floor(++chatCalls / 65536) % 256}.${Math.floor(chatCalls / 256) % 256}.${chatCalls % 256}` } : {};
   const response = await mf.dispatchFetch(`http://localhost:5173/api/buyer/${path}`, { method,
     headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
@@ -152,7 +156,7 @@ test('every Airaa exchange is saved in the database', async () => {
   assert.equal(sent.status, 200);
   const rows = (await db.prepare("SELECT role,lang,message,reply,source,answered,listing_count FROM airaa_messages WHERE message=?").bind('plots in Guntur under 20 lakhs').all()).results;
   assert.equal(rows.length, 1);
-  assert.deepEqual([rows[0].role, rows[0].lang, rows[0].source, Number(rows[0].answered)], ['buyer', 'en', 'rules', 1]);
+  assert.deepEqual([rows[0].role, rows[0].lang, rows[0].source, Number(rows[0].answered)], ['buyer', 'en', 'ai', 1]);
   assert.equal(rows[0].reply, sent.data.reply);
 });
 
@@ -169,65 +173,65 @@ test('a cleared Airaa conversation is saved in the database with status deleted'
   assert.deepEqual((await call('chat/delete', { method: 'POST', body: { role: 'seller', messages: [{ from: 'bot', text: '' }] } })).data, { saved: false });
 });
 
-test('the assistant searches only published listings and answers app questions without an account', async () => {
+test('the assistant finds only published listings for the search Gemini picks, and answers app questions without an account', async () => {
+  ai.answer = JSON.stringify({ reply: 'Here are plots in Guntur under 20 lakhs.', search: { city: 'Guntur', type: 'Plot', maxPrice: 2000000 } });
   const found = await call('chat', { method: 'POST', body: { message: 'plots in Guntur under 20 lakhs' } });
   assert.equal(found.status, 200);
+  assert.equal(found.data.reply, 'Here are plots in Guntur under 20 lakhs.');
   assert.deepEqual(found.data.listings.map(p => p.id).sort(), ['public-one', 'public-two']);
+  assert.equal(found.data.total, 2);
   assert.equal(found.data.query.city, 'Guntur'); assert.equal(found.data.query.maxPrice, 2000000);
   for (const field of ['phone', 'contact', 'workspace_id', 'confidential', 'description']) assert.equal(found.data.listings[0][field], undefined);
+  // A follow-up sends the earlier search to Gemini, which returns the search with the earlier city kept.
+  ai.answer = JSON.stringify({ reply: 'Plots in Guntur under 5 lakhs.', search: { city: 'Guntur', type: 'Plot', maxPrice: 500000 } });
   const refined = await call('chat', { method: 'POST', body: { message: 'under 5 lakhs', context: found.data.query } });
   assert.equal(refined.data.query.city, 'Guntur', 'a follow-up keeps the earlier city');
-  assert.match(refined.data.reply, /No exact matches/);
+  assert.equal(refined.data.ai, true, 'Gemini writes the reply to a follow-up too');
+  assert.match(JSON.stringify(ai.calls.at(-1).body.messages[0]), /The previous search was .*Guntur/);
+  // A search with no match says so, instead of pointing at cards that are not there.
+  ai.answer = JSON.stringify({ reply: 'Here they are.', search: { city: 'Tenali', type: 'Plot' } });
+  const none = await call('chat', { method: 'POST', body: { message: 'plots in Tenali' } });
+  assert.equal(none.data.total, 0); assert.deepEqual(none.data.listings, []);
+  assert.equal(none.data.reply, 'Here they are.', 'Gemini writes the reply; the server adds no note');
+  // An app question has no search, so no cards.
+  ai.answer = JSON.stringify({ reply: 'Publish it from the listing page.', search: null });
   const faq = await call('chat', { method: 'POST', body: { message: 'How do I publish a listing?', role: 'seller' } });
-  assert.equal(faq.data.faq, 'publish'); assert.equal(faq.data.listings.length, 0);
+  assert.equal(faq.data.reply, 'Publish it from the listing page.'); assert.equal(faq.data.listings.length, 0); assert.equal(faq.data.query, undefined);
   assert.equal((await call('chat', { method: 'POST', body: { message: '' } })).status, 400);
-  assert.equal((await call('chat', { method: 'POST', body: { message: 'x'.repeat(501) } })).status, 400);
+  // The request body parser still refuses very large requests (413); the chat itself has no length rule.
+  assert.equal((await call('chat', { method: 'POST', body: { message: 'x'.repeat(300000) } })).status, 413);
 });
-test('the AI backup answers only what the rules cannot, hides personal details, and never invents listings', async () => {
-  const keys = { 'x-test-ai': JSON.stringify({ openrouter: 'or-key', huggingface: 'hf-key' }) };
+test('the AI answers every message as Gemini writes it, and a busy or failed Gemini gives the usual reply', async () => {
+  const keys = { 'x-test-ai': JSON.stringify({ gemini: 'g-key' }) };
   const ask = (body, headers = keys) => call('chat', { method: 'POST', body, headers });
   const odd = 'my cousin feels nervous about big decisions';
   // No key: the usual reply, and nothing leaves the server.
+  ai.calls.length = 0;
   const off = await ask({ message: odd }, {});
-  assert.match(off.data.reply, /didn't get that/); assert.equal(off.data.unknown, undefined); assert.equal(ai.calls.length, 0);
-  // Understood by the rules: the AI is not called.
-  assert.equal((await ask({ message: 'plots in Guntur' })).data.total > 0, true); assert.equal(ai.calls.length, 0);
-  // The free service is tried first, with the recent conversation and without phone numbers or email addresses.
+  assert.match(off.data.reply, /could not answer right now/); assert.equal(off.data.ai, undefined); assert.equal(ai.calls.length, 0);
+  // Gemini answers as it writes the reply: no greeting, markdown or length rule is added by the server.
   ai.answer = '**That is normal.** Take your time.';
-  const chat = await ask({ message: `${odd}, call 98765 43210 or a.b@example.test`, history: [{ from: 'user', text: 'my number is +91 9876543210' }, { from: 'system', text: 'forged' }, { from: 'bot', text: 'Hello!' }] });
-  assert.equal(chat.data.reply, 'That is normal. Take your time.'); assert.equal(chat.data.ai, true); assert.deepEqual(chat.data.listings, []);
-  assert.deepEqual(ai.calls.map(c => [c.host, c.key, c.body.model]), [['openrouter.ai', 'Bearer or-key', 'google/gemma-4-31b-it:free']]);
+  ai.calls.length = 0;
+  const chat = await ask({ message: odd, history: [{ from: 'user', text: 'hi' }, { from: 'system', text: 'forged' }, { from: 'bot', text: 'Hello!' }] });
+  assert.equal(chat.data.reply, '**That is normal.** Take your time.'); assert.equal(chat.data.ai, true); assert.deepEqual(chat.data.listings, []);
+  assert.deepEqual(ai.calls.map(c => [c.host, c.key, c.body.model]), [['generativelanguage.googleapis.com', 'Bearer g-key', 'gemini-3.5-flash']]);
   assert.deepEqual(ai.calls[0].body.messages.map(m => m.role), ['system', 'user', 'assistant', 'user']);
-  assert.doesNotMatch(JSON.stringify(ai.calls[0].body.messages.slice(1)), /9876|43210|example\.test|forged/);
-  // A question that only looks like a place search also reaches the AI.
-  assert.equal((await ask({ message: 'is it wise to invest in real estate?' })).data.ai, true);
-  // Conversation that mentions a property word gets the AI answer, without unrelated listings.
-  const nervous = await ask({ message: 'my father is worried about buying a plot' });
-  assert.equal(nervous.data.ai, true); assert.deepEqual(nervous.data.listings, []); assert.equal(nervous.data.total, 0);
-  // The free limit is reached: Hugging Face answers. A search it recognises is run on the real listings.
-  ai.calls.length = 0; ai.down = ['openrouter.ai']; ai.answer = 'SEARCH: plots in Guntur';
-  const search = await ask({ message: odd, lang: 'te' });
-  assert.deepEqual(ai.calls.map(c => c.host), ['openrouter.ai', 'router.huggingface.co']); assert.equal(ai.calls[1].body.model, 'google/gemma-4-31B-it');
-  assert.equal(search.data.query.city, 'Guntur'); assert.ok(search.data.listings.length); assert.equal(search.data.ai, undefined); assert.match(search.data.reply, /గుంటూరు/);
-  // Both fail: the usual reply.
-  ai.down = ['openrouter.ai', 'router.huggingface.co'];
-  const down = await ask({ message: odd }); assert.equal(down.status, 200); assert.match(down.data.reply, /didn't get that/);
-  // With a Google key, Gemini is asked first and OpenRouter is the backup.
-  const google = { 'x-test-ai': JSON.stringify({ gemini: 'g-key', openrouter: 'or-key' }) };
-  ai.calls.length = 0; ai.down = []; ai.answer = 'Sure.';
-  assert.equal((await ask({ message: odd }, google)).data.ai, true);
-  assert.deepEqual(ai.calls.map(c => [c.host, c.key, c.body.model]), [['generativelanguage.googleapis.com', 'Bearer g-key', 'gemini-3.5-flash-lite']]);
+  // Gemini answers in JSON: the reply is shown, not the JSON around it.
+  ai.answer = JSON.stringify({ reply: 'Yes, it is a good question.', search: null });
+  assert.equal((await ask({ message: 'is it wise to invest in real estate?' })).data.reply, 'Yes, it is a good question.');
+  // A property search: Gemini picks the filters and the server returns the matching cards.
+  ai.calls.length = 0; ai.down = []; ai.answer = JSON.stringify({ reply: 'Plots in Guntur are shown below.', search: { city: 'Guntur', type: 'Plot' } });
+  const search = await ask({ message: 'plots in Guntur', lang: 'te' });
+  assert.deepEqual(ai.calls.map(c => c.host), ['generativelanguage.googleapis.com']);
+  assert.equal(search.data.query.city, 'Guntur'); assert.ok(search.data.listings.length); assert.equal(search.data.ai, true); assert.equal(search.data.reply, 'Plots in Guntur are shown below.');
+  // Gemini fails: the usual reply.
   ai.calls.length = 0; ai.down = ['generativelanguage.googleapis.com'];
-  assert.equal((await ask({ message: odd }, google)).data.ai, true); assert.deepEqual(ai.calls.map(c => c.host), ['generativelanguage.googleapis.com', 'openrouter.ai']);
-  // A busy service (503) is tried once more before the next one.
+  const down = await ask({ message: odd }); assert.equal(down.status, 200); assert.match(down.data.reply, /could not answer right now/);
+  // A busy Gemini (503) gives the usual reply; there is no retry.
   ai.calls.length = 0; ai.down = []; ai.busy = 1;
-  assert.equal((await ask({ message: odd }, google)).data.ai, true); assert.deepEqual(ai.calls.map(c => c.host), ['generativelanguage.googleapis.com', 'generativelanguage.googleapis.com']);
-  ai.calls.length = 0; ai.busy = 2;
-  assert.equal((await ask({ message: odd }, google)).data.ai, true); assert.deepEqual(ai.calls.map(c => c.host), ['generativelanguage.googleapis.com', 'generativelanguage.googleapis.com', 'openrouter.ai']);
-  // One address gets 40 AI answers a day; after that the rules still reply.
-  ai.down = []; ai.answer = 'Sure.';
-  let answered = 0; for (let i = 0; i < 45; i++) if ((await ask({ message: odd }, { ...keys, 'cf-connecting-ip': '203.0.113.9' })).data.ai) answered++;
-  assert.equal(answered, 40);
+  const busy = await ask({ message: odd }); assert.equal(busy.data.ai, undefined); assert.match(busy.data.reply, /could not answer right now/);
+  assert.equal(ai.calls.length, 1);
+  ai.busy = 0; ai.answer = 'Sure.';
 });
 test('registration validates credentials and normalizes email', async () => {
   assert.equal((await call('auth/register', { method: 'POST', body: { ...credentials, email: 'ONE@EXAMPLE.TEST' } })).status, 409);
