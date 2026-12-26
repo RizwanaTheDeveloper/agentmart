@@ -261,18 +261,19 @@ p { margin: 0 0 1rem; }
   .two-up { grid-template-columns: minmax(0, 1fr); }
   .steps { grid-template-columns: minmax(0, 1fr); }
 }
-/* Below 1000px the section links move to a scrollable row under the logo, so they never overlap. */
+/* Below 1000px the header is a grid: logo and button share the top row, and the section links form a scrollable row below with fixed spacing, so they never overlap. */
 @media (max-width: 1000px) {
-  .nav-inner { flex-wrap: wrap; height: auto; gap: 10px 16px; padding: 10px 0; }
-  .nav-links { order: 3; width: 100%; margin: 0; gap: 1.1rem; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .nav-inner { display: grid; grid-template-columns: auto 1fr; align-items: center; row-gap: 10px; column-gap: 12px; height: auto; padding: 10px 0; }
+  .nav-logo { justify-self: start; display: flex; align-items: center; }
+  .nav-cta { justify-self: end; min-height: 40px; padding: .45rem .95rem; font-size: .9rem; }
+  .nav-links { grid-column: 1 / -1; order: 3; display: grid; grid-auto-flow: column; grid-auto-columns: max-content; column-gap: 20px; margin: 0; width: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px 0 4px; }
   .nav-links a { font-size: .9rem; }
 }
 @media (max-width: 760px) {
-  /* Section links move to a scrollable row under the logo, so phone visitors can still jump to each section. */
-  .nav-inner { flex-wrap: wrap; height: auto; gap: 10px 16px; padding: 10px 0; }
-  .nav-links { order: 3; width: 100%; margin: 0; gap: 1.1rem; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-  .nav-links a { white-space: nowrap; font-size: .9rem; }
   .nav-logo img { height: 34px; }
+  .nav-links { column-gap: 16px; }
+  .nav-links a { font-size: .8rem; }
+  .nav-cta { font-size: .85rem; }
   .section { padding: 72px 0; }
   .hero { padding: 56px 0 80px; }
   .records { grid-template-columns: minmax(0, 1fr); }
@@ -281,6 +282,34 @@ p { margin: 0 0 1rem; }
   .enquiry { left: 0; }
   .hero-art { min-height: 400px; }
 }
+/* Phone and tablet header: the section links open from a menu button */
+.nav-toggle {
+  display: none; flex-direction: column; justify-content: center; gap: 4px; flex: none;
+  width: 44px; height: 44px; padding: 0 11px; border-radius: 12px; cursor: pointer;
+  background: var(--surface); border: 1.5px solid var(--accent);
+}
+.nav-toggle span { display: block; height: 2px; border-radius: 2px; background: var(--primary); transition: transform .2s ease, opacity .2s ease; }
+.nav-toggle[aria-expanded="true"] span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.nav-toggle[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+.nav-toggle[aria-expanded="true"] span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+.nav-toggle:focus-visible { outline: 3px solid var(--magenta); outline-offset: 3px; }
+@media (max-width: 1000px) {
+  .nav-inner { display: flex; align-items: center; gap: 12px; height: 72px; padding: 0; }
+  .nav-cta { margin-left: auto; min-height: 42px; padding: .45rem .95rem; font-size: .9rem; }
+  .nav-toggle { display: inline-flex; }
+  .nav-links {
+    display: none; position: absolute; top: 100%; left: 0; right: 0; margin: 0; gap: 0; width: auto;
+    flex-direction: column; overflow: visible; padding: 6px 20px 14px;
+    background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: var(--shadow);
+  }
+  .nav-links.open { display: flex; }
+  .nav-links a { font-size: 1rem; padding: 13px 0; border-bottom: 1px solid var(--line); white-space: normal; }
+  .nav-links a:last-child { border-bottom: 0; }
+}
+@media (max-width: 760px) {
+  .nav-inner { height: 64px; }
+}
+
 /* Small phones (for example iPhone SE and older Android devices) */
 @media (max-width: 420px) {
   h1 { font-size: 2.2rem; }

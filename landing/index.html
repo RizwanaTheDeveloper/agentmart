@@ -21,7 +21,7 @@
 <header class="nav">
   <div class="wrap nav-inner">
     <a href="#top" class="nav-logo" aria-label="iSmart Realty home"><img src="assets/brand-logo.png" alt="iSmart Realty"></a>
-    <nav class="nav-links" aria-label="Main">
+    <nav class="nav-links" id="nav-menu" aria-label="Main">
       <a href="#buyers">Buyers</a>
       <a href="#sellers">Sellers</a>
       <a href="#ai">AI assistant</a>
@@ -29,6 +29,7 @@
       <a href="#how">How it works</a>
     </nav>
     <a class="btn btn-primary nav-cta" href="#contact">Contact us</a>
+    <button class="nav-toggle" type="button" aria-controls="nav-menu" aria-expanded="false" aria-label="Open menu"><span></span><span></span><span></span></button>
   </div>
 </header>
 
@@ -267,6 +268,13 @@
   </div>
 </footer>
 
-<script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+<script>
+  document.getElementById('year').textContent = new Date().getFullYear();
+  // Phone menu: the button opens the section links, and choosing a link closes them again.
+  const toggle = document.querySelector('.nav-toggle'), menu = document.getElementById('nav-menu');
+  const setOpen = open => { menu.classList.toggle('open', open); toggle.setAttribute('aria-expanded', String(open)); toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu'); };
+  toggle.addEventListener('click', () => setOpen(!menu.classList.contains('open')));
+  menu.addEventListener('click', e => { if (e.target.tagName === 'A') setOpen(false); });
+</script>
 </body>
 </html>
