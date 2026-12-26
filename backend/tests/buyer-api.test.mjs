@@ -188,6 +188,11 @@ test('the assistant finds only published listings for the search Gemini picks, a
   assert.equal(refined.data.query.city, 'Guntur', 'a follow-up keeps the earlier city');
   assert.equal(refined.data.ai, true, 'Gemini writes the reply to a follow-up too');
   assert.match(JSON.stringify(ai.calls.at(-1).body.messages[0]), /The previous search was .*Guntur/);
+  assert.match(JSON.stringify(ai.calls.at(-1).body.messages[0]), /start a new search with only the fields the person actually mentioned/, 'Gemini is told not to carry filters into a new search');
+  // A new place name with the earlier price limit: Gemini is told the earlier search is only for follow-ups.
+  ai.answer = JSON.stringify({ reply: 'Properties in Hyderabad.', search: { city: 'Hyderabad' } });
+  const newPlace = await call('chat', { method: 'POST', body: { message: 'HYderabad', context: refined.data.query } });
+  assert.equal(newPlace.data.query.maxPrice, undefined, 'a new place does not keep the earlier price limit');
   // A search with no match says so, instead of pointing at cards that are not there.
   ai.answer = JSON.stringify({ reply: 'Here they are.', search: { city: 'Tenali', type: 'Plot' } });
   const none = await call('chat', { method: 'POST', body: { message: 'plots in Tenali' } });

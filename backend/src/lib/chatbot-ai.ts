@@ -34,6 +34,7 @@ export function botAiPrompt(role: BotRole, cities: string[], previous?: BotQuery
     'Answer with only one JSON object, in this form: {"reply": "your answer", "search": null}.',
     'Set "search" to an object only when the person asks to find properties, using the fields "city", "locality", "type" (Apartment, House, Plot, Farm land or Commercial), "purpose" (Sale or Rent), "bedrooms" (a number), "minPrice" and "maxPrice" (in rupees), and "facing" (east, west, north, south, north-east, north-west, south-east or south-west). Otherwise set it to null.',
     previous ? `The previous search was ${JSON.stringify(previous)}.` : '',
+    previous ? 'Reuse the previous search only when the new message continues it, such as "under 5 lakhs", "2 BHK instead" or "same area". If the new message names a different place, a different property type or a different purpose, or is a new question, start a new search with only the fields the person actually mentioned. Never add a price limit, purpose or other filter the person did not ask for in this message.' : '',
     `${cities.length ? `Places with listings: ${cities.slice(0, 30).join(', ')}.` : 'No places with listings are known right now.'}`,
   ].filter(Boolean).join('\n');
 }
