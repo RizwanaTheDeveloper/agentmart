@@ -66,7 +66,7 @@ async function writeTest() {
     const bindings = { DB: db, BUCKET: new PostgresDocuments(isolated),
       DOCUMENT_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64') };
     const files = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts',
-      '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-search.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts'];
+      '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-search.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/court-case.ts', 'src/lib/ecourts.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts'];
     const source = files.map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import .*\r?\n/gm, '')).join('\n');
     const script = ts.transpileModule(source + '\nexports.handlers={createWorkspaceHandler,createBuyerHandler};',
       { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;

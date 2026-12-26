@@ -7,8 +7,8 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-search.ts', 'src/config/external-services.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/seller-activity.ts', 'src/lib/buyer-events.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
-const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{seller:async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller")}:null,accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-search.ts', 'src/config/external-services.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/court-case.ts', 'src/lib/ecourts.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/seller-activity.ts', 'src/lib/buyer-events.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{seller:async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller")}:null,accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},court:{key:request.headers.get("x-test-court-off")?"":"test-court-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 const persist = fileURLToPath(new URL(`outputs/buyer-tests-${crypto.randomUUID()}/`, root));
@@ -49,6 +49,7 @@ const outbound = async request => {
     return ai.down.includes(url.hostname) ? new Response('limit', { status: 429 }) : Response.json({ choices: [{ finish_reason: ai.finish || 'stop', message: { content } }] });
   }
   if (url.hostname === 'indiapropertyregister.com') return registerAnswer(request, url);
+  if (url.hostname === 'webapi.ecourtsindia.com') return courtAnswer(request, url);
   upstream.calls.push(url.hostname);
   if (upstream.mode === 'all-down' || (upstream.mode === 'overpass-down' && url.hostname !== 'api.openstreetmap.org')) return new Response('unavailable', { status: 503 });
   if (url.hostname === 'api.openstreetmap.org') return new Response(mapDataAnswer, { headers: { 'Content-Type': 'application/xml' } });
@@ -90,6 +91,7 @@ function registerAnswer(request, url) {
   if (route === '/search') return Response.json({ villages: [], districts: [] });
   if (route === '/rera/project' && q.get('state') === '28' && q.get('reg_no') === 'P02200012345') return Response.json({ project: { reg_no: 'P02200012345', name: 'Test Towers', promoter: { name: 'Test Builders' }, status: 'Ongoing', district: guntur, url: '/rera/andhra-pradesh/P02200012345' } });
   if (route === '/village/589123/rates') return Response.json({ rates: [{ land_use: 'Residential', rate_inr: 12000, per: 'sq yd', year: '2025', source: 'IGRS AP' }] });
+  if (route === '/village/589123/plots' && q.get('plot') === '123/2B') return Response.json({ query: '123/2B', related: [{ ipr_id: 'P0000000000000001', plot_no: '123/1' }, { ipr_id: 'P0000000000000123', plot_no: '123' }], subdivision: { asked: '123/2B', status: 'land_record_not_read', parent_ipr_id: 'P0000000000000123' } });
   if (route === '/village/589123/plots' && q.get('plot') === '123/2A') return Response.json({ matches: [{ ipr_id: 'P0123456789ABCDEF', plot_no: '123/2A' }] });
   if (route === '/plot/P0123456789ABCDEF') return Response.json({ plot_no: '123/2A', holders: [{ name: 'Test Holder', relation: 'S/o Test Parent', share: '1/1', area: { value: 0.5, unit: 'acre' }, contacts_masked: '98XXXX4321' }],
     mutations: [{ type: 'Sale', date: '2020-01-02' }], deeds: [{ deed_type: 'Sale deed', doc_date: '2019-12-30', parties: ['PRIVATE PERSON'] }], charges: [], court_cases: register.case ? [{ title: 'PRIVATE PERSON vs State', court: 'Civil Court, Guntur', status: 'PENDING', next_hearing: '2027-01-04' }] : [], restricted_land: [{ kind: 'prohibited_22a', name: 'PRIVATE PERSON' }], freshness: { read_on: '2026-11-01' }, url: '/plot/P0123456789ABCDEF' });
@@ -101,6 +103,16 @@ function registerAnswer(request, url) {
   if (route === '/account') return Response.json({ account: { email: 'private@example.test', name: 'PRIVATE PERSON' }, balance_inr: 100, calls_remaining: 250 });
   if (route === '/refresh' && request.method === 'POST') { register.posts = [...(register.posts || []), route]; return Response.json({ id: 'r_1', status: 'queued' }); }
   return Response.json({ error: 'not_found' }, { status: 404 });
+}
+// Stand-in for eCourtsIndia (paid per call).
+const court = { calls: [] };
+function courtAnswer(request, url) {
+  if (request.headers.get('authorization') !== 'Bearer test-court-key') return Response.json({ error: { code: 'INVALID_TOKEN' } }, { status: 401 });
+  court.calls.push(url.pathname);
+  if (url.pathname !== '/api/partner/case/APGN010001232024') return Response.json({ error: { code: 'CASE_NOT_FOUND' } }, { status: 404 });
+  return Response.json({ data: { courtCaseData: { cnr: 'APGN010001232024', courtName: 'Civil Court, Guntur', district: 'Guntur', state: 'Andhra Pradesh', caseTypeRaw: 'O.S.', caseStatus: 'PENDING', filingDate: '2024-02-01', nextHearingDate: '2027-01-04T00:00:00', purpose: 'Evidence',
+    petitioners: ['PRIVATE PERSON'], respondents: ['PRIVATE PERSON'], judges: ['PRIVATE PERSON'], petitionerAdvocates: ['PRIVATE PERSON'],
+    historyOfCaseHearings: [{ judge: 'PRIVATE PERSON', hearingDate: '2024-03-01', purposeOfListing: 'Appearance' }, { hearingDate: '2026-11-02', purposeOfListing: 'Evidence' }], interimOrders: [{ orderDate: '2024-03-01', description: 'PRIVATE PERSON' }] } } });
 }
 const startHarness = () => createHarness(persist + '/test.sqlite', script, outbound);
 let mf, db, account, second;
@@ -1154,4 +1166,37 @@ test('saved searches alert on new matches, price drops alert whoever saved the p
   assert.equal((await call('listing-alert-preferences', { method: 'PUT', token: hunter.token, body: { enabled: true, savedSearches: 'yes', priceDrops: true, visitReminders: true } })).status, 400);
   assert.equal((await call('saved-searches/' + made.data.search.id, { method: 'DELETE', token: hunter.token })).status, 200);
   assert.deepEqual((await call('saved-searches', { token: hunter.token })).data.searches, []);
+});
+
+test('court case by CNR: signed-in people only, no names, a repeat is free and new lookups are limited', async () => {
+  const buyer = (await call('auth/register', { method: 'POST', body: { name: 'Court Buyer', email: 'court@example.test', password: 'a-long-test-password-321' } })).data.token;
+  const look = (cnr, options = { token: buyer }) => call('court/case?' + new URLSearchParams({ cnr }), options);
+  assert.deepEqual((await call('court/status')).data, { enabled: true });
+  assert.deepEqual((await call('court/status', { headers: { 'x-test-court-off': '1' } })).data, { enabled: false });
+  assert.equal((await look('APGN010001232024', { token: buyer, headers: { 'x-test-court-off': '1' } })).status, 503);
+  assert.equal((await look('APGN010001232024', {})).status, 401);
+  assert.equal((await look('123')).status, 400);
+  const found = await look('apgn01-000123-2024');
+  assert.equal(found.status, 200);
+  assert.deepEqual([found.data.status, found.data.court, found.data.nextHearing, found.data.orders], ['Pending', 'Civil Court, Guntur', '2027-01-04', 1]);
+  assert.deepEqual(found.data.hearings, [{ date: '2026-11-02', purpose: 'Evidence' }, { date: '2024-03-01', purpose: 'Appearance' }]);
+  const kept = (await db.prepare("SELECT payload FROM seller_records WHERE kind='register' AND payload LIKE '%court-case%'").all()).results;
+  assert.equal(kept.length, 1);
+  assert.doesNotMatch(JSON.stringify([found.data, kept]), /PRIVATE/);
+  assert.equal((await look('APGN010001232024', { headers: { 'x-test-seller': 'owner-one' } })).status, 200, 'a signed-in seller can check too');
+  assert.equal(court.calls.length, 1, 'a repeat is free');
+  for (let i = 0; i < 9; i++) assert.equal((await look('APGN0100000' + i + '2024')).status, 404);
+  assert.equal((await look('APGN010000992024')).status, 429, '10 new lookups a day');
+  assert.equal((await look('APGN010001232024')).status, 200, 'a kept answer still opens');
+});
+
+
+test('a plot search shows only the survey number asked for, or its sub-divisions', async () => {
+  const found = await call('register/tool?' + new URLSearchParams({ tool: 'village-plots', state: 'Andhra Pradesh', lgd_code: '589123', plot: '123/2A' }), { headers: { 'x-test-seller': 'owner-one' } });
+  assert.equal(found.status, 200);
+  assert.deepEqual(found.data.data.matches.map(x => x.plot_no), ['123/2A']);
+  const part = await call('register/tool?' + new URLSearchParams({ tool: 'village-plots', state: 'Andhra Pradesh', lgd_code: '589123', plot: '123/2B' }), { headers: { 'x-test-seller': 'owner-one' } });
+  assert.deepEqual(part.data.data.matches.map(x => x.plot_no), ['123'], 'only the main number is offered');
+  assert.match(part.data.data.note, /123\/2B has no land record/);
+  assert.ok(!part.data.data.related && !part.data.data.subdivision);
 });

@@ -17,12 +17,13 @@ import { colors, gradients, themed } from './theme';
 // it opens an app screen, the free official EC site, or one of the government record tools (shared/register-tools.ts).
 type Icon = keyof typeof Ionicons.glyphMap;
 type Tone = 'violet' | 'pink' | 'sky' | 'orange' | 'green';
-type Tile = { id: string; label: string; icon: Icon; tone: Tone; help: string } & ({ tool: string; fields?: string[]; need?: string[]; missing?: string } | { href: Href });
+type Tile = { id: string; label: string; icon: Icon; tone: Tone; help: string } & ({ tool: string; fields?: string[]; need?: string[]; missing?: string; casesOnly?: boolean } | { href: Href });
 // fields: the tool's parameters shown, in order; need: those that must be filled in here; missing: what to say when nothing is found.
-type ToolTile = Tile & { tool: string; fields?: string[]; need?: string[]; missing?: string };
+type ToolTile = Tile & { tool: string; fields?: string[]; need?: string[]; missing?: string; casesOnly?: boolean };
 const tabs: { name: string; tiles: Tile[] }[] = [
   { name: 'Before buying', tiles: [
     { id: 'land-record', label: 'Land record', icon: 'document-text-outline', tone: 'violet', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'The government land record of a survey number: area, land type and khata. Owner names are not shown.' },
+    { id: 'court-cases', label: 'Court cases', icon: 'briefcase-outline', tone: 'sky', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], casesOnly: true, missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'Court cases linked to one survey number.' },
     { id: 'city-tax', label: 'City property tax', icon: 'receipt-outline', tone: 'orange', tool: 'tax', fields: ['id', 'state', 'city'], missing: 'No property with that tax number. Only the towns India Property Register holds are covered: check the number on the latest tax receipt, and add the town.', help: 'Yearly property tax and unpaid dues by the tax number (PTIN or assessment number).' },
     { id: 'panchayat-tax', label: 'Panchayat house tax', icon: 'home-outline', tone: 'pink', tool: 'village-houses', fields: ['state', 'lgd'], missing: 'No gram panchayat house register is held for this village.', help: 'The gram panchayat house-tax register of a village: door numbers, types and tax.' },
     { id: 'disputed-land', label: 'Disputed land', icon: 'hammer-outline', tone: 'violet', tool: 'village-cases', fields: ['state', 'lgd'], missing: 'No revenue-court cases are listed for this village.', help: 'Revenue-court cases listed for a village, pending first.' },
@@ -99,7 +100,14 @@ function ToolPage({ tile }: { tile: ToolTile }) {
     // Listed answers (house registers, cases, agents) come in pages: the first page holds the entries.
     const paged: Record<string, string> = tool.params.some(p => p.kind === 'page') ? { page: '1' } : {};
     setBusy(true); setError(''); setAnswer(null); setPlot(null); setValues(query);
-    try { setAnswer(await registerToolRun(tool.id, { ...query, ...paged }, await auth.getToken())); }
+    try {
+      const next = await registerToolRun(tool.id, { ...query, ...paged }, await auth.getToken());
+      setAnswer(next);
+      // The court-cases tile goes straight to the cases when the number names one plot.
+      // The main survey number, offered when the asked one has no record, is not opened by itself.
+      const ids = tile.casesOnly && !next.choices && !(next.data as { note?: string } | null)?.note ? plotIds(next.data) : [];
+      if (ids.length === 1) void full(ids[0]);
+    }
     catch (e) { setError(e instanceof Error ? e.message : t('Could not load this record. Try again later.')); }
     finally { setBusy(false); }
   };
@@ -132,10 +140,10 @@ function ToolPage({ tile }: { tile: ToolTile }) {
           </Pressable>) : <Text style={s.muted}>{t('Nothing matched. Check the spelling, or try the official name from the documents.')}</Text>}
         </View>}
         {answer && !answer.choices && <View style={s.result}>
-          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' ? id => void full(id) : undefined} />}
+          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
             {plot && <View style={s.result}>
-              <Text style={s.resultTitle}>{t('Full land record')}</Text>
-              {plot.busy ? <ActivityIndicator color={colors.green} /> : plot.error ? <Text accessibilityRole="alert" style={s.error}>{plot.error}</Text> : empty(plot.answer?.data) ? <Text style={s.muted}>{t('No record was found.')}</Text> : <Readout value={plot.answer!.data} depth={0} />}
+              <Text style={s.resultTitle}>{t(tile.casesOnly ? 'Court cases' : 'Full land record')}{plotNumber(plot.answer?.data)}</Text>
+              {plot.busy ? <ActivityIndicator color={colors.green} /> : plot.error ? <Text accessibilityRole="alert" style={s.error}>{plot.error}</Text> : empty(plot.answer?.data) ? <Text style={s.muted}>{t('No record was found.')}</Text> : tile.casesOnly ? <PlotCases data={plot.answer!.data} /> : <Readout value={plot.answer!.data} depth={0} />}
             </View>}
           <Text style={s.small}>{answer.source}{answer.fetchedAt ? ` · ${answer.fetchedAt.slice(0, 10)}` : ''}</Text>
         </View>}
@@ -150,13 +158,29 @@ const heading = (key: string) => { const words = key.replace(/([a-z])([A-Z])/g, 
 const empty = (v: unknown): boolean => v == null || v === '' || (Array.isArray(v) && (!v.length || v.every(empty))) || (typeof v === 'object' && !Array.isArray(v) && Object.entries(v as object).every(([k, x]) => hidden.test(k) || empty(x)));
 const plain = (v: unknown) => typeof v === 'boolean' ? (v ? t('Yes') : t('No')) : typeof v === 'number' ? v.toLocaleString('en-IN') : String(v);
 
-function Readout({ value, depth, onPlot }: { value: unknown; depth: number; onPlot?: (id: string) => void }) {
+// The plot ids of a plot search, to open the only one without another tap.
+const plotIds = (data: unknown): string[] => {
+  const d = data as { matches?: unknown; plots?: unknown } | null, list = Array.isArray(data) ? data : d?.matches ?? d?.plots;
+  return Array.isArray(list) ? list.map(x => (x as { ipr_id?: unknown })?.ipr_id).filter((x): x is string => typeof x === 'string') : [];
+};
+
+const plotNumber = (data: unknown) => { const n = (data as { plot_no?: unknown } | null | undefined)?.plot_no; return typeof n === 'string' && n ? ` · ${n}` : ''; };
+
+// Only the court cases of a plot record. Case titles are left out, since they name the parties.
+function PlotCases({ data }: { data: unknown }) {
+  const record = (data || {}) as { court_cases?: unknown; revenue_court_cases?: unknown; court_cases_status?: { checking?: boolean } };
+  const cases = [record.court_cases, record.revenue_court_cases].flatMap(x => Array.isArray(x) ? x as Record<string, unknown>[] : []);
+  if (!cases.length) return <Text style={s.muted}>{t(record.court_cases_status?.checking ? 'Court cases for this village are still being checked. Try again tomorrow.' : 'No court case is linked to this plot in this service.')}</Text>;
+  return <Readout depth={0} value={cases.map(({ court, status, case_no, cnr, filed_on, next_hearing, hearing_on }) => ({ court, status, case_no, cnr, filed_on, next_hearing: next_hearing || hearing_on }))} />;
+}
+
+function Readout({ value, depth, onPlot, plotLabel }: { value: unknown; depth: number; onPlot?: (id: string) => void; plotLabel?: string }) {
   if (empty(value)) return null;
   if (Array.isArray(value)) {
     const shown = value.filter(x => !empty(x)).slice(0, 25);
     if (shown.every(x => typeof x !== 'object')) return <Text style={s.text}>{shown.map(plain).join(', ')}</Text>;
     return <View style={s.list}>
-      {shown.map((x, i) => <View key={i} style={s.entry}><Readout value={x} depth={depth + 1} onPlot={onPlot} /></View>)}
+      {shown.map((x, i) => <View key={i} style={s.entry}><Readout value={x} depth={depth + 1} onPlot={onPlot} plotLabel={plotLabel} /></View>)}
       {value.length > shown.length && <Text style={s.small}>{t('Showing {shown} of {count}.', { shown: shown.length, count: value.length })}</Text>}
     </View>;
   }
@@ -167,8 +191,8 @@ function Readout({ value, depth, onPlot }: { value: unknown; depth: number; onPl
     if (typeof v === 'string' && /^https:\/\//.test(v)) return <Pressable key={k} accessibilityRole="link" onPress={() => void Linking.openURL(v)} style={s.lineRow}><Text style={s.link}>{/^(url|page|link)$/i.test(k) ? t('View on India Property Register') : heading(k)}</Text><Ionicons name="open-outline" size={13} color={colors.green} /></Pressable>;
     if (typeof v !== 'object') return <View key={k} style={s.lineRow}><Text style={s.key}>{heading(k)}</Text><Text style={s.value}>{plain(v)}</Text></View>;
     if (depth >= 3) return null;
-    return <View key={k} style={s.group}><Text style={s.groupTitle}>{heading(k)}</Text><Readout value={v} depth={depth + 1} onPlot={onPlot} /></View>;
-  })}{!!plotId && <Pressable accessibilityRole="button" onPress={() => onPlot!(plotId)} style={s.more}><Ionicons name="document-text-outline" size={16} color={colors.green} /><Text style={s.link}>{t('See the full land record: deeds, loans and cases')}</Text></Pressable>}</View>;
+    return <View key={k} style={s.group}><Text style={s.groupTitle}>{heading(k)}</Text><Readout value={v} depth={depth + 1} onPlot={onPlot} plotLabel={plotLabel} /></View>;
+  })}{!!plotId && <Pressable accessibilityRole="button" onPress={() => onPlot!(plotId)} style={s.more}><Ionicons name="document-text-outline" size={16} color={colors.green} /><Text style={s.link}>{t(plotLabel || 'See the full land record: deeds, loans and cases')}</Text></Pressable>}</View>;
 }
 
 const s = themed(() => StyleSheet.create({

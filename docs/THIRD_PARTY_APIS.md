@@ -92,6 +92,13 @@ Each refusal is recorded in the workspace activity as `photo.rejected` or `video
 - Licence: showing individual records to our users is allowed; reselling or bulk-copying the data is not. Records are not proof of title, and the app says so next to them.
 - The API is described at `https://indiapropertyregister.com/openapi.json` and `/api/docs`. Its search names a district without its LGD code, so codes come from `/state/{lgd}/districts`. After adding the key, open a property with a RERA number and a survey number to check the card fills in.
 
+### eCourtsIndia (court case status)
+
+- A private service (ecourtsindia.com), not the government eCourts site. Set `ECOURTSINDIA_API_KEY` (starts `eci_live_`) in `frontend/seller/.env.local`, or on the `agentmart-seller` service on Render. Without a key the buyer app hides the card, and Seller Studio says it is not set up.
+- Buyer app → Legal and Seller Studio → Research → Legal search → **Court case status**, by 16-character CNR number (`court/case`, [ecourts.ts](backend/src/lib/ecourts.ts)). Signed-in buyers and sellers only.
+- About ₹1.50 + GST per successful call (pay as you go; check the current price). Answers are kept for a day. Each person gets 10 new lookups a day and everyone together `COURT_CASE_DAILY_LIMIT` (default 30).
+- Names of parties, advocates and judges are never shown or stored.
+
 ## Links only (no data pulled)
 
 `registration.ec.ap.gov.in`, `registration.ap.gov.in`, `rera.ap.gov.in`, `meebhoomi.ap.gov.in`, `crda.ap.gov.in`, `1acre.in`.

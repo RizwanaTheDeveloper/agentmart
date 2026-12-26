@@ -2,6 +2,7 @@
 import {useState} from 'react';
 import {CircleAlert,CircleCheck,ExternalLink,Info,ShieldCheck} from 'lucide-react';
 import {Field,formData} from './ui';
+import {courtCaseLines,courtCaseNote,courtCnr,type CourtCase} from '../../shared/court-case';
 import {legalDisclaimer,legalSections,type LegalAnswer,type LegalSection} from '../../shared/legal-report';
 import {lookupKinds,lookupSection,type LookupAnswer,type LookupKind,type LookupSection} from '../../shared/record-lookup';
 import {indianStates} from '../../shared/states';
@@ -43,6 +44,37 @@ export function MoreChecks(){
     </form>
     {error&&<p className="error" role="alert">{error}</p>}
     {answer&&<div style={{marginTop:16}} aria-live="polite"><Section section={lookupSection(answer)}/><p className="muted"><small>{answer.source}{answer.fetchedAt?' · '+answer.fetchedAt.slice(0,10):''}</small></p></div>}
+  </section>;
+}
+
+// A court case by its CNR number (eCourtsIndia).
+export function CourtCaseStatus(){
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[found,setFound]=useState<CourtCase|null>(null);
+  async function check(value:string){
+    const cnr=courtCnr(value);
+    setFound(null);
+    if(!cnr){setError('Enter the 16-character CNR number, such as APGN010001232024.');return}
+    setBusy(true);setError('');
+    try{
+      const response=await fetch('/api/buyer/court/case?cnr='+cnr),data=await response.json() as CourtCase&{error?:string};
+      if(!response.ok)throw Error(data.error||'Could not load this record. Try again later.');
+      setFound(data);
+    }catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }
+  return <section className="panel padded" style={{marginBottom:16}}>
+    <h2>Court case status</h2>
+    <p className="muted">Enter the CNR number printed on the case papers to see its status and hearing dates.</p>
+    <form onSubmit={e=>{const f=formData(e);void check(String(f.cnr))}}>
+      <div className="form-grid"><Field label="CNR number" name="cnr" placeholder="APGN010001232024" required maxLength={24}/></div>
+      <button className="btn" disabled={busy} style={{marginTop:12}}>{busy?'Checking records…':'Check this case'}</button>
+    </form>
+    {error&&<p className="error" role="alert">{error}</p>}
+    {found&&<div style={{marginTop:16}} aria-live="polite">
+      <ul>{courtCaseLines(found).map(([label,value])=><li key={label}><strong>{label}:</strong> {value}</li>)}</ul>
+      {found.hearings.length>0&&<><h3>Hearing history</h3><ul>{found.hearings.map((x,i)=><li key={i}>{[x.date,x.purpose].filter(Boolean).join(' · ')}</li>)}</ul></>}
+      <p className="muted"><small>{courtCaseNote}</small></p>
+      <p className="muted"><small>{found.source}{found.fetchedAt?' · '+found.fetchedAt.slice(0,10):''}</small></p>
+    </div>}
   </section>;
 }
 

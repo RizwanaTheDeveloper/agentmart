@@ -131,6 +131,23 @@ async function toolPlace(p: ToolParam, name: string, state: number, { call, cach
   return exact.length === 1 ? { code: String(exact[0].lgd) } : choose((exact.length ? exact : list).map(v => ({ value: String(v.lgd), label: [v.name, v.tehsil, v.district].filter(Boolean).join(', ') })));
 }
 
+// A plot search also returns near matches and "related" plots. Only the number asked for is shown, or, when the register holds it
+// only in parts, its sub-divisions (123 gives 123/1 and 123/2). When a sub-division has no record of its own (123/2A), the main
+// survey number is offered with a note saying so. Nothing left means nothing was found.
+export function toolOnlyPlot(data: unknown, plot: string): unknown {
+  if (!data || typeof data !== 'object') return data;
+  const plain = (v: unknown) => String(v ?? '').toUpperCase().replace(/\s+/g, '').replace(/-/g, '/'), want = plain(plot);
+  const { matches, plots, related, subdivision, ...rest } = (Array.isArray(data) ? { matches: data } : data) as Json;
+  const listed = legalList(matches ?? plots), others = legalList(related);
+  if (!listed.length && !others.length && !subdivision) return data;
+  const exact = listed.filter(x => plain(x.plot_no) === want), shown = exact.length ? exact : listed.filter(x => plain(x.plot_no).startsWith(want + '/'));
+  if (shown.length) return { ...rest, matches: shown };
+  const parent = legalText((subdivision as Json | undefined)?.parent_ipr_id);
+  if (!parent) return null;
+  const main = [...listed, ...others].find(x => x.ipr_id === parent) || { plot_no: want.split('/')[0], ipr_id: parent };
+  return { ...rest, note: `Survey number ${plot} has no land record of its own yet. Only the main survey number ${main.plot_no} is listed, and its records may not cover ${plot}.`, matches: [main] };
+}
+
 async function toolFetch(tool: RegisterTool, values: Record<string, string>, { call, cached, count }: Tools): Promise<ToolAnswer> {
   let path = tool.path;
   const params: Record<string, string> = {};
@@ -150,5 +167,6 @@ async function toolFetch(tool: RegisterTool, values: Record<string, string>, { c
   if (!tool.days) return { tool: tool.id, data: await load(), fetchedAt: new Date().toISOString(), source: toolSource };
   const key = `tool:${tool.id}:${path}?${Object.keys(params).sort().map(k => `${k}=${params[k]}`).join('&')}`;
   const found = await cached(key, tool.days * toolDay, () => load().catch((error: { status?: number }) => { if (error?.status === 404) return null; throw error; }));
-  return { tool: tool.id, data: found.data, fetchedAt: found.fetchedAt, source: toolSource };
+  const data = tool.id === 'village-plots' && params.plot ? toolOnlyPlot(found.data, params.plot) : found.data;
+  return { tool: tool.id, data, fetchedAt: found.fetchedAt, source: toolSource };
 }

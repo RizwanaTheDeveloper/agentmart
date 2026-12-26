@@ -16,6 +16,8 @@ import { propertyViewStats, recordPropertyView } from "../lib/property-views";
 import { forgetBuyerActivity, recordSellerActivity, recordShortlistChange } from "../lib/seller-activity";
 import { legalCheck, legalMissing, readLayers, registerCache, restrictedFor } from "../lib/legal-check";
 import { recordLookup } from "../lib/record-lookup";
+import { ecourtsCase, ecourtsKey } from "../lib/ecourts";
+import { courtCnr } from "../../../frontend/shared/court-case";
 import { runTool, toolRedact } from "../lib/register-tools";
 import { isAdmin } from "../lib/access";
 import { GEMINI_FLASH_LITE_GENERATE_URL } from "../config/external-services";
@@ -387,6 +389,7 @@ export function createBuyerHandler(
     accountApi?: string;
     documents?: { bucket?: import("../types").DocumentStore; key?: string };
     register?: { key?: string; fetcher?: IprFetch };
+    court?: { key?: string; fetcher?: IprFetch };
     // Seller Studio runs on the same server, so its signed-in sellers can use the legal check without a buyer account.
     seller?: import("../types").GetSellerIdentity;
     ai?: { keys?: BotAiKeys; fetcher?: BotAiFetch };
@@ -1016,6 +1019,38 @@ export function createBuyerHandler(
           fetchedAt,
           cached: false,
         });
+      }
+      if (path.startsWith("court/") && req.method === "GET") {
+        // One court case by its CNR number (eCourtsIndia), for a signed-in buyer or seller. A kept answer is free; only new
+        // ones count against the limits: 10 a day per person, and COURT_CASE_DAILY_LIMIT (default 30) for everyone.
+        const key = options.court?.key ?? ecourtsKey();
+        if (path === "court/status") return json({ enabled: !!key });
+        if (path !== "court/case") fail("Not found.", 404);
+        if (!key) fail("Court case lookup is not set up on this server.", 503);
+        const seller = req.headers.get("authorization")
+          ? null
+          : await options.seller?.();
+        const person = seller
+          ? `seller:${seller.userId}`
+          : `buyer:${(await session()).user.id}`;
+        const cnr = courtCnr(url.searchParams.get("cnr") || "");
+        if (!cnr)
+          fail("Enter the 16-character CNR number, such as APGN010001232024.");
+        const result = await registerCache(database, now)(
+          `court-case:${cnr}`,
+          86400000,
+          async () => {
+            await limit(`court-case:${person}`, 10, 86400000);
+            const most = Number(process.env.COURT_CASE_DAILY_LIMIT || 30);
+            await limit(
+              "court-case-all",
+              Number.isInteger(most) && most >= 0 ? most : 30,
+              86400000,
+            );
+            return ecourtsCase(cnr, { key, fetcher: options.court?.fetcher });
+          },
+        );
+        return json({ ...result.data, fetchedAt: result.fetchedAt });
       }
       if (path.startsWith("register/") && req.method === "GET") {
         // Government records from India Property Register. The key never leaves the server; buyers only get trimmed, cached answers.
