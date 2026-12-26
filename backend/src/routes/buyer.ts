@@ -38,7 +38,7 @@ import {
   videoPoster,
   videoTypes,
 } from "../lib/cloudinary";
-import { botCleanQuery, botMatches } from "../lib/chatbot-search";
+import { botCleanQuery, botMatches, botNearMatch, botNoMatch } from "../lib/chatbot-search";
 import { recordAiraa, recordDeletedAiraaChat } from "../lib/airaa-log";
 import { botAiAnswer, botAiKeys, botCleanHistory, type BotAiFetch, type BotAiKeys } from "../lib/chatbot-ai";
 import {
@@ -158,6 +158,8 @@ function text(value: unknown, label: string, max: number, min = 1) {
 // Languages the app can show, and translations kept in this server's memory so a repeated text is not translated twice.
 const translateLanguages: Record<string, string> = { te: "Telugu", hi: "Hindi", ta: "Tamil", kn: "Kannada", bn: "Bengali", ml: "Malayalam", gu: "Gujarati", mr: "Marathi", pa: "Punjabi", or: "Odia", as: "Assamese", ur: "Urdu", sa: "Sanskrit" };
 const translationCache = new Map<string, string>();
+// The place names Airaa may mention, refreshed every 10 minutes so most messages do not load the listings.
+let chatCityCache = { until: 0, cities: [] as string[] };
 // ---- Home Planner designs ----
 const HOUSE_PLAN_ID = /^[A-Za-z0-9_-]{1,64}$/, HOUSE_PLAN_LIMIT = 50, HOUSE_PLAN_BYTES = 524288;
 // Checks the shape and size of a saved plan; the app reads it back through its own normaliser, so only structure is enforced here.
@@ -740,7 +742,7 @@ export function createBuyerHandler(
         // filters. The server applies the filters to the published listings and returns the matches as cards. No account.
         const b = await body(req),
           message = text(b.message, "Message", 100000);
-        const listings = (await publishedRows(2000))
+        const chatListings = async () => (await publishedRows(2000))
           .map((row) => listing(row, url.origin))
           .map((p) => ({
             id: p.id,
@@ -771,11 +773,18 @@ export function createBuyerHandler(
         };
         // Gemini writes every reply. Without a Gemini key, or if Gemini fails, the reply says so.
         if (!keys.gemini) return fallback(unavailable);
+        // The listings are loaded only for the cities (every 10 minutes) and for a property search.
+        let loaded: Awaited<ReturnType<typeof chatListings>> | undefined;
+        if (chatCityCache.until <= Date.now()) {
+          loaded = await chatListings();
+          chatCityCache = { until: Date.now() + 600000, cities: [...new Set(loaded.map((p) => p.city).filter(Boolean))] };
+        }
+        const cities = chatCityCache.cities;
         const ai = await botAiAnswer(
           {
             message,
             role,
-            cities: [...new Set(listings.map((p) => p.city).filter(Boolean))],
+            cities,
             history: botCleanHistory(b.history),
             previous,
           },
@@ -783,8 +792,24 @@ export function createBuyerHandler(
         );
         if (!ai?.reply) return fallback(unavailable);
         // The cards are the published listings that match the search Gemini picked. A search with no match says so.
-        const matches = ai.search ? listings.filter((p) => botMatches(p, ai.search!)) : [];
-        const reply = ai.reply;
+        const pool = loaded ?? (ai.search ? await chatListings() : []);
+        let matches = ai.search ? pool.filter((p) => botMatches(p, ai.search!)) : [];
+        let reply = ai.reply;
+        if (ai.search && !matches.length) {
+          // Nothing matches exactly. Show the closest listings in the same place and type, above or below the price limit, and say so.
+          const { minPrice, maxPrice, ...withoutPrice } = ai.search;
+          const target = maxPrice ?? minPrice;
+          if (target) {
+            const near = pool
+              .filter((p) => botMatches(p, withoutPrice))
+              .sort((a, b) => Math.abs(a.price - target) - Math.abs(b.price - target));
+            if (near.length) {
+              matches = near;
+              reply = botNearMatch(lang);
+            }
+          }
+          if (!matches.length) reply = botNoMatch(lang);
+        }
         await note(reply, "ai", matches.length);
         return json({
           reply,

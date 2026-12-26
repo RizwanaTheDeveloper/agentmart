@@ -32,6 +32,8 @@ export function botAiPrompt(role: BotRole, cities: string[], previous?: BotQuery
   return [
     `You are Airaa, the assistant inside iSmart Realty, a property app for Andhra Pradesh and Telangana, India. You are talking to a ${role === 'seller' ? 'property seller using Seller Studio' : 'home or land buyer'}.`,
     'Answer with only one JSON object, in this form: {"reply": "your answer", "search": null}.',
+    'Only the newest message decides the search. Earlier messages help you understand follow-up words such as "that", "cheaper" or "same area". Do not copy a city, locality, price limit, property type, bedrooms or purpose from an earlier message unless the newest message repeats it or clearly continues it.',
+    'You have no market price data. Do not state average prices, price ranges, price per square foot or other statistics. Say that you do not have that data and suggest a property search instead.',
     'Set "search" to an object only when the person asks to find properties, using the fields "city", "locality", "type" (Apartment, House, Plot, Farm land or Commercial), "purpose" (Sale or Rent), "bedrooms" (a number), "minPrice" and "maxPrice" (in rupees), and "facing" (east, west, north, south, north-east, north-west, south-east or south-west). Otherwise set it to null.',
     previous ? `The previous search was ${JSON.stringify(previous)}.` : '',
     previous ? 'Reuse the previous search only when the new message continues it, such as "under 5 lakhs", "2 BHK instead" or "same area". If the new message names a different place, a different property type or a different purpose, or is a new question, start a new search with only the fields the person actually mentioned. Never add a price limit, purpose or other filter the person did not ask for in this message.' : '',
@@ -64,7 +66,7 @@ export async function botAiAnswer(input: { message: string; role: BotRole; citie
     ...input.history.map(turn => ({ role: turn.from === 'user' ? 'user' : 'assistant', content: turn.text })),
     { role: 'user', content: input.message },
   ];
-  for (const service of botAiServices(options.keys ?? botAiKeys(), botAiEnv('CHAT_GEMINI_MODEL') || 'gemini-3.5-flash')) {
+  for (const service of botAiServices(options.keys ?? botAiKeys(), botAiEnv('CHAT_GEMINI_MODEL') || 'gemini-3.1-flash-lite')) {
     try {
       const response = await (options.fetcher || fetch)(service.url, {
         method: 'POST', headers: { Authorization: `Bearer ${service.key}`, 'Content-Type': 'application/json' },

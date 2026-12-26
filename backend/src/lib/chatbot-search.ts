@@ -7,7 +7,12 @@ export function botNoMatch(lang: "en" | "te" | "hi") {
   return { en: "No published listing matches that search yet. Try a wider price range or another area.", te: "ఈ శోధనకు ఇంకా ప్రచురించిన జాబితా ఏదీ సరిపోలలేదు. ధర పరిధిని పెంచండి లేదా మరో ప్రాంతాన్ని ప్రయత్నించండి.", hi: "इस खोज से अभी कोई प्रकाशित लिस्टिंग मेल नहीं खाती। कीमत की सीमा बढ़ाएँ या कोई दूसरा इलाका आज़माएँ।" }[lang];
 }
 
-export type BotListing = { id: string; title: string; type: string; purpose: string; price: number; area: number; unit: string; city: string; locality: string; facing?: string; bedrooms?: number; photo?: string };
+// The reply when nothing is within the budget, and the closest listings are shown instead. The server writes it.
+export function botNearMatch(lang: "en" | "te" | "hi") {
+  return { en: "No listing is within this budget yet. These are the closest matches, and their price is above your limit.", te: "ఈ బడ్జెట్‌లో ఇంకా జాబితా ఏదీ లేదు. ఇవి దగ్గరి సరిపోలికలు; వీటి ధర మీ పరిమితికి మించి ఉంది.", hi: "इस बजट में अभी कोई लिस्टिंग नहीं है। ये सबसे करीबी विकल्प हैं; इनकी कीमत आपकी सीमा से ऊपर है।" }[lang];
+}
+
+export type BotListing ={ id: string; title: string; type: string; purpose: string; price: number; area: number; unit: string; city: string; locality: string; facing?: string; bedrooms?: number; photo?: string };
 
 export function botMatches(listing: BotListing, q: BotQuery) {
   const same = (a?: string, b?: string) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();

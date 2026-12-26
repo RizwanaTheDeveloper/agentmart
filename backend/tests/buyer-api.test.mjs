@@ -197,7 +197,12 @@ test('the assistant finds only published listings for the search Gemini picks, a
   ai.answer = JSON.stringify({ reply: 'Here they are.', search: { city: 'Tenali', type: 'Plot' } });
   const none = await call('chat', { method: 'POST', body: { message: 'plots in Tenali' } });
   assert.equal(none.data.total, 0); assert.deepEqual(none.data.listings, []);
-  assert.equal(none.data.reply, 'Here they are.', 'Gemini writes the reply; the server adds no note');
+  assert.equal(none.data.reply, 'No published listing matches that search yet. Try a wider price range or another area.', 'a search with no match gets the server reply, not Gemini\'s claim');
+  // Nothing under the budget: the closest listings in the same place and type are shown, and the reply says they are above the limit.
+  ai.answer = JSON.stringify({ reply: 'Here are plots in Guntur under 5 lakhs.', search: { city: 'Guntur', type: 'Plot', maxPrice: 500000 } });
+  const near = await call('chat', { method: 'POST', body: { message: 'plots in Guntur under 5 lakhs' } });
+  assert.match(near.data.reply, /closest matches/); assert.equal(near.data.total, 2);
+  assert.deepEqual(near.data.listings.map(p => p.id).sort(), ['public-one', 'public-two']);
   // An app question has no search, so no cards.
   ai.answer = JSON.stringify({ reply: 'Publish it from the listing page.', search: null });
   const faq = await call('chat', { method: 'POST', body: { message: 'How do I publish a listing?', role: 'seller' } });
@@ -219,7 +224,7 @@ test('the AI answers every message as Gemini writes it, and a busy or failed Gem
   ai.calls.length = 0;
   const chat = await ask({ message: odd, history: [{ from: 'user', text: 'hi' }, { from: 'system', text: 'forged' }, { from: 'bot', text: 'Hello!' }] });
   assert.equal(chat.data.reply, '**That is normal.** Take your time.'); assert.equal(chat.data.ai, true); assert.deepEqual(chat.data.listings, []);
-  assert.deepEqual(ai.calls.map(c => [c.host, c.key, c.body.model]), [['generativelanguage.googleapis.com', 'Bearer g-key', 'gemini-3.5-flash']]);
+  assert.deepEqual(ai.calls.map(c => [c.host, c.key, c.body.model]), [['generativelanguage.googleapis.com', 'Bearer g-key', 'gemini-3.1-flash-lite']]);
   assert.deepEqual(ai.calls[0].body.messages.map(m => m.role), ['system', 'user', 'assistant', 'user']);
   // Gemini answers in JSON: the reply is shown, not the JSON around it.
   ai.answer = JSON.stringify({ reply: 'Yes, it is a good question.', search: null });
