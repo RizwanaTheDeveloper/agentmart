@@ -24,7 +24,7 @@ import { useBuyer } from './state';
 
 type BotListing = { id: string; title: string; type: string; purpose: string; price: number; area: number; unit: string; city: string; locality: string; bedrooms?: number; photo?: string };
 type BotAnswer = { reply: string; listings: BotListing[]; total: number; query?: Record<string, unknown>; ai?: boolean };
-type Message = { id: number; from: 'user' | 'bot'; text: string; ai?: boolean; listings?: BotListing[] };
+type Message = { id: number; from: 'user' | 'bot' | 'note'; text: string; ai?: boolean; listings?: BotListing[] };
 
 const welcome = "Hi! I'm Airaa, your iSmart Realty assistant. Tell me what you're looking for, like \"2 BHK flat in Guntur under 60 lakhs\", or ask how something in the app works.";
 const starters = ['2 BHK flats under 60 lakhs', 'Plots for sale', 'How do I contact a seller?', 'How do I check the EC?'];
@@ -71,7 +71,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     AsyncStorage.getItem(historyKey).then(raw => {
       if (!active) return;
       const saved = raw ? JSON.parse(raw) : null;
-      const list: Message[] = Array.isArray(saved?.messages) ? saved.messages.filter((m: Message) => m && Number.isInteger(m.id) && (m.from === 'user' || m.from === 'bot') && typeof m.text === 'string') : [];
+      const list: Message[] = Array.isArray(saved?.messages) ? saved.messages.filter((m: Message) => m && Number.isInteger(m.id) && (m.from === 'user' || m.from === 'bot' || m.from === 'note') && typeof m.text === 'string') : [];
       if (list.length) {
         setMessages(list);
         nextId.current = Math.max(...list.map(m => m.id)) + 1;
@@ -97,7 +97,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   function clearChat() {
     if (!confirmClear) { setConfirmClear(true); return; }
     // The conversation is saved on the server as deleted, and it is removed from this device either way.
-    void buyerApi('chat/delete', { method: 'POST', body: { role: 'buyer', messages: messages.map(m => ({ from: m.from, text: m.text })) } }).catch(() => undefined);
+    void buyerApi('chat/delete', { method: 'POST', body: { role: 'buyer', messages: messages.filter(m => m.from !== 'note').map(m => ({ from: m.from, text: m.text })) } }).catch(() => undefined);
     setConfirmClear(false); stopSpeaking(); cancelVoice(); resetChat();
   }
   const voice = useRef<VoiceSession | null>(null);
@@ -212,11 +212,16 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   // Every question goes to Gemini, which writes the reply and, for a property search, the filters. The last few messages let it follow the conversation.
   async function ask(message: string, paid = false) {
     setBusy(true);
-    const history = messages.filter(m => m.id).slice(-6).map(m => ({ from: m.from, text: m.text }));
+    const history = messages.filter(m => m.from !== 'note').slice(-6).map(m => ({ from: m.from, text: m.text }));
     try {
       const answer = await buyerApi<BotAnswer>('chat', { method: 'POST', token: store.session?.token, body: { message, role: 'buyer', lang: voiceLang.value, context: context.current, history, payWith: paid } });
       context.current = answer.query;
       setMessages(list => [...list, { id: nextId.current++, from: 'bot', text: answer.reply, ai: answer.ai, listings: answer.listings }]);
+      // Once the free replies are used up, say so (once) and explain that the next replies cost coins.
+      if (store.session?.token) void buyerApi<{ free: number; freeLeft: number; cost: number }>('airaa/allowance', { token: store.session.token }).then(a => {
+        // The note is added once, into the thread, and stays where it first appeared.
+        if (a.freeLeft === 0) setMessages(list => list.some(m => m.from === 'note') ? list : [...list, { id: nextId.current++, from: 'note', text: `You have used your ${a.free} free prompts with Airaa.` }]);
+      }).catch(() => undefined);
     } catch (error) {
       // Airaa asks before a paid reply: the buyer is asked, and the same question is sent again if they agree.
       if (error instanceof ApiError && error.status === 428) { setPaidQuestion({ message, text: error.message }); return; }
@@ -231,7 +236,6 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   }
 
   return <View style={s.workspace}>
-    <CoinConfirm message={paidQuestion?.text ?? null} onCancel={() => setPaidQuestion(null)} onConfirm={() => { const q = paidQuestion; setPaidQuestion(null); if (q) void ask(q.message, true); }} />
     <View style={s.content} onLayout={event => { const { width, height } = event.nativeEvent.layout; setArea({ width, height }); }}>{children}
     {!open && !hideButton && <ChatButton area={area} bottomOffset={bottomOffset} onPress={() => setOpen(true)} />}
     </View>
@@ -245,6 +249,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     // Before the first question the suggestions fill the empty page as large buttons; afterwards they are small ones above the typing box.
     const fresh = messages.length === 1 && !busy;
     return <Root ref={chatRoot} style={[{ flex: 1 }, Platform.OS === 'android' && { paddingBottom: lift }]} {...(Platform.OS === 'ios' ? { behavior: 'padding' } : {})}>
+            <CoinConfirm message={paidQuestion?.text ?? null} onCancel={() => setPaidQuestion(null)} onConfirm={() => { const q = paidQuestion; setPaidQuestion(null); if (q) void ask(q.message, true); }} />
             <View style={s.header}><View style={[s.column, s.headerRow]}>
               <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={6} onPress={() => setOpen(false)} style={({ pressed }) => [s.back, pressed && { opacity: 0.7 }]}><Ionicons name="arrow-back" size={22} color="white" /></Pressable>
               <View style={s.avatar}><MaterialCommunityIcons name="robot-outline" size={28} color={brand} /></View>
@@ -258,7 +263,9 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
               <Pressable accessibilityRole="button" accessibilityLabel={`${t('Voice language')}: ${voiceLang.name}`} disabled={listening} hitSlop={6} onPress={() => { setVoiceNote(''); setPickedLang(voiceLangs[(voiceLangs.indexOf(voiceLang) + 1) % voiceLangs.length].value); }} style={[s.voiceLang, listening && { opacity: 0.5 }]}><Text style={s.voiceLangText}>{voiceLang.short}</Text></Pressable>
             </View></View>
             <ScrollView ref={scroll} style={{ flex: 1 }} contentContainerStyle={[s.column, s.messages]} keyboardShouldPersistTaps="handled">
-              {messages.map(m => <View key={m.id} style={{ alignItems: m.from === 'user' ? 'flex-end' : 'flex-start', gap: 8 }}>
+              {messages.map(m => m.from === 'note' ? <View key={m.id} accessibilityRole="alert" style={{ alignSelf: 'center', maxWidth: '90%', marginVertical: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, backgroundColor: colors.soft }}>
+                <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, textAlign: 'center' }}>{m.text}</Text>
+              </View> : <View key={m.id} style={{ alignItems: m.from === 'user' ? 'flex-end' : 'flex-start', gap: 8 }}>
                 <View style={[s.bubbleRow, m.from === 'user' && { justifyContent: 'flex-end' }, m.from === 'bot' && { alignItems: 'flex-start' }]}>
                   {m.from === 'bot' && <View style={s.botIcon}><MaterialCommunityIcons name="robot-outline" size={20} color="white" /></View>}
                   <View style={[s.bubble, { flexShrink: 1 }, m.from === 'user' ? s.userBubble : s.botBubble]}><Text selectable style={m.from === 'user' ? s.userText : s.botText}>{m.text}</Text></View>

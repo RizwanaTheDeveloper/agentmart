@@ -806,6 +806,17 @@ export function createBuyerHandler(
           return json({ error: "The forecast service did not answer. No coins were taken." }, 502);
         }
       }
+      // How many free Airaa replies this buyer has left, and what the next reply costs.
+      if (path === "airaa/allowance" && req.method === "GET") {
+        const who = (await session()).user.id;
+        const counted = await database
+          .prepare("SELECT COUNT(*) AS n FROM airaa_messages WHERE user_id=? AND answered=1")
+          .bind(who)
+          .first<{ n: number }>()
+          .catch(() => null);
+        const used = Number(counted?.n) || 0;
+        return json({ free: COIN_COSTS.airaaFreeReplies, used, freeLeft: Math.max(0, COIN_COSTS.airaaFreeReplies - used), cost: COIN_COSTS.airaaReply });
+      }
       if (path === "chat" && req.method === "POST") {
         // Airaa, the iSmart Realty assistant. Gemini writes the reply and, when the person asks to find properties, the search
         // filters. The server applies the filters to the published listings and returns the matches as cards. No account.

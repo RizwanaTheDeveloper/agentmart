@@ -2,6 +2,8 @@
 import React, { useMemo, useState } from 'react';
 
 import {
+  Modal,
+  Pressable,
   View,
   StyleSheet,
   TouchableOpacity,
@@ -641,11 +643,19 @@ export default function PricePrediction({
       <View style={styles.content}>
         {/* Prediction information */}
 
-        {showInfo && (
+        {/* The explanation opens as a popup over the page. */}
+        <Modal visible={showInfo} transparent animationType="fade" onRequestClose={() => setShowInfo(false)}>
+          <Pressable style={styles.popupBackdrop} onPress={() => setShowInfo(false)}>
+            <Pressable accessibilityViewIsModal style={styles.popupCard} onPress={() => undefined}>
           <View style={styles.infoBox}>
-            <Text style={styles.sectionTitle}>
-              Understanding Price Predictions
-            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Text style={[styles.sectionTitle, { fontSize: 14, marginTop: 0, flex: 1 }]}>
+                Understanding Price Predictions
+              </Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={() => setShowInfo(false)} style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: -10, marginRight: -10 }}>
+                <Ionicons name="close" size={18} color="#D63A3A" />
+              </Pressable>
+            </View>
 
             <Text style={styles.bodyText}>
               Historical prices are estimated from
@@ -673,15 +683,10 @@ export default function PricePrediction({
               predicted.
             </Text>
 
-            <TouchableOpacity
-              onPress={() => setShowInfo(false)}
-            >
-              <Text style={styles.retry}>
-                Close information
-              </Text>
-            </TouchableOpacity>
           </View>
-        )}
+            </Pressable>
+          </Pressable>
+        </Modal>
 
         {/* Historical duration */}
 
@@ -1116,9 +1121,12 @@ const styles = StyleSheet.create({
     marginVertical: 16,
   },
 
+  // One even rhythm: every line in the header sits 8px below the one above it.
   header: {
     backgroundColor: COLORS.navy,
-    padding: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    gap: 8,
   },
 
   headerRow: {
@@ -1134,28 +1142,44 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
   },
 
+  // A 44px tap area around the icon, pulled back with negative margin so the icon still lines up with the label.
   infoButton: {
-    padding: 8,
+    padding: 9,
+    margin: -9,
+  },
+
+  popupBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+
+  popupCard: {
+    width: '100%',
+    maxWidth: 420,
+    maxHeight: '85%',
   },
 
   title: {
     color: COLORS.white,
     fontSize: 22,
     fontWeight: '700',
+    lineHeight: 28,
   },
 
   subtitle: {
     color: 'rgba(255,255,255,0.86)',
     fontSize: 13,
     lineHeight: 20,
-    marginTop: 8,
   },
 
   demoLabel: {
     color: COLORS.gold,
     fontSize: 10,
     fontWeight: '700',
-    marginTop: 12,
+    letterSpacing: 0.6,
   },
 
   content: {

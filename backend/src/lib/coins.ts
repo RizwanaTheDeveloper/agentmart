@@ -5,7 +5,7 @@ import type { Database } from '../types';
 // Coins: bought with Google Play Billing in the buyer app's Wallet. The server keeps every balance and checks every purchase with Google.
 export const COIN_PACKS: Record<string, number> = { coins_100: 100, coins_500: 500, coins_1000: 1000 };
 // What each paid feature costs. Airaa's first replies per buyer are free; after that each reply costs airaaReply coins.
-export const COIN_COSTS = { chatUnlock: 10, research: 25, registerView: 10, airaaReply: 2, airaaFreeReplies: 2, trendForecast: 5 } as const;
+export const COIN_COSTS = { chatUnlock: 10, research: 25, registerView: 10, airaaReply: 3, airaaFreeReplies: 2, trendForecast: 5 } as const;
 
 const coinSchema = [
   "CREATE TABLE IF NOT EXISTS buyer_coin_accounts (user_id TEXT PRIMARY KEY REFERENCES buyer_users(id) ON DELETE CASCADE, balance INTEGER NOT NULL DEFAULT 0)",

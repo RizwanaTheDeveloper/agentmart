@@ -1260,7 +1260,7 @@ async function directBuyer(id, email, coins) {
   return token;
 }
 
-test('Airaa: the first 2 replies are free, then each reply asks first and costs 2 coins; Gemini failing refunds it', async () => {
+test('Airaa: the first 2 replies are free, then each reply asks first and costs 3 coins; Gemini failing refunds it', async () => {
   const token = await directBuyer('airaa-free-buyer', 'airaa-free@example.test', 10);
   const balance = async () => (await db.prepare("SELECT balance FROM buyer_coin_accounts WHERE user_id=?").bind('airaa-free-buyer').first()).balance;
   ai.answer = JSON.stringify({ reply: 'Free answer.', search: null }); ai.calls.length = 0;
@@ -1269,18 +1269,18 @@ test('Airaa: the first 2 replies are free, then each reply asks first and costs 
 
   const asked = await call('chat', { method: 'POST', token, body: { message: 'third question' } });
   assert.equal(asked.status, 428, 'the app is asked before a paid reply');
-  assert.match(asked.data.error, /2 coins/);
+  assert.match(asked.data.error, /3 coins/);
   assert.equal(await balance(), 10); assert.equal(ai.calls.length, 2, 'Gemini is not called until the buyer agrees');
 
   const paid = await call('chat', { method: 'POST', token, body: { message: 'third question', payWith: true } });
   assert.equal(paid.status, 200); assert.equal(paid.data.reply, 'Free answer.');
-  assert.equal(await balance(), 8, 'a paid reply takes 2 coins');
+  assert.equal(await balance(), 7, 'a paid reply takes 3 coins');
 
   // Gemini fails on a paid reply: the coins come back.
   ai.down = ['generativelanguage.googleapis.com'];
   const failed = await call('chat', { method: 'POST', token, body: { message: 'fourth question', payWith: true } });
   assert.equal(failed.status, 200); assert.match(failed.data.reply, /could not answer/);
-  assert.equal(await balance(), 8, 'a failed reply is refunded');
+  assert.equal(await balance(), 7, 'a failed reply is refunded');
   ai.down = [];
 
   await db.prepare("UPDATE buyer_coin_accounts SET balance=0 WHERE user_id=?").bind('airaa-free-buyer').run();
