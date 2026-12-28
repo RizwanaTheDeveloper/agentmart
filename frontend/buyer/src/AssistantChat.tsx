@@ -4,8 +4,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { type ComponentRef, type PropsWithChildren, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAvoidingView, KeyboardProvider } from 'react-native-keyboard-controller';
 import { AppText as Text } from './AppText';
 import { ApiError, buyerApi } from './api';
 import CoinConfirm from './CoinConfirm';
@@ -115,25 +116,14 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   const [pickedLang, setPickedLang] = useState<VoiceLang | null>(null);
   const voiceLang = voiceLangs.find(x => x.value === (pickedLang ?? getAppPrefs().language)) ?? voiceLangs[0];
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  // Android draws edge to edge inside this full-screen window, so the keyboard can cover the typing box. When it opens, find where the
-  // box is and lift the chat by however much of it is hidden, so what you type stays visible (the same approach as the Chats screen).
-  const { height: windowHeight } = useWindowDimensions();
-  const [lift, setLift] = useState(0);
-  const chatRoot = useRef<any>(null);
+  // The chat starts below the status bar, which the keyboard view cannot see (it measures itself inside its parent), so it is added back.
+  const insets = useSafeAreaInsets();
+  // When the keyboard opens, keep the latest message in view above the typing box.
   useEffect(() => {
-    if (Platform.OS !== 'android' || !open) return;
-    const show = Keyboard.addListener('keyboardDidShow', event => {
-      const keyboardTop = event.endCoordinates.screenY || windowHeight - event.endCoordinates.height;
-      // Measure the bottom of the chat itself (not the focused input, which can be unavailable), and lift by exactly the part the keyboard covers.
-      setTimeout(() => chatRoot.current?.measureInWindow?.((_x: number, y: number, _w: number, h: number) => {
-        const hidden = Math.max(0, Math.round(y + h - keyboardTop));
-        setLift(hidden);
-        setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50);
-      }), 100);
-    });
-    const hide = Keyboard.addListener('keyboardDidHide', () => setLift(0));
-    return () => { show.remove(); hide.remove(); setLift(0); };
-  }, [open, windowHeight]);
+    if (Platform.OS === 'web' || !open) return;
+    const show = Keyboard.addListener('keyboardDidShow', () => { setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); });
+    return () => show.remove();
+  }, [open]);
 
   useEffect(() => { if (open) setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 50); }, [messages, open]);
 
@@ -240,15 +230,19 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     {!open && !hideButton && <ChatButton area={area} bottomOffset={bottomOffset} onPress={() => setOpen(true)} />}
     </View>
     <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
-      <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: brand }}><SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.surface }}><View style={[s.panel, { flex: 1 }]}>{chat()}</View></SafeAreaView></SafeAreaView>
+      {/* A Modal is its own window, so it needs its own keyboard provider. */}
+      <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
+        <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: brand }}><SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.surface }}><View style={[s.panel, { flex: 1 }]}>{chat()}</View></SafeAreaView></SafeAreaView>
+      </KeyboardProvider>
     </Modal>
   </View>;
 
   function chat() {
-    const Root: any = Platform.OS === 'ios' ? KeyboardAvoidingView : View;
+    // keyboard-controller, as on the Enquiries screen: the APK draws edge to edge, where the keyboard would otherwise cover the typing box.
+    const Root: any = Platform.OS === 'web' ? View : KeyboardAvoidingView;
     // Before the first question the suggestions fill the empty page as large buttons; afterwards they are small ones above the typing box.
     const fresh = messages.length === 1 && !busy;
-    return <Root ref={chatRoot} style={[{ flex: 1 }, Platform.OS === 'android' && { paddingBottom: lift }]} {...(Platform.OS === 'ios' ? { behavior: 'padding' } : {})}>
+    return <Root style={{ flex: 1 }} {...(Platform.OS === 'web' ? {} : { behavior: 'padding', keyboardVerticalOffset: insets.top })}>
             <CoinConfirm message={paidQuestion?.text ?? null} onCancel={() => setPaidQuestion(null)} onConfirm={() => { const q = paidQuestion; setPaidQuestion(null); if (q) void ask(q.message, true); }} />
             <View style={s.header}><View style={[s.column, s.headerRow]}>
               <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={6} onPress={() => setOpen(false)} style={({ pressed }) => [s.back, pressed && { opacity: 0.7 }]}><Ionicons name="arrow-back" size={22} color="white" /></Pressable>
@@ -336,7 +330,7 @@ const s = themed(() => StyleSheet.create({
   starter: { flexGrow: 1, flexBasis: '46%', minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.gold },
   starterIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   starterText: { flex: 1, fontSize: 13, lineHeight: 17, fontWeight: '600', color: colors.ink },
-  speaker: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
+  speaker: { alignSelf: 'flex-end', width: 36, height: 36, borderRadius: 18, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
   speakerOn: { backgroundColor: colors.green },
   botBubble: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderBottomLeftRadius: 4 },
   userBubble: { backgroundColor: brand, backgroundImage: gradients.primary, borderBottomRightRadius: 4 },
