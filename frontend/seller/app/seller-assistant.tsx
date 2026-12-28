@@ -120,13 +120,15 @@ export default function SellerAssistant({isOwn,onOpenProperty,userId}:{isOwn?:(i
     return ask(message);
   }
   // Every question goes to Gemini, which writes the reply and, for a property search, the filters.
-  async function ask(message:string){
+  async function ask(message:string,paid=false){
     setBusy(true);input.current?.focus();
     // The last few messages let Gemini follow the conversation. The welcome is left out.
     const history=messages.filter(m=>m.id).slice(-6).map(m=>({from:m.from,text:m.text}));
     try{
-      const r=await fetch('/api/buyer/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message,role:'seller',lang:voiceLang.value,context:context.current,history})});
+      const r=await fetch('/api/buyer/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message,role:'seller',lang:voiceLang.value,context:context.current,history,payWith:paid})});
       const answer=await r.json() as BotAnswer&{error?:string};
+      // After the free replies, Airaa asks before a reply costs coins. Agreeing sends the question again with payWith.
+      if(r.status===428){if(window.confirm(answer.error||'Spend coins on this reply?'))await ask(message,true);return}
       if(!r.ok)throw Error(answer.error||copy.unavailable);
       context.current=answer.query;
       setMessages(m=>[...m,{id:nextId.current++,from:'bot',text:answer.reply,ai:answer.ai,listings:answer.listings}]);
