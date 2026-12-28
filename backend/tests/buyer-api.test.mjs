@@ -7,7 +7,7 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-search.ts', 'src/config/external-services.ts', 'src/lib/chatbot-ai.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/court-case.ts', 'src/lib/ecourts.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/seller-activity.ts', 'src/lib/buyer-events.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-search.ts', 'src/config/external-services.ts', 'src/lib/chatbot-ai.ts', 'src/lib/coins.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/court-case.ts', 'src/lib/ecourts.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/seller-activity.ts', 'src/lib/buyer-events.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
 const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{seller:async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller")}:null,accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},court:{key:request.headers.get("x-test-court-off")?"":"test-court-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -46,7 +46,7 @@ const outbound = async request => {
     ai.calls.push({ host: url.hostname, key: request.headers.get('authorization'), body: await request.json() });
     if (ai.busy > 0) { ai.busy--; return new Response('busy', { status: 503 }); }
     const content = ai.answer || 'Airaa test answer.';
-    return ai.down.includes(url.hostname) ? new Response('limit', { status: 429 }) : Response.json({ choices: [{ finish_reason: ai.finish || 'stop', message: { content } }] });
+    return ai.down.includes(url.hostname) ? new Response('limit', { status: 429 }) : Response.json({ choices: [{ finish_reason: ai.finish || 'stop', message: { content } }], usage: { total_tokens: ai.tokens ?? 0 } });
   }
   if (url.hostname === 'indiapropertyregister.com') return registerAnswer(request, url);
   if (url.hostname === 'webapi.ecourtsindia.com') return courtAnswer(request, url);
@@ -163,8 +163,19 @@ test('published listings are exposed with public fields only; sold ones carry a 
   assert.equal((await call('listings?limit=1&offset=2')).data.nextOffset, null);
   assert.equal((await call('listings?limit=-1')).status, 400);
 });
+// Airaa is paid in coins, so these tests use a signed-in buyer with coins.
+// Airaa is paid in coins. The suite's shared buyer account is topped up for each test (no extra sign-ups, which the limit counts).
+async function coinBuyer(_unused, coins = 50) {
+  await call("coins", { token: account.token });
+  const id = (await db.prepare("SELECT id FROM buyer_users WHERE email=?").bind(credentials.email).first()).id;
+  await db.prepare("INSERT OR REPLACE INTO buyer_coin_accounts(user_id,balance) VALUES(?,?)").bind(id, coins).run();
+  return account.token;
+}
+
+
 test('every Airaa exchange is saved in the database', async () => {
-  const sent = await call('chat', { method: 'POST', body: { message: 'plots in Guntur under 20 lakhs', role: 'buyer', lang: 'en' } });
+  const chatToken = await coinBuyer("coin-buyer@example.test");
+  const sent = await call('chat', { method: 'POST', token: chatToken, body: { payWith: true, message: 'plots in Guntur under 20 lakhs', role: 'buyer', lang: 'en' } });
   assert.equal(sent.status, 200);
   const rows = (await db.prepare("SELECT role,lang,message,reply,source,answered,listing_count FROM airaa_messages WHERE message=?").bind('plots in Guntur under 20 lakhs').all()).results;
   assert.equal(rows.length, 1);
@@ -185,9 +196,10 @@ test('a cleared Airaa conversation is saved in the database with status deleted'
   assert.deepEqual((await call('chat/delete', { method: 'POST', body: { role: 'seller', messages: [{ from: 'bot', text: '' }] } })).data, { saved: false });
 });
 
-test('the assistant finds only published listings for the search Gemini picks, and answers app questions without an account', async () => {
+test('the assistant finds only published listings for the search Gemini picks, and answers app questions for a signed-in buyer', async () => {
+  const chatToken = await coinBuyer("coin-buyer@example.test", 500);
   ai.answer = JSON.stringify({ reply: 'Here are plots in Guntur under 20 lakhs.', search: { city: 'Guntur', type: 'Plot', maxPrice: 2000000 } });
-  const found = await call('chat', { method: 'POST', body: { message: 'plots in Guntur under 20 lakhs' } });
+  const found = await call('chat', { method: 'POST', token: chatToken, body: { payWith: true, message: 'plots in Guntur under 20 lakhs' } });
   assert.equal(found.status, 200);
   assert.equal(found.data.reply, 'Here are plots in Guntur under 20 lakhs.');
   assert.deepEqual(found.data.listings.map(p => p.id).sort(), ['public-one', 'public-two']);
@@ -196,36 +208,37 @@ test('the assistant finds only published listings for the search Gemini picks, a
   for (const field of ['phone', 'contact', 'workspace_id', 'confidential', 'description']) assert.equal(found.data.listings[0][field], undefined);
   // A follow-up sends the earlier search to Gemini, which returns the search with the earlier city kept.
   ai.answer = JSON.stringify({ reply: 'Plots in Guntur under 5 lakhs.', search: { city: 'Guntur', type: 'Plot', maxPrice: 500000 } });
-  const refined = await call('chat', { method: 'POST', body: { message: 'under 5 lakhs', context: found.data.query } });
+  const refined = await call('chat', { method: 'POST', token: chatToken, body: { payWith: true, message: 'under 5 lakhs', context: found.data.query } });
   assert.equal(refined.data.query.city, 'Guntur', 'a follow-up keeps the earlier city');
   assert.equal(refined.data.ai, true, 'Gemini writes the reply to a follow-up too');
   assert.match(JSON.stringify(ai.calls.at(-1).body.messages[0]), /The previous search was .*Guntur/);
   assert.match(JSON.stringify(ai.calls.at(-1).body.messages[0]), /start a new search with only the fields the person actually mentioned/, 'Gemini is told not to carry filters into a new search');
   // A new place name with the earlier price limit: Gemini is told the earlier search is only for follow-ups.
   ai.answer = JSON.stringify({ reply: 'Properties in Hyderabad.', search: { city: 'Hyderabad' } });
-  const newPlace = await call('chat', { method: 'POST', body: { message: 'HYderabad', context: refined.data.query } });
+  const newPlace = await call('chat', { method: 'POST', token: chatToken, body: { payWith: true, message: 'HYderabad', context: refined.data.query } });
   assert.equal(newPlace.data.query.maxPrice, undefined, 'a new place does not keep the earlier price limit');
   // A search with no match says so, instead of pointing at cards that are not there.
   ai.answer = JSON.stringify({ reply: 'Here they are.', search: { city: 'Tenali', type: 'Plot' } });
-  const none = await call('chat', { method: 'POST', body: { message: 'plots in Tenali' } });
+  const none = await call('chat', { method: 'POST', token: chatToken, body: { payWith: true, message: 'plots in Tenali' } });
   assert.equal(none.data.total, 0); assert.deepEqual(none.data.listings, []);
   assert.equal(none.data.reply, 'No published listing matches that search yet. Try a wider price range or another area.', 'a search with no match gets the server reply, not Gemini\'s claim');
   // Nothing under the budget: the closest listings in the same place and type are shown, and the reply says they are above the limit.
   ai.answer = JSON.stringify({ reply: 'Here are plots in Guntur under 5 lakhs.', search: { city: 'Guntur', type: 'Plot', maxPrice: 500000 } });
-  const near = await call('chat', { method: 'POST', body: { message: 'plots in Guntur under 5 lakhs' } });
+  const near = await call('chat', { method: 'POST', token: chatToken, body: { payWith: true, message: 'plots in Guntur under 5 lakhs' } });
   assert.match(near.data.reply, /closest matches/); assert.equal(near.data.total, 2);
   assert.deepEqual(near.data.listings.map(p => p.id).sort(), ['public-one', 'public-two']);
   // An app question has no search, so no cards.
   ai.answer = JSON.stringify({ reply: 'Publish it from the listing page.', search: null });
-  const faq = await call('chat', { method: 'POST', body: { message: 'How do I publish a listing?', role: 'seller' } });
+  const faq = await call('chat', { method: 'POST', token: chatToken, body: { payWith: true, message: 'How do I publish a listing?', role: 'seller' } });
   assert.equal(faq.data.reply, 'Publish it from the listing page.'); assert.equal(faq.data.listings.length, 0); assert.equal(faq.data.query, undefined);
-  assert.equal((await call('chat', { method: 'POST', body: { message: '' } })).status, 400);
+  assert.equal((await call('chat', { method: 'POST', token: chatToken, body: { payWith: true, message: '' } })).status, 400);
   // The request body parser still refuses very large requests (413); the chat itself has no length rule.
-  assert.equal((await call('chat', { method: 'POST', body: { message: 'x'.repeat(300000) } })).status, 413);
+  assert.equal((await call('chat', { method: 'POST', token: chatToken, body: { payWith: true, message: 'x'.repeat(300000) } })).status, 413);
 });
 test('the AI answers every message as Gemini writes it, and a busy or failed Gemini gives the usual reply', async () => {
-  const keys = { 'x-test-ai': JSON.stringify({ gemini: 'g-key' }) };
-  const ask = (body, headers = keys) => call('chat', { method: 'POST', body, headers });
+  const chatToken = await coinBuyer("coin-buyer@example.test", 500);
+  const keys = { 'x-test-ai': JSON.stringify({ gemini: 'g-key' }), authorization: 'Bearer ' + chatToken };
+  const ask = (body, headers = keys) => call('chat', { method: 'POST', body: { payWith: true, ...body }, headers });
   const odd = 'my cousin feels nervous about big decisions';
   // No key: the usual reply, and nothing leaves the server.
   ai.calls.length = 0;
@@ -793,6 +806,7 @@ test('government records: RERA, land rates, the listed plot and auctions come fr
 
   assert.equal((await call('register/land?id=register-one')).status, 401, 'owner names need a signed-in buyer');
   const buyer = (await call('auth/register', { method: 'POST', body: { name: 'Records Buyer', email: 'records@example.test', password: 'a-long-test-password-456' } })).data.token;
+  await grantCoins('records@example.test', 1000);
   const land = await call('register/land?id=register-one', { token: buyer });
   assert.equal(land.status, 200);
   assert.deepEqual(land.data.record.holders, [{ name: 'Test Holder', relation: 'S/o Test Parent', share: '1/1', area: '0.5 acre' }]);
@@ -888,8 +902,16 @@ test('government records: RERA, land rates, the listed plot and auctions come fr
   await db.prepare("DELETE FROM seller_records WHERE id IN ('register-one','register-unknown')").run();
 });
 
+// Gives a test buyer coins directly in the test database (coinBuyer signs in as the shared test account only).
+async function grantCoins(email, coins) {
+  const id = (await db.prepare("SELECT id FROM buyer_users WHERE email=?").bind(email).first()).id;
+  await db.prepare("INSERT OR REPLACE INTO buyer_coin_accounts(user_id,balance) VALUES(?,?)").bind(id, coins).run();
+  return id;
+}
+
 test('government records tools: every tool runs for signed-in people, names places, keeps answers and never passes on people', async () => {
   const buyer = (await call('auth/register', { method: 'POST', body: { name: 'Tools Buyer', email: 'tools@example.test', password: 'a-long-test-password-789' } })).data.token;
+  await grantCoins('tools@example.test', 1000);
   const tool = (id, query = {}, options = { token: buyer }) => call('register/tool?' + new URLSearchParams({ tool: id, state: 'Andhra Pradesh', ...query }), options);
   assert.equal((await tool('rera-projects', { district: 'Guntur' }, {})).status, 401, 'signed-in people only');
 
@@ -1199,4 +1221,95 @@ test('a plot search shows only the survey number asked for, or its sub-divisions
   assert.deepEqual(part.data.data.matches.map(x => x.plot_no), ['123'], 'only the main number is offered');
   assert.match(part.data.data.note, /123\/2B has no land record/);
   assert.ok(!part.data.data.related && !part.data.data.subdivision);
+});
+
+test('a government record view costs 10 coins, a kept answer is free, and the history shows the view', async () => {
+  const listing = { title: 'Coin view plot', type: 'Plot', purpose: 'Sale', price: 1000000, area: 100, unit: 'sq yd', city: 'Amaravati', village: 'Rayapudi', mandal: 'Thullur', district: 'Guntur', survey: '77/1', published: true, status: 'Available', insights: { rera: 'P00000000077' } };
+  await db.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES('register-coins','seller-one','property',?,1,?,?)").bind(JSON.stringify(listing), '2026-11-20T00:00:00Z', '2026-11-20T00:00:00Z').run();
+  // Login is limited per email, so a session for the shared account is stored directly (the app keeps only a hash of the token).
+  const { createHash } = await import('node:crypto');
+  const token = Array.from({ length: 64 }, (_, i) => '0123456789abcdef'[(i * 7 + 3) % 16]).join('');
+  const sharedId = (await db.prepare('SELECT id FROM buyer_users WHERE email=?').bind(credentials.email).first()).id;
+  await db.prepare('INSERT INTO buyer_sessions(token_hash,user_id,expires) VALUES(?,?,?)').bind(createHash('sha256').update(token).digest('hex'), sharedId, Date.now() + 86400000).run();
+  await coinBuyer(null, 25);
+  const id = (await db.prepare("SELECT id FROM buyer_users WHERE email=?").bind(credentials.email).first()).id;
+  const balance = async () => (await db.prepare("SELECT balance FROM buyer_coin_accounts WHERE user_id=?").bind(id).first()).balance;
+
+  const first = await call('register/rera?id=register-coins', { token });
+  assert.equal(first.status, 200);
+  assert.equal(await balance(), 15, 'the first view takes 10 coins');
+  await call('register/rera?id=register-coins', { token });
+  assert.equal(await balance(), 15, 'a kept answer costs nothing');
+  const history = await call('coins/history', { token });
+  assert.ok(history.data.entries.some(e => e.reason === 'register-view' && e.delta === -10), 'the view is in the wallet history');
+
+  // Not enough coins for a new lookup: the view is refused and nothing is taken.
+  await grantCoins(credentials.email, 5);
+  const refused = await call('register/rates?id=register-coins', { token });
+  assert.equal(refused.status, 402);
+  assert.equal(await balance(), 5, 'a refused view takes no coins');
+});
+
+// A buyer made directly in the test database, with a signed-in session (no registration or login, so the account limits are not used).
+async function directBuyer(id, email, coins) {
+  await db.prepare("INSERT INTO buyer_users(id,email,name,password_hash,salt,created) VALUES(?,?,?,?,?,?)").bind(id, email, 'Direct Buyer', 'x', 'x', '2026-12-01T00:00:00Z').run();
+  const { createHash } = await import('node:crypto');
+  const token = Array.from({ length: 64 }, (_, i) => 'fedcba9876543210'[(i * 5 + id.length) % 16]).join('');
+  await db.prepare('INSERT INTO buyer_sessions(token_hash,user_id,expires) VALUES(?,?,?)').bind(createHash('sha256').update(token).digest('hex'), id, Date.now() + 86400000).run();
+  await db.prepare("INSERT OR REPLACE INTO buyer_coin_accounts(user_id,balance) VALUES(?,?)").bind(id, coins).run();
+  return token;
+}
+
+test('Airaa: the first 2 replies are free, then each reply asks first and costs 2 coins; Gemini failing refunds it', async () => {
+  const token = await directBuyer('airaa-free-buyer', 'airaa-free@example.test', 10);
+  const balance = async () => (await db.prepare("SELECT balance FROM buyer_coin_accounts WHERE user_id=?").bind('airaa-free-buyer').first()).balance;
+  ai.answer = JSON.stringify({ reply: 'Free answer.', search: null }); ai.calls.length = 0;
+  for (let i = 0; i < 2; i++) assert.equal((await call('chat', { method: 'POST', token, body: { message: 'hello ' + i } })).status, 200);
+  assert.equal(await balance(), 10, 'the first two replies cost nothing');
+
+  const asked = await call('chat', { method: 'POST', token, body: { message: 'third question' } });
+  assert.equal(asked.status, 428, 'the app is asked before a paid reply');
+  assert.match(asked.data.error, /2 coins/);
+  assert.equal(await balance(), 10); assert.equal(ai.calls.length, 2, 'Gemini is not called until the buyer agrees');
+
+  const paid = await call('chat', { method: 'POST', token, body: { message: 'third question', payWith: true } });
+  assert.equal(paid.status, 200); assert.equal(paid.data.reply, 'Free answer.');
+  assert.equal(await balance(), 8, 'a paid reply takes 2 coins');
+
+  // Gemini fails on a paid reply: the coins come back.
+  ai.down = ['generativelanguage.googleapis.com'];
+  const failed = await call('chat', { method: 'POST', token, body: { message: 'fourth question', payWith: true } });
+  assert.equal(failed.status, 200); assert.match(failed.data.reply, /could not answer/);
+  assert.equal(await balance(), 8, 'a failed reply is refunded');
+  ai.down = [];
+
+  await db.prepare("UPDATE buyer_coin_accounts SET balance=0 WHERE user_id=?").bind('airaa-free-buyer').run();
+  const broke = await call('chat', { method: 'POST', token, body: { message: 'fifth question', payWith: true } });
+  assert.equal(broke.status, 402, 'no coins, no reply');
+});
+
+test('future price trends: 5 coins after asking, refunded when the forecast service is not reachable', async () => {
+  const token = await directBuyer('trends-buyer', 'trends-buyer@example.test', 12);
+  const balance = async () => (await db.prepare("SELECT balance FROM buyer_coin_accounts WHERE user_id=?").bind('trends-buyer').first()).balance;
+  const trends = (body) => call('trends/forecast', { method: 'POST', token, body: { prices: [100, 110, 121], years: 10, ...body } });
+  const asked = await trends({});
+  assert.equal(asked.status, 428); assert.match(asked.data.error, /5 coins/);
+  assert.equal(await balance(), 12, 'nothing is taken before the buyer agrees');
+
+  // Forecast service not set up: the coins are not taken.
+  delete process.env.PRICE_PREDICTION_API_URL;
+  assert.equal((await trends({ payWith: true })).status, 503);
+  assert.equal(await balance(), 12);
+
+  // Forecast service unreachable: the coins are taken and then refunded.
+  process.env.PRICE_PREDICTION_API_URL = 'http://127.0.0.1:9';
+  try {
+    const failed = await trends({ payWith: true });
+    assert.equal(failed.status, 502); assert.match(failed.data.error, /No coins were taken/);
+    assert.equal(await balance(), 12, 'a failed forecast is refunded');
+  } finally { delete process.env.PRICE_PREDICTION_API_URL; }
+
+  await db.prepare("UPDATE buyer_coin_accounts SET balance=3 WHERE user_id=?").bind('trends-buyer').run();
+  assert.equal((await trends({ payWith: true })).status, 402, 'not enough coins for a forecast');
+  assert.equal((await call('trends/forecast', { method: 'POST', body: { prices: [1, 2], payWith: true } })).status, 401, 'signed-in buyers only');
 });

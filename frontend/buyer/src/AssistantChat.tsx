@@ -7,7 +7,8 @@ import { type ComponentRef, type PropsWithChildren, useEffect, useRef, useState 
 import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from './AppText';
-import { buyerApi } from './api';
+import { ApiError, buyerApi } from './api';
+import CoinConfirm from './CoinConfirm';
 import ChatButton from './ChatButton';
 import { gradients } from './palette';
 import { colors, themed } from './theme';
@@ -56,6 +57,8 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   const [busy, setBusy] = useState(false);
   const context = useRef<Record<string, unknown> | undefined>(undefined);
   const store = useBuyer();
+  // A paid Airaa reply waiting for the buyer to agree to spend coins.
+  const [paidQuestion, setPaidQuestion] = useState<{ message: string; text: string } | null>(null);
   const nextId = useRef(1);
   // The conversation is kept on this device, separately for each account and for guests, so it is still there after the app
   // restarts. Only the latest messages are kept.
@@ -207,14 +210,16 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   }
 
   // Every question goes to Gemini, which writes the reply and, for a property search, the filters. The last few messages let it follow the conversation.
-  async function ask(message: string) {
+  async function ask(message: string, paid = false) {
     setBusy(true);
     const history = messages.filter(m => m.id).slice(-6).map(m => ({ from: m.from, text: m.text }));
     try {
-      const answer = await buyerApi<BotAnswer>('chat', { method: 'POST', body: { message, role: 'buyer', lang: voiceLang.value, context: context.current, history } });
+      const answer = await buyerApi<BotAnswer>('chat', { method: 'POST', token: store.session?.token, body: { message, role: 'buyer', lang: voiceLang.value, context: context.current, history, payWith: paid } });
       context.current = answer.query;
       setMessages(list => [...list, { id: nextId.current++, from: 'bot', text: answer.reply, ai: answer.ai, listings: answer.listings }]);
     } catch (error) {
+      // Airaa asks before a paid reply: the buyer is asked, and the same question is sent again if they agree.
+      if (error instanceof ApiError && error.status === 428) { setPaidQuestion({ message, text: error.message }); return; }
       setMessages(list => [...list, { id: nextId.current++, from: 'bot', text: error instanceof Error ? error.message : 'Something went wrong. Please try again.' }]);
     } finally { setBusy(false); }
   }
@@ -226,6 +231,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   }
 
   return <View style={s.workspace}>
+    <CoinConfirm message={paidQuestion?.text ?? null} onCancel={() => setPaidQuestion(null)} onConfirm={() => { const q = paidQuestion; setPaidQuestion(null); if (q) void ask(q.message, true); }} />
     <View style={s.content} onLayout={event => { const { width, height } = event.nativeEvent.layout; setArea({ width, height }); }}>{children}
     {!open && !hideButton && <ChatButton area={area} bottomOffset={bottomOffset} onPress={() => setOpen(true)} />}
     </View>

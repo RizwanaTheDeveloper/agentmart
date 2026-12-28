@@ -30,9 +30,11 @@ import { useBuyer } from './state';
 import { colors, gradients } from './theme';
 
 import {
+  ApiError,
   getPricePrediction,
   type PricePredictionResponse,
 } from './api';
+import CoinConfirm from './CoinConfirm';
 
 const COLORS = {
   navy: '#302642',
@@ -136,6 +138,7 @@ export default function PricePrediction({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [confirmText, setConfirmText] = useState<string | null>(null);
   const [showInfo, setShowInfo] = useState(false);
 
   const baseYear =
@@ -226,7 +229,7 @@ export default function PricePrediction({
     setData(null);
   };
 
-  const generate = async () => {
+  const generate = async (payWith = false) => {
     if (loading) return;
 
     setLoading(true);
@@ -237,10 +240,16 @@ export default function PricePrediction({
         prices,
         10,
         token,
+        payWith,
       );
 
       setData(result);
     } catch (err) {
+      // The server asks before a paid forecast: show the question, and ask again with payWith when the buyer agrees.
+      if (err instanceof ApiError && err.status === 428) {
+        setConfirmText(err.message);
+        return;
+      }
       setError(
         err instanceof Error
           ? err.message
@@ -756,8 +765,13 @@ export default function PricePrediction({
 
         {/* Forecast generation */}
 
+        <CoinConfirm
+          message={confirmText}
+          onCancel={() => setConfirmText(null)}
+          onConfirm={() => { setConfirmText(null); void generate(true); }}
+        />
         <TouchableOpacity
-          onPress={generate}
+          onPress={() => void generate()}
           disabled={loading}
           style={[
             styles.button,
@@ -792,7 +806,7 @@ export default function PricePrediction({
             </Text>
 
             <TouchableOpacity
-              onPress={generate}
+              onPress={() => void generate()}
               disabled={loading}
             >
               <Text style={styles.retry}>

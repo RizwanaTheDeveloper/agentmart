@@ -43,6 +43,7 @@ import {
 import { botCleanQuery, botMatches, botNearMatch, botNoMatch } from "../lib/chatbot-search";
 import { recordAiraa, recordDeletedAiraaChat } from "../lib/airaa-log";
 import { botAiAnswer, botAiKeys, botCleanHistory, type BotAiFetch, type BotAiKeys } from "../lib/chatbot-ai";
+import { COIN_COSTS, COIN_PACKS, checkPlayPurchase, coinBalance, coinHistory, consumePlayPurchase, creditPurchase, refundCoins, spendCoins } from "../lib/coins";
 import {
   iprAuctions,
   iprCall,
@@ -390,6 +391,7 @@ export function createBuyerHandler(
     documents?: { bucket?: import("../types").DocumentStore; key?: string };
     register?: { key?: string; fetcher?: IprFetch };
     court?: { key?: string; fetcher?: IprFetch };
+    prediction?: { url?: string; fetcher?: BotAiFetch };
     // Seller Studio runs on the same server, so its signed-in sellers can use the legal check without a buyer account.
     seller?: import("../types").GetSellerIdentity;
     ai?: { keys?: BotAiKeys; fetcher?: BotAiFetch };
@@ -740,6 +742,70 @@ export function createBuyerHandler(
         }
         return json({ translations: result });
       }
+      // Coins: the balance and the packs, and a Google Play purchase that adds coins once after Google confirms it.
+      if (path === "coins" && req.method === "GET") {
+        const user = await session();
+        return json({ balance: await coinBalance(database, user.user.id), packs: COIN_PACKS });
+      }
+      if (path === "coins/history" && req.method === "GET") {
+        const user = await session();
+        return json({ entries: await coinHistory(database, user.user.id) });
+      }
+      if (path === "coins/purchase" && req.method === "POST") {
+        const user = await session();
+        const b = await body(req);
+        const productId = text(b.productId, "Coin pack", 64);
+        const purchaseToken = text(b.purchaseToken, "Purchase", 4096);
+        if (!COIN_PACKS[productId]) fail("That coin pack does not exist.");
+        await limit(`coins-purchase-ip:${chatClientIp(req)}`, 30, 86400000);
+        try {
+          await checkPlayPurchase(productId, purchaseToken);
+        } catch (error) {
+          fail(error instanceof Error ? error.message : "The purchase could not be checked.", 402);
+        }
+        const result = await creditPurchase(database, user.user.id, productId, purchaseToken);
+        // Google refunds a purchase that is not marked as used, so it is marked after the coins are recorded.
+        await consumePlayPurchase(productId, purchaseToken).catch((error) => console.error("Play consume failed:", error instanceof Error ? error.message : error));
+        return json({ credited: result.credited, balance: result.balance });
+      }
+      // Future price trends: each forecast costs coins. The app asks first (428) and resends with payWith: true. The forecast comes from
+      // the price prediction service (PRICE_PREDICTION_API_URL), and the coins come back if that service fails.
+      if (path === "trends/forecast" && req.method === "POST") {
+        const user = await session();
+        const b = await body(req);
+        const prices = Array.isArray(b.prices)
+          ? b.prices.map(Number).filter((x) => Number.isFinite(x) && x >= 0)
+          : [];
+        const years = Number.isInteger(Number(b.years)) && Number(b.years) >= 1 && Number(b.years) <= 20 ? Number(b.years) : 10;
+        if (prices.length < 2 || prices.length > 500) fail("Send between 2 and 500 yearly prices.");
+        const cost = COIN_COSTS.trendForecast;
+        if (b.payWith !== true)
+          return json({ error: `Future price trends cost ${cost} coins. Do you want to spend ${cost} coins from your wallet to get them?`, cost, confirm: true }, 428);
+        if (!(await spendCoins(database, user.user.id, cost, "trends", "forecast")))
+          return json({ error: `You need ${cost} coins for future price trends. Top up in the Wallet.`, cost }, 402);
+        const refund = () => refundCoins(database, user.user.id, cost, "trends");
+        const base = (options.prediction?.url ?? process.env.PRICE_PREDICTION_API_URL ?? "").trim();
+        if (!base) {
+          await refund();
+          fail("Future price trends are not set up on this server.", 503);
+        }
+        try {
+          const response = await (options.prediction?.fetcher || fetch)(`${base.replace(/\/$/, "")}/api/v1/price-prediction/forecast`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prices, years }),
+          });
+          const result = (await response.json().catch(() => null)) as { success?: boolean; message?: string } | null;
+          if (!response.ok || !result?.success) {
+            await refund();
+            return json({ error: result?.message || "The forecast could not be made. No coins were taken." }, 502);
+          }
+          return json(result);
+        } catch {
+          await refund();
+          return json({ error: "The forecast service did not answer. No coins were taken." }, 502);
+        }
+      }
       if (path === "chat" && req.method === "POST") {
         // Airaa, the iSmart Realty assistant. Gemini writes the reply and, when the person asks to find properties, the search
         // filters. The server applies the filters to the published listings and returns the matches as cards. No account.
@@ -776,6 +842,24 @@ export function createBuyerHandler(
         };
         // Gemini writes every reply. Without a Gemini key, or if Gemini fails, the reply says so.
         if (!keys.gemini) return fallback(unavailable);
+        // A buyer's first free replies are free; after that each reply costs coins. The app asks first and resends with payWith: true
+        // when the buyer agrees. 428 means "ask first", 402 means not enough coins. Sellers and people without an account are not charged.
+        let airaaCharged = false;
+        if (role === "buyer" && who) {
+          const counted = await database
+            .prepare("SELECT COUNT(*) AS n FROM airaa_messages WHERE user_id=? AND answered=1")
+            .bind(who)
+            .first<{ n: number }>()
+            .catch(() => null);
+          if ((Number(counted?.n) || 0) >= COIN_COSTS.airaaFreeReplies) {
+            const cost = COIN_COSTS.airaaReply;
+            if (b.payWith !== true)
+              return json({ error: `After your ${COIN_COSTS.airaaFreeReplies} free prompts, each Airaa reply costs ${cost} coins. Do you want to spend ${cost} coins from your wallet to ask this?`, cost, confirm: true }, 428);
+            if (!(await spendCoins(database, who, cost, "airaa", "chat")))
+              return json({ error: "You are out of coins. Top up in the Wallet to keep chatting with Airaa.", cost }, 402);
+            airaaCharged = true;
+          }
+        }
         // The listings are loaded only for the cities (every 10 minutes) and for a property search.
         let loaded: Awaited<ReturnType<typeof chatListings>> | undefined;
         if (chatCityCache.until <= Date.now()) {
@@ -793,7 +877,11 @@ export function createBuyerHandler(
           },
           { keys, fetcher: options.ai?.fetcher },
         );
-        if (!ai?.reply) return fallback(unavailable);
+        if (!ai?.reply) {
+          // Gemini did not answer, so the coins for this prompt come back.
+          if (airaaCharged) await refundCoins(database, who, COIN_COSTS.airaaReply, "chat");
+          return fallback(unavailable);
+        }
         // The cards are the published listings that match the search Gemini picked. A search with no match says so.
         const pool = loaded ?? (ai.search ? await chatListings() : []);
         let matches = ai.search ? pool.filter((p) => botMatches(p, ai.search!)) : [];
@@ -1066,10 +1154,36 @@ export function createBuyerHandler(
           `register-ip:${req.headers.get("cf-connecting-ip") || "local"}`,
           120,
         );
+        // A signed-in buyer pays coins for each government record view that reaches India Property Register. A kept answer is free,
+        // and the coins come back if the lookup fails. Sellers (who have no buyer token) and anonymous visitors are not charged here.
+        const viewer = req.headers.get("authorization") ? (await session()).user.id : "";
+        let viewCharged = false;
+        const callPaid = async (
+          route: string,
+          params: Record<string, string | number | undefined> = {},
+          method: "GET" | "POST" = "GET",
+        ) => {
+          if (!viewer) return iprCall(route, params, { ...register, method });
+          if (!viewCharged) {
+            if (!(await spendCoins(database, viewer, COIN_COSTS.registerView, "register-view", path)))
+              fail(`Each government record view costs ${COIN_COSTS.registerView} coins. Top up in the Wallet to view this record.`, 402);
+            viewCharged = true;
+          }
+          try {
+            return await iprCall(route, params, { ...register, method });
+          } catch (error) {
+            // A "nothing found" answer (404) was paid for by India Property Register, so it is not refunded.
+            if ((error as { status?: number })?.status !== 404) {
+              await refundCoins(database, viewer, COIN_COSTS.registerView, path);
+              viewCharged = false;
+            }
+            throw error;
+          }
+        };
         const call = (
           route: string,
           params: Record<string, string | number | undefined> = {},
-        ) => iprCall(route, params, register);
+        ) => callPaid(route, params);
         const cached = registerCache(database, now);
         const missing = <T>(load: () => Promise<T>) =>
           load().catch((error: { status?: number }) => {
@@ -1217,7 +1331,7 @@ export function createBuyerHandler(
               url.searchParams,
               {
                 call: (route, params = {}, method = "GET") =>
-                  iprCall(route, params, { ...register, method }),
+                  callPaid(route, params, method),
                 cached,
                 count: async () => {
                   await limit(`register-tool:${person}`, 60, registerDay);
@@ -1491,7 +1605,7 @@ export function createBuyerHandler(
           const most = Number(process.env.REGISTER_TOOLS_DAILY_LIMIT || 300);
           const tools = {
             call: (route: string, params: Record<string, string | number | undefined> = {}, method: "GET" | "POST" = "GET") =>
-              iprCall(route, params, { ...register, method }),
+              callPaid(route, params, method),
             cached,
             count: async () => {
               await limit(`register-tool:buyer:${user.id}`, 60, registerDay);

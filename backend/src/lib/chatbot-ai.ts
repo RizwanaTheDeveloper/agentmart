@@ -9,7 +9,7 @@ import { GEMINI_CHAT_URL } from '../config/external-services';
 export type BotTurn = { from: 'user' | 'bot'; text: string };
 export type BotAiKeys = { gemini?: string };
 export type BotAiFetch = (url: string, init: RequestInit) => Promise<Response>;
-export type BotAiAnswerResult = { reply: string; search?: BotQuery };
+export type BotAiAnswerResult = { reply: string; search?: BotQuery; tokens?: number };
 type BotAiService = { name: string; url: string; key: string; model: string; extra: Record<string, unknown> };
 
 const botAiEnv = (name: string) => (typeof process !== 'undefined' && process.env?.[name]?.trim()) || '';
@@ -73,9 +73,11 @@ export async function botAiAnswer(input: { message: string; role: BotRole; citie
         body: JSON.stringify({ model: service.model, messages, reasoning_effort: 'low' }),
       });
       if (!response.ok) { console.error(`Assistant AI: ${service.name} answered ${response.status}`); continue; }
-      const choice = ((await response.json()) as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0];
+      const body = (await response.json()) as { choices?: { message?: { content?: unknown } }[]; usage?: { total_tokens?: number } };
+      const choice = body?.choices?.[0];
       const parsed = typeof choice?.message?.content === 'string' ? botAiParse(choice.message.content) : undefined;
-      if (parsed?.reply) return parsed;
+      // The tokens Gemini counted for this reply (including its hidden reasoning) decide the coin charge.
+      if (parsed?.reply) return { ...parsed, tokens: Number(body.usage?.total_tokens) || 0 };
       console.error(`Assistant AI: ${service.name} sent an empty answer`);
     } catch (error) { console.error(`Assistant AI: ${service.name} failed:`, error instanceof Error ? error.name : 'error'); }
   }

@@ -126,7 +126,8 @@ export default function BuyerSettings() {
     </Section>
 
     <Section tight title="AI agent & enquiries">
-      <Row icon="chatbubbles-outline" label="Conversation history" caption="Your enquiries and replies" onPress={() => router.navigate('/chats')} />
+      <Row icon="chatbubbles-outline" label="Enquiries" caption="Your enquiries and seller replies" onPress={() => router.navigate('/enquiries')} />
+      <Row icon="wallet-outline" label="Wallet" caption="Your balance and coin packs" onPress={() => router.navigate('/coins')} />
     </Section>
 
     <Section tight title="App preferences">

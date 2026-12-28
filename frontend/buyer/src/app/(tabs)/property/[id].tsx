@@ -36,7 +36,7 @@ import LandRecord from '../../../LandRecord';
 import CurrencyConverter from '../../../CurrencyConverter';
 import PricePrediction from '../../../PricePrediction';
 import NearbyLandmarks from '../../../NearbyLandmarks';
-import { colors, styles as s, themed } from '../../../theme';
+import { colors, fonts, styles as s, themed } from '../../../theme';
 import { t } from '../../../i18n';
 import OriginalDocuments from '../../../OriginalDocuments';
 import SiteVisit from '../../../SiteVisit';
@@ -89,7 +89,7 @@ export default function PropertyDetails() {
       requestId.current = '';
 
       router.push({
-        pathname: '/chats',
+        pathname: '/enquiries',
         params: {
           id: chatId,
         },
@@ -105,7 +105,13 @@ export default function PropertyDetails() {
   if (!p) {
     return (
       <Screen>
-        <View style={{ height: 36 }} />
+        {/* The back arrow and title scroll with the page, like the rest of the content. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4, paddingBottom: 8 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))}>
+            <Ionicons name="arrow-back" size={24} color={colors.green} />
+          </Pressable>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.heading, fontSize: 20, color: colors.green, backgroundColor: '#DCEBFC', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' }}>{t('Property details')}</Text>
+        </View>
         <Empty
           title={t('Property not found.')}
           message={t(
@@ -125,7 +131,13 @@ export default function PropertyDetails() {
       behavior="padding"
     >
       <Screen>
-        <View style={{ height: 36 }} />
+        {/* The back arrow and title scroll with the page, like the rest of the content. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4, paddingBottom: 8 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))}>
+            <Ionicons name="arrow-back" size={24} color={colors.green} />
+          </Pressable>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.heading, fontSize: 20, color: colors.green, backgroundColor: '#DCEBFC', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' }}>{t('Property details')}</Text>
+        </View>
         {/* Property publication status */}
 
         <Text style={s.eyebrow}>
@@ -235,8 +247,8 @@ export default function PropertyDetails() {
 
         {/* Nearby landmarks */}
 
-        {/* Pull the Contact the seller card closer (the page adds a 12-14px gap between cards). */}
-        <View style={{ marginBottom: -10 }}>
+        {/* Space between the landmarks card and the Contact the seller card. */}
+        <View style={{ marginBottom: 14 }}>
           <NearbyLandmarks property={p} />
         </View>
 
@@ -303,7 +315,7 @@ export default function PropertyDetails() {
 
           <SiteVisit propertyId={p.id} />
 
-          {/* Chat button: opens the Chats screen (the existing conversation for this property, if there is one) */}
+          {/* Chat button: opens the Enquiries screen (the existing conversation for this property, if there is one) */}
 
           <Pressable
             accessibilityRole="button"
@@ -319,8 +331,8 @@ export default function PropertyDetails() {
               }
               // This property's conversation if there is one, otherwise a new chat with its seller.
               const existing = store.enquiries.find(e => e.propertyId === p.id);
-              if (existing) router.push({ pathname: '/chats', params: { id: existing.id } });
-              else router.push({ pathname: '/chats', params: { propertyId: p.id } });
+              if (existing) router.push({ pathname: '/enquiries', params: { id: existing.id } });
+              else router.push({ pathname: '/enquiries', params: { propertyId: p.id } });
             }}
             style={({ pressed }) => [
               cc.chatButton,
