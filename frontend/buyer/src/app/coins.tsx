@@ -125,13 +125,13 @@ export default function Coins() {
     <View style={s.header}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={s.back}><Ionicons name="chevron-back" size={24} color={colors.ink} /></Pressable>
       <Text accessibilityRole="header" style={s.headerTitle}>Wallet</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Refresh balance" disabled={loading} onPress={() => void load()} style={[s.back, { marginLeft: "auto" }, loading && { opacity: 0.5 }]}><Ionicons name="refresh" size={20} color={colors.ink} /></Pressable>
     </View>
     <ScrollView contentContainerStyle={s.content}>
       <>
         <View style={[s.card, s.balanceCard]}>
           <View style={s.balanceTop}>
             <Text style={s.balanceLabel}>Your balance</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Refresh balance" disabled={loading} onPress={() => void load()} style={({ pressed }) => [s.refresh, (loading || pressed) && { opacity: 0.6 }]}><Ionicons name="refresh" size={18} color={colors.green} /></Pressable>
           </View>
           {loading && balance === null ? <ActivityIndicator color={colors.green} accessibilityLabel="Loading your coins" />
             : <View style={s.balanceCenter}>
@@ -204,6 +204,7 @@ const s = themed(() => StyleSheet.create({
   text: { color: colors.muted, fontSize: 15, lineHeight: 23 },
   // The balance is centred: the coin, the big number, then a small pill with the coin name.
   balanceTop: { flexDirection: 'row', alignItems: 'center' },
+  refresh: { marginLeft: 'auto', width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: '0 4px 10px -6px rgba(101,52,220,0.5)' },
   balanceLabel: { color: colors.muted, fontSize: 14, letterSpacing: 0.4 },
   balanceCenter: { alignItems: 'center', gap: 4, paddingVertical: 6 },
   balance: { color: colors.deep, fontSize: 52, lineHeight: 60 },

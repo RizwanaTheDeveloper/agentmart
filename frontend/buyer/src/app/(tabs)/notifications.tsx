@@ -63,7 +63,6 @@ export default function Notifications() {
       <Pressable accessibilityLabel={t('Close')} onPress={() => setAppNotice(null)} style={n.popupBackdrop}>
         <View accessibilityViewIsModal style={n.popupCard}>
           <View style={n.popupIcon}><Ionicons name="sparkles-outline" size={24} color={colors.green} /></View>
-          <Text style={n.popupTitle}>{appNotice ? t(appNotice.title) : ''}</Text>
           <Text style={n.popupBody}>{appNotice ? t(appNotice.body) : ''}</Text>
           <Pressable accessibilityRole="button" onPress={() => setAppNotice(null)} style={({ pressed }) => [n.popupButton, pressed && n.pressed]}><Text style={n.exploreText}>{t('Close')}</Text></Pressable>
         </View>
