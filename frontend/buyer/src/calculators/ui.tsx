@@ -82,7 +82,7 @@ export const st = themed(() => StyleSheet.create({
   // Results: a soft gradient card with a sparkle title
   results: { gap: 10, backgroundColor: colors.soft, backgroundImage: gradients.soft, borderRadius: 22, padding: 16, borderWidth: 1, borderColor: colors.line },
   resultsHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  resultsSpark: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary },
+  resultsSpark: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill, backgroundImage: gradients.primary },
   resultsTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
   resultRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
   resultLabel: { flex: 1, fontSize: 13, color: colors.muted },

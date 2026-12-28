@@ -91,7 +91,7 @@ const st = themed(() => {
   // The purpose pill: fixed in the row, its choices scroll inside it
   switch: { flex: 1, minWidth: 0, height: 44, justifyContent: 'center', borderRadius: 999, overflow: 'hidden', backgroundColor: surface, borderWidth: 1, borderColor: line, boxShadow: '0 8px 20px -12px rgba(101,52,220,0.45)' },
   switchInner: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 3 },
-  thumbStatic: { backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 6px 14px -6px rgba(101,52,220,0.7)' },
+  thumbStatic: { backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 6px 14px -6px rgba(101,52,220,0.7)' },
   segment: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexShrink: 0, gap: 6, height: 36, paddingLeft: 4, paddingRight: 12, borderRadius: 999 },
   segmentIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   segmentText: { fontSize: 14, fontWeight: '700', color: colors.ink },
@@ -103,7 +103,7 @@ const st = themed(() => {
   round: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: surface, borderWidth: 1, borderColor: line, boxShadow: '0 8px 18px -10px rgba(101,52,220,0.5)' },
   roundActive: { backgroundImage: gradients.soft, borderColor: colors.green },
   roundPressed: { backgroundColor: colors.soft, transform: [{ scale: 0.92 }] },
-  badge: { position: 'absolute', top: -5, right: -5, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary, borderWidth: 2, borderColor: surface },
+  badge: { position: 'absolute', top: -5, right: -5, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill, backgroundImage: gradients.primary, borderWidth: 2, borderColor: surface },
   badgeText: { color: '#fff', fontWeight: '800', fontSize: 10 },
   // The count: a soft gradient bubble (reset button beside it while filters are on)
   count: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 40, flexShrink: 0, borderRadius: 999, justifyContent: 'center' },

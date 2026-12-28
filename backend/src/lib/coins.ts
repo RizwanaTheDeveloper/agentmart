@@ -65,6 +65,26 @@ export async function spendCoins(db: Database, userId: string, amount: number, r
   return true;
 }
 
+// Sellers start with a few coins for Airaa. Their wallet is a row in the coin tables under the id seller:<id>.
+export const SELLER_STARTING_COINS = 30;
+export async function grantCoins(db: Database, userId: string, amount: number, reason: string, ref = "") {
+  await ensureCoins(db);
+  await db.prepare("INSERT OR IGNORE INTO buyer_coin_accounts(user_id,balance) VALUES(?,0)").bind(userId).run();
+  await db.prepare("UPDATE buyer_coin_accounts SET balance=balance+? WHERE user_id=?").bind(amount, userId).run();
+  await writeLedger(db, userId, amount, reason, ref);
+}
+export async function sellerWalletId(db: Database, sellerId: string, email: string, name: string) {
+  await ensureCoins(db);
+  const id = `seller:${sellerId}`;
+  // The coin tables point at the buyer user table, so the seller wallet gets a placeholder row there. It cannot be signed in to.
+  const made = await db
+    .prepare("INSERT OR IGNORE INTO buyer_users(id,email,name,password_hash,salt,created) VALUES(?,?,?,?,?,?)")
+    .bind(id, `seller-wallet+${sellerId}@wallet.invalid`, name || email, "", "", new Date().toISOString())
+    .run();
+  if (made.meta.changes) await grantCoins(db, id, SELLER_STARTING_COINS, "starter", "seller");
+  return id;
+}
+
 // Gives back coins that were taken for a lookup that failed. The refund is recorded in the history.
 export async function refundCoins(db: Database, userId: string, amount: number, ref = "") {
   await ensureCoins(db);

@@ -143,7 +143,7 @@ const st = themed(() => StyleSheet.create({
   currencyBox: { width: 66 },
   swapRow: { alignItems: 'center', marginVertical: -16, zIndex: 1 },
   // Round 36dp button, a smaller Android floating-action style.
-  swap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, borderWidth: 2, borderColor: colors.surface },
+  swap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill, borderWidth: 2, borderColor: colors.surface },
   pressed: { opacity: 0.85 },
   // Result: a tonal card with the converted amount as the largest text.
   result: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, backgroundColor: colors.soft, padding: 12 },
@@ -153,11 +153,11 @@ const st = themed(() => StyleSheet.create({
   toBox: { width: 66 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { minHeight: 30, minWidth: 46, paddingHorizontal: 10, borderRadius: 15, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  chipOn: { backgroundColor: colors.green, borderColor: colors.green },
+  chipOn: { backgroundColor: colors.fill, borderColor: colors.green },
   chipText: { fontSize: 12, fontWeight: '600', color: colors.ink },
   chipTextOn: { color: 'white' },
-  errorBox: { gap: 6, backgroundColor: '#fdf0f0', borderRadius: 10, padding: 10 },
-  errorText: { color: '#9b2c2c', fontSize: 13 },
+  errorBox: { gap: 6, backgroundColor: colors.dangerSoft, borderRadius: 10, padding: 10 },
+  errorText: { color: colors.danger, fontSize: 13 },
   retry: { minHeight: 36, justifyContent: 'center' },
   retryText: { color: colors.green, fontWeight: '700' },
 }));

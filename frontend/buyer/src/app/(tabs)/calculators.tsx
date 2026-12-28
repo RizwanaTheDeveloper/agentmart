@@ -71,13 +71,13 @@ export default function Calculators() {
 
 const st = themed(() => StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 26, overflow: 'hidden', backgroundColor: colors.soft, backgroundImage: gradients.soft, borderWidth: 1, borderColor: colors.line, boxShadow: '0 12px 28px -18px rgba(101,52,220,0.5)' },
-  orb: { position: 'absolute', right: -30, top: -40, width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(255,255,255,0.45)' },
+  orb: { position: 'absolute', right: -30, top: -40, width: 110, height: 110, borderRadius: 55, backgroundColor: isDarkTheme() ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.45)' },
   back: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  bubble: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 8px 16px -8px rgba(214,58,189,0.7)' },
+  bubble: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 8px 16px -8px rgba(214,58,189,0.7)' },
   heading: { fontSize: 22, fontWeight: '900', color: colors.ink, letterSpacing: -0.3 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { flexGrow: 1, flexBasis: '30%', minHeight: 92, alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 6, paddingVertical: 10, borderRadius: 22, borderWidth: 1, borderColor: isDarkTheme() ? colors.line : 'rgba(101,52,220,0.10)', boxShadow: '0 10px 22px -16px rgba(101,52,220,0.55)' },
-  tileOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: 'transparent', boxShadow: '0 14px 26px -12px rgba(214,58,189,0.8)' },
+  tileOn: { backgroundColor: colors.fill, backgroundImage: gradients.primary, borderColor: 'transparent', boxShadow: '0 14px 26px -12px rgba(214,58,189,0.8)' },
   tileIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: '0 6px 12px -8px rgba(101,52,220,0.6)' },
   tileIconOn: { backgroundColor: 'rgba(255,255,255,0.25)', boxShadow: 'none' },
   tileText: { fontSize: 12.5, fontWeight: '800', color: colors.ink, textAlign: 'center' },

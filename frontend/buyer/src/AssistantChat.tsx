@@ -12,7 +12,7 @@ import { ApiError, buyerApi } from './api';
 import CoinConfirm from './CoinConfirm';
 import ChatButton from './ChatButton';
 import { gradients } from './palette';
-import { colors, themed } from './theme';
+import { colors, isDarkTheme, themed } from './theme';
 import { t } from './i18n';
 import { getAppPrefs } from './app-preferences';
 import { startVoice, voiceAvailable, type VoiceError, type VoiceLang, type VoiceSession } from './voice-input';
@@ -327,11 +327,11 @@ const s = themed(() => StyleSheet.create({
   // "Try asking" sits right above the typing box.
   tryDock: { gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 6, borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.background },
   starters: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  starter: { flexGrow: 1, flexBasis: '46%', minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.gold },
+  starter: { flexGrow: 1, flexBasis: '46%', minHeight: 46, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 14, backgroundColor: colors.surface, borderWidth: 1, borderColor: isDarkTheme() ? colors.line : colors.gold },
   starterIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   starterText: { flex: 1, fontSize: 13, lineHeight: 17, fontWeight: '600', color: colors.ink },
   speaker: { alignSelf: 'flex-end', width: 36, height: 36, borderRadius: 18, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' },
-  speakerOn: { backgroundColor: colors.green },
+  speakerOn: { backgroundColor: colors.fill },
   botBubble: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderBottomLeftRadius: 4 },
   userBubble: { backgroundColor: brand, backgroundImage: gradients.primary, borderBottomRightRadius: 4 },
   botText: { color: colors.ink, fontSize: 17, lineHeight: 25 },

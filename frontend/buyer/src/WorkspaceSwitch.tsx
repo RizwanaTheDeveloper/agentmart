@@ -29,14 +29,14 @@ export default function WorkspaceSwitch() {
 }
 
 const styles = themed(() => StyleSheet.create({
-  safe: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderBottomWidth: 1, borderBottomColor: colors.green },
+  safe: { backgroundColor: colors.fill, backgroundImage: gradients.primary, borderBottomWidth: 1, borderBottomColor: colors.green },
   bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
   compactBar: { minHeight: 64, flexWrap: 'wrap', paddingHorizontal: 14, gap: 8 },
   // The exact logo, uncoloured, on a white plate so its own colours stay true on the purple bar.
   pill: { backgroundColor: '#FFFFFF', borderRadius: 20, paddingHorizontal: 8, overflow: 'hidden' },
   home: { minHeight: 44, justifyContent: 'center', flexShrink: 1, minWidth: 0 },
   welcomeBrand: { color: 'white' },
-  welcomeBar: { minHeight: 80, justifyContent: 'center', gap: 12, paddingHorizontal: 18, backgroundColor: colors.green },
+  welcomeBar: { minHeight: 80, justifyContent: 'center', gap: 12, paddingHorizontal: 18, backgroundColor: colors.fill },
   logo: { width: 42, height: 44, flexShrink: 0, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   language: { marginLeft: 'auto', color: 'white', fontSize: 13, fontWeight: '700' },
   centered: { flex: 1, alignItems: 'center' },

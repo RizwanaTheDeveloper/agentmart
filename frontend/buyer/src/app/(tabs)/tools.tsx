@@ -50,10 +50,10 @@ const s = themed(() => StyleSheet.create({
   intro: { paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderColor: colors.line, gap: 5 },
   title: { color: colors.green, fontSize: 22, fontWeight: '700' },
   note: { fontSize: 12, lineHeight: 18, color: colors.muted },
-  error: { flexDirection: 'row', padding: 12, gap: 10, backgroundColor: '#fff0dc', alignItems: 'center' },
+  error: { flexDirection: 'row', padding: 12, gap: 10, backgroundColor: colors.paleGold, alignItems: 'center' },
   errorText: { flex: 1, color: colors.ink, fontSize: 13 },
   ecWrap: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4 },
-  ecButton: { minHeight: 46, borderRadius: 12, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  ecButton: { minHeight: 46, borderRadius: 12, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   ecButtonText: { color: 'white', fontWeight: '700', fontSize: 15 },
   dismiss: { minHeight: 44, paddingHorizontal: 8, justifyContent: 'center' },
 }));

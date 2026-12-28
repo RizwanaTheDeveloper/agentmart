@@ -339,7 +339,7 @@ export default function PropertyDetails() {
             }}
             style={({ pressed }) => [
               cc.chatButton,
-              { backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 6px 16px rgba(101,52,220,0.28)' },
+              { backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 6px 16px rgba(101,52,220,0.28)' },
               pressed && cc.pressed,
             ]}
           >
@@ -445,7 +445,7 @@ const cc = themed(() =>
 
     input: {
       borderRadius: 14,
-      backgroundColor: '#fbfcfe',
+      backgroundColor: colors.surface,
     },
 
     inputOn: {

@@ -102,7 +102,7 @@ const styles = themed(() => StyleSheet.create({
   image: { width: '100%', height: '100%' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, paddingVertical: 2 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#bcc9da' },
-  dotActive: { width: 22, backgroundColor: colors.green },
+  dotActive: { width: 22, backgroundColor: colors.fill },
   note: { fontSize: 11, lineHeight: 16, color: colors.muted },
   pressed: { opacity: 0.8 },
 }));

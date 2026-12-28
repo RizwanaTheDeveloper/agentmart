@@ -50,7 +50,7 @@ const s = themed(() => StyleSheet.create({
   title: { fontSize: 18, fontWeight: '800', color: colors.ink },
   muted: { fontSize: 14, lineHeight: 20, color: colors.muted },
   input: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 14, fontSize: 16, color: colors.ink },
-  button: { flexDirection: 'row', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  button: { flexDirection: 'row', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   buttonText: { color: 'white', fontWeight: '700', fontSize: 15, textAlign: 'center' },
   error: { fontSize: 14, color: colors.danger },
   result: { gap: 8, paddingTop: 12, borderTopWidth: 1, borderColor: colors.line },

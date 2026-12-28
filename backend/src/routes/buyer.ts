@@ -43,7 +43,7 @@ import {
 import { botCleanQuery, botMatches, botNearMatch, botNoMatch } from "../lib/chatbot-search";
 import { recordAiraa, recordDeletedAiraaChat } from "../lib/airaa-log";
 import { botAiAnswer, botAiKeys, botCleanHistory, type BotAiFetch, type BotAiKeys } from "../lib/chatbot-ai";
-import { COIN_COSTS, COIN_PACKS, checkPlayPurchase, coinBalance, coinHistory, consumePlayPurchase, creditPurchase, refundCoins, spendCoins } from "../lib/coins";
+import { COIN_COSTS, COIN_PACKS, checkPlayPurchase, coinBalance, coinHistory, consumePlayPurchase, creditPurchase, refundCoins, sellerWalletId, SELLER_STARTING_COINS, spendCoins } from "../lib/coins";
 import {
   iprAuctions,
   iprCall,
@@ -743,6 +743,39 @@ export function createBuyerHandler(
         return json({ translations: result });
       }
       // Coins: the balance and the packs, and a Google Play purchase that adds coins once after Google confirms it.
+      // A seller tops up: the Android app buys the pack with Google Play and passes the purchase here. The server checks it with Google
+      // and adds the coins to the seller wallet once.
+      if (path === "seller/coins/purchase" && req.method === "POST") {
+        const seller = await options.seller?.();
+        if (!seller) fail("Sign in to your Seller account.", 401);
+        const b = await body(req);
+        const productId = text(b.productId, "Coin pack", 64);
+        const purchaseToken = text(b.purchaseToken, "Purchase", 4096);
+        if (!COIN_PACKS[productId]) fail("That coin pack does not exist.");
+        await limit(`seller-coins-purchase-ip:${chatClientIp(req)}`, 30, 86400000);
+        const id = await sellerWalletId(database, seller!.userId, seller!.email, seller!.fullName || seller!.displayName);
+        try {
+          await checkPlayPurchase(productId, purchaseToken);
+        } catch (error) {
+          fail(error instanceof Error ? error.message : "The purchase could not be checked.", 402);
+        }
+        const result = await creditPurchase(database, id, productId, purchaseToken);
+        await consumePlayPurchase(productId, purchaseToken).catch((error) => console.error("Play consume failed:", error instanceof Error ? error.message : error));
+        return json({ credited: result.credited, balance: result.balance });
+      }
+      // The seller wallet: the starting coins and the Airaa charges. Sellers top up through the seller app.
+      if (path === "seller/coins" && req.method === "GET") {
+        const seller = await options.seller?.();
+        if (!seller) fail("Sign in to your Seller account.", 401);
+        const id = await sellerWalletId(database, seller!.userId, seller!.email, seller!.fullName || seller!.displayName);
+        return json({ balance: await coinBalance(database, id), cost: COIN_COSTS.airaaReply, freeReplies: COIN_COSTS.airaaFreeReplies, starter: SELLER_STARTING_COINS, packs: COIN_PACKS });
+      }
+      if (path === "seller/coins/history" && req.method === "GET") {
+        const seller = await options.seller?.();
+        if (!seller) fail("Sign in to your Seller account.", 401);
+        const id = await sellerWalletId(database, seller!.userId, seller!.email, seller!.fullName || seller!.displayName);
+        return json({ entries: await coinHistory(database, id) });
+      }
       if (path === "coins" && req.method === "GET") {
         const user = await session();
         return json({ balance: await coinBalance(database, user.user.id), packs: COIN_PACKS });
@@ -843,8 +876,11 @@ export function createBuyerHandler(
           previous = botCleanQuery(b.context);
         // Every exchange is saved in the database (see lib/airaa-log.ts). A signed-in buyer is recorded by id.
         const who = await session().then((s) => s.user.id, () => "");
+        // A buyer pays from their own wallet. A seller pays from the seller wallet, which starts with SELLER_STARTING_COINS.
+        const sellerUser = role === "seller" && !req.headers.get("authorization") ? await options.seller?.() : null;
+        const payer = role === "seller" ? (sellerUser ? await sellerWalletId(database, sellerUser.userId, sellerUser.email, sellerUser.fullName || sellerUser.displayName) : "") : who;
         const note = (reply: string, source: "ai" | "fallback", count: number) =>
-          recordAiraa(database, { userId: who, role, lang, message, reply, source, answered: source !== "fallback", listings: count });
+          recordAiraa(database, { userId: payer, role, lang, message, reply, source, answered: source !== "fallback", listings: count });
         const keys = options.ai?.keys ?? botAiKeys();
         const unavailable = "Airaa could not answer right now. Please try again in a moment.";
         const fallback = async (reply: string) => {
@@ -856,17 +892,17 @@ export function createBuyerHandler(
         // A buyer's first free replies are free; after that each reply costs coins. The app asks first and resends with payWith: true
         // when the buyer agrees. 428 means "ask first", 402 means not enough coins. Sellers and people without an account are not charged.
         let airaaCharged = false;
-        if (role === "buyer" && who) {
+        if (payer) {
           const counted = await database
             .prepare("SELECT COUNT(*) AS n FROM airaa_messages WHERE user_id=? AND answered=1")
-            .bind(who)
+            .bind(payer)
             .first<{ n: number }>()
             .catch(() => null);
           if ((Number(counted?.n) || 0) >= COIN_COSTS.airaaFreeReplies) {
             const cost = COIN_COSTS.airaaReply;
             if (b.payWith !== true)
               return json({ error: `After your ${COIN_COSTS.airaaFreeReplies} free prompts, each Airaa reply costs ${cost} coins. Do you want to spend ${cost} coins from your wallet to ask this?`, cost, confirm: true }, 428);
-            if (!(await spendCoins(database, who, cost, "airaa", "chat")))
+            if (!(await spendCoins(database, payer, cost, "airaa", "chat")))
               return json({ error: "You are out of coins. Top up in the Wallet to keep chatting with Airaa.", cost }, 402);
             airaaCharged = true;
           }
@@ -890,7 +926,7 @@ export function createBuyerHandler(
         );
         if (!ai?.reply) {
           // Gemini did not answer, so the coins for this prompt come back.
-          if (airaaCharged) await refundCoins(database, who, COIN_COSTS.airaaReply, "chat");
+          if (airaaCharged) await refundCoins(database, payer, COIN_COSTS.airaaReply, "chat");
           return fallback(unavailable);
         }
         // The cards are the published listings that match the search Gemini picked. A search with no match says so.

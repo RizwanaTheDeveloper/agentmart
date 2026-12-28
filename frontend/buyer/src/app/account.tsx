@@ -59,7 +59,7 @@ function LegacyAccount() {
 }
 
 const s = themed(() => StyleSheet.create({
-  field: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, minHeight: 48, color: colors.ink, backgroundColor: '#fbfcfd' },
+  field: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 14, minHeight: 48, color: colors.ink, backgroundColor: colors.surface },
   screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   content: { padding: 24, paddingTop: 48, alignItems: 'center' },
   compactContent: { padding: 16, paddingTop: 24 },
@@ -67,7 +67,7 @@ const s = themed(() => StyleSheet.create({
   card: { width: '100%', maxWidth: 520, borderRadius: 17, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 28, gap: 22 },
   title: { color: colors.ink, fontSize: 28, fontWeight: '600' },
   text: { color: colors.muted, fontSize: 16, lineHeight: 25 },
-  primary: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderRadius: 10, minHeight: 48, padding: 12, justifyContent: 'center', alignItems: 'center' },
+  primary: { backgroundColor: colors.fill, backgroundImage: gradients.primary, borderRadius: 10, minHeight: 48, padding: 12, justifyContent: 'center', alignItems: 'center' },
   primaryText: { color: 'white', fontWeight: '600', fontSize: 15, textAlign: 'center', flexShrink: 1 },
   secondary: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, minHeight: 48, padding: 12, justifyContent: 'center', alignItems: 'center' },
   secondaryText: { color: colors.green, fontSize: 15, fontWeight: '500', textAlign: 'center', flexShrink: 1 },
