@@ -359,7 +359,7 @@ const st = themed(() => StyleSheet.create({
   note: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12 },
   noteText: { flex: 1, fontSize: 13, lineHeight: 19, color: colors.muted },
   // Sign out: a bold, solid rose-to-red pill.
-  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 56, marginTop: 6, borderRadius: 999, backgroundColor: '#F2607A', backgroundImage: isDarkTheme() ? 'linear-gradient(105deg, #D9456A, #A8322A)' : 'linear-gradient(105deg, #FF8FA3, #F2607A)', boxShadow: isDarkTheme() ? '0 14px 26px -14px rgba(0,0,0,0.8)' : '0 14px 26px -12px rgba(242,96,122,0.6)' },
+  logout: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 56, marginTop: 6, borderRadius: 999, backgroundColor: '#C8303F', backgroundImage: isDarkTheme() ? 'linear-gradient(105deg, #D9456A, #A8322A)' : 'linear-gradient(105deg, #E2466B, #B3261E)', boxShadow: isDarkTheme() ? '0 14px 26px -14px rgba(0,0,0,0.8)' : '0 14px 26px -12px rgba(179,38,30,0.75)' },
   logoutText: { fontSize: 17, fontWeight: '800', letterSpacing: 0.2, color: 'white' },
   dialogScrim: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: 'rgba(16,27,32,0.5)' },
   dialog: { width: '100%', maxWidth: 360, alignItems: 'center', paddingTop: 28, paddingHorizontal: 22, paddingBottom: 20, borderRadius: 24, backgroundColor: colors.surface, shadowColor: '#0C1C21', shadowOpacity: 0.28, shadowRadius: 30, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
