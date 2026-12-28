@@ -6,6 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import {
+  Alert,
   Platform,
   Pressable,
   StyleSheet,
@@ -14,7 +15,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
-import { buyerApi } from '../../../api';
+import { ApiError, buyerApi } from '../../../api';
+import CoinConfirm from '../../../CoinConfirm';
 import PropertyGallery from '../../../PropertyGallery';
 import { hasValue } from '../../../../../shared/property-fields';
 import { AppText as Text } from '../../../AppText';
@@ -46,6 +48,17 @@ export default function PropertyDetails() {
 
   const store = useBuyer();
   const account = useAuth();
+  // A new chat with the seller costs coins once per property: ask first, then start it.
+  const [chatAsk, setChatAsk] = useState<{ propertyId: string; message: string } | null>(null);
+  const openChat = async (propertyId: string, payWith = false) => {
+    try {
+      await buyerApi('enquiries/unlock', { method: 'POST', token: store.session?.token, body: { propertyId, payWith } });
+      router.push({ pathname: '/enquiries', params: { propertyId } });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 428) setChatAsk({ propertyId, message: e.message });
+      else Alert.alert(t('Chat'), (e as Error).message);
+    }
+  };
 
   const signedIn =
     !!store.session ||
@@ -110,7 +123,7 @@ export default function PropertyDetails() {
           <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))}>
             <Ionicons name="arrow-back" size={24} color={colors.green} />
           </Pressable>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.heading, fontSize: 20, color: colors.green, backgroundColor: '#DCEBFC', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' }}>{t('Property details')}</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.heading, fontSize: 20, color: colors.green, paddingVertical: 5 }}>{t('Property details')}</Text>
         </View>
         <Empty
           title={t('Property not found.')}
@@ -136,7 +149,7 @@ export default function PropertyDetails() {
           <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))}>
             <Ionicons name="arrow-back" size={24} color={colors.green} />
           </Pressable>
-          <Text accessibilityRole="header" style={{ fontFamily: fonts.heading, fontSize: 20, color: colors.green, backgroundColor: '#DCEBFC', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, overflow: 'hidden' }}>{t('Property details')}</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.heading, fontSize: 20, color: colors.green, paddingVertical: 5 }}>{t('Property details')}</Text>
         </View>
         {/* Property publication status */}
 
@@ -315,6 +328,12 @@ export default function PropertyDetails() {
 
           <SiteVisit propertyId={p.id} />
 
+          <CoinConfirm
+            message={chatAsk?.message ?? null}
+            onCancel={() => setChatAsk(null)}
+            onConfirm={() => { const id = chatAsk?.propertyId; setChatAsk(null); if (id) void openChat(id, true); }}
+          />
+
           {/* Chat button: opens the Enquiries screen (the existing conversation for this property, if there is one) */}
 
           <Pressable
@@ -332,7 +351,7 @@ export default function PropertyDetails() {
               // This property's conversation if there is one, otherwise a new chat with its seller.
               const existing = store.enquiries.find(e => e.propertyId === p.id);
               if (existing) router.push({ pathname: '/enquiries', params: { id: existing.id } });
-              else router.push({ pathname: '/enquiries', params: { propertyId: p.id } });
+              else void openChat(p.id);
             }}
             style={({ pressed }) => [
               cc.chatButton,

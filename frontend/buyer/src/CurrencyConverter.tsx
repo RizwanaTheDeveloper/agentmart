@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { getRates } from './currency';
 import { convert, currencies, type Rates } from '../../shared/currency-math';
@@ -8,7 +8,17 @@ import Dropdown from './Dropdown';
 import { t } from './i18n';
 import { colors, themed } from './theme';
 
+// Each currency's flag, from its main country. The picker shows only the flag; the list shows the flag, code and name.
+// Flag images from flagcdn.com (emoji flags do not show on Windows, so an image is used instead).
+const flagCountry: Record<string, string> = { INR: 'in', USD: 'us', EUR: 'eu', GBP: 'gb', AED: 'ae', SAR: 'sa', QAR: 'qa', KWD: 'kw', OMR: 'om', BHD: 'bh', SGD: 'sg', MYR: 'my', AUD: 'au', NZD: 'nz', CAD: 'ca', CHF: 'ch', JPY: 'jp', CNY: 'cn', THB: 'th' };
 const options = currencies.map(item => ({ value: item.code, label: `${item.code} – ${item.name}` }));
+// The closed picker shows only the flag.
+const flagOnly = (option: { value: string }) => {
+  const country = flagCountry[option.value];
+  return country
+    ? <Image accessibilityLabel={option.value} source={{ uri: `https://flagcdn.com/w40/${country}.png` }} style={{ width: 24, height: 17, borderRadius: 3 }} />
+    : <Text style={{ fontWeight: '700' }}>{option.value}</Text>;
+};
 // The currencies buyers from abroad pick most often. Only the ones the rates service knows are shown.
 const quickPicks = ['USD', 'EUR', 'GBP', 'AED', 'SGD', 'CAD', 'AUD'].filter(code => currencies.some(item => item.code === code));
 const digits = (code: string, value: number) => ['JPY'].includes(code) || value >= 1000 ? 0 : value >= 1 ? 2 : 4;
@@ -50,10 +60,10 @@ export default function CurrencyConverter({ amountInr, bare }: { amountInr?: num
   return <View style={st.box}>
     {!bare && <Text accessibilityRole="header" style={st.title}>{t('Currency converter')}</Text>}
 
-    {/* You pay: an outlined amount field with its currency beside it, like a Material text field. */}
-    <View style={st.field}>
-      <Text style={st.label}>{t('You pay')}</Text>
-      <View style={st.amountRow}>
+    {/* You pay: the same card as You get, with the amount typed under the label and the currency on the right. */}
+    <View style={[st.result, raised]}>
+      <View style={st.resultText}>
+        <Text style={st.label}>{t('You pay')}</Text>
         <TextInput
           accessibilityLabel={t('Amount')}
           value={text}
@@ -65,8 +75,8 @@ export default function CurrencyConverter({ amountInr, bare }: { amountInr?: num
           placeholderTextColor={colors.muted}
           style={[st.amountInput, focused && st.amountFocused]}
         />
-        <View style={st.currencyBox}><Dropdown title={t('From')} options={options} value={from} onChange={setFrom} searchable compact hideLabel /></View>
       </View>
+      <View style={st.currencyBox}><Dropdown title={t('From')} options={options} value={from} onChange={setFrom} searchable compact hideLabel shownNode={flagOnly} /></View>
     </View>
 
     {/* One tap swaps the two currencies: a round button that sits between the two cards. */}
@@ -87,10 +97,10 @@ export default function CurrencyConverter({ amountInr, bare }: { amountInr?: num
       <View style={st.resultText}>
         <Text style={st.label}>{t('You get')}</Text>
         <Text accessibilityLiveRegion="polite" style={st.resultAmount}>{result === null ? '—' : format(to, result)}</Text>
-        {oneUnit !== null && <Text style={st.rate}>1 {from} = {oneUnit.toLocaleString('en-US', { maximumFractionDigits: 6 })} {to}</Text>}
       </View>
-      <View style={st.toBox}><Dropdown title={t('To')} options={options} value={to} onChange={setTo} searchable compact hideLabel /></View>
+      <View style={st.toBox}><Dropdown title={t('To')} options={options} value={to} onChange={setTo} searchable compact hideLabel shownNode={flagOnly} /></View>
     </View>
+    {oneUnit !== null && <Text style={st.rate}>1 {from} = {oneUnit.toLocaleString('en-US', { maximumFractionDigits: 6 })} {to}</Text>}
 
     {/* Quick picks: 48dp tall touch targets, selected chips filled green. */}
     <View style={st.chips}>
@@ -128,9 +138,9 @@ const st = themed(() => StyleSheet.create({
   // Outlined field: a 1px outline that turns green while typing.
   field: { gap: 4, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.background, paddingHorizontal: 10, paddingVertical: 8 },
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  amountInput: { flex: 1, minWidth: 0, minHeight: 36, fontSize: 19, fontWeight: '700', color: colors.green, paddingVertical: 2, paddingHorizontal: 4, borderRadius: 8 },
+  amountInput: { minWidth: 0, minHeight: 32, fontSize: 22, fontWeight: '700', color: colors.green, paddingVertical: 0, paddingHorizontal: 0 },
   amountFocused: { backgroundColor: colors.surface },
-  currencyBox: { width: 116, maxWidth: '44%' },
+  currencyBox: { width: 92, maxWidth: '44%' },
   swapRow: { alignItems: 'center', marginVertical: -16, zIndex: 1 },
   // Round 36dp button, a smaller Android floating-action style.
   swap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, borderWidth: 2, borderColor: colors.surface },
@@ -139,8 +149,8 @@ const st = themed(() => StyleSheet.create({
   result: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, backgroundColor: colors.soft, padding: 12 },
   resultText: { flex: 1, minWidth: 0, gap: 4 },
   resultAmount: { fontSize: 22, fontWeight: '700', color: colors.green },
-  rate: { fontSize: 11, color: colors.muted },
-  toBox: { width: 116, maxWidth: '44%' },
+  rate: { fontSize: 12, color: colors.muted, marginTop: 6, paddingHorizontal: 4 },
+  toBox: { width: 92, maxWidth: '44%' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { minHeight: 30, minWidth: 46, paddingHorizontal: 10, borderRadius: 15, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   chipOn: { backgroundColor: colors.green, borderColor: colors.green },

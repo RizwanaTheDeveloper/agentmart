@@ -2367,6 +2367,28 @@ export function createBuyerHandler(
           fail("A new message arrived. Refresh and try again.", 409);
         return json({ ok: true }, 201);
       }
+      // Starting a chat with a seller about a property costs coins once per property. A chat that already exists is free.
+      // The app asks first (428) and resends with payWith: true when the buyer agrees; 402 means not enough coins.
+      if (path === "enquiries/unlock" && req.method === "POST") {
+        const b = await body(req), propertyId = text(b.propertyId, "Property ID", 100);
+        const existing = await database
+          .prepare("SELECT id FROM buyer_enquiries WHERE buyer_id=? AND property_id=? LIMIT 1")
+          .bind(user.id, propertyId)
+          .first<{ id: string }>();
+        if (existing) return json({ unlocked: true, charged: false });
+        await coinBalance(database, user.id); // makes sure the coin tables exist before checking the ledger
+        const paid = await database
+          .prepare("SELECT id FROM buyer_coin_ledger WHERE user_id=? AND reason='chat-unlock' AND ref=? LIMIT 1")
+          .bind(user.id, propertyId)
+          .first<{ id: string }>();
+        if (paid) return json({ unlocked: true, charged: false });
+        const cost = COIN_COSTS.chatUnlock;
+        if (b.payWith !== true)
+          return json({ error: `Chatting with the seller about this property costs ${cost} coins. Do you want to spend ${cost} coins from your wallet to start the chat?`, cost, confirm: true }, 428);
+        if (!(await spendCoins(database, user.id, cost, "chat-unlock", propertyId)))
+          return json({ error: `You need ${cost} coins to chat with the seller. Top up in the Wallet.`, cost }, 402);
+        return json({ unlocked: true, charged: true });
+      }
       if (path === "enquiries" && req.method === "POST") {
         const b = await body(req),
           requestId = text(b.requestId, "Request ID", 100),

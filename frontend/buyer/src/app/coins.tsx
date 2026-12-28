@@ -16,7 +16,7 @@ type CoinsResponse = { balance: number; packs: Record<string, number> };
 type CoinPack = { productId: string; coins: number };
 type CoinEntry = { id: string; delta: number; reason: string; ref: string; created: string };
 // What each kind of movement is called in the history. Unknown kinds are shown as they are.
-const reasonLabels: Record<string, string> = { purchase: 'Coins bought', airaa: 'Airaa reply', manual: 'Manual grant', 'register-view': 'Government record view', refund: 'Refund' };
+const reasonLabels: Record<string, string> = { purchase: 'Coins bought', airaa: 'Airaa reply', manual: 'Manual grant', 'register-view': 'Government record view', 'chat-unlock': 'Seller chat', refund: 'Refund' };
 
 export default function Coins() {
   const token = useBuyer().session?.token || '';

@@ -1313,3 +1313,24 @@ test('future price trends: 5 coins after asking, refunded when the forecast serv
   assert.equal((await trends({ payWith: true })).status, 402, 'not enough coins for a forecast');
   assert.equal((await call('trends/forecast', { method: 'POST', body: { prices: [1, 2], payWith: true } })).status, 401, 'signed-in buyers only');
 });
+
+test('starting a chat with a seller: 10 coins once per property, asked first, free when the chat exists', async () => {
+  const token = await directBuyer('chat-unlock-buyer', 'chat-unlock-buyer@example.test', 12);
+  const balance = async () => (await db.prepare("SELECT balance FROM buyer_coin_accounts WHERE user_id=?").bind('chat-unlock-buyer').first()).balance;
+  const unlock = (propertyId, body = {}) => call('enquiries/unlock', { method: 'POST', token, body: { propertyId, ...body } });
+
+  const asked = await unlock('property-chat-a');
+  assert.equal(asked.status, 428); assert.match(asked.data.error, /10 coins/);
+  assert.equal(await balance(), 12, 'nothing is taken before the buyer agrees');
+
+  const paid = await unlock('property-chat-a', { payWith: true });
+  assert.equal(paid.status, 200); assert.equal(paid.data.charged, true);
+  assert.equal(await balance(), 2);
+
+  const again = await unlock('property-chat-a', { payWith: true });
+  assert.equal(again.status, 200); assert.equal(again.data.charged, false, 'the same property is not charged twice');
+  assert.equal(await balance(), 2);
+
+  assert.equal((await unlock('property-chat-b', { payWith: true })).status, 402, 'not enough coins for a second property');
+  assert.equal(await balance(), 2);
+});
