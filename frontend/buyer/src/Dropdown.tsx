@@ -1,6 +1,6 @@
 import { gradients } from './palette';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { colors, styles as s, themed } from './theme';
@@ -13,7 +13,7 @@ export type CustomEntry = { placeholder: string; preview?: (amount: number) => s
 // A labelled drop-down: tap the field, choose one option from the list. Works the same on web, Android and iOS.
 // searchable puts a search box at the top of the list; the first option (e.g. "All") always stays visible below it.
 // soft: a lavender pill field and a rounded list whose chosen row is tinted (used by the Filters sheet).
-export default function Dropdown({ title, options, value, onChange, inline, custom, searchable, compact, labelStyle, hideLabel, soft }: { title: string; options: Option[]; value: string; onChange: (next: string) => void; inline?: boolean; custom?: CustomEntry; searchable?: boolean; compact?: boolean; labelStyle?: object; hideLabel?: boolean; soft?: boolean }) {
+export default function Dropdown({ title, options, value, onChange, inline, custom, searchable, compact, labelStyle, hideLabel, soft, shownNode }: { title: string; options: Option[]; value: string; onChange: (next: string) => void; inline?: boolean; custom?: CustomEntry; searchable?: boolean; compact?: boolean; labelStyle?: object; hideLabel?: boolean; soft?: boolean; shownNode?: (option: Option) => ReactNode }) {
   const [open, setOpen] = useState(false), [editing, setEditing] = useState(false), [text, setText] = useState(''), [query, setQuery] = useState('');
   const current = options.find(option => option.value === value);
   const needle = query.trim().toLowerCase();
@@ -25,7 +25,7 @@ export default function Dropdown({ title, options, value, onChange, inline, cust
   return <View style={[st.wrap, compact && { flexGrow: 0, flexBasis: 'auto' }, inline && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '24%', minWidth: 0, overflow: 'hidden' }]}>
     {!hideLabel && <Text numberOfLines={1} style={[s.filterLabel, { fontSize: inline ? 11 : 12, marginBottom: 3 }, labelStyle]}>{title}</Text>}
     <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${current?.label ?? value}. Change`} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={[st.field, soft && st.softField, soft && open && st.softFieldOpen]}>
-      <Text numberOfLines={1} style={[st.value, soft && st.softValue]}>{current?.label ?? value}</Text>
+      {current && shownNode ? shownNode(current) : <Text numberOfLines={1} style={[st.value, soft && st.softValue]}>{current?.label ?? value}</Text>}
       <Ionicons name="chevron-down" size={18} color={soft ? colors.green : colors.muted} />
     </Pressable>
     <Modal visible={open} transparent animationType="fade" onRequestClose={close}>

@@ -7,6 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import {
   ActivityIndicator,
+  Alert,
   Platform,
   Pressable,
   StyleSheet,
@@ -19,6 +20,7 @@ import { ApiError, buyerApi } from '../../../api';
 import { billingChanged, type Access } from '../../../billing';
 import Paywall from '../../../Paywall';
 import type { BuyerListing } from '../../../data/listings';
+import CoinConfirm from '../../../CoinConfirm';
 import PropertyGallery from '../../../PropertyGallery';
 import { hasValue } from '../../../../../shared/property-fields';
 import { AppText as Text } from '../../../AppText';
@@ -41,7 +43,7 @@ import CurrencyConverter from '../../../CurrencyConverter';
 import PricePrediction from '../../../PricePrediction';
 import ValueEstimate from '../../../ValueEstimate';
 import NearbyLandmarks from '../../../NearbyLandmarks';
-import { colors, styles as s, themed } from '../../../theme';
+import { colors, fonts, styles as s, themed } from '../../../theme';
 import { t } from '../../../i18n';
 import OriginalDocuments from '../../../OriginalDocuments';
 import SiteVisit from '../../../SiteVisit';
@@ -51,6 +53,17 @@ export default function PropertyDetails() {
 
   const store = useBuyer();
   const account = useAuth();
+  // A new chat with the seller costs coins once per property: ask first, then start it.
+  const [chatAsk, setChatAsk] = useState<{ propertyId: string; message: string } | null>(null);
+  const openChat = async (propertyId: string, payWith = false) => {
+    try {
+      await buyerApi('enquiries/unlock', { method: 'POST', token: store.session?.token, body: { propertyId, payWith } });
+      router.push({ pathname: '/enquiries', params: { propertyId } });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 428) setChatAsk({ propertyId, message: e.message });
+      else Alert.alert(t('Chat'), (e as Error).message);
+    }
+  };
 
   const signedIn =
     !!store.session ||
@@ -116,7 +129,7 @@ export default function PropertyDetails() {
       requestId.current = '';
 
       router.push({
-        pathname: '/chats',
+        pathname: '/enquiries',
         params: {
           id: chatId,
         },
@@ -166,7 +179,13 @@ export default function PropertyDetails() {
   if (!p) {
     return (
       <Screen>
-        <View style={{ height: 36 }} />
+        {/* The back arrow and title scroll with the page, like the rest of the content. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4, paddingBottom: 8 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))}>
+            <Ionicons name="arrow-back" size={24} color={colors.green} />
+          </Pressable>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.heading, fontSize: 20, color: colors.green, paddingVertical: 5 }}>{t('Property details')}</Text>
+        </View>
         <Empty
           title={t('Property not found.')}
           message={t(
@@ -186,7 +205,13 @@ export default function PropertyDetails() {
       behavior="padding"
     >
       <Screen>
-        <View style={{ height: 36 }} />
+        {/* The back arrow and title scroll with the page, like the rest of the content. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4, paddingBottom: 8 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))}>
+            <Ionicons name="arrow-back" size={24} color={colors.green} />
+          </Pressable>
+          <Text accessibilityRole="header" style={{ fontFamily: fonts.heading, fontSize: 20, color: colors.green, paddingVertical: 5 }}>{t('Property details')}</Text>
+        </View>
         {/* Property publication status */}
 
         <Text style={s.eyebrow}>
@@ -299,8 +324,8 @@ export default function PropertyDetails() {
 
         {/* Nearby landmarks */}
 
-        {/* Pull the Contact the seller card closer (the page adds a 12-14px gap between cards). */}
-        <View style={{ marginBottom: -10 }}>
+        {/* Space between the landmarks card and the Contact the seller card. */}
+        <View style={{ marginBottom: 14 }}>
           <NearbyLandmarks property={p} />
         </View>
 
@@ -367,7 +392,13 @@ export default function PropertyDetails() {
 
           <SiteVisit propertyId={p.id} />
 
-          {/* Chat button: opens the Chats screen (the existing conversation for this property, if there is one) */}
+          <CoinConfirm
+            message={chatAsk?.message ?? null}
+            onCancel={() => setChatAsk(null)}
+            onConfirm={() => { const id = chatAsk?.propertyId; setChatAsk(null); if (id) void openChat(id, true); }}
+          />
+
+          {/* Chat button: opens the Enquiries screen (the existing conversation for this property, if there is one) */}
 
           <Pressable
             accessibilityRole="button"
@@ -383,8 +414,8 @@ export default function PropertyDetails() {
               }
               // This property's conversation if there is one, otherwise a new chat with its seller.
               const existing = store.enquiries.find(e => e.propertyId === p.id);
-              if (existing) router.push({ pathname: '/chats', params: { id: existing.id } });
-              else router.push({ pathname: '/chats', params: { propertyId: p.id } });
+              if (existing) router.push({ pathname: '/enquiries', params: { id: existing.id } });
+              else void openChat(p.id);
             }}
             style={({ pressed }) => [
               cc.chatButton,

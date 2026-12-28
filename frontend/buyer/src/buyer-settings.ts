@@ -42,5 +42,16 @@ export function useNotificationPrefs(userId: string) {
       setError('Could not save this setting on your device. Please try again.');
     });
   }, [userId]);
-  return { prefs, ready, set, error };
+  // Turns every notification on or off at once (the master switch in Settings).
+  const setAll = useCallback((on: boolean) => {
+    if (!userId) return;
+    const previous = cache[userId] || defaultNotificationPrefs;
+    const next = Object.fromEntries(Object.keys(defaultNotificationPrefs).map(name => [name, on])) as NotificationPrefs;
+    cache[userId] = next; publish(); setError('');
+    AsyncStorage.setItem(key(userId), JSON.stringify(next)).catch(() => {
+      cache[userId] = previous; publish();
+      setError('Could not save this setting on your device. Please try again.');
+    });
+  }, [userId]);
+  return { prefs, ready, set, setAll, error };
 }

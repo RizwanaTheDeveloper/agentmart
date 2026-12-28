@@ -24,7 +24,8 @@ const destinations = [
   { path: '/compare', label: 'Compare', icon: 'git-compare-outline' },
   { path: '/calculators', label: 'Calculator', icon: 'calculator-outline' },
   { path: '/notifications', label: 'Notifications', icon: 'notifications-outline' },
-  { path: '/chats', label: 'Chats', icon: 'chatbubbles-outline' },
+  { path: '/enquiries', label: 'Enquiries', icon: 'chatbubbles-outline' },
+  { path: '/coins', label: 'Wallet', icon: 'wallet-outline' },
   { path: '/tools?view=home', label: 'Settings', icon: 'settings-outline' },
   { path: '/subscription', label: 'Plans', icon: 'ribbon-outline' },
   { path: '/wallet', label: 'Wallet', icon: 'wallet-outline' },
@@ -77,7 +78,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
             <Ionicons name={item.icon} size={22} color={selected ? '#FFFFFF' : 'rgba(255,255,255,0.88)'} />
             <Text style={[s.itemText, selected && s.selectedText]}>{t(item.label)}</Text>
             {count > 0 && <View style={s.badge}><Text style={s.badgeText}>{count}</Text></View>}
-            {item.path === '/chats' && unreadChats > 0 && <View accessibilityLabel={`${unreadChats} new messages`} style={s.unreadBadge}><Text style={s.unreadBadgeText}>{unreadChats > 99 ? '99+' : unreadChats}</Text></View>}
+            {item.path === '/enquiries' && unreadChats > 0 && <View accessibilityLabel={`${unreadChats} new messages`} style={s.unreadBadge}><Text style={s.unreadBadgeText}>{unreadChats > 99 ? '99+' : unreadChats}</Text></View>}
           </Pressable>;
         })}
       </ScrollView>
@@ -90,7 +91,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
       {!desktop && <SafeAreaView edges={['left', 'right']} style={s.mobileBar}><Pressable accessibilityRole="button" accessibilityLabel="Open buyer navigation" aria-expanded={open} onPress={() => setOpen(true)} style={s.menuButton}><Ionicons name="menu-outline" size={26} color={colors.green} /><Text style={s.menuText}>{t('Menu')}</Text></Pressable><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'} onPress={() => router.navigate('/notifications')} style={s.iconButton}><Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.green} />{unread > 0 && <View style={s.bellBadge}><Text style={s.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text></View>}</Pressable><Pressable accessibilityRole="button" accessibilityLabel="Buyer profile" onPress={() => router.navigate('/profile')} style={s.iconButton}><Ionicons name="person-circle-outline" size={29} color={colors.green} /></Pressable></SafeAreaView>}
       {/* Dock the assistant so the page and navigation remain usable during a conversation. */}
       <AssistantChat hideButton={keyboardOpen || !['/discover', '/saved', '/planner'].includes(pathname)}>{children}</AssistantChat>
-      {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{['/discover', '/saved', '/planner', '/chats', '/tools?view=home'].map(path => destinations.find(d => d.path === path)!).map(item => {
+      {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{['/discover', '/saved', '/planner', '/enquiries', '/tools?view=home'].map(path => destinations.find(d => d.path === path)!).map(item => {
         const selected = item.path === activePath;
         return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomHalo, selected && s.bottomHaloOn]}><View style={[s.bottomIcon, selected && s.bottomIconOn]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
       })}</View></SafeAreaView>}
