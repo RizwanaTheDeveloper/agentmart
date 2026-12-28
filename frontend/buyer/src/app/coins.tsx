@@ -45,17 +45,20 @@ function CoinEdge({ width, height }: { width: number; height: number }) {
   </View>;
 }
 
-function CoinPair({ size }: { size: number }) {
-  // The standing coin is on the left and covers 80% of the stack, which sits on the right.
+function CoinPair({ size, stacked = 2, faces = 1 }: { size: number; stacked?: number; faces?: number }) {
+  // The standing coin is on the left and covers 80% of the stack, which sits on the right. A bigger pack has more coins in the stack,
+  // and some packs have more than one standing coin side by side.
   const width = size * 0.86, edge = size * 0.3, gap = size * 0.02;
-  const stackW = width + size * 0.05, stackH = edge * 2 + gap;
-  const stackLeft = size - stackW * 0.8;
-  return <View accessibilityLabel="iSmart coins" style={{ width: size + stackW * 0.2, height: size }}>
+  const stackW = width + size * 0.05;
+  const step = stacked > 2 ? edge * 0.6 : edge + gap;
+  const stackH = edge + step * (stacked - 1);
+  const shift = size * 0.2 * (faces - 1);
+  const stackLeft = size - stackW * 0.8 + shift;
+  return <View accessibilityLabel="iSmart coins" style={{ width: size + stackW * 0.2 + shift, height: size }}>
     <View style={{ position: 'absolute', left: stackLeft, top: size - stackH, width: stackW, height: stackH }}>
-      <View style={{ position: 'absolute', left: 0, top: edge + gap }}><CoinEdge width={width} height={edge} /></View>
-      <View style={{ position: 'absolute', left: size * 0.05, top: 0 }}><CoinEdge width={width} height={edge} /></View>
+      {Array.from({ length: stacked }, (_, i) => <View key={i} style={{ position: 'absolute', left: i % 2 ? size * 0.05 : 0, top: (stacked - 1 - i) * step }}><CoinEdge width={width} height={edge} /></View>)}
     </View>
-    <View style={{ position: 'absolute', left: 0, top: 0 }}><CoinLogo size={size} /></View>
+    {Array.from({ length: faces }, (_, i) => <View key={`face${i}`} style={{ position: 'absolute', left: size * 0.2 * i, top: 0 }}><CoinLogo size={size} /></View>)}
   </View>;
 }
 
@@ -151,7 +154,7 @@ export default function Coins() {
               : purchase.status === 'connecting' ? 'Connecting…'
               : purchase.status === 'ready' ? 'Loading price…' : 'Buy';
             return <View key={pack.productId} style={[s.pack, s.packTile, { backgroundColor: packTints[index % packTints.length] }]}>
-              <CoinPair size={26} />
+              <CoinPair size={26} stacked={pack.coins >= 1000 ? 6 : pack.coins >= 500 ? 4 : 2} faces={pack.coins >= 500 ? 2 : 1} />
               <View style={[s.packBody, s.packTileBody]}>
                 <Text style={s.packNumber}>{pack.coins}</Text>
               </View>
