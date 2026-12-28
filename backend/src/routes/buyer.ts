@@ -2395,7 +2395,7 @@ export function createBuyerHandler(
         if (paid) return json({ unlocked: true, charged: false });
         const cost = COIN_COSTS.chatUnlock;
         if (b.payWith !== true)
-          return json({ error: `Chatting with the seller about this property costs ${cost} coins. Do you want to spend ${cost} coins from your wallet to start the chat?`, cost, confirm: true }, 428);
+          return json({ error: `An enquiry with the seller about this property costs ${cost} coins. Do you want to spend ${cost} coins from your wallet to start the enquiry?`, cost, confirm: true }, 428);
         if (!(await spendCoins(database, user.id, cost, "chat-unlock", propertyId)))
           return json({ error: `You need ${cost} coins to chat with the seller. Top up in the Wallet.`, cost }, 402);
         return json({ unlocked: true, charged: true });

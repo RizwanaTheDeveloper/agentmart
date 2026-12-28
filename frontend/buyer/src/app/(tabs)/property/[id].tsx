@@ -56,7 +56,7 @@ export default function PropertyDetails() {
       router.push({ pathname: '/enquiries', params: { propertyId } });
     } catch (e) {
       if (e instanceof ApiError && e.status === 428) setChatAsk({ propertyId, message: e.message });
-      else Alert.alert(t('Chat'), (e as Error).message);
+      else Alert.alert(t('Enquiry'), (e as Error).message);
     }
   };
 
@@ -338,7 +338,7 @@ export default function PropertyDetails() {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t('Chat')}
+            accessibilityLabel={t('Enquiry')}
             onPress={() => {
               if (closedLabel(p)) {
                 setError(t('This property is no longer available.'));
@@ -366,7 +366,7 @@ export default function PropertyDetails() {
             />
 
             <Text style={cc.chatButtonText}>
-              {t('Chat')}
+              {t('Enquiry')}
             </Text>
           </Pressable>
 
