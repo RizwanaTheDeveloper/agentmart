@@ -31,7 +31,7 @@ module.exports = {
   plugins: [['expo-router', { root: './buyer/src/app' }], 'expo-font',
     // The start screen is the full iSmart Realty logo (transparent background) on the same soft background as the animated splash (not the default Expo grid artwork).
     ['expo-splash-screen', { image: './buyer/assets/brand-logo.png', imageWidth: 240, backgroundColor: '#FDECF3', dark: { image: './buyer/assets/brand-logo.png', imageWidth: 240, backgroundColor: '#FDECF3' } }],
-    'expo-notifications', 'expo-secure-store', 'expo-web-browser', ['expo-build-properties', { android: { minSdkVersion: 24, targetSdkVersion: 35, kotlinVersion: '2.4.0' } }],
+    'expo-iap', 'expo-notifications', 'expo-secure-store', 'expo-web-browser', ['expo-build-properties', { android: { minSdkVersion: 24, targetSdkVersion: 35, kotlinVersion: '2.4.0' } }],
     // Voice typing in the assistant: microphone and speech recognition permissions.
     ['expo-speech-recognition', { microphonePermission: 'iSmart Realty uses the microphone so you can ask Airaa by voice.', speechRecognitionPermission: 'iSmart Realty turns what you say into text for Airaa.' }],
     ...(firebase ? ['@react-native-firebase/app', '@react-native-firebase/auth'] : [])],

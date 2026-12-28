@@ -2,11 +2,12 @@
 // once; the device only clears its copy of the purchase after the server has recorded it.
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
 import { useIAP, type Purchase } from 'expo-iap';
 import { buyerApi } from './api';
 import type { CoinPurchase } from './coin-purchase';
 
-export function useCoinPurchase({ token, productIds, onCredited }: { token: string; productIds: string[]; onCredited: () => void }): CoinPurchase {
+function useStoreCoinPurchase({ token, productIds, onCredited }: { token: string; productIds: string[]; onCredited: () => void }): CoinPurchase {
   const android = Platform.OS === 'android';
   const [buying, setBuying] = useState('');
   const [error, setError] = useState('');
@@ -68,3 +69,18 @@ export function useCoinPurchase({ token, productIds, onCredited }: { token: stri
     buy,
   };
 }
+
+// An app installed before expo-iap was added (or Expo Go) has no purchase module: calling the store there crashes, so say so instead.
+function useMissingStore(_options: { token: string; productIds: string[]; onCredited: () => void }): CoinPurchase {
+  const [error, setError] = useState('');
+  return {
+    status: 'unavailable',
+    buying: '',
+    error,
+    notice: '',
+    priceOf: () => undefined,
+    buy: () => setError('Coin purchases need the latest version of the app. Please update the app and try again.'),
+  };
+}
+
+export const useCoinPurchase = requireOptionalNativeModule('ExpoIap') ? useStoreCoinPurchase : useMissingStore;

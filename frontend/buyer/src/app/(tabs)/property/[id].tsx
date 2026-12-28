@@ -246,7 +246,7 @@ export default function PropertyDetails() {
         {/* Display only for sale properties */}
 
         {p.purpose !== 'Rent' && (
-          <View style={{ marginBottom: -12 }}>
+          <View style={{ marginTop: -10, marginBottom: -12 }}>
             <PricePrediction
               key={p.id}
               property={p}
@@ -264,22 +264,6 @@ export default function PropertyDetails() {
         <View style={{ marginBottom: 14 }}>
           <NearbyLandmarks property={p} />
         </View>
-
-        {/* Property highlights */}
-
-        {p.highlights.length > 0 && (
-          <View style={{ gap: 10 }}>
-            {p.highlights.map(text => (
-              <Text
-                key={text}
-                style={s.subtitle}
-              >
-                ✓ {text}
-              </Text>
-            ))}
-          </View>
-        )}
-
 
         {/* Seller contact section */}
 

@@ -69,14 +69,18 @@ function explain(entry: { delta: number; reason: string; ref: string }) {
   return why[entry.ref] || 'This feature did not finish, so the coins were given back.';
 }
 
+// The wallet as it was last loaded, for this sign-in: shown at once when the Wallet is opened again, while fresh figures load.
+let saved: { token: string; balance: number; packs: CoinPack[]; entries?: CoinEntry[] } | null = null;
+
 export default function Coins() {
   const [openId, setOpenId] = useState<string | null>(null);
   const token = useBuyer().session?.token || '';
   // Phones narrower than 400px: the Buy button moves under each pack name, and the cards get less padding.
   const compact = useWindowDimensions().width < 400;
-  const [balance, setBalance] = useState<number | null>(null);
-  const [packs, setPacks] = useState<CoinPack[]>([]);
-  const [entries, setEntries] = useState<CoinEntry[]>([]);
+  const last = saved?.token === token ? saved : null;
+  const [balance, setBalance] = useState<number | null>(last?.balance ?? null);
+  const [packs, setPacks] = useState<CoinPack[]>(last?.packs ?? []);
+  const [entries, setEntries] = useState<CoinEntry[]>(last?.entries ?? []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -84,13 +88,21 @@ export default function Coins() {
     if (!token) return;
     setLoading(true); setError('');
     try {
-      const [data, history] = await Promise.all([
-        buyerApi<CoinsResponse>('coins', { token }),
-        buyerApi<{ entries: CoinEntry[] }>('coins/history', { token }),
+      // The balance and packs show as soon as they arrive, without waiting for the history.
+      let loaded: CoinEntry[] | undefined = saved?.token === token ? saved.entries : undefined;
+      await Promise.all([
+        buyerApi<CoinsResponse>('coins', { token }).then(data => {
+          const list = Object.entries(data.packs).map(([productId, coins]) => ({ productId, coins })).sort((a, b) => a.coins - b.coins);
+          saved = { token, balance: data.balance, packs: list, entries: loaded };
+          setBalance(data.balance);
+          setPacks(list);
+        }),
+        buyerApi<{ entries: CoinEntry[] }>('coins/history', { token }).then(history => {
+          loaded = history.entries;
+          if (saved?.token === token) saved.entries = loaded;
+          setEntries(history.entries);
+        }),
       ]);
-      setBalance(data.balance);
-      setEntries(history.entries);
-      setPacks(Object.entries(data.packs).map(([productId, coins]) => ({ productId, coins })).sort((a, b) => a.coins - b.coins));
     } catch (e) {
       setError((e as Error).message || 'Could not load your coins. Please try again.');
     } finally {
@@ -157,6 +169,7 @@ export default function Coins() {
             <Text accessibilityLabel={`${entry.delta > 0 ? 'Added' : 'Spent'} ${Math.abs(entry.delta)} coins`} style={[s.delta, { color: entry.delta > 0 ? colors.green : colors.danger }]}>{entry.delta > 0 ? '+' : '−'}{Math.abs(entry.delta)}</Text>
             {openId === entry.id && <Text style={[s.packCaption, { flexBasis: '100%', fontSize: 13, lineHeight: 19, marginTop: 4 }]}>{explain(entry)}</Text>}
           </Pressable>)}
+          {loading && !entries.length && <ActivityIndicator color={colors.green} accessibilityLabel="Loading your history" />}
           {!!token && !entries.length && !loading && !error && <Text style={s.text}>No coins bought or spent yet.</Text>}
         </View>
       </>
@@ -167,10 +180,10 @@ export default function Coins() {
 const s = themed(() => StyleSheet.create({
   // A soft, cute wallet: pastel lavender cards with big rounded corners, bouncy pill buttons and friendly type.
   screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 4, paddingBottom: 0 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 0, paddingBottom: 0, marginTop: -8 },
   back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   headerTitle: { color: colors.ink, fontSize: 24, fontWeight: '800' },
-  content: { paddingHorizontal: 14, paddingTop: 10, gap: 12, paddingBottom: 32 },
+  content: { paddingHorizontal: 14, paddingTop: 2, gap: 12, paddingBottom: 32 },
   // Every card is a rounded, soft-shadowed panel.
   card: { width: '100%', maxWidth: 560, alignSelf: 'center', borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 16, gap: 10, boxShadow: '0 8px 20px -14px rgba(101,52,220,0.35)' },
   title: { color: colors.ink, fontSize: 22, fontWeight: '800' },

@@ -16,7 +16,7 @@ const options = currencies.map(item => ({ value: item.code, label: `${item.code}
 const flagOnly = (option: { value: string }) => {
   const country = flagCountry[option.value];
   return country
-    ? <Image accessibilityLabel={option.value} source={{ uri: `https://flagcdn.com/w40/${country}.png` }} style={{ width: 24, height: 17, borderRadius: 3 }} />
+    ? <Image accessibilityLabel={option.value} source={{ uri: `https://flagcdn.com/w40/${country}.png` }} style={{ width: 23, height: 16, borderRadius: 3 }} />
     : <Text style={{ fontWeight: '700' }}>{option.value}</Text>;
 };
 // The currencies buyers from abroad pick most often. Only the ones the rates service knows are shown.
@@ -76,7 +76,7 @@ export default function CurrencyConverter({ amountInr, bare }: { amountInr?: num
           style={[st.amountInput, focused && st.amountFocused]}
         />
       </View>
-      <View style={st.currencyBox}><Dropdown title={t('From')} options={options} value={from} onChange={setFrom} searchable compact hideLabel shownNode={flagOnly} /></View>
+      <View style={st.currencyBox}><Dropdown title={t('From')} options={options} value={from} onChange={setFrom} searchable compact small hideLabel shownNode={flagOnly} /></View>
     </View>
 
     {/* One tap swaps the two currencies: a round button that sits between the two cards. */}
@@ -98,7 +98,7 @@ export default function CurrencyConverter({ amountInr, bare }: { amountInr?: num
         <Text style={st.label}>{t('You get')}</Text>
         <Text accessibilityLiveRegion="polite" style={st.resultAmount}>{result === null ? '—' : format(to, result)}</Text>
       </View>
-      <View style={st.toBox}><Dropdown title={t('To')} options={options} value={to} onChange={setTo} searchable compact hideLabel shownNode={flagOnly} /></View>
+      <View style={st.toBox}><Dropdown title={t('To')} options={options} value={to} onChange={setTo} searchable compact small hideLabel shownNode={flagOnly} /></View>
     </View>
     {oneUnit !== null && <Text style={st.rate}>1 {from} = {oneUnit.toLocaleString('en-US', { maximumFractionDigits: 6 })} {to}</Text>}
 
@@ -140,7 +140,7 @@ const st = themed(() => StyleSheet.create({
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   amountInput: { minWidth: 0, minHeight: 32, fontSize: 22, fontWeight: '700', color: colors.green, paddingVertical: 0, paddingHorizontal: 0 },
   amountFocused: { backgroundColor: colors.surface },
-  currencyBox: { width: 92, maxWidth: '44%' },
+  currencyBox: { width: 66 },
   swapRow: { alignItems: 'center', marginVertical: -16, zIndex: 1 },
   // Round 36dp button, a smaller Android floating-action style.
   swap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, borderWidth: 2, borderColor: colors.surface },
@@ -150,7 +150,7 @@ const st = themed(() => StyleSheet.create({
   resultText: { flex: 1, minWidth: 0, gap: 4 },
   resultAmount: { fontSize: 22, fontWeight: '700', color: colors.green },
   rate: { fontSize: 12, color: colors.muted, marginTop: 6, paddingHorizontal: 4 },
-  toBox: { width: 92, maxWidth: '44%' },
+  toBox: { width: 66 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { minHeight: 30, minWidth: 46, paddingHorizontal: 10, borderRadius: 15, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
   chipOn: { backgroundColor: colors.green, borderColor: colors.green },
