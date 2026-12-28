@@ -44,6 +44,11 @@ export default function SellerWallet(){
   const [entries,setEntries]=useState<Entry[]>([]);
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(true);
+  // Coin packs are bought in the Android app. The page asks the app to buy, and the app hands the purchase back here.
+  const [native,setNative]=useState(false);
+  const [buying,setBuying]=useState('');
+  const [notice,setNotice]=useState('');
+  const [purchaseError,setPurchaseError]=useState('');
 
   async function load(){
     setLoading(true);setError('');
@@ -56,6 +61,33 @@ export default function SellerWallet(){
     finally{setLoading(false)}
   }
   useEffect(()=>{void load()},[]);
+  useEffect(()=>{
+    setNative(!!(window as any).ReactNativeWebView);
+    const onResult=(event:Event)=>{
+      const d=(event as CustomEvent).detail||{};
+      if(d.cancelled){setBuying('');return}
+      if(d.error){setBuying('');setPurchaseError(d.error);return}
+      void (async()=>{
+        try{
+          const r=await fetch('/api/buyer/seller/coins/purchase',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({productId:d.productId,purchaseToken:d.purchaseToken})});
+          const j=await r.json();
+          if(!r.ok)throw Error(j.error||'Your coins could not be added. Please try again.');
+          (window as any).ReactNativeWebView?.postMessage('agentmart:coin-credited:'+d.purchaseToken);
+          setNotice('Coins added to your wallet.');
+          await load();
+        }catch(e){setPurchaseError(e instanceof Error?e.message:'Your coins could not be added. Please try again.')}
+        finally{setBuying('')}
+      })();
+    };
+    window.addEventListener('agentmart:coin-purchase',onResult);
+    return()=>window.removeEventListener('agentmart:coin-purchase',onResult);
+  },[]);
+  function buy(productId:string){
+    const app=(window as any).ReactNativeWebView;
+    if(!app){setPurchaseError('Coin packs are bought in the Android app.');return}
+    setNotice('');setPurchaseError('');setBuying(productId);
+    app.postMessage('agentmart:buy-coins:'+productId);
+  }
 
   return <section aria-label="Wallet" style={{minHeight:'100%',backgroundImage:page,padding:'8px 14px 32px',display:'grid',gap:12,alignContent:'start'}}>
     <div style={{display:'flex',alignItems:'center',gap:8,paddingTop:4}}>
@@ -86,10 +118,12 @@ export default function SellerWallet(){
         {Object.entries(summary?.packs??{}).map(([productId,coins],index)=><div key={productId} style={{flexGrow:1,flexBasis:'30%',minWidth:0,display:'flex',flexDirection:'column',alignItems:'center',gap:8,padding:'16px 8px',borderRadius:22,background:packTints[index%packTints.length],boxShadow:'0 10px 20px -14px rgba(101,52,220,0.5)'}}>
           <CoinPair size={26} stacked={coins>=1000?6:coins>=500?4:2} faces={coins>=500?2:1}/>
           <span style={{color:C.deep,fontSize:24,lineHeight:'28px',textAlign:'center'}}>{coins}</span>
-          <button type="button" disabled aria-label={`Buy ${coins} coins`} title="Coin packs are bought in the Android app" style={{border:'none',borderRadius:999,padding:'9px 16px',minHeight:40,background:C.surface,color:C.muted,fontSize:14,cursor:'not-allowed',boxShadow:'none'}}>Buy</button>
+          <button type="button" disabled={!native||!!buying} onClick={()=>buy(productId)} aria-label={`Buy ${coins} coins`} style={{border:'none',borderRadius:999,padding:'9px 16px',minHeight:40,fontSize:14,color:native&&!buying?'#FFFFFF':C.muted,background:native&&!buying?'linear-gradient(105deg, #6534DC, #C923C3)':C.surface,cursor:native&&!buying?'pointer':'not-allowed',boxShadow:native&&!buying?'0 10px 18px -10px rgba(201,35,195,0.8)':'none'}}>{buying===productId?'Buying…':'Buy'}</button>
         </div>)}
       </div>
-      <p style={{color:C.muted,fontSize:13,lineHeight:'19px',margin:0}}>Seller coin packs are bought in the Android app for now.</p>
+      {!native&&<p style={{color:C.muted,fontSize:13,lineHeight:'19px',margin:0}}>Coin packs are bought in the Android app.</p>}
+      {notice&&<p role="status" style={{color:C.emerald,fontSize:14,margin:0}}>{notice}</p>}
+      {purchaseError&&<p role="alert" style={{color:C.danger,fontSize:14,margin:0}}>{purchaseError}</p>}
     </div>
 
     <div style={card}>

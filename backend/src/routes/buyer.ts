@@ -743,6 +743,26 @@ export function createBuyerHandler(
         return json({ translations: result });
       }
       // Coins: the balance and the packs, and a Google Play purchase that adds coins once after Google confirms it.
+      // A seller tops up: the Android app buys the pack with Google Play and passes the purchase here. The server checks it with Google
+      // and adds the coins to the seller wallet once.
+      if (path === "seller/coins/purchase" && req.method === "POST") {
+        const seller = await options.seller?.();
+        if (!seller) fail("Sign in to your Seller account.", 401);
+        const b = await body(req);
+        const productId = text(b.productId, "Coin pack", 64);
+        const purchaseToken = text(b.purchaseToken, "Purchase", 4096);
+        if (!COIN_PACKS[productId]) fail("That coin pack does not exist.");
+        await limit(`seller-coins-purchase-ip:${chatClientIp(req)}`, 30, 86400000);
+        const id = await sellerWalletId(database, seller!.userId, seller!.email, seller!.fullName || seller!.displayName);
+        try {
+          await checkPlayPurchase(productId, purchaseToken);
+        } catch (error) {
+          fail(error instanceof Error ? error.message : "The purchase could not be checked.", 402);
+        }
+        const result = await creditPurchase(database, id, productId, purchaseToken);
+        await consumePlayPurchase(productId, purchaseToken).catch((error) => console.error("Play consume failed:", error instanceof Error ? error.message : error));
+        return json({ credited: result.credited, balance: result.balance });
+      }
       // The seller wallet: the starting coins and the Airaa charges. Sellers top up through the seller app.
       if (path === "seller/coins" && req.method === "GET") {
         const seller = await options.seller?.();
