@@ -6,7 +6,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import {
-  ActivityIndicator,
   Alert,
   Platform,
   Pressable,
@@ -17,9 +16,6 @@ import {
 } from 'react-native';
 
 import { ApiError, buyerApi } from '../../../api';
-import { billingChanged, type Access } from '../../../billing';
-import Paywall from '../../../Paywall';
-import type { BuyerListing } from '../../../data/listings';
 import CoinConfirm from '../../../CoinConfirm';
 import PropertyGallery from '../../../PropertyGallery';
 import { hasValue } from '../../../../../shared/property-fields';
@@ -35,7 +31,7 @@ import {
 } from '../../../components';
 
 import { useAuth } from '../../../auth/AuthProvider';
-import { useBuyer, useBuyerAuth } from '../../../state';
+import { useBuyer } from '../../../state';
 import PropertyFacts from '../../../PropertyFacts';
 import MoveInCost from '../../../MoveInCost';
 import LandRecord from '../../../LandRecord';
@@ -79,34 +75,12 @@ export default function PropertyDetails() {
 
   const { width } = useWindowDimensions();
 
-  const summary = store.listings.find(p => p.id === id);
+  const p = store.listings.find(p => p.id === id);
 
-  // The full details come from the server only when this buyer has access: a free view, coins or a plan.
-  const { getToken } = useBuyerAuth();
-  const [detail, setDetail] = useState<{ id: string; listing?: BuyerListing; paywall?: Access; error?: string } | null>(null);
-  const [round, setRound] = useState(0), [unlocking, setUnlocking] = useState(false), [unlockError, setUnlockError] = useState('');
-
-  async function load(unlock: boolean) {
-    try {
-      const token = await getToken();
-      const result = await buyerApi<{ listing: BuyerListing }>(unlock ? `properties/${id}/unlock` : `properties/${id}`, { method: unlock ? 'POST' : 'GET', token });
-      setDetail({ id, listing: result.listing });
-      billingChanged();
-      void buyerApi('property-interest', { method: 'POST', token, body: { propertyId: id } }).catch(() => undefined);
-    } catch (e) {
-      const paywall = e instanceof ApiError && e.status === 402 ? (e.data as { access: Access }).access : undefined;
-      if (paywall) { setDetail({ id, paywall }); if (unlock) setUnlockError((e as Error).message); }
-      else if (unlock) setUnlockError((e as Error).message);
-      else setDetail({ id, error: (e as Error).message });
-    }
-  }
+  const viewToken = store.session?.token;
   useEffect(() => {
-    if (id && signedIn && !account.restoring) void Promise.resolve().then(() => load(false));
-    // load() is rebuilt on every render; these values decide when to ask again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, signedIn, account.restoring, round]);
-  const current = detail?.id === id ? detail : null;
-  const p = current?.listing;
+    if (p?.id && viewToken) void buyerApi('property-interest', { method: 'POST', token: viewToken, body: { propertyId: p.id } }).catch(() => undefined);
+  }, [p?.id, viewToken]);
 
   // Send property enquiry
   async function send() {
@@ -139,40 +113,6 @@ export default function PropertyDetails() {
     } finally {
       setSending(false);
     }
-  }
-
-  // Locked: the summary everyone can see, then the plans.
-  if (current?.paywall && summary) {
-    return (
-      <Screen>
-        <View style={{ height: 36 }} />
-        <View style={{ height: Math.round(Math.min(260, Math.max(160, width * 0.45))), borderRadius: 14, overflow: 'hidden' }}><PropertyArt property={summary} /></View>
-        <Text style={s.location}>{summary.locality}, {summary.city}</Text>
-        <Text accessibilityRole="header" style={s.title}>{summary.title}</Text>
-        <Text style={s.price}>{money(summary.price)}</Text>
-        <Paywall
-          access={current.paywall}
-          unlocking={unlocking}
-          error={unlockError}
-          onUnlock={() => { if (unlocking) return; setUnlocking(true); setUnlockError(''); void load(true).finally(() => setUnlocking(false)); }}
-          onSubscribed={() => setRound(n => n + 1)}
-        />
-      </Screen>
-    );
-  }
-
-  // Still asking the server, or it could not be reached.
-  if (!p && summary) {
-    return (
-      <Screen>
-        <View style={{ height: 36 }} />
-        <Text style={s.title}>{summary.title}</Text>
-        {current?.error ? <>
-          <Text accessibilityRole="alert" style={s.subtitle}>{current.error}</Text>
-          <Primary label={t('Try again')} onPress={() => { setDetail(null); setRound(n => n + 1); }} />
-        </> : <ActivityIndicator color={colors.green} />}
-      </Screen>
-    );
   }
 
   // Property not found

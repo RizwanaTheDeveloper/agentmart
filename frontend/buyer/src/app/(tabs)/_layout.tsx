@@ -25,8 +25,6 @@ export default function BuyerLayout() {
     <Stack.Screen name="notifications" options={{ animation: 'ios_from_right' }} />
     <Stack.Screen name="tools" />
     <Stack.Screen name="profile" />
-    <Stack.Screen name="subscription" />
-    <Stack.Screen name="wallet" />
     <Stack.Screen name="master-plan" />
     <Stack.Screen name="planner" />
     {/* Record services from the Legal page slide in like a new page. */}

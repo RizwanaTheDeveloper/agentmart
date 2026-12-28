@@ -27,8 +27,6 @@ const destinations = [
   { path: '/enquiries', label: 'Enquiries', icon: 'chatbubbles-outline' },
   { path: '/coins', label: 'Wallet', icon: 'wallet-outline' },
   { path: '/tools?view=home', label: 'Settings', icon: 'settings-outline' },
-  { path: '/subscription', label: 'Plans', icon: 'ribbon-outline' },
-  { path: '/wallet', label: 'Wallet', icon: 'wallet-outline' },
   { path: '/profile', label: 'Profile', icon: 'person-circle-outline' },
 ] as const;
 

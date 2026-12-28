@@ -20,8 +20,6 @@ import { ecourtsCase, ecourtsKey } from "../lib/ecourts";
 import { courtCnr } from "../../../frontend/shared/court-case";
 import { runTool, toolRedact } from "../lib/register-tools";
 import { isAdmin } from "../lib/access";
-import { billingSummary, ensureBilling, ensureWallet, openProperty, propertyAccess, publicListing, unlockWithCoins, type RazorpayConfig } from "../lib/billing";
-import { billingAdmin, buyerBilling, razorpayWebhook } from "./billing";
 import { GEMINI_FLASH_LITE_GENERATE_URL } from "../config/external-services";
 import type { LookupKind } from "../../../frontend/shared/record-lookup";
 // Request/Response handler shared by the Worker route and the HTTP integration tests.
@@ -397,10 +395,6 @@ export function createBuyerHandler(
     // Seller Studio runs on the same server, so its signed-in sellers can use the legal check without a buyer account.
     seller?: import("../types").GetSellerIdentity;
     ai?: { keys?: BotAiKeys; fetcher?: BotAiFetch };
-    // Property access limits (free views, coins, subscriptions). On unless explicitly false.
-    paywall?: boolean;
-    razorpay?: RazorpayConfig;
-    adminKey?: string;
   } = {},
 ) {
   return async (req: Request): Promise<Response> => {
@@ -502,22 +496,6 @@ export function createBuyerHandler(
         if (!user) fail("Your session expired. Sign in again.", 401);
         return { user: user!, hash };
       }
-      const paywall = options.paywall !== false;
-      const billing = {
-        database, req, url, path, now, json, fail, limit,
-        body: () => body(req),
-        razorpay: options.razorpay ?? {},
-        adminKey: options.adminKey,
-      };
-      // Stops requests for a property's private parts until the buyer has access to it. Never spends anything.
-      async function requireAccess(userId: string, propertyId: string) {
-        if (paywall && !(await propertyAccess(database, userId, propertyId, now)))
-          fail("Open this property first, using a free view, coins or a subscription.", 402);
-      }
-      if (path === "razorpay/webhook" && req.method === "POST")
-        return await razorpayWebhook(billing);
-      const adminAnswer = await billingAdmin(billing, chatClientIp(req));
-      if (adminAnswer) return adminAnswer;
       async function issue(user: User) {
         const token = random(),
           expires = now + 7 * 86400000;
@@ -539,10 +517,6 @@ export function createBuyerHandler(
             )
             .bind(user.id, JSON.stringify(emptyState())),
         ]);
-        // Welcome coins. A failure here must not block sign-in; the wallet is created on first use instead.
-        await ensureWallet(database, user.id, now).catch((error) =>
-          console.error("Wallet setup skipped:", error),
-        );
         return {
           token,
           expires,
@@ -686,10 +660,7 @@ export function createBuyerHandler(
           return new Map<string, { views: number }>();
         });
         return json({
-          listings: page.map((row) => {
-            const full = listing(row, url.origin);
-            return { ...(paywall ? publicListing(full) : full), views: views.get(row.id)?.views ?? 0 };
-          }),
+          listings: page.map((row) => ({ ...listing(row, url.origin), views: views.get(row.id)?.views ?? 0 })),
           nextOffset:
             combined.length > offset + limitValue ? offset + limitValue : null,
         });
@@ -1602,7 +1573,6 @@ export function createBuyerHandler(
         if (path === "register/land") {
           // Owner names are personal data: only signed-in buyers, only for this listing's own survey number, at most 20 a day.
           const { user } = await session();
-          await requireAccess(user.id, propertyId);
           const { survey, village: name, result } = await landRecord(() =>
             limit(`register-land:${user.id}`, 20, registerDay),
           );
@@ -1618,7 +1588,6 @@ export function createBuyerHandler(
           // Whether a name matches an owner of this listing's plot. Only the verdict is returned, never the owners' names, and at most
           // 10 names a day per buyer, so it cannot be used to guess who owns land.
           const { user } = await session();
-          await requireAccess(user.id, propertyId);
           const name = (url.searchParams.get("name") || "").trim();
           if (!/^[A-Za-z][A-Za-z .'-]{2,79}$/.test(name))
             fail("Enter the seller's name in English letters, as on their ID.");
@@ -1643,7 +1612,6 @@ export function createBuyerHandler(
           // are removed and answers are kept. A signed-in buyer can open 5 new reports a day; paid parts also count against the
           // "All government records" limits.
           const { user } = await session();
-          await requireAccess(user.id, propertyId);
           await limit(`register-report:${user.id}`, 5, registerDay);
           const most = Number(process.env.REGISTER_TOOLS_DAILY_LIMIT || 300);
           const tools = {
@@ -1790,38 +1758,6 @@ export function createBuyerHandler(
         return json(await issue(linked!));
       }
       const { user, hash } = await session();
-      const billingAnswer = await buyerBilling(billing, user);
-      if (billingAnswer) return billingAnswer;
-      // The full details of one property. Opening it uses a free view when needed; coins are spent only by /unlock.
-      const detailRoute = path.match(/^properties\/([A-Za-z0-9_-]{1,100})(\/unlock)?$/);
-      if (detailRoute && req.method === (detailRoute[2] ? "POST" : "GET")) {
-        const propertyId = detailRoute[1];
-        const row =
-          (await database
-            .prepare(`SELECT id,workspace_id,payload,updated FROM seller_records WHERE id=? AND ${listedWhere}`)
-            .bind(propertyId)
-            .first<PropertyRow>()) ||
-          (await publishedRows(5000, true)).find((r) => r.id === propertyId);
-        if (!row) fail("This property is no longer available.", 404);
-        const method = !paywall
-          ? "free"
-          : detailRoute[2]
-            ? await unlockWithCoins(database, user.id, propertyId, now)
-            : await openProperty(database, user.id, propertyId, now);
-        const access = await billingSummary(database, user.id, now);
-        if (!method)
-          return json(
-            {
-              error: detailRoute[2]
-                ? "You do not have enough coins. Choose a plan to continue."
-                : "You have used your free property views.",
-              code: "paywall",
-              access,
-            },
-            402,
-          );
-        return json({ listing: listing(row!, url.origin), method, access });
-      }
       if (path === "property-interest" && req.method === "POST") {
         const input = await body(req),
           propertyId = text(input.propertyId, "Property ID", 100);
@@ -1832,7 +1768,6 @@ export function createBuyerHandler(
           .bind(propertyId)
           .first<{ payload: string }>();
         if (!property) fail("Property is not published.", 404);
-        await requireAccess(user.id, propertyId);
         await recordListingInterest(
           database,
           user.id,
@@ -1944,7 +1879,6 @@ export function createBuyerHandler(
           .bind(propertyId)
           .first<PropertyRow>();
         if (!row) fail("Property not found.", 404);
-        await requireAccess(user.id, propertyId);
         const p = JSON.parse(row!.payload),
           digits =
             typeof p.phone === "string" ? p.phone.replace(/\D/g, "") : "";
@@ -1970,7 +1904,6 @@ export function createBuyerHandler(
           .bind(user.id)
           .all<{ id: string; payload: string }>();
         const updated = new Date(now).toISOString();
-        await ensureBilling(database);
         // Sellers' "opened" and "saved" notices and save counts no longer include this buyer.
         await forgetBuyerActivity(database, user.id);
         await database.batch([
@@ -2019,10 +1952,6 @@ export function createBuyerHandler(
           database
             .prepare("DELETE FROM buyer_house_plans WHERE user_id=?")
             .bind(user.id),
-          // Payment records are kept for accounts; they hold no name, email or phone number.
-          ...["buyer_wallets", "buyer_coin_transactions", "buyer_property_access"].map((table) =>
-            database.prepare(`DELETE FROM ${table} WHERE user_id=?`).bind(user.id),
-          ),
           database
             .prepare("DELETE FROM buyer_sessions WHERE user_id=?")
             .bind(user.id),
@@ -2158,7 +2087,6 @@ export function createBuyerHandler(
           .bind(docsRoute[1])
           .first();
         if (!property) fail("This property is no longer available.", 404);
-        await requireAccess(user.id, docsRoute[1]);
         const [access, docs] = await Promise.all([
           accessFor(docsRoute[1]),
           docList(docsRoute[1]),
@@ -2193,7 +2121,6 @@ export function createBuyerHandler(
           .bind(docsRequest[1])
           .first<PropertyRow>();
         if (!property) fail("This property is no longer available.", 404);
-        await requireAccess(user.id, docsRequest[1]);
         const have = await accessFor(docsRequest[1]);
         if (have) {
           const status = docStatus(JSON.parse(have.payload));
@@ -2497,7 +2424,6 @@ export function createBuyerHandler(
           .bind(propertyId)
           .first<PropertyRow>();
         if (!property) fail("This property is no longer available.", 404);
-        await requireAccess(user.id, propertyId);
         const p = JSON.parse(property!.payload),
           id = crypto.randomUUID(),
           created = new Date(now).toISOString();

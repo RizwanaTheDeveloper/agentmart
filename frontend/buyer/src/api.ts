@@ -10,8 +10,7 @@ export type BuyerSession = { token: string; user: BuyerUser; expires: number };
 export type EnquiryMessage = { from: 'buyer' | 'seller'; body: string; at: string };
 export type BuyerEnquiry = { id: string; propertyId: string; message: string; created: string; status: string; stage: string; updated?: string; messages?: EnquiryMessage[]; followUp?: string; sellerSeenAt?: string; buyerSeenAt?: string };
 export class ApiError extends Error {
-  // data: the server's whole answer, such as the access summary that comes with a paywall (402).
-  constructor(message: string, public status: number, public data?: unknown) { super(message); }
+  constructor(message: string, public status: number) { super(message); }
 }
 // The free seller server sleeps when idle and can take about a minute to wake, so wait longer and retry a read once.
 export async function buyerApi<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
@@ -45,7 +44,7 @@ async function buyerRequest<T>(path: string, options: { method?: string; token?:
     });
     let result;
     try { result = await response.json(); } catch { throw new ApiError('The backend did not return JSON. Check the API address and database setup.', response.status); }
-    if (!response.ok) throw new ApiError(result.error || 'Request failed.', response.status, result);
+    if (!response.ok) throw new ApiError(result.error || 'Request failed.', response.status);
     return result as T;
   } catch (error) {
     if (error instanceof ApiError) throw error;
