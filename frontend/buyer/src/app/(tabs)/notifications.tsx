@@ -51,7 +51,7 @@ export default function Notifications() {
             <View style={n.body}>
               <View style={n.titleRow}><Text numberOfLines={1} style={n.title}>{t(x.title)}</Text>{fresh && <View accessibilityLabel={t('NEW')} style={n.dot} />}</View>
               <Text numberOfLines={1} style={n.property}>{property?.title || (x.enquiryId === undefined ? x.title : t('Property enquiry'))}</Text>
-              {!!x.body && <Text numberOfLines={2} style={n.text}>{t(x.body)}</Text>}
+              {!!x.body && <Text numberOfLines={1} style={n.text}>{t(x.body)}</Text>}
               <Text style={n.time}>{new Date(x.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.muted} />
