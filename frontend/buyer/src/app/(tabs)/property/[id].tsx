@@ -37,7 +37,6 @@ import MoveInCost from '../../../MoveInCost';
 import LandRecord from '../../../LandRecord';
 import CurrencyConverter from '../../../CurrencyConverter';
 import PricePrediction from '../../../PricePrediction';
-import ValueEstimate from '../../../ValueEstimate';
 import NearbyLandmarks from '../../../NearbyLandmarks';
 import { colors, fonts, styles as s, themed } from '../../../theme';
 import { t } from '../../../i18n';
@@ -242,9 +241,6 @@ export default function PropertyDetails() {
         <PropertyFacts property={p} />
 
         <LandRecord property={p} />
-
-        {/* Estimated value today, from similar listings. Sale properties only. */}
-        {p.purpose !== 'Rent' && <ValueEstimate property={p} />}
 
         {/* Nixtla AI price prediction */}
         {/* Display only for sale properties */}

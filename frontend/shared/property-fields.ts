@@ -9,7 +9,6 @@ export const propertyDetailLabels: Record<string, string> = {
   landmark: 'Nearby landmark', builderGrade: 'Builder grade (A or B)', listingKind: 'New booking or resale', microMarket: 'Micro market / zone', localityRating: 'Locality rating (1-4 stars)', localityCategory: 'Locality category (Affordable, Mid segment, Premium)', categories: 'Tags (Luxury, Trending, New Launch, Fast Selling)',
   furnishing: 'Furnishing', ownership: 'Ownership type', soil: 'Soil type', irrigation: 'Irrigation', cultivation: 'Cultivation status', commercialType: 'Commercial use', ceilingHeight: 'Ceiling height', frontage: 'Frontage', mortgage: 'Mortgage / charges', disputes: 'Disputes',
   garden: 'Garden', boundaryWall: 'Boundary wall', landType: 'Land type', approvalStatus: 'Approval status', plotArea: 'Plot area (sq ft)', washrooms: 'Washrooms', businessSuitability: 'Suitable for', landClassification: 'Land classification', roadAccess: 'Road access',
-  roadPosition: 'Road position',
   bankLoan: 'Bank loan available', loanBanks: 'Banks offering a loan',
   advanceMonths: 'Advance / deposit (months of rent)', advanceCustomMonths: 'Custom advance (months, if Custom is chosen)',
   commissionType: 'Agent commission', commissionCustom: 'Custom commission (INR, if Custom amount is chosen)', commissionPaidBy: 'Commission paid by',
@@ -21,7 +20,7 @@ export const numericPropertyDetails = new Set(['localityRating', 'carpetArea', '
 
 export const propertyDetailGroups = [
   { title: 'Project and building', keys: ['projectName', 'builder', 'builderGrade', 'listingKind', 'landmark', 'microMarket', 'localityRating', 'localityCategory', 'categories', 'constructionStatus', 'possessionDate', 'areaBasis', 'carpetArea', 'builtUpArea', 'superArea', 'floor', 'totalFloors', 'baths', 'balconies', 'age', 'parking', 'lifts', 'maintenance', 'uds', 'furnishing', 'plotArea', 'garden', 'washrooms', 'businessSuitability'] },
-  { title: 'Plot and utilities', keys: ['roadPosition', 'lengthM', 'widthM', 'landUse', 'roadStatus', 'water', 'power', 'drainage', 'boundary', 'soil', 'irrigation', 'cultivation', 'commercialType', 'ceilingHeight', 'frontage', 'landType', 'landClassification', 'roadAccess', 'boundaryWall'] },
+  { title: 'Plot and utilities', keys: ['lengthM', 'widthM', 'landUse', 'roadStatus', 'water', 'power', 'drainage', 'boundary', 'soil', 'irrigation', 'cultivation', 'commercialType', 'ceilingHeight', 'frontage', 'landType', 'landClassification', 'roadAccess', 'boundaryWall'] },
   { title: 'Rental terms', keys: ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'rentIncreasePct', 'maintenanceIncluded', 'preferredTenants'] },
   { title: 'Seller-stated references', keys: ['rera', 'oc', 'cc', 'ownership', 'mortgage', 'disputes', 'expectedRent', 'approvalStatus', 'bankLoan', 'loanBanks'] },
 ];
@@ -39,18 +38,13 @@ export const propertyDetailKeysByType: Record<string, string[]> = {
 };
 export const typesWithBedrooms = new Set(['Apartment', 'House']);
 
-// Asked (optionally) for these types when for sale, so the estimated value compares road-side with road-side and inside with inside.
-export const roadPositions = ['On main road', 'Inside village'];
-export const typesWithRoadPosition = new Set(['Plot', 'Farm land', 'House', 'Commercial']);
-for (const type of typesWithRoadPosition) propertyDetailKeysByType[type].push('roadPosition');
-
 // Rental terms are asked only for rent listings. Advance, commission and who pays it are required: every rental must say them up front.
 export const rentalTermKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'rentIncreasePct', 'maintenanceIncluded', 'preferredTenants'];
 export const requiredRentalKeys = ['advanceMonths', 'commissionType', 'commissionPaidBy', 'maintenanceIncluded', 'preferredTenants'];
 // Shown in the same section; the two custom boxes only appear once Custom is chosen.
 export const rentalFormKeys = ['advanceMonths', 'advanceCustomMonths', 'commissionType', 'commissionCustom', 'commissionPaidBy', 'maintenanceIncluded', 'preferredTenants'];
 
-export const notForRentKeys = ['roadPosition', 'frontage', 'drainage', 'power', 'expectedRent', 'listingKind', 'builder', 'builderGrade', 'categories', 'constructionStatus', 'possessionDate', 'uds', 'rera', 'oc', 'cc', 'approvalStatus', 'mortgage', 'bankLoan', 'loanBanks'];
+export const notForRentKeys = ['frontage', 'drainage', 'power', 'expectedRent', 'listingKind', 'builder', 'builderGrade', 'categories', 'constructionStatus', 'possessionDate', 'uds', 'rera', 'oc', 'cc', 'approvalStatus', 'mortgage', 'bankLoan', 'loanBanks'];
 
 export function propertyDetailGroupsFor(type: string, purpose: string) {
   const allowed = new Set(propertyDetailKeysByType[type] || propertyDetailKeysByType['Plot']);
@@ -80,7 +74,6 @@ export function propertyDetailSectionsFor(type: string, purpose: string) {
   return [
     { title: `Required for ${type.toLowerCase()}`, keys: requiredDetailsFor(type) },
     ...(purpose === 'Rent' ? [{ title: 'Rental terms', keys: rentalFormKeys }] : []),
-    ...(purpose !== 'Rent' && typesWithRoadPosition.has(type) ? [{ title: 'Location (optional)', keys: ['roadPosition'] }] : []),
   ].filter(g => g.keys.length);
 }
 
@@ -102,7 +95,6 @@ export const propertyDetailOptions: Record<string, string[]> = {
   areaBasis: ['Carpet area', 'Built-up area', 'Super built-up area'], builderGrade: ['A', 'B'], listingKind: ['New booking', 'Resale'],
   localityCategory: ['Affordable', 'Mid segment', 'Premium'],
   bankLoan: yesNo,
-  roadPosition: roadPositions,
   advanceMonths: ['1', '2', '3', '4', '5', '6', '10', 'Custom'],
   commissionType: ['15 days rent', '1 month rent', 'Custom amount', 'No commission'],
   commissionPaidBy: ['Tenant', 'Owner', 'Split equally'],
