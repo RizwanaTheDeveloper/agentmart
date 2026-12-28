@@ -6,7 +6,7 @@ import { useBuyer } from './state';
 import { useNotificationPrefs, type NotificationPrefs } from './buyer-settings';
 
 // In-app notifications for the buyer, built from what sellers write on an enquiry: replies, acceptance or decline, and a planned follow-up.
-export type Notice = { kind: keyof NotificationPrefs; id: string; enquiryId?: string; propertyId: string; title: string; body: string; at: string };
+export type Notice = { kind: keyof NotificationPrefs; id: string; enquiryId?: string; propertyId: string; title: string; body: string; at: string; app?: boolean };
 
 const POLL_MS = 45000;
 const seenKey = (userId: string) => `agentmart-notices-seen-v1:${userId}`;
@@ -34,7 +34,9 @@ export function useNotifications({ poll = false }: { poll?: boolean } = {}) {
   const [, bump] = useState(0);
   // Only the kinds the buyer left switched on in Settings.
   const { prefs } = useNotificationPrefs(userId);
-  const notices = useMemo(() => (userId ? [...buildNotices(store.enquiries), ...store.listingAlerts.map((n): Notice => ({ id: n.id, propertyId: n.propertyId, title: n.title, body: n.body, at: n.at, kind: n.kind === 'promotions' || n.kind === 'savedSearches' || n.kind === 'priceDrops' || n.kind === 'visits' ? n.kind : 'listings' }))].filter(n => prefs[n.kind]).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : []), [userId, store.enquiries, store.listingAlerts, prefs]);
+  // A welcome message from iSmart Realty, dated long ago so it always sits at the bottom of the list.
+  const welcome: Notice = { kind: 'replies', id: 'welcome', app: true, propertyId: '', title: 'Welcome to iSmart Realty', body: 'Hi! Find homes with Airaa, and message sellers from Enquiries.', at: '2026-01-01T00:00:00.000Z' };
+  const notices = useMemo(() => (userId ? [...buildNotices(store.enquiries), welcome, ...store.listingAlerts.map((n): Notice => ({ id: n.id, propertyId: n.propertyId, title: n.title, body: n.body, at: n.at, kind: n.kind === 'promotions' || n.kind === 'savedSearches' || n.kind === 'priceDrops' || n.kind === 'visits' ? n.kind : 'listings' }))].filter(n => prefs[n.kind]).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : []), [userId, store.enquiries, store.listingAlerts, prefs]);
 
   useEffect(() => { const listener = () => bump(value => value + 1); listeners.add(listener); return () => { listeners.delete(listener); }; }, []);
   useEffect(() => {

@@ -18,14 +18,17 @@ type CoinEntry = { id: string; delta: number; reason: string; ref: string; creat
 // What each kind of movement is called in the history. Unknown kinds are shown as they are.
 const reasonLabels: Record<string, string> = { purchase: 'Coins bought', trends: 'Future price trends', airaa: 'Airaa reply', manual: 'Manual grant', 'register-view': 'Government record view', 'chat-unlock': 'Seller enquiry', refund: 'Refund' };
 
-// The Smart coins logo: a polished gold coin. A metal rim, a bright face, an engraved S and a sparkle,
+// Pastel tints for the pack tiles, so each pack looks like a little sticker.
+const packTints = ['#FFE6F2', '#EBE3FF', '#E0F8EE'];
+
+// The iSmart coin: a polished gold coin. A metal rim, a bright face, an engraved iS and a sparkle,
 // so it looks like a shiny game coin.
 function CoinLogo({ size }: { size: number }) {
   const rim = Math.max(2, size * 0.09);
   return <View accessibilityLabel="Smart coin" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#E0A100', backgroundImage: 'linear-gradient(145deg, #FFF6BF 0%, #F7C21A 45%, #B97700 100%)', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 16px -6px rgba(185,119,0,0.9)' }}>
     <View style={{ width: size - rim * 2, height: size - rim * 2, borderRadius: size, backgroundColor: '#FFD94A', backgroundImage: 'linear-gradient(160deg, #FFF3A6 0%, #FFD23F 50%, #E8A000 100%)', borderWidth: Math.max(1, size * 0.03), borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ position: 'absolute', width: size * 0.6, height: size * 0.6, borderRadius: size * 0.3, borderWidth: Math.max(1, size * 0.03), borderColor: 'rgba(160,95,0,0.35)' }} />
-      <Text style={{ color: '#FFF9DC', fontSize: size * 0.42, textShadowColor: '#A8640A', textShadowOffset: { width: 0, height: size * 0.03 }, textShadowRadius: 0 }}>S</Text>
+      <Text style={{ color: '#FFF9DC', fontSize: size * 0.34, letterSpacing: -size * 0.01, textShadowColor: '#A8640A', textShadowOffset: { width: 0, height: size * 0.03 }, textShadowRadius: 0 }}>iS</Text>
     </View>
     <View style={{ position: 'absolute', top: size * 0.12, left: size * 0.22, width: size * 0.2, height: size * 0.1, borderRadius: size * 0.05, backgroundColor: 'rgba(255,255,255,0.9)', transform: [{ rotate: '-30deg' }] }} />
     <View style={{ position: 'absolute', bottom: size * 0.14, right: size * 0.16, width: size * 0.08, height: size * 0.08, borderRadius: size * 0.04, backgroundColor: 'rgba(255,255,255,0.8)' }} />
@@ -47,7 +50,7 @@ function CoinPair({ size }: { size: number }) {
   const width = size * 0.86, edge = size * 0.3, gap = size * 0.02;
   const stackW = width + size * 0.05, stackH = edge * 2 + gap;
   const stackLeft = size - stackW * 0.8;
-  return <View accessibilityLabel="Smart coins" style={{ width: size + stackW * 0.2, height: size }}>
+  return <View accessibilityLabel="iSmart coins" style={{ width: size + stackW * 0.2, height: size }}>
     <View style={{ position: 'absolute', left: stackLeft, top: size - stackH, width: stackW, height: stackH }}>
       <View style={{ position: 'absolute', left: 0, top: edge + gap }}><CoinEdge width={width} height={edge} /></View>
       <View style={{ position: 'absolute', left: size * 0.05, top: 0 }}><CoinEdge width={width} height={edge} /></View>
@@ -123,17 +126,23 @@ export default function Coins() {
     </View>
     <ScrollView contentContainerStyle={s.content}>
       <>
-        <View style={s.card}>
-          <Text style={s.text}>Your balance</Text>
+        <View style={[s.card, s.balanceCard]}>
+          <View style={s.balanceTop}>
+            <Text style={s.balanceLabel}>Your balance</Text>
+          </View>
           {loading && balance === null ? <ActivityIndicator color={colors.green} accessibilityLabel="Loading your coins" />
-            : <View style={s.balanceRow}><CoinPair size={24} /><Text accessibilityLabel={`Coin balance: ${balance ?? 0}`} style={s.balance}>{balance ?? 0} <Text style={s.balanceUnit}>Smart coins</Text></Text></View>}
+            : <View style={s.balanceCenter}>
+              <CoinPair size={40} />
+              <Text accessibilityLabel={`Coin balance: ${balance ?? 0}`} style={s.balance}>{balance ?? 0}</Text>
+              <View style={s.balancePill}><Text style={s.balancePillText}>iSmart coins</Text></View>
+            </View>}
           {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         </View>
 
         <View style={s.card}>
           <Text accessibilityRole="header" style={s.title}>Top up</Text>
           <Text style={s.text}>Pick a coin pack. Coins are added to your wallet once the purchase is confirmed.</Text>
-          {packs.map(pack => {
+          <View style={s.packRow}>{packs.map((pack, index) => {
             const price = purchase.priceOf(pack.productId);
             // Buy stays tappable everywhere except while a purchase is starting, or while Android is still loading prices.
             const canBuy = !purchase.buying && (purchase.status === 'unavailable' || (purchase.status === 'ready' && !!price));
@@ -141,16 +150,16 @@ export default function Coins() {
               : price ? `Buy · ${price}`
               : purchase.status === 'connecting' ? 'Connecting…'
               : purchase.status === 'ready' ? 'Loading price…' : 'Buy';
-            return <View key={pack.productId} style={[s.pack, compact && s.packCompact]}>
-              <CoinPair size={17} />
-              <View style={s.packBody}>
-                <Text style={s.packTitle}>{pack.coins} Smart coins</Text>
+            return <View key={pack.productId} style={[s.pack, s.packTile, { backgroundColor: packTints[index % packTints.length] }]}>
+              <CoinPair size={26} />
+              <View style={[s.packBody, s.packTileBody]}>
+                <Text style={s.packNumber}>{pack.coins}</Text>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Buy ${pack.coins} coins`} disabled={!canBuy} onPress={() => purchase.buy(pack.productId)} style={({ pressed }) => [s.buy, compact && s.buyCompact, !canBuy && s.buyOff, pressed && canBuy && s.pressed]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Buy ${pack.coins} coins`} disabled={!canBuy} onPress={() => purchase.buy(pack.productId)} style={({ pressed }) => [s.buy, !canBuy && s.buyOff, pressed && canBuy && s.pressed]}>
                 <Text style={[s.buyText, !canBuy && s.buyOffText]}>{label}</Text>
               </Pressable>
             </View>;
-          })}
+          })}</View>
           {!!token && !packs.length && !loading && !error && <Text style={s.text}>No coin packs are available right now.</Text>}
           {!!purchase.error && <Text accessibilityRole="alert" style={s.error}>{purchase.error}</Text>}
           {!!purchase.notice && <Text style={s.text}>{purchase.notice}</Text>}
@@ -186,11 +195,19 @@ const s = themed(() => StyleSheet.create({
   content: { paddingHorizontal: 14, paddingTop: 2, gap: 12, paddingBottom: 32 },
   // Every card is a rounded, soft-shadowed panel.
   card: { width: '100%', maxWidth: 560, alignSelf: 'center', borderRadius: 26, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 18, paddingVertical: 14, gap: 8, boxShadow: '0 12px 26px -16px rgba(101,52,220,0.4)' },
+  // The balance card has a soft pastel background so it stands out from the rest.
+  balanceCard: { backgroundColor: colors.soft, backgroundImage: gradients.soft },
   title: { color: colors.ink, fontSize: 22 },
   text: { color: colors.muted, fontSize: 15, lineHeight: 23 },
-  balance: { color: colors.deep, fontSize: 44 },
-  balanceRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  balanceUnit: { color: colors.green, fontSize: 18 },
+  // The balance is centred: the coin, the big number, then a small pill with the coin name.
+  balanceTop: { flexDirection: 'row', alignItems: 'center' },
+  balanceLabel: { color: colors.muted, fontSize: 14, letterSpacing: 0.4 },
+  balanceCenter: { alignItems: 'center', gap: 4, paddingVertical: 6 },
+  balance: { color: colors.deep, fontSize: 52, lineHeight: 60 },
+  balancePill: { marginTop: 4, backgroundColor: colors.surface, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 5, borderWidth: 1, borderColor: colors.line },
+  balancePillText: { color: colors.green, fontSize: 14 },
+  balanceRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  balanceUnit: { color: colors.green, fontSize: 18, marginLeft: 4 },
   note: { color: colors.muted, fontSize: 13, lineHeight: 20 },
   error: { color: colors.danger, fontSize: 14 },
   primary: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderRadius: 999, minHeight: 50, padding: 12, justifyContent: 'center', alignItems: 'center', boxShadow: '0 12px 22px -12px rgba(214,58,189,0.8)' },
@@ -201,6 +218,11 @@ const s = themed(() => StyleSheet.create({
   pack: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: colors.soft },
   packIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px -6px rgba(101,52,220,0.5)' },
   packBody: { flex: 1, minWidth: 0, gap: 2 },
+  // Pack tiles sit side by side, each with its coin, name and button stacked in the middle.
+  packRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  packTile: { flexGrow: 1, flexBasis: '30%', minWidth: 0, flexDirection: 'column', alignItems: 'center', gap: 8, paddingVertical: 16, borderRadius: 22, borderWidth: 0, boxShadow: '0 10px 20px -14px rgba(101,52,220,0.5)' },
+  packTileBody: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignItems: 'center', gap: 0 },
+  packNumber: { color: colors.deep, fontSize: 24, textAlign: 'center' },
   packTitle: { color: colors.ink, fontSize: 16 },
   packCaption: { color: colors.muted, fontSize: 12 },
   delta: { fontSize: 17 },
