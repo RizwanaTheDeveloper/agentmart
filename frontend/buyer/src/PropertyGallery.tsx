@@ -15,6 +15,8 @@ export default function PropertyGallery({ property: p, fallback, onPress, playHe
   const [width, setWidth] = useState(0), [index, setIndex] = useState(0), [playing, setPlaying] = useState(false);
   // On the property page a tap on a photo opens it full screen; swipe between photos, tap the X to close.
   const [viewing, setViewing] = useState<number | null>(null);
+  // The photo currently on screen in the viewer, updated as the buyer swipes (drives the 1 / 6 counter).
+  const [shown, setShown] = useState(0);
   const screen = useWindowDimensions();
   // On the property page the photos can slide by themselves: every few seconds, looping, paused while the buyer swipes or watches the video.
   // The play/pause button turns it off. Phones set to reduce motion start with it off.
@@ -23,7 +25,7 @@ export default function PropertyGallery({ property: p, fallback, onPress, playHe
   useEffect(() => { at.current = index; }, [index]);
   useEffect(() => { void AccessibilityInfo.isReduceMotionEnabled().then(on => { if (on) setAuto(false); }).catch(() => undefined); }, []);
   useEffect(() => {
-    if (!playHere || !auto || !width || count < 2 || playing) return;
+    if (!playHere || !auto || !width || count < 2 || playing || viewing !== null) return;
     const timer = setInterval(() => {
       if (Date.now() < holdUntil.current) return;
       const next = (at.current + 1) % count;
@@ -31,23 +33,23 @@ export default function PropertyGallery({ property: p, fallback, onPress, playHe
       at.current = next; setIndex(next);
     }, 3000);
     return () => clearInterval(timer);
-  }, [playHere, auto, width, count, playing]);
+  }, [playHere, auto, width, count, playing, viewing]);
   const label = `${t('View')} ${p.title}`;
   const slide = (key: string, body: ReactNode, press: () => void, name: string) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={name} onPress={press} style={{ width, height: '100%' }}>{body}</Pressable>;
   const onEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => { if (width) setIndex(Math.max(0, Math.min(count - 1, Math.round(event.nativeEvent.contentOffset.x / width)))); };
   const openPhoto = (i: number) => { if (playHere) setViewing(i); else onPress(); };
-  const viewer = playHere ? <Modal visible={viewing !== null} transparent animationType="fade" onRequestClose={() => setViewing(null)}>
+  const viewer = playHere ? <Modal visible={viewing !== null} transparent animationType="fade" onRequestClose={() => setViewing(null)} onShow={() => setShown(viewing ?? 0)}>
     <View style={st.viewer}>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: (viewing ?? 0) * screen.width, y: 0 }} onMomentumScrollEnd={event => setViewing(Math.round(event.nativeEvent.contentOffset.x / screen.width))} scrollEventThrottle={16} style={st.fill}>
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: (viewing ?? 0) * screen.width, y: 0 }} onScroll={event => setShown(Math.round(event.nativeEvent.contentOffset.x / screen.width))} onMomentumScrollEnd={event => setShown(Math.round(event.nativeEvent.contentOffset.x / screen.width))} scrollEventThrottle={16} style={st.fill}>
         {photos.map((uri, i) => <View key={i} style={{ width: screen.width, height: screen.height, justifyContent: 'center' }}><Image source={{ uri }} accessibilityLabel={`${p.title} ${i + 1}`} style={{ width: screen.width, height: screen.height }} resizeMode="contain" /></View>)}
       </ScrollView>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Close photo')} onPress={() => setViewing(null)} hitSlop={10} style={st.viewerClose}><Ionicons name="close" size={22} color="#fff" /></Pressable>
-      <View pointerEvents="none" style={st.viewerCounter}><Text style={st.counterText}>{(viewing ?? 0) + 1} / {photos.length}</Text></View>
+      <View pointerEvents="none" style={st.viewerCounter}><Text style={st.counterText}>{shown + 1} / {photos.length}</Text></View>
     </View>
   </Modal> : null;
   if (count < 2) return <View style={st.fill}><Pressable accessibilityRole="button" accessibilityLabel={label} onPress={video && !photos.length && playHere ? () => setPlaying(true) : playHere && photos[0] ? () => setViewing(0) : onPress} style={st.fill}>{photos[0] ? <Image source={{ uri: photos[0] }} accessibilityLabel={p.title} style={st.fill} resizeMode="cover" /> : fallback}{video && !photos.length ? <View style={st.shade}><View style={st.play}><Ionicons name="play" size={22} color="#fff" /></View></View> : null}</Pressable>{overlay ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>{overlay}</View> : null}{playHere && <VideoPlayerModal url={playing ? video || null : null} title={p.title} onClose={() => setPlaying(false)} />}{viewer}</View>;
   return <View style={st.fill} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-    {width > 0 && <ScrollView ref={scroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false} nestedScrollEnabled onScrollBeginDrag={() => { holdUntil.current = Date.now() + 6000; }} onMomentumScrollEnd={onEnd} scrollEventThrottle={16} style={st.fill} accessibilityLabel={t('Property photos and video')}>
+    {width > 0 && <ScrollView ref={scroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false} nestedScrollEnabled onScrollBeginDrag={() => { holdUntil.current = Date.now() + 6000; }} onScroll={onEnd} onMomentumScrollEnd={onEnd} scrollEventThrottle={16} style={st.fill} accessibilityLabel={t('Property photos and video')}>
       {photos.map((uri, i) => slide(`p${i}`, <Image source={{ uri }} accessibilityLabel={`${p.title} ${i + 1}`} style={st.fill} resizeMode="cover" />, () => openPhoto(i), `${label}, ${t('photo')} ${i + 1} / ${count}`))}
       {video ? slide('video', <>{photos.length || p.videoPoster ? <Image source={{ uri: p.videoPoster || photos[0] }} style={st.fill} resizeMode="cover" /> : <View style={[st.fill, { backgroundColor: '#1c1730' }]} />}<View style={st.shade}><View style={st.play}><Ionicons name="play" size={22} color="#fff" /></View></View></>, playHere ? () => setPlaying(true) : onPress, `${t('Watch video')}: ${p.title}`) : null}
     </ScrollView>}

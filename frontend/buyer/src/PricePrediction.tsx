@@ -686,21 +686,23 @@ export default function PricePrediction({
         {/* Historical duration */}
 
         <View style={styles.durationRow}>
-          <Dropdown
-            title="Historical Price Duration"
+          <View style={styles.durationItem}><Dropdown
+            compact
+            title="Historical Price"
             options={yearOptions()}
             value={String(pastYears)}
             onChange={value => setPastYears(Number(value))}
-          />
+          /></View>
 
           {/* Future duration */}
 
-          <Dropdown
-            title="Future Forecast Duration"
+          <View style={styles.durationItem}><Dropdown
+            compact
+            title="Future Forecast"
             options={yearOptions()}
             value={String(futureYears)}
             onChange={value => setFutureYears(Number(value))}
-          />
+          /></View>
         </View>
 
         {/* Historical summary */}
@@ -1029,6 +1031,7 @@ export default function PricePrediction({
 
         {/* Disclaimer */}
 
+        {data && (
         <View style={styles.disclaimerBox}>
           <Ionicons
             name="information-circle-outline"
@@ -1044,6 +1047,7 @@ export default function PricePrediction({
             prices may be higher or lower.
           </Text>
         </View>
+        )}
       </View>
     </View>
   );
@@ -1373,6 +1377,10 @@ const styles = StyleSheet.create({
   durationRow: {
     flexDirection: 'row',
     gap: 12,
+  },
+  durationItem: {
+    flex: 1,
+    minWidth: 0,
   },
 
   forecastTable: {

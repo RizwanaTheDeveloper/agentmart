@@ -783,10 +783,10 @@ export function createBuyerHandler(
           return json({ error: `Future price trends cost ${cost} coins. Do you want to spend ${cost} coins from your wallet to get them?`, cost, confirm: true }, 428);
         if (!(await spendCoins(database, user.user.id, cost, "trends", "forecast")))
           return json({ error: `You need ${cost} coins for future price trends. Top up in the Wallet.`, cost }, 402);
-        const refund = () => refundCoins(database, user.user.id, cost, "trends");
+        const refund = (why: string) => refundCoins(database, user.user.id, cost, `trends:${why}`);
         const base = (options.prediction?.url ?? process.env.PRICE_PREDICTION_API_URL ?? "").trim();
         if (!base) {
-          await refund();
+          await refund("not-set-up");
           fail("Future price trends are not set up on this server.", 503);
         }
         try {
@@ -797,12 +797,12 @@ export function createBuyerHandler(
           });
           const result = (await response.json().catch(() => null)) as { success?: boolean; message?: string } | null;
           if (!response.ok || !result?.success) {
-            await refund();
+            await refund("service-error");
             return json({ error: result?.message || "The forecast could not be made. No coins were taken." }, 502);
           }
           return json(result);
         } catch {
-          await refund();
+          await refund("unreachable");
           return json({ error: "The forecast service did not answer. No coins were taken." }, 502);
         }
       }

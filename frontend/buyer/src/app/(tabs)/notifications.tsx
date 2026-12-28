@@ -37,6 +37,10 @@ export default function Notifications() {
     <Pressable accessibilityRole="button" onPress={() => router.navigate('/discover')} style={({ pressed }) => [n.explore, pressed && n.pressed]}><Text style={n.exploreText}>{t('Explore properties')}</Text></Pressable>
   </View>;
   return <Screen>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))} style={n.back}>
+      <Ionicons name="arrow-back" size={24} color={colors.green} />
+      <Text style={n.backText}>{t('Back')}</Text>
+    </Pressable>
     <Intro noEyebrow title={t('Notifications')} subtitle="" />
     {!signedIn ? empty(t('Sign in to see notifications.'), t('New matching properties and seller updates appear here.'))
       : !notices.length ? empty(t('Nothing new yet.'), t('New matching properties and seller updates will appear here.'))
@@ -63,6 +67,8 @@ const n = themed(() => StyleSheet.create({
   divider: { borderTopWidth: 1, borderTopColor: colors.line },
   fresh: { backgroundColor: colors.soft, backgroundImage: gradients.soft },
   pressed: { opacity: 0.85 },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: 40, paddingVertical: 4 },
+  backText: { color: colors.green, fontWeight: '700', fontSize: 15 },
   bubble: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, minWidth: 0, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
