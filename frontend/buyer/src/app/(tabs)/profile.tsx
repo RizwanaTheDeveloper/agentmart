@@ -45,6 +45,10 @@ export default function BuyerProfile() {
   const switchButton = <Pressable accessibilityRole="button" accessibilityLabel={t('Switch to Seller account')} disabled={busy} onPress={switchToSeller} style={[s.switch, busy && s.disabled]}><Ionicons name="swap-horizontal-outline" size={22} color="#FFFFFF" /><Text style={[s.actionText, s.switchText]}>{t('Switch to Seller account')}</Text></Pressable>;
 
   return <Screen><View style={s.card}>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))} style={s.back}>
+      <Ionicons name="arrow-back" size={22} color={colors.green} />
+      <Text style={s.backText}>{t('Back')}</Text>
+    </Pressable>
     <Text accessibilityRole="header" style={s.title}>{t('Your profile')}</Text>
     {auth.restoring ? <ActivityIndicator color={colors.green} /> : user ? <>
       <View style={s.identity}><View style={s.bubble} /><View style={s.avatarRing}><ProfileAvatar userId={user.id} name={user.name} size={72} /></View><View style={s.details}><Text style={s.name}>{user.name}</Text><Text style={s.email}>{user.email}</Text></View></View>
@@ -73,6 +77,8 @@ export default function BuyerProfile() {
 const s = themed(() => StyleSheet.create({
   // The soft look of Seller Studio's Profile (seller/app/cute-pages.css): a pastel identity card, a gradient switch button.
   card: { width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 26, padding: 18, gap: 16, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: 40, paddingVertical: 4 },
+  backText: { color: colors.green, fontSize: 15 },
   title: { fontSize: 26, fontWeight: '800', color: colors.green, letterSpacing: -0.4 },
   // The name and email sit beside the photo, lined up with its top (the photo's Remove link below it does not push them down).
   identity: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, padding: 16, borderRadius: 22, overflow: 'hidden', backgroundColor: colors.soft, backgroundImage: isDarkTheme() ? 'linear-gradient(135deg, #3B2B58, #4C2649)' : 'linear-gradient(135deg, #F1EBFE, #FDEAF6)' },

@@ -16,7 +16,7 @@ type CoinsResponse = { balance: number; packs: Record<string, number> };
 type CoinPack = { productId: string; coins: number };
 type CoinEntry = { id: string; delta: number; reason: string; ref: string; created: string };
 // What each kind of movement is called in the history. Unknown kinds are shown as they are.
-const reasonLabels: Record<string, string> = { purchase: 'Coins bought', trends: 'Future price trends', airaa: 'Airaa reply', manual: 'Manual grant', 'register-view': 'Government record view', 'chat-unlock': 'Seller chat', refund: 'Refund' };
+const reasonLabels: Record<string, string> = { purchase: 'Coins bought', trends: 'Future price trends', airaa: 'Airaa reply', manual: 'Manual grant', 'register-view': 'Government record view', 'chat-unlock': 'Seller enquiry', refund: 'Refund' };
 
 // The Smart coins logo: a polished gold coin. A metal rim, a bright face, an engraved S and a sparkle,
 // so it looks like a shiny game coin.
