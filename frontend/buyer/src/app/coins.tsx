@@ -25,7 +25,7 @@ function CoinLogo({ size }: { size: number }) {
   return <View accessibilityLabel="Smart coin" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#E0A100', backgroundImage: 'linear-gradient(145deg, #FFF6BF 0%, #F7C21A 45%, #B97700 100%)', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 16px -6px rgba(185,119,0,0.9)' }}>
     <View style={{ width: size - rim * 2, height: size - rim * 2, borderRadius: size, backgroundColor: '#FFD94A', backgroundImage: 'linear-gradient(160deg, #FFF3A6 0%, #FFD23F 50%, #E8A000 100%)', borderWidth: Math.max(1, size * 0.03), borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ position: 'absolute', width: size * 0.6, height: size * 0.6, borderRadius: size * 0.3, borderWidth: Math.max(1, size * 0.03), borderColor: 'rgba(160,95,0,0.35)' }} />
-      <Text style={{ color: '#FFF9DC', fontWeight: '900', fontSize: size * 0.42, textShadowColor: '#A8640A', textShadowOffset: { width: 0, height: size * 0.03 }, textShadowRadius: 0 }}>S</Text>
+      <Text style={{ color: '#FFF9DC', fontSize: size * 0.42, textShadowColor: '#A8640A', textShadowOffset: { width: 0, height: size * 0.03 }, textShadowRadius: 0 }}>S</Text>
     </View>
     <View style={{ position: 'absolute', top: size * 0.12, left: size * 0.22, width: size * 0.2, height: size * 0.1, borderRadius: size * 0.05, backgroundColor: 'rgba(255,255,255,0.9)', transform: [{ rotate: '-30deg' }] }} />
     <View style={{ position: 'absolute', bottom: size * 0.14, right: size * 0.16, width: size * 0.08, height: size * 0.08, borderRadius: size * 0.04, backgroundColor: 'rgba(255,255,255,0.8)' }} />
@@ -107,6 +107,7 @@ export default function Coins() {
     <View style={s.header}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={s.back}><Ionicons name="chevron-back" size={24} color={colors.ink} /></Pressable>
       <Text accessibilityRole="header" style={s.headerTitle}>Wallet</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Refresh balance" disabled={loading} onPress={() => void load()} style={[s.back, { marginLeft: "auto" }, loading && { opacity: 0.5 }]}><Ionicons name="refresh" size={20} color={colors.ink} /></Pressable>
     </View>
     <ScrollView contentContainerStyle={s.content}>
       <>
@@ -115,7 +116,6 @@ export default function Coins() {
           {loading && balance === null ? <ActivityIndicator color={colors.green} accessibilityLabel="Loading your coins" />
             : <View style={s.balanceRow}><CoinPair size={24} /><Text accessibilityLabel={`Coin balance: ${balance ?? 0}`} style={s.balance}>{balance ?? 0} <Text style={s.balanceUnit}>Smart coins</Text></Text></View>}
           {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-          {!loading && <Pressable accessibilityRole="button" onPress={() => void load()} style={s.secondary}><Text style={s.secondaryText}>Refresh balance</Text></Pressable>}
         </View>
 
         <View style={s.card}>
@@ -169,33 +169,33 @@ const s = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 4, paddingBottom: 0 },
   back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  headerTitle: { color: colors.ink, fontSize: 24, fontWeight: '800' },
+  headerTitle: { color: colors.ink, fontSize: 24 },
   content: { paddingHorizontal: 14, paddingTop: 10, gap: 12, paddingBottom: 32 },
   // Every card is a rounded, soft-shadowed panel.
   card: { width: '100%', maxWidth: 560, alignSelf: 'center', borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 16, gap: 10, boxShadow: '0 8px 20px -14px rgba(101,52,220,0.35)' },
-  title: { color: colors.ink, fontSize: 22, fontWeight: '800' },
+  title: { color: colors.ink, fontSize: 22 },
   text: { color: colors.muted, fontSize: 15, lineHeight: 23 },
-  balance: { color: colors.deep, fontSize: 44, fontWeight: '800' },
+  balance: { color: colors.deep, fontSize: 44 },
   balanceRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  balanceUnit: { color: colors.green, fontSize: 18, fontWeight: '700' },
+  balanceUnit: { color: colors.green, fontSize: 18 },
   note: { color: colors.muted, fontSize: 13, lineHeight: 20 },
   error: { color: colors.danger, fontSize: 14 },
   primary: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderRadius: 999, minHeight: 50, padding: 12, justifyContent: 'center', alignItems: 'center', boxShadow: '0 12px 22px -12px rgba(214,58,189,0.8)' },
-  primaryText: { color: 'white', fontWeight: '800', fontSize: 16 },
+  primaryText: { color: 'white', fontSize: 16 },
   secondary: { borderWidth: 1.5, borderColor: colors.green, borderRadius: 999, minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', alignSelf: 'center' },
-  secondaryText: { color: colors.green, fontSize: 15, fontWeight: '700' },
+  secondaryText: { color: colors.green, fontSize: 15 },
   // Pack tiles: soft pastel rows with a coin and a bouncy pill button.
   pack: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: colors.soft },
   packIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   packBody: { flex: 1, minWidth: 0, gap: 2 },
-  packTitle: { color: colors.ink, fontSize: 16, fontWeight: '800' },
+  packTitle: { color: colors.ink, fontSize: 16 },
   packCaption: { color: colors.muted, fontSize: 12 },
-  delta: { fontSize: 17, fontWeight: '800' },
+  delta: { fontSize: 17 },
   packCompact: { flexWrap: 'wrap' },
   buyCompact: { flexBasis: '100%', alignItems: 'center' },
   buy: { flexShrink: 0, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, paddingHorizontal: 16, paddingVertical: 9, minHeight: 40, justifyContent: 'center', boxShadow: '0 10px 18px -10px rgba(214,58,189,0.8)' },
   buyOff: { backgroundColor: colors.surface, backgroundImage: 'none', boxShadow: 'none' },
-  buyText: { color: 'white', fontSize: 14, fontWeight: '800' },
-  buyOffText: { color: colors.muted, fontWeight: '600' },
+  buyText: { color: 'white', fontSize: 14 },
+  buyOffText: { color: colors.muted },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
 }));
