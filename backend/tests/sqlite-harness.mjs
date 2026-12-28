@@ -20,9 +20,17 @@ export function createHarness(filename, handler, outbound) {
       async run() { return this.all(); },
     };
   }
+  // One SQLite connection allows one transaction at a time, so parallel batches take turns.
+  let queue = Promise.resolve();
   const db = {
     prepare,
-    async batch(statements) {
+    batch(statements) {
+      const result = queue.then(() => transaction(statements));
+      queue = result.catch(() => undefined);
+      return result;
+    },
+  };
+  async function transaction(statements) {
       connection.exec('BEGIN');
       try {
         const results = [];
@@ -30,8 +38,7 @@ export function createHarness(filename, handler, outbound) {
         connection.exec('COMMIT');
         return results;
       } catch (error) { connection.exec('ROLLBACK'); throw error; }
-    },
-  };
+  }
   const exports = {};
   // In-memory stand-in for private file storage, plus a fixed test encryption key (32 bytes, base64).
   const files = new Map();

@@ -33,6 +33,16 @@ services:
       # Optional free backup for the listing photo check.
       - key: OPENAI_API_KEY
         sync: false
+      # Buyer subscriptions (see docs/SUBSCRIPTIONS.md). Use rzp_test_ keys until a test payment has worked.
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      # Signs in to the /admin page: a long random value of at least 32 characters.
+      - key: ADMIN_API_KEY
+        generateValue: true
       # Optional, paid per call: government records and bank auctions in the buyer app.
       - key: INDIAPROPERTYREGISTER_API_KEY
         sync: false

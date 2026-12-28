@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View, Alert } from 'react-native';
 import { AppText as Text } from '../../AppText';
 import { Screen } from '../../components';
+import BillingSummaryCard from '../../BillingSummaryCard';
+import { useBilling, type Summary } from '../../billing';
 import { ProfileAvatar } from '../../ProfileAvatar';
 import { useAuth } from '../../auth/AuthProvider';
 import { beginRoleSwitch } from '../../role-switch';
@@ -15,6 +17,7 @@ export default function BuyerProfile() {
   const auth = useAuth(), buyer = useBuyer();
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [confirmOut, setConfirmOut] = useState(false);
   const user = auth.session?.user || buyer.session?.user;
+  const billing = useBilling<Summary>('billing/summary');
 
   async function leave() {
     if (busy) return;
@@ -44,7 +47,7 @@ export default function BuyerProfile() {
 
   const switchButton = <Pressable accessibilityRole="button" accessibilityLabel={t('Switch to Seller account')} disabled={busy} onPress={switchToSeller} style={[s.switch, busy && s.disabled]}><Ionicons name="swap-horizontal-outline" size={22} color="#FFFFFF" /><Text style={[s.actionText, s.switchText]}>{t('Switch to Seller account')}</Text></Pressable>;
 
-  return <Screen><View style={s.card}>
+  return <Screen>{billing.data && <View style={{ width: '100%', maxWidth: 640, alignSelf: 'center' }}><BillingSummaryCard access={billing.data} /></View>}<View style={s.card}>
     <Text accessibilityRole="header" style={s.title}>{t('Your profile')}</Text>
     {auth.restoring ? <ActivityIndicator color={colors.green} /> : user ? <>
       <View style={s.identity}><View style={s.bubble} /><View style={s.avatarRing}><ProfileAvatar userId={user.id} name={user.name} size={72} /></View><View style={s.details}><Text style={s.name}>{user.name}</Text><Text style={s.email}>{user.email}</Text></View></View>
