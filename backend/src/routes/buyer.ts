@@ -748,7 +748,7 @@ export function createBuyerHandler(
         const seller = await options.seller?.();
         if (!seller) fail("Sign in to your Seller account.", 401);
         const id = await sellerWalletId(database, seller!.userId, seller!.email, seller!.fullName || seller!.displayName);
-        return json({ balance: await coinBalance(database, id), cost: COIN_COSTS.airaaReply, freeReplies: COIN_COSTS.airaaFreeReplies, starter: SELLER_STARTING_COINS });
+        return json({ balance: await coinBalance(database, id), cost: COIN_COSTS.airaaReply, freeReplies: COIN_COSTS.airaaFreeReplies, starter: SELLER_STARTING_COINS, packs: COIN_PACKS });
       }
       if (path === "seller/coins/history" && req.method === "GET") {
         const seller = await options.seller?.();
