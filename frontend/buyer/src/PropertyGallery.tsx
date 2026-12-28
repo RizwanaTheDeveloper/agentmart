@@ -38,7 +38,7 @@ export default function PropertyGallery({ property: p, fallback, onPress, playHe
   const openPhoto = (i: number) => { if (playHere) setViewing(i); else onPress(); };
   const viewer = playHere ? <Modal visible={viewing !== null} transparent animationType="fade" onRequestClose={() => setViewing(null)}>
     <View style={st.viewer}>
-      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: (viewing ?? 0) * screen.width, y: 0 }} style={st.fill}>
+      <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentOffset={{ x: (viewing ?? 0) * screen.width, y: 0 }} onMomentumScrollEnd={event => setViewing(Math.round(event.nativeEvent.contentOffset.x / screen.width))} scrollEventThrottle={16} style={st.fill}>
         {photos.map((uri, i) => <View key={i} style={{ width: screen.width, height: screen.height, justifyContent: 'center' }}><Image source={{ uri }} accessibilityLabel={`${p.title} ${i + 1}`} style={{ width: screen.width, height: screen.height }} resizeMode="contain" /></View>)}
       </ScrollView>
       <Pressable accessibilityRole="button" accessibilityLabel={t('Close photo')} onPress={() => setViewing(null)} hitSlop={10} style={st.viewerClose}><Ionicons name="close" size={22} color="#fff" /></Pressable>
