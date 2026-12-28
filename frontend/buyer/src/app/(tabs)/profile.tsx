@@ -44,19 +44,27 @@ export default function BuyerProfile() {
 
   const switchButton = <Pressable accessibilityRole="button" accessibilityLabel={t('Switch to Seller account')} disabled={busy} onPress={switchToSeller} style={[s.switch, busy && s.disabled]}><Ionicons name="swap-horizontal-outline" size={22} color="#FFFFFF" /><Text style={[s.actionText, s.switchText]}>{t('Switch to Seller account')}</Text></Pressable>;
 
+  const signOutButton = <Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={() => setConfirmOut(true)} style={({ pressed }) => [s.action, busy && s.disabled, pressed && s.dialogPressed]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Sign out')}</Text></Pressable>;
+
   return <Screen><View style={s.card}>
-    <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))} style={s.back}>
-      <Ionicons name="arrow-back" size={22} color={colors.green} />
-      <Text style={s.backText}>{t('Back')}</Text>
-    </Pressable>
-    <Text accessibilityRole="header" style={s.title}>{t('Your profile')}</Text>
-    {auth.restoring ? <ActivityIndicator color={colors.green} /> : user ? <>
-      <View style={s.identity}><View style={s.bubble} /><View style={s.avatarRing}><ProfileAvatar userId={user.id} name={user.name} size={72} /></View><View style={s.details}><Text style={s.name}>{user.name}</Text><Text style={s.email}>{user.email}</Text></View></View>
-      {switchButton}<Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={() => setConfirmOut(true)} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Sign out')}</Text></Pressable>
-    </> : <>
-      {switchButton}<Pressable accessibilityRole="button" accessibilityLabel={t('Sign out')} disabled={busy} onPress={() => setConfirmOut(true)} style={[s.action, busy && s.disabled]}><Ionicons name="log-out-outline" size={22} color={colors.danger} /><Text style={[s.actionText, s.signOut]}>{busy ? t('Please wait...') : t('Sign out')}</Text></Pressable>
-    </>}
-    {!!error && <Text accessibilityRole="alert" style={s.signOut}>{error}</Text>}
+    <View style={s.cover}>
+      <View style={[s.bubble, { width: 150, height: 150, right: -40, top: -60 }]} />
+      <View style={[s.bubble, { width: 80, height: 80, left: 70, bottom: -40 }]} />
+      <Ionicons name="sparkles" size={20} color="#FFE98A" style={{ position: 'absolute', right: 34, bottom: 30 }} />
+      <Ionicons name="heart" size={16} color="#FFC4E1" style={{ position: 'absolute', left: 36, bottom: 26, transform: [{ rotate: '-15deg' }] }} />
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))} style={({ pressed }) => [s.back, pressed && s.dialogPressed]}><Ionicons name="chevron-back" size={22} color="#FFFFFF" /></Pressable>
+      <Text accessibilityRole="header" style={s.title}>{t('Your profile')}</Text>
+    </View>
+    <View style={s.body}>
+      {auth.restoring ? <ActivityIndicator color={colors.green} style={s.loading} /> : <>
+        {user && <>
+          <View style={s.photo}><View style={s.photoRing} /><ProfileAvatar userId={user.id} name={user.name} size={92} backgroundColor={isDarkTheme() ? '#3B2B58' : '#EDE2FF'} /></View>
+          <View style={s.details}><Text style={s.name}>{user.name}</Text><View style={s.emailPill}><Ionicons name="mail-outline" size={15} color={colors.green} /><Text style={s.email}>{user.email}</Text></View></View>
+        </>}
+        {switchButton}{signOutButton}
+      </>}
+    {!!error && <Text accessibilityRole="alert" style={[s.signOut, { textAlign: 'center' }]}>{error}</Text>}
+    </View>
   </View>
   <Modal visible={confirmOut} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setConfirmOut(false)}>
     <View style={s.dialogScrim}>
@@ -75,23 +83,22 @@ export default function BuyerProfile() {
 }
 
 const s = themed(() => StyleSheet.create({
-  // The soft look of Seller Studio's Profile (seller/app/cute-pages.css): a pastel identity card, a gradient switch button.
-  card: { width: '100%', maxWidth: 640, alignSelf: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 26, padding: 18, gap: 16, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
-  back: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: 40, paddingVertical: 4 },
-  backText: { color: colors.green, fontSize: 15 },
-  title: { fontSize: 26, fontWeight: '800', color: colors.green, letterSpacing: -0.4 },
-  // The name and email sit beside the photo, lined up with its top (the photo's Remove link below it does not push them down).
-  identity: { flexDirection: 'row', alignItems: 'flex-start', gap: 16, padding: 16, borderRadius: 22, overflow: 'hidden', backgroundColor: colors.soft, backgroundImage: isDarkTheme() ? 'linear-gradient(135deg, #3B2B58, #4C2649)' : 'linear-gradient(135deg, #F1EBFE, #FDEAF6)' },
-  bubble: { position: 'absolute', right: -30, top: -30, width: 110, height: 110, borderRadius: 55, backgroundColor: colors.green, opacity: 0.08 },
-  avatarRing: { borderRadius: 40, boxShadow: '0 10px 20px -10px rgba(101,52,220,0.7)' },
-  avatar: { width: 56, height: 56, borderRadius: 28, backgroundColor: '#e1e7ed', alignItems: 'center', justifyContent: 'center' },
-  initial: { fontSize: 24, fontWeight: '700', color: colors.green },
-  details: { flex: 1, minWidth: 0, gap: 4, paddingTop: 10 },
-  name: { fontSize: 19, fontWeight: '800', color: colors.ink },
-  email: { fontSize: 14, color: colors.muted, marginTop: 6 }, // a little below the name; the seller app does the same
-  caption: { fontSize: 14, lineHeight: 21, color: colors.muted },
-  action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderWidth: 1, borderColor: colors.dangerSoft, borderRadius: 999, backgroundColor: colors.surface, paddingHorizontal: 14 },
-  switch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, paddingHorizontal: 14, boxShadow: '0 14px 26px -14px rgba(214,58,189,0.8)' },
+  // The same card as Seller Studio's Profile (seller/app/cute-pages.css): a gradient banner, a round photo over its edge.
+  card: { width: '100%', maxWidth: 640, alignSelf: 'center', overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 30, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
+  cover: { height: 132, overflow: 'hidden', backgroundColor: '#6534DC', backgroundImage: gradients.primary },
+  bubble: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)' },
+  back: { position: 'absolute', left: 14, top: 14, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
+  title: { marginTop: 20, paddingHorizontal: 60, textAlign: 'center', fontSize: 20, lineHeight: 28, fontWeight: '700', color: '#FFFFFF' },
+  body: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 20, gap: 14 },
+  loading: { paddingVertical: 30 },
+  photo: { alignItems: 'center', marginTop: -66 },
+  photoRing: { position: 'absolute', top: -5, alignSelf: 'center', width: 102, height: 102, borderRadius: 51, backgroundColor: colors.surface, boxShadow: '0 12px 22px -12px rgba(101,52,220,0.7)' },
+  details: { alignItems: 'center', gap: 8, marginBottom: 8 },
+  name: { fontSize: 21, lineHeight: 28, fontWeight: '700', color: colors.ink, textAlign: 'center' },
+  emailPill: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: colors.soft },
+  email: { flexShrink: 1, fontSize: 14, color: colors.muted },
+  action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: colors.dangerSoft, paddingHorizontal: 14 },
+  switch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: colors.fill, backgroundImage: gradients.primary, paddingHorizontal: 14, boxShadow: '0 14px 26px -14px rgba(214,58,189,0.8)' },
   switchText: { color: '#FFFFFF' },
   actionText: { fontSize: 15, fontWeight: '700', color: colors.green },
   signOut: { color: colors.danger },
@@ -103,7 +110,7 @@ const s = themed(() => StyleSheet.create({
   dialogTitle: { fontSize: 20, fontWeight: '700', color: colors.ink, textAlign: 'center' },
   dialogText: { marginTop: 8, fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center' },
   dialogActions: { alignSelf: 'stretch', gap: 10, marginTop: 24 },
-  dialogDanger: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.danger },
+  dialogDanger: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerFill },
   dialogDangerText: { fontSize: 16, fontWeight: '600', color: 'white' },
   dialogCancel: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   dialogCancelText: { fontSize: 16, fontWeight: '600', color: colors.ink },

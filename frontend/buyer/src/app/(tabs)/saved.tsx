@@ -30,9 +30,9 @@ export default function Saved() {
 const st = themed(() => StyleSheet.create({
   hero: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, paddingRight: 56, borderRadius: 26, overflow: 'hidden', backgroundColor: colors.soft, backgroundImage: gradients.soft, borderWidth: 1, borderColor: colors.line, boxShadow: '0 14px 34px -20px rgba(101,52,220,0.5)' },
   float: { position: 'absolute' },
-  bubble: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 10px 20px -8px rgba(214,58,189,0.7)' },
+  bubble: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 10px 20px -8px rgba(214,58,189,0.7)' },
   title: { fontSize: 21, fontWeight: '900', color: colors.ink, letterSpacing: -0.4, lineHeight: 26 },
   sub: { fontSize: 13, color: colors.muted, lineHeight: 18 },
-  count: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary },
+  count: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.fill, backgroundImage: gradients.primary },
   countText: { color: '#fff', fontSize: 12, fontWeight: '800' },
 }));

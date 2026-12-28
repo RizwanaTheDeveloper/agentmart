@@ -39,7 +39,7 @@ const s = themed(() => StyleSheet.create({
   title: { fontSize: 18, fontWeight: '700', color: colors.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 40, justifyContent: 'center', borderRadius: 20, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14 },
-  chipOn: { backgroundColor: colors.green, borderColor: colors.green }, chipText: { fontSize: 14, color: colors.ink }, chipTextOn: { color: 'white', fontWeight: '700' },
+  chipOn: { backgroundColor: colors.fill, borderColor: colors.green }, chipText: { fontSize: 14, color: colors.ink }, chipTextOn: { color: 'white', fontWeight: '700' },
   muted: { fontSize: 13, lineHeight: 19, color: colors.muted },
   item: { gap: 6, paddingTop: 10, borderTopWidth: 1, borderColor: colors.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },

@@ -7,7 +7,7 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../AppText';
-import { colors, fonts, themed } from '../theme';
+import { colors, fonts, isDarkTheme, themed } from '../theme';
 import { useResponsive } from '../responsive';
 import { useBuyer } from '../state';
 import { useAuth } from './AuthProvider';
@@ -207,7 +207,7 @@ const s = themed(() => StyleSheet.create({
   showButton: { minHeight: 44, minWidth: 60, paddingHorizontal: 14, alignItems: 'center', justifyContent: 'center' },
   link: { color: colors.green, fontSize: 15, fontWeight: '700' },
   forgot: { alignSelf: 'flex-end', minHeight: 32, justifyContent: 'center', marginTop: -6 },
-  primary: { minHeight: 48, borderRadius: 13, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  primary: { minHeight: 48, borderRadius: 13, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   primaryText: { color: 'white', fontSize: 16, fontWeight: '700' },
   outline: { minHeight: 52, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   outlineText: { color: colors.green, fontSize: 15, fontWeight: '700' },
@@ -217,16 +217,16 @@ const s = themed(() => StyleSheet.create({
   disabled: { opacity: 0.5 },
   otpBox: { gap: 10 },
   phoneRow: { flexDirection: 'row', alignItems: 'center', gap: 10 }, phoneInput: { flex: 1 },
-  phoneVerify: { minHeight: 52, paddingHorizontal: 18, borderRadius: 12, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
+  phoneVerify: { minHeight: 52, paddingHorizontal: 18, borderRadius: 12, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   phoneVerified: { minHeight: 52, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   otpRow: { flexDirection: 'row', gap: 10 },
-  otpPrimary: { flex: 1, minHeight: 46, borderRadius: 13, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
+  otpPrimary: { flex: 1, minHeight: 46, borderRadius: 13, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   otpOutline: { flex: 1, minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   otpNote: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   verified: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   verifiedText: { color: colors.green, fontSize: 15, fontWeight: '700' },
-  hints: { gap: 2, backgroundColor: '#FFF7ED', borderRadius: 8, padding: 10 },
-  hint: { color: '#9A3412', fontSize: 13, lineHeight: 19 },
+  hints: { gap: 2, backgroundColor: colors.paleGold, borderRadius: 8, padding: 10 },
+  hint: { color: isDarkTheme() ? '#F2B97A' : '#9A3412', fontSize: 13, lineHeight: 19 },
   error: { color: colors.danger, fontSize: 14, lineHeight: 21, textAlign: 'center' },
   footer: { color: colors.muted, fontSize: 14, textAlign: 'center' },
 }));

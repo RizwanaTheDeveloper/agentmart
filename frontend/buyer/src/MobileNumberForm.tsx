@@ -86,8 +86,8 @@ const s = themed(() => StyleSheet.create({
   form: { gap: 4 }, heading: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.green, paddingLeft: 6 }, note: { color: colors.muted, fontSize: 13, lineHeight: 20 },
   input: { minHeight: 54, paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: 'rgba(101,52,220,0.1)', boxShadow: '0 10px 26px -18px rgba(101,52,220,0.55)', fontSize: 15, color: colors.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 }, rowInput: { flex: 1 },
-  verify: { backgroundColor: colors.green, backgroundImage: gradients.primary, minHeight: 54, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
+  verify: { backgroundColor: colors.fill, backgroundImage: gradients.primary, minHeight: 54, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center', borderRadius: 18 },
   savedTag: { minHeight: 48, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
-  save: { backgroundColor: colors.green, backgroundImage: gradients.primary, minHeight: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 18, marginTop: 6 }, saveText: { color: 'white', fontWeight: '600' }, error: { color: colors.danger },
+  save: { backgroundColor: colors.fill, backgroundImage: gradients.primary, minHeight: 54, alignItems: 'center', justifyContent: 'center', borderRadius: 18, marginTop: 6 }, saveText: { color: 'white', fontWeight: '600' }, error: { color: colors.danger },
   link: { color: colors.green, fontWeight: '600' }, disabled: { opacity: 0.5 },
 }));

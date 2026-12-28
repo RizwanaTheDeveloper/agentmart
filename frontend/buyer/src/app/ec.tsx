@@ -61,7 +61,7 @@ const s = themed(() => StyleSheet.create({
   step: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   number: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.soft, color: colors.green, textAlign: 'center', lineHeight: 26, fontWeight: '800', overflow: 'hidden' },
   stepText: { flex: 1, color: colors.ink, fontSize: 15, lineHeight: 22 },
-  site: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.green, backgroundImage: gradients.primary },
+  site: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: colors.fill, backgroundImage: gradients.primary },
   siteState: { color: 'white', fontSize: 16, fontWeight: '800' }, siteName: { color: 'white', fontSize: 13, opacity: 0.9 },
   deeds: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.soft },
   deedsTitle: { color: colors.ink, fontSize: 16, fontWeight: '800' }, siteName2: { color: colors.muted, fontSize: 13, lineHeight: 18 },

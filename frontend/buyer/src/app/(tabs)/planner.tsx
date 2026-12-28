@@ -83,13 +83,13 @@ function Home({ projects, cloud, cloudNote, onNew, onOpen, onOpenCloud, onDelete
   return <Screen>
     <View style={st.hero}>
       <View style={st.orbA} /><View style={st.orbB} />
-      <View style={st.heroHouse}><Ionicons name="home" size={22} color={colors.green} /></View>
+      <View style={st.heroHouse}><Ionicons name="home" size={22} color="#6534DC" /></View>
       <Ionicons name="sparkles" size={14} color="rgba(255,255,255,0.8)" style={{ position: 'absolute', right: 70, top: 18 }} />
       <View style={st.heroBadge}><Ionicons name="sparkles" size={13} color="#fff" /><Text style={st.heroBadgeText}>NEW · HOME PLANNER</Text></View>
       <Text accessibilityRole="header" style={[st.heroTitle, { paddingRight: 36 }]}>Design your dream home before you build it</Text>
       <Text style={st.heroSub}>A compass-aligned layout, Vastu review and a clear budget for any plot, in a minute.</Text>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[['compass-outline', 'Vastu aware'], ['grid-outline', 'Floor plan'], ['wallet-outline', 'Cost estimate']].map(([icon, label]) => <View key={label} style={st.glass}><Ionicons name={icon as 'compass-outline'} size={14} color="#fff" /><Text style={st.glassText}>{label}</Text></View>)}</View>
-      <Pressable accessibilityRole="button" onPress={() => onNew()} style={st.heroBtn}><Text style={st.heroBtnText}>Start a new project</Text><Ionicons name="arrow-forward" size={18} color={colors.green} /></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => onNew()} style={st.heroBtn}><Text style={st.heroBtnText}>Start a new project</Text><Ionicons name="arrow-forward" size={18} color="#6534DC" /></Pressable>
     </View>
     {plots.length > 0 && <View style={{ gap: 10 }}>
       <SectionTitle icon="map-outline" title="Plan on a listed plot" />
@@ -185,7 +185,7 @@ function Stepper({ label, hint, value, min, max, onChange }: { label: string; hi
     <Pressable accessibilityRole="button" accessibilityLabel={`More ${label}`} onPress={() => onChange(Math.min(max, value + 1))} style={st.stepBtn}><Ionicons name="add" size={18} color={colors.ink} /></Pressable></View></View>;
 }
 function Toggle({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
-  return <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={st.rowBetween}><View style={{ flex: 1 }}><Text style={st.label}>{label}</Text><Text style={st.note}>{hint}</Text></View><View style={[st.switch, value && { backgroundColor: colors.green }]}><View style={[st.knob, value && { alignSelf: 'flex-end' }]} /></View></Pressable>;
+  return <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={st.rowBetween}><View style={{ flex: 1 }}><Text style={st.label}>{label}</Text><Text style={st.note}>{hint}</Text></View><View style={[st.switch, value && { backgroundColor: colors.fill }]}><View style={[st.knob, value && { alignSelf: 'flex-end' }]} /></View></Pressable>;
 }
 type ShapeKind = 'rect' | 'four' | 'cut' | 'notch';
 // The plan for these inputs, worked out just after the screen has updated (laying out a house can take a moment on a phone)
@@ -570,7 +570,7 @@ function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, o
         {([['Total interest', pay.interest], ['Total payable', pay.payable], ['Your own funds', est.total - loanAmount]] as [string, number][]).map(([l, v]) => <View key={l} style={st.rowBetween}><Text style={st.sub}>{l}</Text><Text style={st.label}>{inr(v)}</Text></View>)}
         <Text style={st.note}>Reducing-balance estimate. Actual rate, fees and eligibility depend on your lender.</Text></View>
       <View style={st.card}><View style={st.rowBetween}><SectionTitle icon="time-outline" title="Build timeline" /><View style={st.pill}><Text style={st.pillText}>About {tl.months} months</Text></View></View>
-        {tl.stages.map(s => <View key={s.label} style={{ gap: 5 }}><View style={st.rowBetween}><Text style={[st.label, { flex: 1 }]}>{s.label}</Text><Text style={st.note}>Month {Math.floor(s.from) + 1}–{Math.max(Math.floor(s.from) + 1, Math.ceil(s.from + s.length))}</Text></View><View style={st.bar}><View style={{ marginLeft: `${s.from / tl.months * 100}%`, width: `${s.length / tl.months * 100}%`, height: '100%', borderRadius: 4, backgroundColor: colors.green }} /></View></View>)}
+        {tl.stages.map(s => <View key={s.label} style={{ gap: 5 }}><View style={st.rowBetween}><Text style={[st.label, { flex: 1 }]}>{s.label}</Text><Text style={st.note}>Month {Math.floor(s.from) + 1}–{Math.max(Math.floor(s.from) + 1, Math.ceil(s.from + s.length))}</Text></View><View style={st.bar}><View style={{ marginLeft: `${s.from / tl.months * 100}%`, width: `${s.length / tl.months * 100}%`, height: '100%', borderRadius: 4, backgroundColor: colors.fill }} /></View></View>)}
         <Text style={st.note}>Indicative only. Weather, approvals, labour and material supply change real timelines.</Text></View>
       <View style={st.card}><SectionTitle icon="cube-outline" title="Material estimate" sub="Rule-of-thumb quantities for the structure" />
         {mats.map(m => <View key={m.key} style={st.rowBetween}><Text style={st.sub}>{m.label}</Text><Text style={st.label}>{m.qty.toLocaleString('en-IN')} <Text style={st.note}>{m.unit}</Text></Text></View>)}
@@ -616,11 +616,11 @@ const st = themed(() => StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: 26, padding: 18, gap: 14, borderWidth: 1, borderColor: colors.line, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
   cardTitle: { fontSize: 16, fontWeight: '700', color: colors.ink }, price: { fontSize: 18, fontWeight: '800', color: colors.green },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 12px 24px -12px rgba(214,58,189,0.8)' },
+  primary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 12px 24px -12px rgba(214,58,189,0.8)' },
   primaryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   outline: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   outlineText: { color: colors.green, fontWeight: '700', fontSize: 15 },
-  smallBtn: { minHeight: 38, paddingHorizontal: 16, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' }, smallBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  smallBtn: { minHeight: 38, paddingHorizontal: 16, borderRadius: 999, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' }, smallBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 }, iconBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, boxShadow: '0 8px 18px -12px rgba(101,52,220,0.6)', borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   steps: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }, stepItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'center', justifyContent: 'center' }, stepLabel: { fontSize: 13, color: colors.muted },
@@ -638,12 +638,12 @@ const st = themed(() => StyleSheet.create({
   pill: { flexShrink: 0, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.soft, backgroundImage: gradients.soft }, pillText: { fontSize: 11, fontWeight: '700', color: colors.green },
   infoBox: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 18, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'flex-start' },
   warn: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.dangerSoft, alignItems: 'center' },
-  dark: { flexDirection: 'row', alignItems: 'center', padding: 20, borderRadius: 26, backgroundColor: colors.green, backgroundImage: gradients.primary, gap: 12 },
+  dark: { flexDirection: 'row', alignItems: 'center', padding: 20, borderRadius: 26, backgroundColor: colors.fill, backgroundImage: gradients.primary, gap: 12 },
   darkLabel: { color: '#fff', opacity: 0.85, fontSize: 11, fontWeight: '700', letterSpacing: 1 }, darkValue: { color: '#fff', fontSize: 26, fontWeight: '800' }, darkNote: { color: '#fff', opacity: 0.9, fontSize: 12 },
-  emiBox: { borderRadius: 20, padding: 14, gap: 3, backgroundColor: colors.green, backgroundImage: gradients.primary },
-  tabs: { flexDirection: 'row', padding: 5, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 8px 24px rgba(101,52,220,0.08)' }, tab: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center', paddingVertical: 11, paddingHorizontal: 4, borderRadius: 999 }, tabOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 8px 18px -10px rgba(101,52,220,0.8)' }, tabText: { fontSize: 12.5, color: colors.muted, fontWeight: '600' },
+  emiBox: { borderRadius: 20, padding: 14, gap: 3, backgroundColor: colors.fill, backgroundImage: gradients.primary },
+  tabs: { flexDirection: 'row', padding: 5, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 8px 24px rgba(101,52,220,0.08)' }, tab: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center', paddingVertical: 11, paddingHorizontal: 4, borderRadius: 999 }, tabOn: { backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 8px 18px -10px rgba(101,52,220,0.8)' }, tabText: { fontSize: 12.5, color: colors.muted, fontWeight: '600' },
   stat: { flex: 1, padding: 12, borderRadius: 18, backgroundColor: colors.sage, borderWidth: 1, borderColor: colors.line, gap: 2 }, statValue: { fontSize: 17, fontWeight: '900', color: colors.ink },
-  typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, typeTile: { width: '31.5%', flexGrow: 1, padding: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 3 }, typeTileOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: 'transparent', boxShadow: '0 10px 22px -12px rgba(101,52,220,0.8)' }, typeLabel: { fontSize: 13.5, fontWeight: '800', color: colors.ink }, typeSub: { fontSize: 10.5, color: colors.muted, lineHeight: 14 },
+  typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, typeTile: { width: '31.5%', flexGrow: 1, padding: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 3 }, typeTileOn: { backgroundColor: colors.fill, backgroundImage: gradients.primary, borderColor: 'transparent', boxShadow: '0 10px 22px -12px rgba(101,52,220,0.8)' }, typeLabel: { fontSize: 13.5, fontWeight: '800', color: colors.ink }, typeSub: { fontSize: 10.5, color: colors.muted, lineHeight: 14 },
   optionCard: { width: 200, padding: 12, borderRadius: 22, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 6 }, optionPreview: { alignItems: 'center', justifyContent: 'center', padding: 6, borderRadius: 16, backgroundColor: colors.soft, backgroundImage: gradients.soft, minHeight: 120 },
   roomRow: { padding: 12, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, gap: 8 }, miniBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.soft, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   sizeBox: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 38, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, sizeInput: { flex: 1, color: colors.ink, fontSize: 14, minWidth: 0 },
@@ -651,28 +651,28 @@ const st = themed(() => StyleSheet.create({
   ghostBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.green }, ghostText: { fontSize: 12, fontWeight: '700', color: colors.green },
   space: { width: '48%', padding: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sage, gap: 2 },
   bar: { height: 6, borderRadius: 3, backgroundColor: colors.soft }, divider: { height: 1, backgroundColor: colors.line }, stageNo: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'center', justifyContent: 'center' },
-  hero: { padding: 22, borderRadius: 28, gap: 12, overflow: 'hidden', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 16px 36px rgba(101,52,220,0.32)' },
+  hero: { padding: 22, borderRadius: 28, gap: 12, overflow: 'hidden', backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 16px 36px rgba(101,52,220,0.32)' },
   orbA: { position: 'absolute', right: -40, top: -50, width: 170, height: 170, borderRadius: 85, backgroundColor: 'rgba(255,255,255,0.14)' },
   orbB: { position: 'absolute', right: 40, bottom: -70, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(255,255,255,0.09)' },
   heroBadge: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.2)' }, heroBadgeText: { color: '#fff', fontSize: 10.5, fontWeight: '800', letterSpacing: 1 },
   heroTitle: { color: '#fff', fontSize: 25, fontWeight: '800', lineHeight: 31 }, heroSub: { color: '#fff', opacity: 0.92, fontSize: 13.5, lineHeight: 20 },
   glass: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' }, glassText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  heroBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: '#fff', marginTop: 4 }, heroBtnText: { color: colors.green, fontWeight: '800', fontSize: 15 },
+  heroBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: '#fff', marginTop: 4 }, heroBtnText: { color: '#6534DC', fontWeight: '800', fontSize: 15 },
   chip: { width: 40, height: 40, borderRadius: 14, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'center', justifyContent: 'center' },
   progressRow: { flexDirection: 'row', gap: 8 }, progress: { height: 6, borderRadius: 3, backgroundColor: colors.line },
-  facing: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, facingOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: 'transparent', boxShadow: '0 10px 22px -12px rgba(101,52,220,0.8)' }, facingText: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  facing: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, facingOn: { backgroundColor: colors.fill, backgroundImage: gradients.primary, borderColor: 'transparent', boxShadow: '0 10px 22px -12px rgba(101,52,220,0.8)' }, facingText: { fontSize: 12, fontWeight: '700', color: colors.ink },
   // Pastel extras: header card, step bubbles, card icon tiles, info chips and round actions
   heroHouse: { position: 'absolute', right: 18, top: 16, width: 46, height: 46, borderRadius: 23, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 20px -8px rgba(40,10,90,0.45)' },
   headCard: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, paddingRight: 12, borderRadius: 26, backgroundColor: colors.soft, backgroundImage: gradients.soft, borderWidth: 1, borderColor: colors.line, boxShadow: '0 12px 28px -18px rgba(101,52,220,0.5)' },
-  headBubble: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 8px 16px -8px rgba(214,58,189,0.7)' },
+  headBubble: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 8px 16px -8px rgba(214,58,189,0.7)' },
   stepRow: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 6 },
   stepItem2: { alignItems: 'center', gap: 6, width: 64 },
   stepBubble: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.line },
-  stepBubbleOn: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderColor: 'transparent' },
+  stepBubbleOn: { backgroundColor: colors.fill, backgroundImage: gradients.primary, borderColor: 'transparent' },
   stepBubbleNow: { boxShadow: '0 0 0 5px rgba(101,52,220,0.16), 0 8px 16px -8px rgba(214,58,189,0.7)' },
   stepNum: { fontSize: 14, fontWeight: '800', color: colors.muted },
   stepLine: { flex: 1, height: 3, marginTop: 16, borderRadius: 2, backgroundColor: colors.line },
-  stepLineOn: { backgroundColor: colors.green, backgroundImage: gradients.primary },
+  stepLineOn: { backgroundColor: colors.fill, backgroundImage: gradients.primary },
   cardRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   cardIcon: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

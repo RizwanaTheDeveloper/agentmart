@@ -3,13 +3,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../AppText';
 import { buyerApi } from '../api';
 import { gradients } from '../palette';
 import { useBuyer } from '../state';
-import { colors, themed } from '../theme';
+import { colors, isDarkTheme, themed } from '../theme';
 import { useCoinPurchase } from '../coin-purchase';
 
 type CoinsResponse = { balance: number; packs: Record<string, number> };
@@ -18,8 +18,12 @@ type CoinEntry = { id: string; delta: number; reason: string; ref: string; creat
 // What each kind of movement is called in the history. Unknown kinds are shown as they are.
 const reasonLabels: Record<string, string> = { purchase: 'Coins bought', trends: 'Future price trends', airaa: 'Airaa reply', manual: 'Manual grant', 'register-view': 'Government record view', 'chat-unlock': 'Seller enquiry', refund: 'Refund' };
 
-// Pastel tints for the pack tiles, so each pack looks like a little sticker.
-const packTints = ['#FFE6F2', '#EBE3FF', '#E0F8EE'];
+// The icon in front of each kind of movement in the history.
+const reasonIcons: Record<string, keyof typeof Ionicons.glyphMap> = { purchase: 'bag-add', trends: 'trending-up', airaa: 'sparkles', manual: 'gift', 'register-view': 'document-text', 'chat-unlock': 'chatbubbles', refund: 'arrow-undo' };
+
+// Pastel tints for the pack tiles: pink, lavender and mint, fading to the card colour at the bottom.
+const packTints = () => isDarkTheme() ? ['#5A2A46', '#443063', '#22493D'] : ['#FFD9EC', '#E2D6FF', '#CFF3E4'];
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 // The iSmart coin: a polished gold coin. A metal rim, a bright face, an engraved iS and a sparkle,
 // so it looks like a shiny game coin.
@@ -81,8 +85,6 @@ let saved: { token: string; balance: number; packs: CoinPack[]; entries?: CoinEn
 export default function Coins() {
   const [openId, setOpenId] = useState<string | null>(null);
   const token = useBuyer().session?.token || '';
-  // Phones narrower than 400px: the Buy button moves under each pack name, and the cards get less padding.
-  const compact = useWindowDimensions().width < 400;
   const last = saved?.token === token ? saved : null;
   const [balance, setBalance] = useState<number | null>(last?.balance ?? null);
   const [packs, setPacks] = useState<CoinPack[]>(last?.packs ?? []);
@@ -121,26 +123,33 @@ export default function Coins() {
 
   const purchase = useCoinPurchase({ token, productIds: packs.map(p => p.productId), onCredited: () => void load() });
 
-  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}>
+  // No top inset here: the coloured strip behind the status bar (WorkspaceSwitch) already takes that space.
+  return <SafeAreaView edges={['left', 'right', 'bottom']} style={s.screen}>
     <View style={s.header}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={s.back}><Ionicons name="chevron-back" size={24} color={colors.ink} /></Pressable>
       <Text accessibilityRole="header" style={s.headerTitle}>Wallet</Text>
     </View>
     <ScrollView contentContainerStyle={s.content}>
       <>
-        <View style={[s.card, s.balanceCard]}>
-          <View style={s.balanceTop}>
-            <Text style={s.balanceLabel}>Your balance</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Refresh balance" disabled={loading} onPress={() => void load()} style={({ pressed }) => [s.refresh, (loading || pressed) && { opacity: 0.6 }]}><Ionicons name="refresh" size={18} color={colors.green} /></Pressable>
+        <View style={s.hero}>
+          <View style={[s.bubble, { width: 190, height: 190, right: -50, top: -80 }]} />
+          <View style={[s.bubble, { width: 110, height: 110, left: -30, bottom: -60 }]} />
+          <Ionicons name="sparkles" size={18} color="#FFE98A" style={{ position: 'absolute', right: 100, bottom: 88 }} />
+          <View style={s.heroTop}>
+            <Ionicons name="wallet" size={18} color="#FFFFFF" />
+            <Text style={s.heroLabel}>Your balance</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Refresh balance" hitSlop={6} disabled={loading} onPress={() => void load()} style={({ pressed }) => [s.refresh, (loading || pressed) && { opacity: 0.6 }]}><Ionicons name="refresh" size={19} color="#FFFFFF" /></Pressable>
           </View>
-          {loading && balance === null ? <ActivityIndicator color={colors.green} accessibilityLabel="Loading your coins" />
-            : <View style={s.balanceCenter}>
-              <CoinPair size={40} />
-              <Text accessibilityLabel={`Coin balance: ${balance ?? 0}`} style={s.balance}>{balance ?? 0}</Text>
-              <View style={s.balancePill}><Text style={s.balancePillText}>iSmart coins</Text></View>
-            </View>}
-          {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+          <View style={s.heroMain}>
+            <View style={s.heroFigures}>
+              {loading && balance === null ? <ActivityIndicator color="#FFFFFF" style={s.heroLoading} accessibilityLabel="Loading your coins" />
+                : <Text numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Coin balance: ${balance ?? 0}`} style={s.balance}>{(balance ?? 0).toLocaleString()}</Text>}
+              <Text style={s.heroUnit}>iSmart coins</Text>
+            </View>
+            <CoinPair size={72} stacked={4} />
+          </View>
         </View>
+        {!!error && <Text accessibilityRole="alert" style={[s.error, s.heroError]}>{error}</Text>}
 
         <View style={s.card}>
           <Text accessibilityRole="header" style={s.title}>Top up</Text>
@@ -150,16 +159,16 @@ export default function Coins() {
             // Buy stays tappable everywhere except while a purchase is starting, or while Android is still loading prices.
             const canBuy = !purchase.buying && (purchase.status === 'unavailable' || (purchase.status === 'ready' && !!price));
             const label = purchase.buying === pack.productId ? 'Buying…'
-              : price ? `Buy · ${price}`
-              : purchase.status === 'connecting' ? 'Connecting…'
-              : purchase.status === 'ready' ? 'Loading price…' : 'Buy';
-            return <View key={pack.productId} style={[s.pack, s.packTile, { backgroundColor: packTints[index % packTints.length] }]}>
-              <CoinPair size={26} stacked={pack.coins >= 1000 ? 6 : pack.coins >= 500 ? 4 : 2} faces={pack.coins >= 500 ? 2 : 1} />
-              <View style={[s.packBody, s.packTileBody]}>
-                <Text style={s.packNumber}>{pack.coins}</Text>
+              : price ? price
+              : purchase.status === 'unavailable' ? 'Buy' : 'Loading…';
+            return <View key={pack.productId} style={[s.packTile, { backgroundImage: `linear-gradient(180deg, ${packTints()[index % 3]}, ${colors.surface})` }]}>
+              <CoinPair size={34} stacked={pack.coins >= 1000 ? 6 : pack.coins >= 500 ? 4 : 2} faces={pack.coins >= 500 ? 2 : 1} />
+              <View style={s.packTileBody}>
+                <Text style={s.packNumber}>{pack.coins.toLocaleString()}</Text>
+                <Text style={s.packUnit}>coins</Text>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Buy ${pack.coins} coins`} disabled={!canBuy} onPress={() => purchase.buy(pack.productId)} style={({ pressed }) => [s.buy, !canBuy && s.buyOff, pressed && canBuy && s.pressed]}>
-                <Text style={[s.buyText, !canBuy && s.buyOffText]}>{label}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Buy ${pack.coins} coins${price ? ` for ${price}` : ''}`} disabled={!canBuy} onPress={() => purchase.buy(pack.productId)} style={({ pressed }) => [s.buy, !canBuy && s.buyOff, pressed && canBuy && s.pressed]}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[s.buyText, !canBuy && s.buyOffText]}>{label}</Text>
               </Pressable>
             </View>;
           })}</View>
@@ -170,17 +179,17 @@ export default function Coins() {
 
         <View style={s.card}>
           <Text accessibilityRole="header" style={s.title}>History</Text>
-          {entries.map(entry => <Pressable key={entry.id} accessibilityRole="button" accessibilityState={{ expanded: openId === entry.id }} onPress={() => setOpenId(openId === entry.id ? null : entry.id)} style={[s.pack, { flexWrap: 'wrap' }]}>
-            <View style={[s.packIcon, { backgroundColor: entry.delta > 0 ? colors.soft : colors.dangerSoft }]}>
-              <Ionicons name={entry.delta > 0 ? 'arrow-down-outline' : 'arrow-up-outline'} size={20} color={entry.delta > 0 ? colors.green : colors.danger} />
+          {entries.map((entry, index) => { const added = entry.delta > 0; return <Pressable key={entry.id} accessibilityRole="button" accessibilityState={{ expanded: openId === entry.id }} onPress={() => setOpenId(openId === entry.id ? null : entry.id)} style={({ pressed }) => [s.entry, index > 0 && s.entryLine, pressed && { opacity: 0.7 }]}>
+            <View style={[s.entryIcon, { backgroundColor: added ? s.added.backgroundColor : colors.soft }]}>
+              <Ionicons name={reasonIcons[entry.reason] || (added ? 'arrow-down' : 'arrow-up')} size={20} color={added ? colors.emerald : colors.green} />
             </View>
-            <View style={s.packBody}>
-              <Text style={s.packTitle}>{reasonLabels[entry.reason] || entry.reason}</Text>
-              <Text style={s.packCaption}>{new Date(entry.created).toLocaleString()}</Text>
+            <View style={s.entryBody}>
+              <Text style={s.entryTitle}>{reasonLabels[entry.reason] || entry.reason}</Text>
+              <Text style={s.entryDate}>{when(entry.created)}</Text>
             </View>
-            <Text accessibilityLabel={`${entry.delta > 0 ? 'Added' : 'Spent'} ${Math.abs(entry.delta)} coins`} style={[s.delta, { color: entry.delta > 0 ? colors.green : colors.danger }]}>{entry.delta > 0 ? '+' : '−'}{Math.abs(entry.delta)}</Text>
-            {openId === entry.id && <Text style={[s.packCaption, { flexBasis: '100%', fontSize: 13, lineHeight: 19, marginTop: 4 }]}>{explain(entry)}</Text>}
-          </Pressable>)}
+            <View style={[s.delta, added ? s.added : s.spent]}><Text accessibilityLabel={`${added ? 'Added' : 'Spent'} ${Math.abs(entry.delta)} coins`} style={[s.deltaText, { color: added ? colors.emerald : colors.danger }]}>{added ? '+' : '−'}{Math.abs(entry.delta).toLocaleString()}</Text></View>
+            {openId === entry.id && <Text style={s.entryNote}>{explain(entry)}</Text>}
+          </Pressable>; })}
           {loading && !entries.length && <ActivityIndicator color={colors.green} accessibilityLabel="Loading your history" />}
           {!!token && !entries.length && !loading && !error && <Text style={s.text}>No coins bought or spent yet.</Text>}
         </View>
@@ -190,51 +199,50 @@ export default function Coins() {
 }
 
 const s = themed(() => StyleSheet.create({
-  // A soft, cute wallet: pastel lavender cards with big rounded corners, bouncy pill buttons and friendly type.
+  // Seller Studio's Wallet (seller/app/seller-wallet.tsx) has the same design: keep the two alike.
   screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 0, paddingBottom: 0, marginTop: -8 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 14 },
   back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: '0 6px 14px -8px rgba(101,52,220,0.45)' },
-  headerTitle: { color: colors.deep, fontSize: 26 },
-  content: { paddingHorizontal: 14, paddingTop: 2, gap: 12, paddingBottom: 32 },
-  // Every card is a rounded, soft-shadowed panel.
-  card: { width: '100%', maxWidth: 560, alignSelf: 'center', borderRadius: 26, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 18, paddingVertical: 14, gap: 8, boxShadow: '0 12px 26px -16px rgba(101,52,220,0.4)' },
-  // The balance card has a soft pastel background so it stands out from the rest.
-  balanceCard: { backgroundColor: colors.soft, backgroundImage: gradients.soft },
-  title: { color: colors.ink, fontSize: 22 },
-  text: { color: colors.muted, fontSize: 15, lineHeight: 23 },
-  // The balance is centred: the coin, the big number, then a small pill with the coin name.
-  balanceTop: { flexDirection: 'row', alignItems: 'center' },
-  refresh: { marginLeft: 'auto', width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: '0 4px 10px -6px rgba(101,52,220,0.5)' },
-  balanceLabel: { color: colors.muted, fontSize: 14, letterSpacing: 0.4 },
-  balanceCenter: { alignItems: 'center', gap: 4, paddingVertical: 6 },
-  balance: { color: colors.deep, fontSize: 52, lineHeight: 60 },
-  balancePill: { marginTop: 4, backgroundColor: colors.surface, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 5, borderWidth: 1, borderColor: colors.line },
-  balancePillText: { color: colors.green, fontSize: 14 },
-  balanceRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  balanceUnit: { color: colors.green, fontSize: 18, marginLeft: 4 },
-  note: { color: colors.muted, fontSize: 13, lineHeight: 20 },
+  headerTitle: { color: colors.ink, fontSize: 24, fontWeight: '700' },
+  content: { paddingHorizontal: 14, paddingTop: 4, gap: 14, paddingBottom: 32 },
+  // The balance: a glossy purple card with white text and big gold coins.
+  hero: { width: '100%', maxWidth: 560, alignSelf: 'center', overflow: 'hidden', borderRadius: 28, padding: 20, gap: 14, backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 18px 32px -16px rgba(140,45,205,0.75)' },
+  bubble: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)' },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  heroLabel: { flex: 1, color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  refresh: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
+  heroMain: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
+  heroFigures: { flex: 1, minWidth: 0 },
+  heroLoading: { height: 62, alignSelf: 'flex-start' },
+  balance: { color: '#FFFFFF', fontSize: 54, lineHeight: 62, fontWeight: '700' },
+  heroUnit: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  heroError: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 6 },
+  card: { width: '100%', maxWidth: 560, alignSelf: 'center', borderRadius: 28, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 16, gap: 10, boxShadow: '0 14px 30px -18px rgba(101,52,220,0.45)' },
+  title: { color: colors.ink, fontSize: 19, fontWeight: '700' },
+  text: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   error: { color: colors.danger, fontSize: 14 },
-  primary: { backgroundColor: colors.green, backgroundImage: gradients.primary, borderRadius: 999, minHeight: 50, padding: 12, justifyContent: 'center', alignItems: 'center', boxShadow: '0 12px 22px -12px rgba(214,58,189,0.8)' },
-  primaryText: { color: 'white', fontSize: 16 },
-  secondary: { borderWidth: 1.5, borderColor: colors.green, borderRadius: 999, minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', alignSelf: 'center' },
-  secondaryText: { color: colors.green, fontSize: 15 },
-  // Pack tiles: soft pastel rows with a coin and a bouncy pill button.
-  pack: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: colors.soft },
-  packIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px -6px rgba(101,52,220,0.5)' },
-  packBody: { flex: 1, minWidth: 0, gap: 2 },
-  // Pack tiles sit side by side, each with its coin, name and button stacked in the middle.
-  packRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  packTile: { flexGrow: 1, flexBasis: '30%', minWidth: 0, flexDirection: 'column', alignItems: 'center', gap: 8, paddingVertical: 16, borderRadius: 22, borderWidth: 0, boxShadow: '0 10px 20px -14px rgba(101,52,220,0.5)' },
-  packTileBody: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignItems: 'center', gap: 0 },
-  packNumber: { color: colors.deep, fontSize: 24, textAlign: 'center' },
-  packTitle: { color: colors.ink, fontSize: 16 },
-  packCaption: { color: colors.muted, fontSize: 12 },
-  delta: { fontSize: 17 },
-  packCompact: { flexWrap: 'wrap' },
-  buyCompact: { flexBasis: '100%', alignItems: 'center' },
-  buy: { flexShrink: 0, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, paddingHorizontal: 16, paddingVertical: 9, minHeight: 40, justifyContent: 'center', boxShadow: '0 10px 18px -10px rgba(214,58,189,0.8)' },
-  buyOff: { backgroundColor: colors.surface, backgroundImage: 'none', boxShadow: 'none' },
-  buyText: { color: 'white', fontSize: 14 },
+  // Pack tiles sit side by side, each with its coins, amount and button.
+  packRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  packTile: { flexGrow: 1, flexBasis: '30%', minWidth: 0, alignItems: 'center', gap: 10, paddingHorizontal: 5, paddingTop: 18, paddingBottom: 6, borderRadius: 22, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  packTileBody: { alignItems: 'center' },
+  packNumber: { color: colors.ink, fontSize: 23, lineHeight: 28, fontWeight: '700', textAlign: 'center' },
+  packUnit: { color: colors.muted, fontSize: 12, lineHeight: 16 },
+  // The button fills its tile and shows only the price, so a long price stays on one line.
+  buy: { alignSelf: 'stretch', borderRadius: 999, backgroundColor: colors.fill, backgroundImage: gradients.primary, paddingHorizontal: 2, paddingVertical: 9, minHeight: 42, alignItems: 'center', justifyContent: 'center', boxShadow: '0 10px 18px -10px rgba(214,58,189,0.8)' },
+  buyOff: { backgroundColor: colors.soft, backgroundImage: 'none', boxShadow: 'none' },
+  buyText: { color: 'white', fontSize: 13, fontWeight: '700' },
   buyOffText: { color: colors.muted },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
+  // History: plain rows with a thin line between them. A tapped row shows its explanation underneath.
+  entry: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  entryLine: { borderTopWidth: 1, borderTopColor: colors.line },
+  entryIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  entryBody: { flex: 1, minWidth: 0, gap: 2 },
+  entryTitle: { color: colors.ink, fontSize: 15, fontWeight: '600' },
+  entryDate: { color: colors.muted, fontSize: 12 },
+  entryNote: { flexBasis: '100%', color: colors.muted, fontSize: 13, lineHeight: 19 },
+  delta: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  added: { backgroundColor: isDarkTheme() ? '#1F3B31' : '#DDF5EC' },
+  spent: { backgroundColor: colors.dangerSoft },
+  deltaText: { fontSize: 15, fontWeight: '700' },
 }));

@@ -2,9 +2,10 @@
 
 // Reference: 5GenVoice-RingMitra-v1.7.apk, final app.css and mitra.css overrides.
 // `green` remains the primary-action alias used by existing screens; the brand is purple.
-const light = { green: '#6534DC', deep: '#302642', hover: '#5124BC', emerald: '#187D68', gold: '#D7C1F2', paleGold: '#FFF0DE', peach: '#E6D1F5', saved: '#AA354D', ink: '#2E2945', muted: '#716B82', line: '#EDE3F1', background: '#FDECF3', surface: '#FFFFFF', sage: '#F4EBFA', soft: '#EFE7FB', danger: '#AA354D', dangerSoft: '#FCE8EE' };
+const light = { green: '#6534DC', fill: '#6534DC', deep: '#302642', hover: '#5124BC', emerald: '#187D68', gold: '#D7C1F2', paleGold: '#FFF0DE', peach: '#E6D1F5', saved: '#AA354D', ink: '#2E2945', muted: '#716B82', line: '#EDE3F1', background: '#FDECF3', surface: '#FFFFFF', sage: '#F4EBFA', soft: '#EFE7FB', danger: '#AA354D', dangerFill: '#AA354D', dangerSoft: '#FCE8EE' };
+// `fill` and `dangerFill` go behind white text and icons (buttons, chips, badges): `green` and `danger` are too pale for that in the dark theme.
 // A matching purple dark variant preserves the app's existing appearance preference.
-const dark: typeof light = { green: '#B894F6', deep: '#160F20', hover: '#A881EA', emerald: '#7CCDB2', gold: '#D7C1F2', paleGold: '#3B2C24', peach: '#E0B5E9', saved: '#EF9BAE', ink: '#F5EFFA', muted: '#BCACC8', line: '#46364F', background: '#19131F', surface: '#251D2D', sage: '#33243D', soft: '#37264B', danger: '#EF9BAE', dangerSoft: '#452432' };
+const dark: typeof light = { green: '#B894F6', fill: '#7B4BC9', deep: '#160F20', hover: '#A881EA', emerald: '#7CCDB2', gold: '#D7C1F2', paleGold: '#3B2C24', peach: '#E0B5E9', saved: '#EF9BAE', ink: '#F5EFFA', muted: '#BCACC8', line: '#46364F', background: '#19131F', surface: '#251D2D', sage: '#33243D', soft: '#37264B', danger: '#EF9BAE', dangerFill: '#B23A54', dangerSoft: '#452432' };
 // One shared object: its values are swapped when the theme changes, so `colors.green` read while drawing is always current.
 export const colors = { ...light };
 let themeVersion = 0, darkMode = false;

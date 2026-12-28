@@ -15,7 +15,7 @@ type Notice = ReturnType<typeof useNotifications>['notices'][number];
 function look(n: Notice): { icon: keyof typeof Ionicons.glyphMap; tone: string; tint: string } {
   const dark = isDarkTheme();
   if (n.kind === 'promotions') return { icon: 'megaphone-outline', tone: '#E8913B', tint: dark ? '#3A2A1C' : '#FFF1E0' };
-  if (n.kind === 'savedSearches') return { icon: 'bookmark-outline', tone: '#7A3DD8', tint: dark ? '#2A2040' : '#EFE7FB' };
+  if (n.kind === 'savedSearches') return { icon: 'bookmark-outline', tone: dark ? '#B894F6' : '#7A3DD8', tint: dark ? '#2A2040' : '#EFE7FB' };
   if (n.kind === 'priceDrops') return { icon: 'trending-down-outline', tone: '#1E9E6A', tint: dark ? '#1B3229' : '#E3F6EE' };
   if (n.kind === 'visits') return { icon: 'alarm-outline', tone: '#E8913B', tint: dark ? '#3A2A1C' : '#FFF1E0' };
   if (n.kind === 'listings') return { icon: 'home-outline', tone: '#3B8FE8', tint: dark ? '#1C2C40' : '#E6F1FD' };
@@ -84,20 +84,20 @@ const n = themed(() => StyleSheet.create({
   body: { flex: 1, minWidth: 0, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   title: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: colors.ink },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green, backgroundImage: gradients.primary },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.fill, backgroundImage: gradients.primary },
   property: { fontSize: 13, fontWeight: '600', color: colors.green },
   text: { fontSize: 13, lineHeight: 18, color: colors.muted },
   time: { fontSize: 11.5, color: colors.muted, marginTop: 2 },
   empty: { alignItems: 'center', gap: 8, padding: 28, borderRadius: 24, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
-  emptyIcon: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 6, backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 14px 26px -14px rgba(101,52,220,0.7)' },
+  emptyIcon: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 6, backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 14px 26px -14px rgba(101,52,220,0.7)' },
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' },
   emptyText: { fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center', maxWidth: 320 },
-  explore: { marginTop: 10, paddingHorizontal: 22, minHeight: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 14px 26px -14px rgba(214,58,189,0.8)' },
+  explore: { marginTop: 10, paddingHorizontal: 22, minHeight: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 14px 26px -14px rgba(214,58,189,0.8)' },
   exploreText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   popupBackdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20, backgroundColor: 'rgba(15,23,42,0.5)' },
   popupCard: { width: '100%', maxWidth: 380, alignItems: 'center', gap: 12, padding: 24, borderRadius: 24, backgroundColor: colors.surface },
   popupIcon: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   popupTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center' },
   popupBody: { fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center' },
-  popupButton: { alignSelf: 'stretch', minHeight: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, marginTop: 6 },
+  popupButton: { alignSelf: 'stretch', minHeight: 46, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill, marginTop: 6 },
 }));

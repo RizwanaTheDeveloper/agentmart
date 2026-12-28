@@ -1,26 +1,25 @@
 'use client';
-// The Seller wallet, styled like the buyer app's Wallet: the same colours, cards, coin logo and history rows.
+// The Seller wallet, the same design as the buyer app's Wallet (buyer/src/app/coins.tsx): keep the two alike. Its styles are the .sw-* rules in cute-pages.css.
 // Sellers get 30 starting coins. Their coins are used by Airaa.
 import {useEffect,useState} from 'react';
-import {ArrowDown,ArrowUp,RefreshCw} from 'lucide-react';
+import {ArrowDown,ArrowUp,Gift,RefreshCw,Smartphone,Sparkles,Undo2,Wallet} from 'lucide-react';
 
 type Entry={id:string;delta:number;reason:string;ref:string;created:string};
 type Summary={balance:number;cost:number;freeReplies:number;starter:number;packs:Record<string,number>};
-// Pastel tints for the pack tiles, the same as the buyer wallet.
-const packTints=['#FFE6F2','#EBE3FF','#E0F8EE'];
-
-const C={green:'#6534DC',deep:'#302642',ink:'#2E2945',muted:'#716B82',line:'#EDE3F1',surface:'#FFFFFF',soft:'#EFE7FB',danger:'#AA354D',emerald:'#187D68'};
-const page='radial-gradient(ellipse at 1% 0%, #C9E1FB 0%, transparent 60%), radial-gradient(ellipse at 100% 20%, #FFE4CC 0%, transparent 55%), linear-gradient(180deg, #E8E8FA 0%, #FDEBF2 55%, #FFF2F7 100%)';
-const softGradient='linear-gradient(105deg, #EDE2FF, #FFDDF1)';
 const reasons:Record<string,string>={starter:'Starting coins',airaa:'Airaa reply',refund:'Refund',manual:'Manual grant'};
+// The icon in front of each kind of movement in the history.
+const icons:Record<string,typeof Gift>={starter:Gift,manual:Gift,airaa:Sparkles,refund:Undo2};
+const when=(iso:string)=>new Date(iso).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
 
 // The iSmart coin: a polished gold coin with a bright face and an engraved "iS".
 function CoinLogo({size}:{size:number}){
   const rim=Math.max(2,size*0.09);
-  return <div style={{width:size,height:size,borderRadius:size/2,backgroundImage:'linear-gradient(145deg, #FFF6BF 0%, #F7C21A 45%, #B97700 100%)',display:'flex',alignItems:'center',justifyContent:'center',boxShadow:'0 8px 16px -6px rgba(185,119,0,0.9)',flexShrink:0}}>
+  return <div style={{position:'relative',width:size,height:size,borderRadius:size/2,backgroundImage:'linear-gradient(145deg, #FFF6BF 0%, #F7C21A 45%, #B97700 100%)',display:'flex',alignItems:'center',justifyContent:'center',boxShadow:'0 8px 16px -6px rgba(185,119,0,0.9)',flexShrink:0}}>
     <div style={{width:size-rim*2,height:size-rim*2,borderRadius:size/2,backgroundImage:'linear-gradient(160deg, #FFF3A6 0%, #FFD23F 50%, #E8A000 100%)',border:'1px solid rgba(255,255,255,0.7)',display:'flex',alignItems:'center',justifyContent:'center'}}>
       <span style={{color:'#FFF9DC',fontSize:size*0.34,letterSpacing:-size*0.01,textShadow:`0 ${size*0.03}px 0 #A8640A`,lineHeight:1}}>iS</span>
     </div>
+    <div style={{position:'absolute',top:size*0.12,left:size*0.22,width:size*0.2,height:size*0.1,borderRadius:size*0.05,background:'rgba(255,255,255,0.9)',transform:'rotate(-30deg)'}}/>
+    <div style={{position:'absolute',bottom:size*0.14,right:size*0.16,width:size*0.08,height:size*0.08,borderRadius:size*0.04,background:'rgba(255,255,255,0.8)'}}/>
   </div>;
 }
 
@@ -28,7 +27,7 @@ function CoinLogo({size}:{size:number}){
 function CoinPair({size,stacked=2,faces=1}:{size:number;stacked?:number;faces?:number}){
   const width=size*0.86,edge=size*0.3,gap=size*0.02,stackW=width+size*0.05;
   const step=stacked>2?edge*0.6:edge+gap,stackH=edge+step*(stacked-1),shift=size*0.2*(faces-1),stackLeft=size-stackW*0.8+shift;
-  const edgeStyle={width,height:edge,borderRadius:edge/2,backgroundImage:'linear-gradient(145deg, #FFF6BF 0%, #F7C21A 45%, #B97700 100%)',position:'absolute' as const};
+  const edgeStyle={width,height:edge,borderRadius:edge/2,backgroundImage:'linear-gradient(145deg, #FFF6BF 0%, #F7C21A 45%, #B97700 100%)',position:'absolute' as const,boxSizing:'border-box' as const,border:'1px solid #B97700',boxShadow:'inset 0 2px 0 rgba(255,255,255,0.7), 0 3px 6px -2px rgba(120,70,0,0.55)'};
   return <div aria-hidden style={{position:'relative',width:size+stackW*0.2+shift,height:size,flexShrink:0}}>
     <div style={{position:'absolute',left:stackLeft,top:size-stackH,width:stackW,height:stackH}}>
       {Array.from({length:stacked},(_,i)=><div key={i} style={{...edgeStyle,left:i%2?size*0.05:0,top:(stacked-1-i)*step}}/>)}
@@ -36,8 +35,6 @@ function CoinPair({size,stacked=2,faces=1}:{size:number;stacked?:number;faces?:n
     {Array.from({length:faces},(_,i)=><div key={'f'+i} style={{position:'absolute',left:size*0.2*i,top:0}}><CoinLogo size={size}/></div>)}
   </div>;
 }
-
-const card={width:'100%',maxWidth:560,alignSelf:'center' as const,borderRadius:26,border:`1px solid ${C.line}`,background:C.surface,padding:18,display:'grid',gap:12,boxShadow:'0 12px 26px -16px rgba(101,52,220,0.4)',boxSizing:'border-box' as const};
 
 export default function SellerWallet(){
   const [summary,setSummary]=useState<Summary|null>(null);
@@ -89,56 +86,49 @@ export default function SellerWallet(){
     app.postMessage('agentmart:buy-coins:'+productId);
   }
 
-  return <section aria-label="Wallet" style={{minHeight:'100%',backgroundImage:page,padding:'8px 14px 32px',display:'grid',gap:12,alignContent:'start'}}>
-    <div style={{display:'flex',alignItems:'center',gap:8,paddingTop:4}}>
-      <h1 style={{color:C.ink,fontSize:24,fontWeight:400,margin:0,flex:1}}>Wallet</h1>
-      <button type="button" aria-label="Refresh balance" onClick={()=>void load()} disabled={loading} style={{width:44,height:44,borderRadius:22,border:'none',background:C.surface,display:'flex',alignItems:'center',justifyContent:'center',boxShadow:'0 6px 14px -8px rgba(101,52,220,0.45)',cursor:'pointer',opacity:loading?0.5:1}}>
-        <RefreshCw size={20} color={C.ink}/>
-      </button>
-    </div>
+  return <section className="seller-wallet" aria-label="Wallet">
+    <h1 className="sw-heading">Wallet</h1>
 
-    {error&&<p role="alert" style={{color:C.danger,margin:0,fontSize:14,maxWidth:560,alignSelf:'center',width:'100%'}}>{error}</p>}
-
-    <div style={{...card,backgroundColor:C.soft,backgroundImage:softGradient,gap:8}}>
-      <span style={{color:C.muted,fontSize:14,letterSpacing:0.4}}>Your balance</span>
-      <div style={{display:'grid',justifyItems:'center',gap:4,padding:'6px 0'}}>
-        {loading&&!summary?<span style={{color:C.muted,fontSize:14}}>Loading…</span>:<>
-          <CoinPair size={40}/>
-          <span aria-label={`Coin balance: ${summary?.balance??0}`} style={{color:C.deep,fontSize:52,lineHeight:'60px'}}>{summary?.balance??0}</span>
-          <span style={{marginTop:4,background:C.surface,borderRadius:999,padding:'5px 14px',border:`1px solid ${C.line}`,color:C.green,fontSize:14}}>iSmart coins</span>
-        </>}
+    <div className="sw-hero">
+      <Sparkles className="sw-sparkle" size={18} aria-hidden="true"/>
+      <div className="sw-hero-top">
+        <Wallet size={18} aria-hidden="true"/><span>Your balance</span>
+        <button type="button" aria-label="Refresh balance" onClick={()=>void load()} disabled={loading}><RefreshCw size={18}/></button>
       </div>
-      {summary&&<span style={{color:C.muted,fontSize:13,lineHeight:'19px'}}>The first {summary.freeReplies} Airaa replies are free. After that each reply costs {summary.cost} coins, and Airaa asks before spending them.</span>}
+      <div className="sw-hero-main">
+        <div>
+          {loading&&!summary?<p className="sw-loading">Loading…</p>:<strong aria-label={`Coin balance: ${summary?.balance??0}`}>{(summary?.balance??0).toLocaleString()}</strong>}
+          <span>iSmart coins</span>
+        </div>
+        <CoinPair size={72} stacked={4}/>
+      </div>
     </div>
+    {error&&<p role="alert" className="sw-error">{error}</p>}
+    {summary&&<p className="sw-tip"><Sparkles size={18} aria-hidden="true"/><span>The first {summary.freeReplies} Airaa replies are free. After that each reply costs {summary.cost} coins, and Airaa asks before spending them.</span></p>}
 
-    <div style={card}>
-      <h2 style={{color:C.ink,fontSize:22,fontWeight:400,margin:0}}>Top up</h2>
-      <p style={{color:C.muted,fontSize:15,lineHeight:'23px',margin:0}}>Pick a coin pack. Coins are added to your wallet once the purchase is confirmed.</p>
-      <div style={{display:'flex',flexWrap:'wrap',gap:10}}>
-        {Object.entries(summary?.packs??{}).map(([productId,coins],index)=><div key={productId} style={{flexGrow:1,flexBasis:'30%',minWidth:0,display:'flex',flexDirection:'column',alignItems:'center',gap:8,padding:'16px 8px',borderRadius:22,background:packTints[index%packTints.length],boxShadow:'0 10px 20px -14px rgba(101,52,220,0.5)'}}>
-          <CoinPair size={26} stacked={coins>=1000?6:coins>=500?4:2} faces={coins>=500?2:1}/>
-          <span style={{color:C.deep,fontSize:24,lineHeight:'28px',textAlign:'center'}}>{coins}</span>
-          <button type="button" disabled={!native||!!buying} onClick={()=>buy(productId)} aria-label={`Buy ${coins} coins`} style={{border:'none',borderRadius:999,padding:'9px 16px',minHeight:40,fontSize:14,color:native&&!buying?'#FFFFFF':C.muted,background:native&&!buying?'linear-gradient(105deg, #6534DC, #C923C3)':C.surface,cursor:native&&!buying?'pointer':'not-allowed',boxShadow:native&&!buying?'0 10px 18px -10px rgba(201,35,195,0.8)':'none'}}>{buying===productId?'Buying…':'Buy'}</button>
+    <div className="sw-card">
+      <h2>Top up</h2>
+      <p>Pick a coin pack. Coins are added to your wallet once the purchase is confirmed.</p>
+      <div className="sw-packs">
+        {Object.entries(summary?.packs??{}).sort((a,b)=>a[1]-b[1]).map(([productId,coins])=><div key={productId} className="sw-pack">
+          <CoinPair size={34} stacked={coins>=1000?6:coins>=500?4:2} faces={coins>=500?2:1}/>
+          <div><strong>{coins.toLocaleString()}</strong><small>coins</small></div>
+          <button type="button" disabled={!native||!!buying} onClick={()=>buy(productId)} aria-label={`Buy ${coins} coins`}>{buying===productId?'Buying…':'Buy'}</button>
         </div>)}
       </div>
-      {!native&&<p style={{color:C.muted,fontSize:13,lineHeight:'19px',margin:0}}>Coin packs are bought in the Android app.</p>}
-      {notice&&<p role="status" style={{color:C.emerald,fontSize:14,margin:0}}>{notice}</p>}
-      {purchaseError&&<p role="alert" style={{color:C.danger,fontSize:14,margin:0}}>{purchaseError}</p>}
+      {!native&&<p className="sw-note"><Smartphone size={16} aria-hidden="true"/><span>Coin packs are bought in the Android app.</span></p>}
+      {notice&&<p role="status" className="sw-notice">{notice}</p>}
+      {purchaseError&&<p role="alert" className="sw-error">{purchaseError}</p>}
     </div>
 
-    <div style={card}>
-      <h2 style={{color:C.ink,fontSize:22,fontWeight:400,margin:0}}>History</h2>
-      {entries.length===0&&!loading&&<p style={{color:C.muted,fontSize:14,margin:0}}>Nothing yet. Your starting coins and Airaa replies will show here.</p>}
-      {entries.map(e=>{const spent=e.delta<0;return <div key={e.id} style={{display:'flex',alignItems:'center',gap:12,border:`1px solid ${C.line}`,borderRadius:20,padding:'12px 14px',background:spent?C.surface:C.soft}}>
-        <div style={{width:44,height:44,borderRadius:22,background:C.surface,display:'flex',alignItems:'center',justifyContent:'center',boxShadow:'0 4px 10px -6px rgba(101,52,220,0.5)',flexShrink:0}}>
-          {spent?<ArrowUp size={20} color={C.danger}/>:<ArrowDown size={20} color={C.green}/>}
-        </div>
-        <div style={{flex:1,minWidth:0,display:'grid',gap:2}}>
-          <span style={{color:C.ink,fontSize:16}}>{reasons[e.reason]||e.reason}</span>
-          <span style={{color:C.muted,fontSize:12}}>{new Date(e.created).toLocaleString()}</span>
-        </div>
-        <span style={{fontSize:17,color:spent?C.danger:C.emerald}}>{e.delta>0?'+':''}{e.delta}</span>
-      </div>;})}
+    <div className="sw-card">
+      <h2>History</h2>
+      {entries.length===0&&!loading&&<p>Nothing yet. Your starting coins and Airaa replies will show here.</p>}
+      {entries.length>0&&<ul className="sw-history">{entries.map(e=>{const added=e.delta>0,Icon=icons[e.reason]||(added?ArrowDown:ArrowUp);return <li key={e.id} className={added?'added':'spent'}>
+        <span className="sw-entry-icon"><Icon size={20} aria-hidden="true"/></span>
+        <div><strong>{reasons[e.reason]||e.reason}</strong><small>{when(e.created)}</small></div>
+        <b aria-label={`${added?'Added':'Spent'} ${Math.abs(e.delta)} coins`}>{added?'+':'−'}{Math.abs(e.delta).toLocaleString()}</b>
+      </li>;})}</ul>}
     </div>
   </section>;
 }

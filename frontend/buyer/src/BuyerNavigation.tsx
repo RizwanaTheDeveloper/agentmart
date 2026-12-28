@@ -112,11 +112,11 @@ const s = themed(() => StyleSheet.create({
   bottomIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   // Seller-style selected tab: gradient circle, pale ring, lifted a little.
   bottomHaloOn: { backgroundColor: colors.soft, transform: [{ translateY: -1 }, { scale: 1.08 }], ...({ transitionProperty: 'transform', transitionDuration: '180ms' } as object) },
-  bottomIconOn: { backgroundColor: colors.green, backgroundImage: gradients.primary },
+  bottomIconOn: { backgroundColor: colors.fill, backgroundImage: gradients.primary },
   bottomLabel: { fontSize: 11, color: colors.muted },
   layout: { flex: 1, flexDirection: 'row', backgroundColor: colors.background, backgroundImage: gradients.page },
   main: { flex: 1, minWidth: 0 },
-  sidebar: { width: 260, backgroundColor: colors.green, backgroundImage: gradients.primary, flexShrink: 0, height: '100%' },
+  sidebar: { width: 260, backgroundColor: colors.fill, backgroundImage: gradients.primary, flexShrink: 0, height: '100%' },
   profile: { backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 18, gap: 4, marginBottom: 8 },
   profileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 },
   logoPlate: { backgroundColor: '#FFFFFF', borderRadius: 18, paddingHorizontal: 6, overflow: 'hidden' },

@@ -36,7 +36,7 @@ const s = themed(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.line },
   iconBtn: { width: 42, height: 42, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 17, fontWeight: '800', color: colors.ink }, sub: { fontSize: 12, color: colors.muted },
-  done: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 42, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.green, backgroundImage: gradients.primary },
+  done: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 42, paddingHorizontal: 16, borderRadius: 12, backgroundColor: colors.fill, backgroundImage: gradients.primary },
   doneText: { color: '#fff', fontWeight: '700', fontSize: 14 },
   error: { color: colors.danger, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: colors.dangerSoft },
   stage: { flex: 1, minHeight: 0 },

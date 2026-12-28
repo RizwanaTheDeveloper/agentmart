@@ -76,6 +76,6 @@ function RobotIcon() {
 const webDrag = { touchAction: 'none', userSelect: 'none' } as object;
 const s = themed(() => StyleSheet.create({
   holder: { position: 'absolute', width: size, height: size, zIndex: 50 },
-  button: { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
+  button: { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
   name: { color: 'white', fontSize: 11, fontWeight: '800', marginTop: -2, letterSpacing: 0.3 },
 }));

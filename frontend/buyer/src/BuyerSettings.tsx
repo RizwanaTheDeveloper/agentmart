@@ -101,7 +101,7 @@ export default function BuyerSettings() {
       <View pointerEvents="none" style={[st.bubble, { width: 90, height: 90, right: 70, bottom: -50, opacity: 0.7 }]} />
       {auth.restoring || !user ? <ActivityIndicator color="white" accessibilityLabel={t('Loading your account')} /> : <>
         <View style={st.identity}>
-          <View style={st.avatarRing}><ProfileAvatar userId={user.id} name={user.name || user.email} size={60} backgroundColor="rgba(255,255,255,0.25)" textColor="white" /></View>
+          <View style={st.avatarRing}><ProfileAvatar userId={user.id} name={user.name || user.email} size={60} backgroundColor="#EFE7FB" textColor="#6534DC" /></View>
           <View style={st.details}>
             <View style={st.nameRow}><Text numberOfLines={1} style={st.name}>{user.name}</Text><View style={st.badge}><Text style={st.badgeText}>{t('Buyer')}</Text></View></View>
             <Text numberOfLines={1} style={st.heroMeta}>{user.email}</Text>
@@ -281,7 +281,7 @@ function Note({ text, action, error }: { text: string; action?: { label: string;
 }
 
 function ProfileField({ label, value }: { label: string; value: string }) {
-  return <View style={{ gap: 4 }}><Text style={st.epLabel}>{t(label)}</Text><View style={st.epField}><Text style={st.body}>{value || '—'}</Text><Ionicons name="lock-closed-outline" size={16} color="#C02B9E" /></View></View>;
+  return <View style={{ gap: 4 }}><Text style={st.epLabel}>{t(label)}</Text><View style={st.epField}><Text style={st.body}>{value || '—'}</Text><Ionicons name="lock-closed-outline" size={16} color={isDarkTheme() ? '#F09AD9' : '#C02B9E'} /></View></View>;
 }
 function ProfileLink({ icon, label, onPress }: { icon: ComponentProps<typeof Ionicons>['name']; label: string; onPress: () => void }) {
   return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [st.epLink, pressed && { transform: [{ scale: 0.985 }] }]}><Ionicons name={icon} size={20} color="white" /><Text style={st.epLinkText}>{t(label)}</Text><Ionicons name="chevron-forward" size={18} color="white" /></Pressable>;
@@ -317,7 +317,7 @@ const st = themed(() => StyleSheet.create({
   bubble: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.14)' },
   avatarRing: { borderRadius: 999, padding: 3, backgroundColor: 'rgba(255,255,255,0.85)', boxShadow: '0 10px 20px -8px rgba(40,10,90,0.5)' },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   initial: { fontSize: 24, fontWeight: '700', color: 'white' },
   details: { flex: 1, minWidth: 0, gap: 3 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -328,12 +328,12 @@ const st = themed(() => StyleSheet.create({
   heroMeta: { fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.86)' },
   outline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 44, borderRadius: 999, backgroundColor: 'white', boxShadow: '0 8px 18px -10px rgba(40,10,90,0.55)' },
   outlineText: { fontSize: 15, fontWeight: '700', color: '#6534DC' },
-  solid: { minHeight: 46, borderRadius: 12, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
+  solid: { minHeight: 46, borderRadius: 12, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' },
   solidText: { fontSize: 15, fontWeight: '600', color: 'white' },
   pressed: { opacity: 0.7 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 },
   sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sectionDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 0 0 3px rgba(101,52,220,0.14)' },
+  sectionDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 0 0 3px rgba(101,52,220,0.14)' },
   sectionTitle: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.5, color: colors.green, textTransform: 'uppercase' },
   sectionAction: { fontSize: 14, fontWeight: '600', color: colors.green },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
@@ -342,7 +342,7 @@ const st = themed(() => StyleSheet.create({
   rowLabel: { fontSize: 15, fontWeight: '600', color: colors.ink },
   rowCaption: { fontSize: 12, lineHeight: 17, color: colors.muted },
   rowValue: { maxWidth: '45%', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: isDarkTheme() ? '#3A2C5C' : '#EFE7FF', fontSize: 13, fontWeight: '700', color: colors.green },
-  count: { minWidth: 22, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center' },
+  count: { minWidth: 22, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center' },
   countText: { fontSize: 12, fontWeight: '700', color: 'white' },
   soon: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.line },
   soonText: { fontSize: 11, fontWeight: '600', color: colors.muted },
@@ -368,7 +368,7 @@ const st = themed(() => StyleSheet.create({
   dialogTitle: { fontSize: 20, fontWeight: '700', color: colors.ink, textAlign: 'center' },
   dialogText: { marginTop: 8, fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center' },
   dialogActions: { alignSelf: 'stretch', gap: 10, marginTop: 24 },
-  dialogDanger: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.danger },
+  dialogDanger: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.dangerFill },
   dialogDangerText: { fontSize: 16, fontWeight: '600', color: 'white' },
   dialogCancel: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   dialogCancelText: { fontSize: 16, fontWeight: '600', color: colors.ink },
@@ -376,7 +376,7 @@ const st = themed(() => StyleSheet.create({
   errorText: { fontSize: 13, color: colors.danger, textAlign: 'center' },
   page: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   pageRoot: { flex: 1, backgroundColor: colors.background },
-  pageTop: { backgroundColor: colors.green, backgroundImage: gradients.primary },
+  pageTop: { backgroundColor: colors.fill, backgroundImage: gradients.primary },
   pageHead: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingHorizontal: 8 },
   back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   pageTitle: { flex: 1, fontSize: 19, fontWeight: '700', color: 'white' },
@@ -386,7 +386,7 @@ const st = themed(() => StyleSheet.create({
   epRing: { borderRadius: 60, padding: 4, backgroundColor: '#fff', borderWidth: 3, borderColor: 'rgba(201,35,195,0.28)', boxShadow: '0 12px 24px -10px rgba(101,52,220,0.55)' },
   epLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.green, paddingLeft: 6 },
   epField: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 54, paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: 'rgba(101,52,220,0.1)', boxShadow: '0 10px 26px -18px rgba(101,52,220,0.55)' },
-  epLink: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingHorizontal: 18, borderRadius: 18, backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 14px 26px -14px rgba(101,52,220,0.7)' },
+  epLink: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 54, paddingHorizontal: 18, borderRadius: 18, backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 14px 26px -14px rgba(101,52,220,0.7)' },
   epLinkText: { flex: 1, color: 'white', fontSize: 15, fontWeight: '700' },
   fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.muted },
   field: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.background },

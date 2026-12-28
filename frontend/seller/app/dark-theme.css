@@ -19,6 +19,9 @@ html[data-theme="dark"] {
   --emerald: #7CCDB2;
 }
 html[data-theme="light"] { color-scheme: light; }
+/* The gradient behind white text (chosen chips, badges, the Settings card): deeper in the dark theme so the white stays readable. */
+:root { --fill-violet: #6534DC; --fill-pink: #D63ABD; }
+html[data-theme="dark"] { --fill-violet: #7445BA; --fill-pink: #A83CA4; }
 html[data-theme="dark"] body,
 html[data-theme="dark"] .main-shell,
 html[data-theme="dark"] .main-shell main { background: #19131F; color: var(--rd-ink); }
@@ -78,3 +81,33 @@ html[data-theme="dark"] .fp-field { color: #BCACC8; }
 html[data-theme="dark"] .fp-clear { background: #251D2D; border-color: #46364F; color: #F5EFFA; }
 html[data-theme="dark"] .fp-apply { background: #B894F6; }
 html[data-theme="dark"] .ss-page-head h2, html[data-theme="dark"] .ss-back { color: #fff; }
+
+/* Light patches and pale text the generated rules leave behind. The html body prefix wins over cute-pages.css, which loads last. */
+html[data-theme="dark"] body .btn.secondary,
+html[data-theme="dark"] body .btn.light { color: #D7C1F2; }
+html[data-theme="dark"] body .btn.light { background: #37264B; }
+html[data-theme="dark"] body .segmented-selector .segmented-selector-option.active { background: linear-gradient(105deg, #7445BA, #A83CA4); border-color: transparent; color: #fff; }
+html[data-theme="dark"] body .workspace-page.cute-page .avatar.pastel { background: linear-gradient(135deg, #3B2B58, #4C2649); color: #E0B5E9; box-shadow: inset 0 0 0 2px #46364F; }
+html[data-theme="dark"] body .modal .editor-tabs button.active,
+html[data-theme="dark"] body .ss-editprofile .ss-link { color: #fff; }
+html[data-theme="dark"] body .sidebar .nav-count { background: #7445BA; color: #fff; }
+
+/* Leftover green and teal surfaces from the first palette: the same purples as the rest of the dark theme. Status colours (such as Available) stay green. */
+html[data-theme="dark"] body .followup-row:hover,
+html[data-theme="dark"] body .table-wrap th,
+html[data-theme="dark"] body .table-wrap tbody tr:hover,
+html[data-theme="dark"] body .detail-metrics,
+html[data-theme="dark"] body .geo-box,
+html[data-theme="dark"] body .upload,
+html[data-theme="dark"] body .modal .editor-tabs button:not(.active),
+html[data-theme="dark"] body .ss-confirm-cancel { background-color: #33243D; }
+html[data-theme="dark"] body .ss-confirm-cancel:hover { background-color: #3E2C4A; }
+html[data-theme="dark"] body .modal .editor-tabs button:not(.active) { color: #BCACC8; }
+html[data-theme="dark"] body .chat-head { background: linear-gradient(105deg, #7445BA, #A83CA4); }
+html[data-theme="dark"] body .chat-head > .avatar,
+html[data-theme="dark"] body .enquiry-card > .avatar { background-color: #37264B; color: #E0B5E9; }
+html[data-theme="dark"] body .chat-page .conversation { background: #19131F; }
+html[data-theme="dark"] body .chat-page .conversation .bubble.buyer { background: #2C2136; }
+html[data-theme="dark"] body .chat-page .conversation .bubble.seller { background: #442951; }
+html[data-theme="dark"] body .chat-page .conversation .bubble small { color: #BCACC8; }
+html[data-theme="dark"] body .chat-page .day-sep span { background: #37264B; color: #D7C1F2; }

@@ -29,7 +29,7 @@ import type { BuyerListing } from './data/listings';
 import { money as appMoney } from './components';
 import { estimatePriceHistory } from './price-history';
 import { useBuyer } from './state';
-import { colors, gradients } from './theme';
+import { colors, gradients, isDarkTheme, themed } from './theme';
 
 import {
   ApiError,
@@ -38,8 +38,23 @@ import {
 } from './api';
 import CoinConfirm from './CoinConfirm';
 
-const COLORS = {
+// `navy` is for text and `fill` for the solid buttons behind white text; both follow the light or dark theme.
+const COLORS = themed(() => isDarkTheme() ? {
+  navy: colors.ink,
+  fill: colors.fill,
+  gold: '#E3C27E',
+  white: '#FFFFFF',
+  background: colors.surface,
+  border: colors.line,
+  text: colors.ink,
+  muted: colors.muted,
+  green: colors.emerald,
+  red: '#F58A8A',
+  blue: colors.green,
+  teal: colors.green,
+} : {
   navy: '#302642',
+  fill: '#302642',
   gold: '#C6A15B',
   white: '#FFFFFF',
   background: '#FFFFFF',
@@ -50,7 +65,7 @@ const COLORS = {
   red: '#DC2626',
   blue: '#6534DC',
   teal: '#6534DC',
-};
+});
 
 const DEMO_PRICES = [
   1000, 1200, 1400, 1600, 1800,
@@ -603,7 +618,7 @@ export default function PricePrediction({
       {/* Header */}
 
       {/* Theme gradient (purple to pink), read while drawing so it follows light and dark mode. */}
-      <View style={[styles.header, { backgroundColor: colors.green, backgroundImage: gradients.primary }]}>
+      <View style={[styles.header, { backgroundColor: colors.fill, backgroundImage: gradients.primary }]}>
         <View style={styles.headerRow}>
           <Text style={[styles.aiLabel, { color: colors.gold }]}>
             AI-POWERED INSIGHTS
@@ -782,7 +797,7 @@ export default function PricePrediction({
           disabled={loading}
           style={[
             styles.button,
-            { backgroundColor: colors.green, backgroundImage: gradients.primary },
+            { backgroundColor: colors.fill, backgroundImage: gradients.primary },
             loading && { opacity: 0.5 },
           ]}
         >
@@ -1111,9 +1126,9 @@ function EstimateRow({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => StyleSheet.create({
   container: {
-    backgroundColor: COLORS.white,
+    backgroundColor: COLORS.background,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -1123,7 +1138,7 @@ const styles = StyleSheet.create({
 
   // One even rhythm: every line in the header sits 8px below the one above it.
   header: {
-    backgroundColor: COLORS.navy,
+    backgroundColor: COLORS.fill,
     paddingHorizontal: 18,
     paddingVertical: 16,
     gap: 8,
@@ -1211,8 +1226,8 @@ const styles = StyleSheet.create({
   },
 
   selectedOption: {
-    backgroundColor: COLORS.navy,
-    borderColor: COLORS.navy,
+    backgroundColor: COLORS.fill,
+    borderColor: COLORS.fill,
   },
 
   optionText: {
@@ -1226,7 +1241,7 @@ const styles = StyleSheet.create({
   },
 
   button: {
-    backgroundColor: COLORS.navy,
+    backgroundColor: COLORS.fill,
     borderRadius: 10,
     padding: 15,
     alignItems: 'center',
@@ -1360,7 +1375,7 @@ const styles = StyleSheet.create({
   tableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EDE3F1',
+    backgroundColor: colors.soft,
     padding: 10,
   },
 
@@ -1472,14 +1487,14 @@ const styles = StyleSheet.create({
   infoBox: {
     padding: 12,
     borderRadius: 10,
-    backgroundColor: '#FDECF3',
+    backgroundColor: colors.sage,
     borderWidth: 1,
-    borderColor: '#E1D2F5',
+    borderColor: colors.line,
   },
 
   errorBox: {
     padding: 12,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: colors.dangerSoft,
     borderRadius: 8,
   },
 
@@ -1510,4 +1525,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 17,
   },
-});
+}));

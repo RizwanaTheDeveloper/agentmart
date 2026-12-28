@@ -143,7 +143,7 @@ html[data-theme="dark"] .ss-show { color: #E0B5E9; }
 /* ===== Soft pastel look (matches the cute pages: Overview, Map, Reports…). Colours come from the
    --ov-* variables that .workspace-page.cute-page sets (light and dark), with light fallbacks. ===== */
 .ss-settings, .ss-page { --ss-tint-1: #EFE7FF; --ss-ink-1: #6534DC; --ss-tint-2: #FDE7F5; --ss-ink-2: #C02B9E; --ss-tint-3: #E4F0FE; --ss-ink-3: #2F7BD6;
-  --ss-tint-4: #E3F7EE; --ss-ink-4: #1E9467; --ss-tint-5: #FFF0E0; --ss-ink-5: #D2731E; --ss-grad: linear-gradient(105deg, var(--ov-violet, #6534DC), var(--ov-pink, #D63ABD)); }
+  --ss-tint-4: #E3F7EE; --ss-ink-4: #1E9467; --ss-tint-5: #FFF0E0; --ss-ink-5: #D2731E; --ss-grad: linear-gradient(105deg, var(--fill-violet, #6534DC), var(--fill-pink, #D63ABD)); }
 html[data-theme="dark"] .ss-settings, html[data-theme="dark"] .ss-page { --ss-tint-1: hsl(262 32% 24%); --ss-ink-1: #C3AEFF; --ss-tint-2: hsl(318 30% 23%); --ss-ink-2: #F3A3E1;
   --ss-tint-3: hsl(212 32% 23%); --ss-ink-3: #9CC8F7; --ss-tint-4: hsl(155 28% 20%); --ss-ink-4: #86DDB5; --ss-tint-5: hsl(28 34% 21%); --ss-ink-5: #F4B77E; }
 

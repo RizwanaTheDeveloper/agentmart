@@ -45,7 +45,7 @@ export default function BuyerFilters({ value, onChange, lists, sort, onSort }: {
   // Each property type has its own icon and colour (the icon turns white on a selected pill).
   const typeLook: Record<string, { icon: React.ComponentProps<typeof Ionicons>['name']; color: string }> = {
     'Apartment / Flat': { icon: 'business', color: '#3B8FE8' }, 'Independent House / Villa': { icon: 'home', color: '#E8913B' }, 'Plot / Land': { icon: 'map', color: '#1E9E6A' },
-    'Builder Floor': { icon: 'layers', color: '#7A3DD8' }, 'Studio Apartment': { icon: 'bed', color: '#D6389B' }, 'Serviced Apartments': { icon: 'key', color: '#14A5B8' }, Commercial: { icon: 'storefront', color: '#D65A3A' },
+    'Builder Floor': { icon: 'layers', color: isDarkTheme() ? '#B894F6' : '#7A3DD8' }, 'Studio Apartment': { icon: 'bed', color: isDarkTheme() ? '#F09AD9' : '#D6389B' }, 'Serviced Apartments': { icon: 'key', color: '#14A5B8' }, Commercial: { icon: 'storefront', color: '#D65A3A' },
   };
   const chips = (key: 'types' | 'bhk' | 'categories', list: string[]) => <View style={st.wrap}>{list.map(item => { const on = draft[key].includes(item); const look = key === 'types' ? typeLook[item] : undefined; return <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => toggle(key, item)} style={({ pressed }) => [st.chip, on && st.chipOn, pressed && { transform: [{ scale: 0.95 }] }]}>{look ? <Ionicons name={look.icon} size={16} color={on ? 'white' : look.color} /> : on ? <Ionicons name="checkmark" size={14} color="white" /> : null}<Text style={[st.chipText, on && st.chipTextOn]}>{t(item)}</Text></Pressable>; })}</View>;
   const single = (key: keyof PropertyFilters, title: string, list: string[], compact = true, more: { none?: string; searchable?: boolean } = {}) => <Dropdown soft labelStyle={st.fieldLabel} compact={compact} searchable={more.searchable} title={t(title)} options={pick(list, more.none)} value={String(draft[key])} onChange={next => key === 'district' ? setDraft(old => ({ ...old, district: next, locality: '' })) : set(key, next as never)} />;
@@ -95,7 +95,7 @@ export default function BuyerFilters({ value, onChange, lists, sort, onSort }: {
 const st = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, backgroundColor: colors.surface, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, boxShadow: '0 12px 26px -16px rgba(101,52,220,0.5)' },
-  headerIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 8px 16px -8px rgba(201,35,195,0.75)' },
+  headerIcon: { width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 8px 16px -8px rgba(201,35,195,0.75)' },
   headerText: { fontSize: 20, fontWeight: '800', color: colors.ink },
   headerSub: { fontSize: 12, color: colors.muted, marginTop: 1 },
   close: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
@@ -106,7 +106,7 @@ const st = themed(() => StyleSheet.create({
   fieldLabel: { fontWeight: '600', marginLeft: 4 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.soft },
-  chipOn: { borderColor: 'transparent', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 8px 16px -8px rgba(201,35,195,0.7)' },
+  chipOn: { borderColor: 'transparent', backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 8px 16px -8px rgba(201,35,195,0.7)' },
   chipText: { fontSize: 13, fontWeight: '600', color: colors.green },
   chipTextOn: { color: 'white' },
   pair: { flexDirection: 'row', gap: 10 },
@@ -114,6 +114,6 @@ const st = themed(() => StyleSheet.create({
   footer: { flexDirection: 'row', gap: 12, padding: 16, backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, boxShadow: '0 -12px 26px -16px rgba(101,52,220,0.45)' },
   clear: { flex: 1, flexDirection: 'row', gap: 7, minHeight: 52, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   clearText: { color: colors.green, fontWeight: '700', fontSize: 15 },
-  apply: { flex: 2, minHeight: 52, borderRadius: 999, backgroundColor: colors.green, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', boxShadow: '0 12px 24px -10px rgba(201,35,195,0.8)' },
+  apply: { flex: 2, minHeight: 52, borderRadius: 999, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', boxShadow: '0 12px 24px -10px rgba(201,35,195,0.8)' },
   applyText: { color: 'white', fontWeight: '800', fontSize: 15 },
 }));

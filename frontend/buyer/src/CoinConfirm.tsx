@@ -30,7 +30,7 @@ const s = themed(() => StyleSheet.create({
   title: { color: colors.ink, fontSize: 18, fontWeight: '700', textAlign: 'center' },
   text: { color: colors.muted, fontSize: 14, lineHeight: 21, textAlign: 'center', marginBottom: 10 },
   // Full-width gradient button, with a secondary text button beneath it.
-  ok: { alignSelf: 'stretch', backgroundColor: colors.green, backgroundImage: gradients.primary, borderRadius: 14, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
+  ok: { alignSelf: 'stretch', backgroundColor: colors.fill, backgroundImage: gradients.primary, borderRadius: 14, minHeight: 46, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.88 },
   okText: { color: 'white', fontSize: 15, fontWeight: '700' },
   cancel: { alignSelf: 'stretch', minHeight: 42, alignItems: 'center', justifyContent: 'center' },

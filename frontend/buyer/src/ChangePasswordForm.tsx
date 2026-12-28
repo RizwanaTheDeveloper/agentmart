@@ -58,7 +58,7 @@ const s = themed(() => StyleSheet.create({
   error: { color: colors.danger, fontSize: 13 },
   show: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: 36 },
   showText: { color: colors.green, fontSize: 14, fontWeight: '600' },
-  save: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green },
+  save: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill },
   saveText: { color: 'white', fontSize: 16, fontWeight: '600' },
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.85 },

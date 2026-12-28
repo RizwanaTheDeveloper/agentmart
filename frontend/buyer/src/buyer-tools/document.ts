@@ -136,6 +136,6 @@ export function toolsDocument(storage: Record<string, string>, channel: string) 
     ${webTheme()}
     ${mapTheme()}
     @media(max-width:500px){#app{padding:12px!important}.hero{padding:18px!important}.grid{grid-template-columns:1fr!important}.facts{grid-template-columns:repeat(2,minmax(0,1fr))!important}h1{font-size:28px!important}}
-    .mapcredit{flex-wrap:wrap;gap:4px 8px}.mapretry{min-height:32px;padding:4px 10px;border-radius:6px;background:${colors.green};color:white}.mapretry[hidden]{display:none}
+    .mapcredit{flex-wrap:wrap;gap:4px 8px}.mapretry{min-height:32px;padding:4px 10px;border-radius:6px;background:${colors.fill};color:white}.mapretry[hidden]{display:none}
     </style></head><body><header id="header"></header><main id="app"></main><nav id="nav"></nav><div id="toast" role="status"></div><script>${script(bootstrap)}</script><script>${script(assets.locales)}</script><script>${script(paddedTiles(assets.script.replace('src="https://tile.openstreetmap.org/', 'data-osm-tile="https://tile.openstreetmap.org/')))}</script><script>${script(adaptation)}</script></body></html>`);
 }

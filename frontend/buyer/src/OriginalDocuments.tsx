@@ -111,7 +111,7 @@ const s = themed(() => StyleSheet.create({
   title: { fontSize: 16, fontWeight: '700', color: colors.ink },
   body: { fontSize: 13, lineHeight: 19, color: colors.muted },
   status: { fontSize: 14, fontWeight: '600', color: colors.green },
-  button: { minHeight: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green },
+  button: { minHeight: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill },
   buttonText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   doc: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line },
   docText: { flex: 1, color: colors.ink, fontSize: 14 },
