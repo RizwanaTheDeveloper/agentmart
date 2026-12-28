@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../AppText';
 import { Intro, Screen } from '../../components';
 import { useNotifications } from '../../notifications';
@@ -46,11 +46,11 @@ export default function Notifications() {
       : !notices.length ? empty(t('Nothing new yet.'), t('New matching properties and seller updates will appear here.'))
         : <View style={n.card}>{notices.map((x, k) => {
           const fresh = Date.parse(x.at) > (before ?? lastSeen), property = store.listings.find(p => p.id === x.propertyId), l = look(x);
-          return <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${fresh ? t('NEW') + '. ' : ''}${t(x.title)}. ${property?.title || 'Property'}`} onPress={() => x.enquiryId === undefined && ['listings', 'promotions', 'savedSearches', 'priceDrops', 'visits'].includes(x.kind) ? router.push({ pathname: '/property/[id]', params: { id: x.propertyId } }) : router.push({ pathname: '/enquiries', params: { id: x.enquiryId || '' } })} style={({ pressed }) => [n.row, k > 0 && n.divider, fresh && n.fresh, pressed && n.pressed]}>
+          return <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${fresh ? t('NEW') + '. ' : ''}${t(x.title)}. ${property?.title || 'Property'}`} onPress={() => x.app ? Alert.alert(t(x.title), x.body) : x.enquiryId === undefined && ['listings', 'promotions', 'savedSearches', 'priceDrops', 'visits'].includes(x.kind) ? router.push({ pathname: '/property/[id]', params: { id: x.propertyId } }) : router.push({ pathname: '/enquiries', params: { id: x.enquiryId || '' } })} style={({ pressed }) => [n.row, k > 0 && n.divider, fresh && n.fresh, pressed && n.pressed]}>
             <View style={[n.bubble, { backgroundColor: l.tint }]}><Ionicons name={l.icon} size={20} color={l.tone} /></View>
             <View style={n.body}>
               <View style={n.titleRow}><Text numberOfLines={1} style={n.title}>{t(x.title)}</Text>{fresh && <View accessibilityLabel={t('NEW')} style={n.dot} />}</View>
-              <Text numberOfLines={1} style={n.property}>{property?.title || (x.enquiryId === undefined ? x.title : t('Property enquiry'))}</Text>
+              <Text numberOfLines={1} style={n.property}>{x.app ? t('iSmart Realty') : property?.title || (x.enquiryId === undefined ? x.title : t('Property enquiry'))}</Text>
               {!!x.body && <Text numberOfLines={2} style={n.text}>{t(x.body)}</Text>}
               <Text style={n.time}>{new Date(x.at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}</Text>
             </View>
