@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { registerTool, type ToolParam } from '../../shared/register-tools';
 import { indianStates } from '../../shared/states';
@@ -23,6 +24,7 @@ type ToolTile = Tile & { tool: string; fields?: string[]; need?: string[]; missi
 const tabs: { name: string; tiles: Tile[] }[] = [
   { name: 'Before buying', tiles: [
     { id: 'land-record', label: 'Land record', icon: 'document-text-outline', tone: 'violet', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'The government land record of a survey number: area, land type and khata. Owner names are not shown.' },
+    { id: 'property-history', label: 'Property history', icon: 'time-outline', tone: 'green', tool: 'plot-lookup', fields: ['state', 'village', 'district', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: 'Deeds, loans, court cases and record changes of a survey number. This is not an official Encumbrance Certificate (EC).' },
     { id: 'court-cases', label: 'Court cases', icon: 'briefcase-outline', tone: 'sky', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], casesOnly: true, missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'Court cases linked to one survey number.' },
     { id: 'city-tax', label: 'City property tax', icon: 'receipt-outline', tone: 'orange', tool: 'tax', fields: ['id', 'state', 'city'], missing: 'No property with that tax number. Only the towns India Property Register holds are covered: check the number on the latest tax receipt, and add the town.', help: 'Yearly property tax and unpaid dues by the tax number (PTIN or assessment number).' },
     { id: 'panchayat-tax', label: 'Panchayat house tax', icon: 'home-outline', tone: 'pink', tool: 'village-houses', fields: ['state', 'lgd'], missing: 'No gram panchayat house register is held for this village.', help: 'The gram panchayat house-tax register of a village: door numbers, types and tax.' },
@@ -124,7 +126,8 @@ function ToolPage({ tile }: { tile: ToolTile }) {
       <View style={[s.iconSmall, { backgroundColor: look.tint }]}><Ionicons name={tile.icon} size={22} color={look.ink} /></View>
       <Text accessibilityRole="header" style={s.sheetTitle}>{t(tile.label)}</Text>
     </View>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.pageBody}>
+    {/* Scrolls the box being typed in above the keyboard; the gap leaves room for the Look up button too. */}
+    <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" bottomOffset={90} contentContainerStyle={s.pageBody}>
       <View style={s.page}>
         <Text style={s.muted}>{t(tile.help)}</Text>
         {params.map(field)}
@@ -140,7 +143,7 @@ function ToolPage({ tile }: { tile: ToolTile }) {
           </Pressable>) : <Text style={s.muted}>{t('Nothing matched. Check the spelling, or try the official name from the documents.')}</Text>}
         </View>}
         {answer && !answer.choices && <View style={s.result}>
-          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
+          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : tile.tool === 'plot-lookup' ? <History data={answer.data} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
             {plot && <View style={s.result}>
               <Text style={s.resultTitle}>{t(tile.casesOnly ? 'Court cases' : 'Full land record')}{plotNumber(plot.answer?.data)}</Text>
               {plot.busy ? <ActivityIndicator color={colors.green} /> : plot.error ? <Text accessibilityRole="alert" style={s.error}>{plot.error}</Text> : empty(plot.answer?.data) ? <Text style={s.muted}>{t('No record was found.')}</Text> : tile.casesOnly ? <PlotCases data={plot.answer!.data} /> : <Readout value={plot.answer!.data} depth={0} />}
@@ -148,7 +151,7 @@ function ToolPage({ tile }: { tile: ToolTile }) {
           <Text style={s.small}>{answer.source}{answer.fetchedAt ? ` · ${answer.fetchedAt.slice(0, 10)}` : ''}</Text>
         </View>}
       </View>
-    </ScrollView>
+    </KeyboardAwareScrollView>
   </SafeAreaView>;
 }
 
@@ -165,6 +168,36 @@ const plotIds = (data: unknown): string[] => {
 };
 
 const plotNumber = (data: unknown) => { const n = (data as { plot_no?: unknown } | null | undefined)?.plot_no; return typeof n === 'string' && n ? ` · ${n}` : ''; };
+
+// The history of one plot: where it is, then each kind of record, saying so when none is listed. It is not an EC.
+function History({ data }: { data: unknown }) {
+  const record = (data || {}) as Record<string, unknown>;
+  const village = (record.resolved_village || {}) as { name?: unknown; tehsil?: unknown; district?: { name?: unknown } };
+  const place = [village.name, village.tehsil, village.district?.name].filter(x => typeof x === 'string' && x).join(', ');
+  const sections: [string, unknown][] = [['Deeds', record.deeds], ['Loans and mortgages', record.charges], ['Court cases', record.court_cases], ['Revenue court cases', record.revenue_court_cases], ['Land record changes', record.mutations], ['Restricted land', record.restricted_land]];
+  return <View style={s.lines}>
+    <Text style={s.error}>{t('This is not an official Encumbrance Certificate (EC). Records can be missing, so an empty section does not prove there is no loan or case. Get the EC before you buy.')}</Text>
+    {!!place && <Text style={s.resultTitle}>{t('Village checked: {place}', { place })}</Text>}
+    {Array.isArray(record.other_villages) && record.other_villages.length > 0 && <Text style={s.muted}>{t('Other villages share this name. If this is the wrong one, add the district and look up again.')}</Text>}
+    <Readout depth={0} value={{ plot_no: record.plot_no, area_sqm: record.area_sqm, land_class: record.land_class }} />
+    {sections.map(([title, value]) => <HistorySection key={title} title={title} value={value} />)}
+    {typeof record.url === 'string' && <Readout depth={0} value={{ url: record.url }} />}
+  </View>;
+}
+
+// One kind of record: the first few entries, and a button for the rest, so a busy plot stays readable on a phone.
+function HistorySection({ title, value }: { title: string; value: unknown }) {
+  const [all, setAll] = useState(false);
+  const list = Array.isArray(value) ? value.filter(x => !empty(x)) : null;
+  return <View style={s.group}>
+    <Text style={s.groupTitle}>{t(title)}{list?.length ? ` (${list.length})` : ''}</Text>
+    {empty(value) ? <Text style={s.muted}>{t('None listed in this service.')}</Text> : <Readout value={list && !all ? list.slice(0, 3) : value} depth={1} />}
+    {!!list && list.length > 3 && <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll(!all)} style={s.more}>
+      <Ionicons name={all ? 'chevron-up' : 'chevron-down'} size={16} color={colors.green} />
+      <Text style={s.link}>{all ? t('Show less') : t('Show all {count}', { count: list.length })}</Text>
+    </Pressable>}
+  </View>;
+}
 
 // Only the court cases of a plot record. Case titles are left out, since they name the parties.
 function PlotCases({ data }: { data: unknown }) {

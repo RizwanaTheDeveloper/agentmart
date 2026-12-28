@@ -8,9 +8,10 @@ import { AppText as Text } from '../AppText';
 import { colors, themed } from '../theme';
 import { t } from '../i18n';
 import { registerEnabled } from '../register';
+import EcViewer, { canShowEcInApp, type EcSite } from '../EcViewer';
 
 // The Encumbrance Certificate (EC) is searched on the state registration department's own website, free of charge.
-// The app explains what to have ready and opens the official site; it no longer uses a paid EC service.
+// The app explains what to have ready and shows the official site (inside the app on phones); it no longer uses a paid EC service.
 const sites = [
   { state: 'Andhra Pradesh', name: 'IGRS Andhra Pradesh', url: 'https://registration.ec.ap.gov.in/ecSearch' },
   { state: 'Telangana', name: 'Registration and Stamps Department, Telangana', url: 'https://registration.telangana.gov.in/' },
@@ -26,6 +27,7 @@ export default function EncumbranceCertificate() {
   // The deeds check uses the server's government-records key: shown only when the server has one.
   const [deeds, setDeeds] = useState(false);
   useEffect(() => { void registerEnabled().then(setDeeds); }, []);
+  const [site, setSite] = useState<EcSite | null>(null);
   return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}><ScrollView contentContainerStyle={s.content}>
     <View style={s.card}>
       <Pressable accessibilityRole="button" onPress={() => (router.canGoBack() ? router.back() : router.replace('/discover'))} style={s.back}><Text style={s.link}>{t('‹ Back')}</Text></Pressable>
@@ -34,9 +36,9 @@ export default function EncumbranceCertificate() {
       <Text style={s.label}>{t('How to get it')}</Text>
       {steps.map((step, i) => <View key={i} style={s.step}><Text style={s.number}>{i + 1}</Text><Text style={s.stepText}>{t(step)}</Text></View>)}
       <Text style={s.label}>{t('Official websites')}</Text>
-      {sites.map(site => <Pressable key={site.url} accessibilityRole="link" accessibilityLabel={`${t(site.state)}: ${site.name}`} onPress={() => void Linking.openURL(site.url)} style={s.site}>
+      {sites.map(site => <Pressable key={site.url} accessibilityRole="link" accessibilityLabel={`${t(site.state)}: ${site.name}`} onPress={() => { if (canShowEcInApp) setSite(site); else void Linking.openURL(site.url); }} style={s.site}>
         <View style={{ flex: 1 }}><Text style={s.siteState}>{t(site.state)}</Text><Text style={s.siteName}>{site.name}</Text></View>
-        <Ionicons name="open-outline" size={20} color="white" />
+        <Ionicons name={canShowEcInApp ? 'chevron-forward' : 'open-outline'} size={20} color="white" />
       </Pressable>)}
       {deeds && <>
         <Text style={s.label}>{t('Check deeds and mortgages in the app')}</Text>
@@ -48,7 +50,7 @@ export default function EncumbranceCertificate() {
       </>}
       <Text style={s.hint}>{t('The EC shows registered transactions only. Unregistered agreements and court cases are not included, so also check the title documents and ask the seller for the original papers.')}</Text>
     </View>
-  </ScrollView></SafeAreaView>;
+  </ScrollView><EcViewer site={site} onClose={() => setSite(null)} /></SafeAreaView>;
 }
 
 const s = themed(() => StyleSheet.create({

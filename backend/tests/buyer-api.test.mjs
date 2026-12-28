@@ -71,6 +71,7 @@ function registerAnswer(request, url) {
   if (route === '/search' && q.get('q') === 'Rayapudi') return Response.json({ q: 'Rayapudi', villages: [
     { lgd: 111, name: 'Rayapudi', tehsil: 'Elsewhere', district: 'Krishna', state: 'Andhra Pradesh' },
     { lgd: 589123, name: 'Rayapudi', tehsil: 'Thullur', district: 'Guntur', state: 'Andhra Pradesh', pincode: '522237' }] });
+  if (route === '/plot/lookup') return Response.json({ resolved_village: { lgd: 589123, name: 'Rayapudi', tehsil: 'Thullur', district: guntur }, plot_no: q.get('plot'), deeds: [{ deed_type: 'sale', parties: ['PRIVATE BUYER'] }], charges: [] });
   if (route === '/search' && q.get('q') === 'Tenali') return Response.json({ q: 'Tenali', districts: [], tehsils: [{ name: 'Tenali', district: 'Guntur', state: 'Andhra Pradesh' }], villages: [] });
   if (route === '/state/28/districts') return Response.json({ state: ap, count: 2, districts: [{ ...guntur, census2011: '548' }, { lgd: 510, name: 'Krishna' }] });
   if (route === '/search' && q.get('q') === 'Twinpur') return Response.json({ villages: [{ lgd: 71, name: 'Twinpur', tehsil: 'A', district: 'Guntur', state: 'Andhra Pradesh' }, { lgd: 72, name: 'Twinpur', tehsil: 'B', district: 'Krishna', state: 'Andhra Pradesh' }, { lgd: 73, name: 'Twinpur', tehsil: 'C', district: 'Agra', state: 'Uttar Pradesh' }] });
@@ -924,6 +925,14 @@ test('government records tools: every tool runs for signed-in people, names plac
   const paid = register.calls.length;
   await tool('rera-projects', { district: 'Guntur' });
   assert.equal(register.calls.length, paid, 'a repeated question is free');
+
+  const before = register.calls.length;
+  const history = await tool('plot-lookup', { village: 'Rayapudi', plot: '123/2A' });
+  assert.equal(history.status, 200);
+  assert.deepEqual(register.calls.slice(before), ['/plot/lookup?state=28&village=Rayapudi&plot=123%2F2A'], 'one paid call finds the plot and its records');
+  assert.doesNotMatch(JSON.stringify(history.data), /PRIVATE/, 'deed parties are removed');
+  await tool('plot-lookup', { village: 'Rayapudi', plot: '123/2A' });
+  assert.equal(register.calls.length, before + 1, 'the same history again is free');
 
   const village = await tool('village', { lgd: 'Rayapudi', geometry: '1' });
   assert.deepEqual(village.data.choices.options.map(o => o.value), ['111', '589123'], 'a name with two villages asks which one');

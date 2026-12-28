@@ -197,7 +197,7 @@ export default function SellerSettings(p: Props) {
       </>}
     </Page>}
 
-    {sheet === 'account' && <Page t={t} title="Manage account" onClose={() => setSheet('')}>
+    {sheet === 'account' && <Page t={t} title="Manage account" className="ss-editprofile" onClose={() => setSheet('')}>
       <Locked t={t} label="Signed in as" value={user.email} />
       <Locked t={t} label="Sign-in method" value={t('iSmart Realty seller account')} />
       <Locked t={t} label="Role" value={t(roleLabel(user.role))} />

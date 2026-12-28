@@ -4,6 +4,7 @@ import { router, useLocalSearchParams, usePathname } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText as Text } from '../../AppText';
 import { buyerApi, type BuyerEnquiry } from '../../api';
 import type { BuyerListing } from '../../data/listings';
@@ -18,6 +19,8 @@ export default function Enquiries() {
   const account = useAuth();
   const { width, fontScale } = useWindowDimensions();
   const desktop = width / Math.max(fontScale, 1) >= 1100;
+  // Height above this screen (status bar, and the Menu bar on phones): the keyboard view measures itself inside its parent, so it cannot see it.
+  const insets = useSafeAreaInsets(), aboveScreen = insets.top + (desktop ? 0 : 56);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'All' | 'Unread' | 'Read'>('All');
   const { id, propertyId } = useLocalSearchParams<{ id?: string; propertyId?: string }>();
@@ -93,7 +96,7 @@ export default function Enquiries() {
   // The app draws edge to edge on Android, where the system no longer resizes the window for the keyboard (Expo Go still did, so
   // the old hand-measured lift only looked right there). keyboard-controller reads the real keyboard frame on both platforms.
   const Root: any = Platform.OS === 'web' ? View : KeyboardAvoidingView;
-  return <Root style={c.screen} {...(Platform.OS === 'web' ? {} : { behavior: 'padding' })}><View style={c.workspace}>
+  return <Root style={c.screen} {...(Platform.OS === 'web' ? {} : { behavior: 'padding', keyboardVerticalOffset: aboveScreen })}><View style={c.workspace}>
     {(desktop || (!id && !propertyId)) && <View style={[c.inbox, desktop ? c.desktopInbox : c.mobileInbox]}>
       <View style={c.toolbar}><Text accessibilityRole="header" style={c.title}>{t('Enquiries')}</Text><View style={c.actions}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Refresh enquiries')} disabled={loading || !token} onPress={() => void refresh()} style={c.iconButton}><Ionicons name="refresh-outline" size={22} color={colors.green} /></Pressable>

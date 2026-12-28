@@ -58,6 +58,9 @@ export const registerTools: RegisterTool[] = [
     params: [pState(), pVillage, { name: 'plot', label: 'Survey or plot number', kind: 'text', example: '123/2A' }, { name: 'old_survey', label: 'Old survey number', kind: 'text' }, { name: 'thandaper', label: 'Thandaper number (Kerala)', kind: 'text' }, pGeometry] },
   { id: 'plot', group: 'Plots and villages', label: 'Plot record', help: 'Everything held on one plot: land record, mutations, deeds, charges, court cases, restricted land, planning, permissions and government rate.', path: '/plot/{ipr_id}', days: 1,
     params: [pId('Plot ID from another search (starts with P)', 'P0123456789ABCDEF', 'ipr_id'), { name: 'subdivision', label: 'Subdivision', kind: 'text' }, pGeometry] },
+  // One paid call: the village and survey number go straight to the plot record.
+  { id: 'plot-lookup', group: 'Plots and villages', label: 'Property history', help: 'Deeds, loans, court cases and record changes of a survey number, from India Property Register. This is not an official Encumbrance Certificate (EC).', path: '/plot/lookup', days: 1,
+    params: [pState(), { name: 'village', label: 'Revenue village', kind: 'text', required: true, example: 'Rayapudi' }, { name: 'district', label: 'District', kind: 'text', example: 'Guntur' }, { name: 'plot', label: 'Survey or plot number', kind: 'text', required: true, example: '123/2A' }] },
   { id: 'ulpin', group: 'Plots and villages', label: 'Plot by ULPIN (Bhu-Aadhaar)', help: 'A plot by its 14-character unique land parcel number.', path: '/plots/ulpin/{ulpin}', days: 7,
     params: [pId('ULPIN', '28AB1234CD5678', 'ulpin')] },
   { id: 'khata', group: 'Plots and villages', label: 'Khata or patta', help: 'One khata, patta or account of a village: its plots and land revenue due.', path: '/village/{lgd}/khata', days: 7,

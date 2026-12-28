@@ -498,3 +498,8 @@ html[data-theme="dark"] .workspace-page.cute-page .sc-result { background: linea
 html[data-theme="dark"] .workspace-page.cute-page .sc-details div:nth-child(odd) { background: hsl(265 25% 18%); }
 @media (max-width: 560px) { .workspace-page.cute-page .sc-tile { min-height: 84px; } .workspace-page.cute-page .sc-tile svg { width: 34px; height: 34px; padding: 8px; } }
 html[data-theme="dark"] .workspace-page.cute-page .sc-result.loss { background: linear-gradient(115deg, #D9456A, #A8322A); }
+
+/* Property cards: the price sits close under the views, enquiries and saves. The "+N new" row takes room only when it has a badge. */
+.property-grid .card-new { min-height: 0; padding-top: 0; }
+.property-grid .card-stats { margin-bottom: 0; }
+.main-shell .property-grid .card-new + .card-bottom, .property-grid .card-new + .card-bottom { margin-top: 9px; padding-top: 6px; }
