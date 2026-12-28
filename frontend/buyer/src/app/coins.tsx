@@ -181,11 +181,11 @@ const s = themed(() => StyleSheet.create({
   // A soft, cute wallet: pastel lavender cards with big rounded corners, bouncy pill buttons and friendly type.
   screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 0, paddingBottom: 0, marginTop: -8 },
-  back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  headerTitle: { color: colors.ink, fontSize: 24 },
+  back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: '0 6px 14px -8px rgba(101,52,220,0.45)' },
+  headerTitle: { color: colors.deep, fontSize: 26 },
   content: { paddingHorizontal: 14, paddingTop: 2, gap: 12, paddingBottom: 32 },
   // Every card is a rounded, soft-shadowed panel.
-  card: { width: '100%', maxWidth: 560, alignSelf: 'center', borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, padding: 16, gap: 10, boxShadow: '0 8px 20px -14px rgba(101,52,220,0.35)' },
+  card: { width: '100%', maxWidth: 560, alignSelf: 'center', borderRadius: 26, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 18, paddingVertical: 14, gap: 8, boxShadow: '0 12px 26px -16px rgba(101,52,220,0.4)' },
   title: { color: colors.ink, fontSize: 22 },
   text: { color: colors.muted, fontSize: 15, lineHeight: 23 },
   balance: { color: colors.deep, fontSize: 44 },
@@ -198,8 +198,8 @@ const s = themed(() => StyleSheet.create({
   secondary: { borderWidth: 1.5, borderColor: colors.green, borderRadius: 999, minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', alignSelf: 'center' },
   secondaryText: { color: colors.green, fontSize: 15 },
   // Pack tiles: soft pastel rows with a coin and a bouncy pill button.
-  pack: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: colors.soft },
-  packIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  pack: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: colors.line, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: colors.soft },
+  packIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 10px -6px rgba(101,52,220,0.5)' },
   packBody: { flex: 1, minWidth: 0, gap: 2 },
   packTitle: { color: colors.ink, fontSize: 16 },
   packCaption: { color: colors.muted, fontSize: 12 },
