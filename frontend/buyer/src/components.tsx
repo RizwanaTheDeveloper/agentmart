@@ -10,6 +10,7 @@ import { useBuyer } from './state';
 import { colors, styles as s } from './theme';
 import { isDarkTheme } from './palette';
 import { useResponsive } from './responsive';
+import { ScrollLock } from './scroll-lock';
 import { t } from './i18n';
 import { getAppPrefs } from './app-preferences';
 import { formatMoney } from './currency';
@@ -25,7 +26,7 @@ export function moneyShort(value: number) {
   if (getAppPrefs().currency !== 'INR' || n < 1000 || n >= 100000) return money(value);
   return `${value < 0 ? '-' : ''}₹${Math.round(n / 100) / 10}K`;
 }
-export function Screen({ children }: PropsWithChildren) { const r = useResponsive(); return <SafeAreaView style={s.screen} edges={['left', 'right']}><ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={[s.content, { padding: r.pad, paddingBottom: r.pad + 16, gap: r.gap }]}>{children}</ScrollView></SafeAreaView>; }
+export function Screen({ children }: PropsWithChildren) { const r = useResponsive(), [locked, setLocked] = useState(false); return <SafeAreaView style={s.screen} edges={['left', 'right']}><ScrollLock.Provider value={setLocked}><ScrollView scrollEnabled={!locked} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={[s.content, { padding: r.pad, paddingBottom: r.pad + 16, gap: r.gap }]}>{children}</ScrollView></ScrollLock.Provider></SafeAreaView>; }
 export function Intro({ title, subtitle, noEyebrow }: { title: string; subtitle: string; noEyebrow?: boolean }) {
   const store = useBuyer();
   return <>

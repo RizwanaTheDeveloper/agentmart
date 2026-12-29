@@ -18,7 +18,7 @@ export type App = {
 
 type Gesture =
   | { kind: 'pan'; x: number; y: number; ox: number; oy: number; tapClear?: boolean } // tapClear: a tap on empty space clears the selection
-  | { kind: 'pinch'; d: number; mid: Pt; view: { s: number; ox: number; oy: number } }
+  | { kind: 'pinch'; ids: [number, number]; d: number; mid: Pt; view: { s: number; ox: number; oy: number } }
   | { kind: 'move'; start: Pt; ref: Pt; orig: DocFloor; ids: Set<string>; before: string; moved: boolean; slide: string | null }
   | { kind: 'resize'; orig: DocFloor; id: string; h: Handle; before: string; moved: boolean }
   | { kind: 'wallEnd'; orig: DocFloor; id: string; end: 'a' | 'b'; before: string; moved: boolean }
@@ -37,7 +37,7 @@ function ortho(from: Pt, p: Pt): Pt {
 
 export function attachInput(app: App) {
   const { st, canvas } = app, pointers = new Map<number, Pt>();
-  let g: Gesture | null = null, spaceDown = false, lastTap = { t: 0, x: 0, y: 0 };
+  let g: Gesture | null = null, selBefore = new Set<string>(), spaceDown = false, lastTap = { t: 0, x: 0, y: 0 };
   const local = (e: { clientX: number; clientY: number }) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   const tolFor = (e: PointerEvent) => (e.pointerType === 'touch' ? 16 : 8) / st.view.s;
   const snap = (p: Pt, e: PointerEvent, skip?: Set<string>) => { const r = snapPoint(st.doc, floor(st), p, tolFor(e), st.snap && !e.altKey, skip); st.snapAt = r.vertex ? r.p : null; return r.p; };
@@ -52,13 +52,35 @@ export function attachInput(app: App) {
     g = null; st.snapAt = null;
   }
 
+  // Follows the first two fingers down, starting from what is on screen now.
+  function startPinch() {
+    const [[i, a], [j, b]] = [...pointers];
+    g = { kind: 'pinch', ids: [i, j], d: Math.max(1, dist(a, b)), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, view: { ...st.view } };
+  }
+  // A finger left during a pinch: go on with the two that are down, or pan with the one.
+  function fingerLeft() {
+    if (pointers.size >= 2) { startPinch(); return; }
+    const left = [...pointers.values()][0];
+    g = left ? { kind: 'pan', x: left.x, y: left.y, ox: st.view.ox, oy: st.view.oy } : null;
+  }
+  // The system took a finger away (a notification, the palm) without lifting it.
+  function lost(id: number) {
+    if (!pointers.delete(id)) return;
+    if (g?.kind === 'pinch') fingerLeft(); else cancel();
+    app.redraw();
+  }
+
   function down(e: PointerEvent) {
+    // The first finger of a new touch: any still listed was lifted without the page being told.
+    if (e.pointerType === 'touch' && e.isPrimary && pointers.size) { pointers.clear(); cancel(); }
     canvas.setPointerCapture(e.pointerId);
     const s = local(e); pointers.set(e.pointerId, s);
+    if (pointers.size === 1) selBefore = new Set(st.sel);
     if (pointers.size === 2) {
-      cancel();
-      const [a, b] = [...pointers.values()];
-      g = { kind: 'pinch', d: Math.max(1, dist(a, b)), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, view: { ...st.view } }; return;
+      cancel(); startPinch();
+      // The first finger may have picked what it landed on: a pinch only zooms, so put the selection back.
+      if (selBefore.size !== st.sel.size || [...selBefore].some(id => !st.sel.has(id))) { st.sel = selBefore; app.selectionChanged(); } else app.redraw();
+      return;
     }
     if (pointers.size > 2) return;
     if (e.button === 1 || e.button === 2 || spaceDown) { g = { kind: 'pan', x: s.x, y: s.y, ox: st.view.ox, oy: st.view.oy }; return; }
@@ -101,8 +123,8 @@ export function attachInput(app: App) {
       return;
     }
     if (g.kind === 'pinch') {
-      if (pointers.size < 2) return;
-      const [a, b] = [...pointers.values()], d = Math.max(1, dist(a, b)), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const a = pointers.get(g.ids[0]), b = pointers.get(g.ids[1]); if (!a || !b) return;
+      const d = Math.max(1, dist(a, b)), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       const sNew = Math.max(0.03, Math.min(12, g.view.s * d / g.d)), k = sNew / g.view.s;
       st.view = { s: sNew, ox: mid.x - (g.mid.x - g.view.ox) * k, oy: mid.y - (g.mid.y - g.view.oy) * k }; app.redraw(); return;
     }
@@ -140,8 +162,7 @@ export function attachInput(app: App) {
   async function up(e: PointerEvent) {
     pointers.delete(e.pointerId);
     const cur = g; if (!cur) return;
-    // After a pinch, the finger still down pans on from where it is.
-    if (cur.kind === 'pinch') { const left = [...pointers.values()][0]; g = left ? { kind: 'pan', x: left.x, y: left.y, ox: st.view.ox, oy: st.view.oy } : null; return; }
+    if (cur.kind === 'pinch') { fingerLeft(); return; }
     g = null;
     const s = local(e), p = toWorld(st, s.x, s.y), f = floor(st);
     if (cur.kind === 'pan') { if (cur.tapClear && st.sel.size) { st.sel = new Set(); app.selectionChanged(); } return; }
@@ -190,7 +211,8 @@ export function attachInput(app: App) {
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', e => { void up(e); });
-  canvas.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); cancel(); app.redraw(); });
+  canvas.addEventListener('pointercancel', e => lost(e.pointerId));
+  canvas.addEventListener('lostpointercapture', e => lost(e.pointerId)); // after a normal lift the finger is already off the list
   canvas.addEventListener('pointerleave', () => { if (!g && st.snapAt) { st.snapAt = null; app.redraw(); } });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('wheel', e => {

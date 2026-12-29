@@ -76,7 +76,7 @@ export function walkWorld(doc: PlanDoc): WalkWorld {
   return {
     levels, stairs,
     blockers: doc.floors.map(walkBlockers),
-    walled: doc.floors.map(f => f.rooms.filter(isWalled).map(r => r.pts)),
+    walled: doc.floors.map((f, k) => f.rooms.filter(r => isWalled(r) || k > 0).map(r => r.pts)), // balconies and terraces upstairs can be walked on
     wells: doc.floors.map((_, k) => stairs.filter(s => s.floor === k - 1).map(s => s.sp.well)),
   };
 }

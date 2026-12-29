@@ -27,7 +27,8 @@ button, input, select { font: inherit; color: inherit; }
 
 .stage { grid-area: stage; position: relative; overflow: hidden; min-height: 0; }
 .stage canvas { display: block; touch-action: none; }
-.hintbar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100% - 90px); }
+.hintbar { pointer-events: none; position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100% - 90px); }
+.hintbar > button { pointer-events: auto; }
 .hint { background: rgba(46, 42, 61, .82); color: #fff; padding: 7px 12px; border-radius: 999px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .chip { flex: none; padding: 7px 14px; border-radius: 999px; border: 0; font-weight: 700; font-size: 12px; cursor: pointer; }
 .chip.primary { background: #6534DC; color: #fff; }
@@ -66,6 +67,12 @@ button, input, select { font: inherit; color: inherit; }
 .btn.danger { color: #C0392B; }
 .btn.mirror svg { transform: scaleX(-1); }
 .help { color: #8C87A0; font-size: 12px; margin: 12px 0 0; }
+
+.finding { display: block; width: 100%; text-align: left; background: #FBFAFE; border: 1px solid #ECE8F6; border-left: 3px solid #8C87A0; border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: 12.5px; cursor: pointer; color: #2E2A3D; }
+.finding b { display: block; font-size: 11px; color: #77738A; }
+.finding em { display: block; font-style: normal; color: #77738A; margin-top: 2px; }
+.finding.error { border-left-color: #C0392B; } .finding.error b { color: #C0392B; }
+.finding.warning { border-left-color: #D98A1F; } .finding.warning b { color: #A8660B; }
 
 .dialog-back { position: fixed; inset: 0; background: rgba(30, 25, 50, .35); display: grid; place-items: center; z-index: 10; padding: 20px; }
 .dialog { width: min(360px, 100%); background: #fff; border-radius: 18px; padding: 18px; box-shadow: 0 20px 50px rgba(30, 25, 50, .25); }

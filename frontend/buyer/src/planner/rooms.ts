@@ -57,7 +57,7 @@ export function presetOf(r: { name: string; kind: RoomKind }, attachedTo?: { kin
   if (r.kind === 'bed') return /^(Main|Master)/i.test(n) ? 'master' : /guest/i.test(n) ? 'guest' : 'children';
   if (/^Balcony|sit-?out/i.test(n)) return 'balcony';
   if (/^(Utility|Wash|Laundry)/i.test(n)) return 'utility';
-  if (/^(Foyer|Entrance|Grand foyer)/i.test(n)) return 'foyer';
+  if (/^(Foyer|Entrance|Grand foyer|Landing|Upper hall|Upper foyer|Lift lobby|Lift hall)/i.test(n)) return 'foyer'; // rooms people arrive in and pass through
   if (r.kind === 'open' || /^(Passage|Corridor)/i.test(n)) return 'passage';
   if (r.kind === 'living') return /dining/i.test(n) && !/living/i.test(n) ? 'dining' : 'living';
   return null;

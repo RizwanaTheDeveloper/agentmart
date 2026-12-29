@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import models from 'virtual:models';
-import { CATALOG_BY_ID } from '../../../buyer/src/planner/catalog.ts';
-import { bounds, compoundGates, dist, floorWalls, GATE, isRect, roadEdge, pointInPolygon, projectOnSegment, roomClear, type DocFloor, type DocItem, type DocOpening, type DocRoom, type PlanDoc, type Pt, type WallSeg } from '../../../buyer/src/planner/model.ts';
+import { CATALOG_BY_ID, CHAIR, chairsOf } from '../../../buyer/src/planner/catalog.ts';
+import { bounds, compoundGates, dist, floorWalls, gardenTrees, GATE, isRect, RAILING, railings, roadEdge, pointInPolygon, projectOnSegment, roomClear, type DocFloor, type DocItem, type DocOpening, type DocRoom, type PlanDoc, type Pt, type WallSeg } from '../../../buyer/src/planner/model.ts';
 import { roomStairs, type StairPlan } from '../../../buyer/src/planner/stairs.ts';
 import { walkStart, walkStep, walkWorld, type WalkWorld } from '../walk.ts';
 
@@ -68,6 +68,27 @@ export function createViewer(container: HTMLElement): Viewer3D {
   let doc: PlanDoc | null = null, generation = 0, frame = 0, pending: Promise<unknown>[] = [];
   const render = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; renderer.render(scene, camera); }); };
   controls.addEventListener('change', render);
+  // Two fingers move the 3D view; a third is kept from the controls, which would otherwise stop the pinch or jump to it.
+  // When the second lands, the point the view turns about is put on the floor in the middle of the picture (nothing on screen
+  // moves), so the pinch reaches as close to what is there as it should, wherever earlier moves left that point.
+  const fingers = new Set<number>(), extra = new Set<number>();
+  const onFinger = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch') return;
+    if (e.type === 'pointerdown') {
+      if (e.isPrimary) { fingers.clear(); extra.clear(); }
+      if (fingers.size >= 2) extra.add(e.pointerId); else fingers.add(e.pointerId);
+      if (fingers.size === 2 && !extra.size && controls.enabled) aimAtFloor();
+    }
+    if (extra.has(e.pointerId)) e.stopPropagation();
+    if (e.type === 'pointerup' || e.type === 'pointercancel') { fingers.delete(e.pointerId); extra.delete(e.pointerId); }
+  };
+  const FINGER_EVENTS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
+  for (const type of FINGER_EVENTS) container.addEventListener(type, onFinger, true);
+  function aimAtFloor() {
+    const dir = camera.getWorldDirection(new THREE.Vector3()); if (dir.y > -0.15) return; // looking almost level: the floor is too far off
+    const far = (PLINTH - camera.position.y) / dir.y;
+    if (far > controls.minDistance && far < controls.maxDistance) controls.target.copy(camera.position).addScaledVector(dir, far);
+  }
 
   function resize() {
     const w = Math.max(10, container.clientWidth), h = Math.max(10, container.clientHeight);
@@ -158,7 +179,7 @@ export function createViewer(container: HTMLElement): Viewer3D {
     placeEye();
   }
   function leaveWalk() {
-    walking = false; wFloor = wTab = -1; wDoc = null; world = null; drive.fwd = drive.turn = 0; keys.clear();
+    walking = false; wFloor = wTab = -1; wDoc = null; world = null; drive.fwd = drive.turn = 0; keys.clear(); touching.clear(); look = pinch = null;
     pad.style.display = 'none'; roomLight.intensity = 0;
     controls.enabled = true; camera.fov = 45; camera.near = 10; camera.updateProjectionMatrix();
     resetCamera('corner');
@@ -190,14 +211,25 @@ export function createViewer(container: HTMLElement): Viewer3D {
     ticking = requestAnimationFrame(tick);
   }
   // Dragging looks round (the view follows the finger, as when turning a photo sphere).
-  let look: { x: number; y: number; id: number } | null = null;
-  renderer.domElement.addEventListener('pointerdown', e => { if (!walking) return; look = { x: e.clientX, y: e.clientY, id: e.pointerId }; renderer.domElement.setPointerCapture(e.pointerId); });
+  // Two fingers zoom: the view narrows, as with a camera, and the walker stays where they are.
+  const touching = new Map<number, Pt>();
+  const apart = () => { const [a, b] = [...touching.values()]; return Math.max(1, dist(a, b)); };
+  let look: { x: number; y: number; id: number } | null = null, pinch: { d: number; fov: number } | null = null;
+  renderer.domElement.addEventListener('pointerdown', e => { if (!walking) return;
+    if (e.isPrimary) touching.clear();
+    touching.set(e.pointerId, { x: e.clientX, y: e.clientY }); renderer.domElement.setPointerCapture(e.pointerId);
+    if (touching.size === 2) { look = null; pinch = { d: apart(), fov: camera.fov }; } else { pinch = null; look = { x: e.clientX, y: e.clientY, id: e.pointerId }; }
+  });
   renderer.domElement.addEventListener('pointermove', e => {
-    if (!walking || !look || e.pointerId !== look.id) return;
+    if (!walking || !touching.has(e.pointerId)) return;
+    touching.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) { camera.fov = Math.max(25, Math.min(85, pinch.fov * pinch.d / apart())); camera.updateProjectionMatrix(); render(); return; }
+    if (!look || e.pointerId !== look.id) return;
     yaw -= (e.clientX - look.x) * 0.005; pitch = Math.max(-0.9, Math.min(0.9, pitch + (e.clientY - look.y) * 0.004));
     look = { x: e.clientX, y: e.clientY, id: e.pointerId }; placeEye();
   });
-  const endLook = () => { look = null; };
+  // After a pinch the finger still down looks round from where it is.
+  const endLook = (e: PointerEvent) => { touching.delete(e.pointerId); pinch = null; const [left] = touching; look = walking && left ? { ...left[1], id: left[0] } : null; };
   renderer.domElement.addEventListener('pointerup', endLook); renderer.domElement.addEventListener('pointercancel', endLook);
   const WALK_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
   const onKey = (e: KeyboardEvent) => {
@@ -219,6 +251,7 @@ export function createViewer(container: HTMLElement): Viewer3D {
       // The fridge too: a stretched model of one looks bulky at the sizes people give it.
       if (c?.shape === 'fridge') { const k = fridgePiece(it, h); k.position.y += y; g.add(k); continue; }
       const fx = fixtureExtras(it, c?.shape); if (fx) { fx.position.y += y; g.add(fx); }
+      const made = c && builtPiece(it, c.shape, h, c.color ?? '#C8BBA8'); if (made) { made.position.y += y; g.add(made); continue; }
       if (!c?.model) { const b = block(it, h, c?.color ?? (c?.shape === 'car' ? '#8E9AB0' : '#C8BBA8')); b.position.y = y; if (c?.shape === 'rug') b.traverse(o => { o.castShadow = false; }); g.add(b); continue; }
       for (const extra of extras(it, c.shape)) pending.push(template(extra.model).then(t => { if (gen !== generation || !t) return; const m = fitted(t, extra.item, extra.h); m.position.y = y + extra.lift; g.add(m); render(); }));
       pending.push(template(c.model).then(t => {
@@ -240,7 +273,7 @@ export function createViewer(container: HTMLElement): Viewer3D {
   renderer.domElement.addEventListener('webglcontextlost', e => e.preventDefault());
   const ro = new ResizeObserver(resize); ro.observe(container); resize();
   const loaded = async () => { await Promise.all(pending); };
-  const detach = () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); pad.remove(); if (ticking) cancelAnimationFrame(ticking); };
+  const detach = () => { for (const type of FINGER_EVENTS) container.removeEventListener(type, onFinger, true); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); pad.remove(); if (ticking) cancelAnimationFrame(ticking); };
   const capture = () => { if (frame) { cancelAnimationFrame(frame); frame = 0; } renderer.render(scene, camera); return renderer.domElement; };
   return { update, resize, resetCamera, loaded, capture, dispose() { detach(); ro.disconnect(); controls.dispose(); dispose3(scene); renderer.dispose(); renderer.domElement.remove(); } };
 }
@@ -315,17 +348,19 @@ function gatePanel(length: number, height: number, m: THREE.Material) {
   return gp;
 }
 
-function roomFloorColor(r: DocRoom, look: { floor: string }) { return r.outdoor && r.kind !== 'pool' ? ROOM_FLOOR.garden : ROOM_FLOOR[r.kind] || look.floor; }
+const PAVED = '#CDBFAE';
+function roomFloorColor(r: DocRoom, look: { floor: string }) { return r.outdoor && r.kind !== 'pool' ? (r.kind === 'garden' && !/terrace/i.test(r.name) ? ROOM_FLOOR.garden : PAVED) : ROOM_FLOOR[r.kind] || look.floor; }
 
 function buildFloor(g: THREE.Group, doc: PlanDoc, k: number, look: typeof LOOK.modern) {
   const f = doc.floors[k], ground = k === 0, segs = floorWalls(f);
   for (const r of f.rooms) {
     if (r.outdoor || r.walls === false) {
       // Lawns, pools and porches sit at ground level, not on the raised plinth.
-      if (!ground) continue;
+      // Upstairs they are balconies and terraces: a floor slab like the rooms', open to the sky.
+      if (!ground) { g.add(slab(r.pts, SLAB, r.kind === 'pool' ? mat('#4FA9DD', { roughness: 0.2, metalness: 0.1 }) : PAVED)); continue; }
       const m = slab(r.pts, r.kind === 'pool' ? 2 : 4, r.kind === 'pool' ? mat('#4FA9DD', { roughness: 0.2, metalness: 0.1 }) : roomFloorColor(r, look));
       m.position.y = -PLINTH + (r.kind === 'parking' ? 6 : 3); g.add(m);
-      if (r.kind === 'garden' || (r.outdoor && r.kind !== 'pool')) addTrees(g, r);
+      addTrees(g, f, r);
       continue;
     }
     // Upstairs, the stair room's floor is open over the flights coming up from below (the stair well).
@@ -333,8 +368,9 @@ function buildFloor(g: THREE.Group, doc: PlanDoc, k: number, look: typeof LOOK.m
     const m = slab(r.pts, ground ? PLINTH : SLAB, roomFloorColor(r, look), well ? [well] : []); g.add(m);
     if (r.kind === 'stairs') { const sp = roomStairs(doc, k, r); if (sp) g.add(stairMesh(sp)); }
     if (r.kind === 'bath') addTiles(g, f, r, segs, f.height - SLAB);
-    if (r.kind === 'lift') { const b = bbox(r.pts); const shaft = boxAt(b.w - 20, f.height - 5, b.h - 20, mat('#A7A9B2', { metalness: 0.4, roughness: 0.4 })); shaft.position.set(b.x + b.w / 2, (f.height - 5) / 2, b.y + b.h / 2); g.add(shaft); }
+    if (r.kind === 'lift') { const b = bbox(r.pts); const shaft = boxAt(b.w - 20, f.height - 5, b.h - 20, mat('#7F828D', { roughness: 0.8 })); shaft.position.set(b.x + b.w / 2, (f.height - 5) / 2, b.y + b.h / 2); g.add(shaft); }
   }
+  for (const q of railings(doc, k, segs)) addRailing(g, q.a, q.b);
   const H = f.height - SLAB;
   for (const s of segs) buildWall(g, s, f.openings, H, s.ext ? look.wallExt : look.wall, look.trim);
 }
@@ -363,6 +399,8 @@ function buildWall(g: THREE.Group, s: WallSeg, openings: DocOpening[], H: number
       // Closed door leaf in the middle of the wall; the main door is darker and panelled.
       const leaf = alongSeg(s.a, s.b, c.from + 2, c.to - 2, 0, top - 1, 5, mat(c.o.style === 'main' ? '#5A3620' : c.o.style === 'sliding' ? '#B9D7EC' : '#9B6B43', c.o.style === 'sliding' ? { transparent: true, opacity: 0.5 } : {}));
       g.add(leaf);
+      // The main and double doors have two leaves: a dark line where they meet.
+      if (c.o.style === 'main' || c.o.style === 'double') g.add(alongSeg(s.a, s.b, (c.from + c.to) / 2 - 0.6, (c.from + c.to) / 2 + 0.6, 0, top - 1, 5.6, mat('#2A1A10')));
     }
     at = c.to;
   }
@@ -457,12 +495,29 @@ function addHeadroom(g: THREE.Group, r: DocRoom, sp: StairPlan, H: number, t: nu
   const lid = slab(r.pts.map(p => p), SLAB, look.roof); lid.position.y = H + HH + SLAB; g.add(lid);
 }
 
-function addTrees(g: THREE.Group, r: DocRoom) {
-  const b = bbox(r.pts), n = Math.max(1, Math.min(6, Math.floor(b.w * b.h / 90000)));
-  for (let k = 0; k < n; k++) {
-    const x = b.x + b.w * (0.2 + 0.6 * ((k * 0.618) % 1)), z = b.y + b.h * (0.25 + 0.5 * ((k * 0.382 + 0.3) % 1));
+// A metal railing: posts, thin bars and a hand rail.
+function addRailing(g: THREE.Group, a: Pt, b: Pt) {
+  const len = dist(a, b), iron = mat('#4A4E58', { metalness: 0.5, roughness: 0.45 }), n = Math.max(1, Math.round(len / 13)), posts = Math.max(1, Math.round(len / 130));
+  g.add(alongSeg(a, b, 0, len, RAILING - 5, 5, 6, iron), alongSeg(a, b, 0, len, 8, 3, 3, iron));
+  for (let k = 0; k <= n; k++) { const t = 1 + (len - 2) * k / n; g.add(alongSeg(a, b, t - 0.6, t + 0.6, 8, RAILING - 10, 1.2, iron)); }
+  for (let k = 0; k <= posts; k++) { const t = 2 + (len - 4) * k / posts; g.add(alongSeg(a, b, t - 2, t + 2, 0, RAILING, 4, iron)); }
+}
+// Pieces with no model in the kits, built from the plan's own sizes: theatre seats, the screen, counters, cubicles, gym and spa.
+function builtPiece(it: DocItem, shape: string, h: number, color: string): THREE.Group | null {
+  const g = local(it), add = (w: number, ht: number, d: number, x: number, y: number, z: number, c: string | THREE.Material) => { const b = boxAt(w, ht, d, c); b.position.set(x, y + ht / 2, z); g.add(b); };
+  if (shape === 'seats') { const n = Math.max(1, Math.round(it.w / 55)), s = it.w / n, m = mat(color), dark = mat('#2B2D35'); for (let k = 0; k < n; k++) { const x = -it.w / 2 + (k + 0.5) * s; add(s - 10, 12, it.d - 18, x, 34, 6, m); add(s - 8, h - 38, 12, x, 38, -it.d / 2 + 7, m); add(6, 34, it.d - 26, x, 0, 2, dark); add(5, 5, it.d - 22, x - s / 2, 58, 4, dark); } add(5, 5, it.d - 22, it.w / 2, 58, 4, dark); return g; }
+  if (shape === 'screen') { add(it.w, h - 60, 4, 0, 60, -it.d / 2 + 4, mat(color, { emissive: '#DDE3F2', emissiveIntensity: 0.35 })); add(it.w + 16, 8, it.d, 0, 52, 0, '#23252C'); add(it.w + 16, 8, it.d, 0, h, 0, '#23252C'); return g; }
+  if (shape === 'reception') { add(it.w, h - 4, it.d - 22, 0, 0, 5, color); add(it.w + 6, 4, it.d, 0, h - 4, 0, mat('#EFE8DD', { roughness: 0.3 })); return g; }
+  if (shape === 'cubicle') { const p = mat(color); add(3, h - 15, it.d, -it.w / 2 + 1.5, 15, 0, p); add(3, h - 15, it.d, it.w / 2 - 1.5, 15, 0, p); add(it.w - 8, h - 15, 3, 0, 15, it.d / 2 - 1.5, '#9FB2C2'); const w = mat('#FAFAFA', { roughness: 0.25 }); add(36, 38, 17, 0, 40, -it.d / 2 + 10, w); add(34, 40, 46, 0, 0, -it.d / 2 + 41, w); return g; }
+  if (shape === 'gym') { add(it.w, 16, it.d, 0, 0, 0, color); add(it.w - 22, 2, it.d - 34, 0, 16, 12, '#22242B'); for (const s of [-1, 1]) add(5, h - 16, 5, s * (it.w / 2 - 5), 16, -it.d / 2 + 18, '#8D929E'); add(it.w - 6, 18, 6, 0, h - 18, -it.d / 2 + 18, '#22242B'); return g; }
+  if (shape === 'bench') { add(it.w - 8, 10, it.d, 0, h - 10, 0, color); for (const s of [-1, 1]) add(it.w - 20, h - 10, 6, 0, 0, s * (it.d / 2 - 18), '#6B7080'); return g; }
+  return null;
+}
+
+function addTrees(g: THREE.Group, f: DocFloor, r: DocRoom) {
+  for (const { x, y: z, r: size } of gardenTrees(f, r)) {
     const trunk = boxAt(18, 160, 18, '#7A5B3A'); trunk.position.set(x, 80 - PLINTH, z); g.add(trunk);
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(80, 12, 10), mat('#5E9B4E')); crown.position.set(x, 210 - PLINTH, z); crown.castShadow = true; g.add(crown);
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(size, 12, 10), mat('#5E9B4E')); crown.position.set(x, 210 - PLINTH, z); crown.castShadow = true; g.add(crown);
   }
 }
 
@@ -472,12 +527,7 @@ function extras(it: DocItem, shape: string): { model: string; item: DocItem; h: 
     const a = it.rot * Math.PI / 180, x = it.x + dx * Math.cos(a) - dy * Math.sin(a), y = it.y + dx * Math.sin(a) + dy * Math.cos(a);
     return { ...it, id: it.id + ':' + dx + ':' + dy, x, y, rot: (it.rot + rot) % 360, w, d };
   };
-  if (shape === 'dining') {
-    const n = Math.max(1, Math.round(it.w / 60)), out = [];
-    for (let k = 0; k < n; k++) { const dx = -it.w / 2 + (k + 0.5) * it.w / n; out.push({ model: 'chair', item: at(dx, -it.d / 2 - 14, 0, 42, 42), h: 90, lift: 0 }, { model: 'chair', item: at(dx, it.d / 2 + 14, 180, 42, 42), h: 90, lift: 0 }); }
-    return out;
-  }
-  if (shape === 'round' && it.w >= 90) return [0, 90, 180, 270].map(r => { const a = r * Math.PI / 180, o = it.w / 2 + 14; return { model: 'chair', item: at(Math.sin(a) * o, -Math.cos(a) * o, r, 42, 42), h: 90, lift: 0 }; });
+  if (shape === 'dining' || shape === 'round') return chairsOf(it).map((c, k) => ({ model: 'chair', item: { ...it, ...c, id: `${it.id}:${k}`, w: CHAIR, d: CHAIR }, h: 90, lift: 0 }));
   if (shape === 'tv') return [{ model: 'televisionModern', item: at(0, 0, 0, Math.min(it.w * 0.7, 120), 18), h: 70, lift: 50 }];
   return [];
 }

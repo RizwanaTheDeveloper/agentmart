@@ -1,8 +1,8 @@
 // Furniture and fittings the house planner can place. Sizes are centimetres (width × depth × height).
 // `shape` picks the top-view symbol drawn in 2D. `model`: the low-poly 3D model (Kenney Furniture/Nature Kit, CC0, in
 // frontend/planner-studio/models), stretched to the item's size; without one the 3D view draws a simple block.
-export type Shape = 'bed' | 'sofa' | 'chair' | 'table' | 'dining' | 'round' | 'wc' | 'basin' | 'shower' | 'tub' | 'counter' | 'stove' | 'fridge' | 'sink' | 'wardrobe' | 'desk' | 'shelf' | 'tv' | 'plant' | 'car' | 'pooja' | 'washer' | 'rug' | 'box';
-export type CatalogItem = { id: string; name: string; group: 'Bedroom' | 'Living' | 'Dining' | 'Kitchen' | 'Bathroom' | 'Office' | 'Outdoor'; shape: Shape; w: number; d: number; h: number; model?: string; color?: string }; // color: of the plain block drawn when there is no model
+export type Shape = 'bed' | 'sofa' | 'chair' | 'table' | 'dining' | 'round' | 'wc' | 'basin' | 'shower' | 'tub' | 'counter' | 'stove' | 'fridge' | 'sink' | 'wardrobe' | 'desk' | 'shelf' | 'tv' | 'plant' | 'car' | 'pooja' | 'washer' | 'rug' | 'seats' | 'screen' | 'reception' | 'bay' | 'cubicle' | 'gym' | 'bench' | 'box';
+export type CatalogItem = { id: string; name: string; group: 'Bedroom' | 'Living' | 'Dining' | 'Kitchen' | 'Bathroom' | 'Office' | 'Business' | 'Outdoor'; shape: Shape; w: number; d: number; h: number; model?: string; color?: string }; // color: of the plain block drawn when there is no model
 
 export const CATALOG: CatalogItem[] = [
   { id: 'bed-king', name: 'King bed', group: 'Bedroom', shape: 'bed', w: 183, d: 203, h: 50, model: 'bedDouble' },
@@ -36,9 +36,32 @@ export const CATALOG: CatalogItem[] = [
   { id: 'bathtub', name: 'Bathtub', group: 'Bathroom', shape: 'tub', w: 170, d: 75, h: 55, model: 'bathtub' },
   { id: 'desk', name: 'Desk', group: 'Office', shape: 'desk', w: 120, d: 60, h: 75, model: 'desk' },
   { id: 'office-chair', name: 'Office chair', group: 'Office', shape: 'chair', w: 55, d: 55, h: 100, model: 'chairDesk' },
+  { id: 'rack', name: 'Storage rack', group: 'Business', shape: 'shelf', w: 90, d: 45, h: 180, model: 'bookcaseOpen' },
+  { id: 'reception', name: 'Counter / reception', group: 'Business', shape: 'reception', w: 180, d: 60, h: 105, color: '#A9805A' },
+  { id: 'meeting-table', name: 'Meeting table (8)', group: 'Business', shape: 'dining', w: 240, d: 110, h: 75, model: 'table' },
+  { id: 'seat-row', name: 'Row of seats', group: 'Business', shape: 'seats', w: 330, d: 65, h: 100, color: '#7B2F3E' },
+  { id: 'seat-bay', name: 'Wheelchair space', group: 'Business', shape: 'bay', w: 106, d: 130, h: 1, color: '#BFD4F2' },
+  { id: 'screen', name: 'Screen', group: 'Business', shape: 'screen', w: 600, d: 15, h: 300, color: '#F4F5F8' },
+  { id: 'projector', name: 'Projector', group: 'Business', shape: 'box', w: 60, d: 60, h: 130, color: '#4B5060' },
+  { id: 'cubicle', name: 'Toilet cubicle', group: 'Business', shape: 'cubicle', w: 95, d: 150, h: 200, color: '#D5DEE6' },
+  { id: 'treadmill', name: 'Treadmill', group: 'Business', shape: 'gym', w: 80, d: 180, h: 130, color: '#5A6072' },
+  { id: 'gym-bench', name: 'Weight bench', group: 'Business', shape: 'bench', w: 60, d: 130, h: 50, color: '#5A6072' },
+  { id: 'massage-table', name: 'Massage table', group: 'Business', shape: 'bench', w: 75, d: 190, h: 70, color: '#C9DCD2' },
   { id: 'car', name: 'Car', group: 'Outdoor', shape: 'car', w: 180, d: 450, h: 150 },
   { id: 'tree', name: 'Tree', group: 'Outdoor', shape: 'plant', w: 200, d: 200, h: 450, model: 'outdoor_tree_oak' },
   { id: 'palm', name: 'Palm tree', group: 'Outdoor', shape: 'plant', w: 220, d: 220, h: 600, model: 'outdoor_tree_palm' },
 ];
 export const CATALOG_BY_ID = new Map(CATALOG.map(c => [c.id, c]));
 export const CATALOG_GROUPS = [...new Set(CATALOG.map(c => c.group))];
+
+// The chairs drawn round a dining or round table, in plan coordinates: the 2D symbol, the 3D view and the furniture checks all
+// use these, so the floor a table needs is the same everywhere. Each chair is pushed 7 cm under the table edge.
+export const CHAIR = 42;
+export type Placed = { x: number; y: number; w: number; d: number; rot: number };
+export function chairsOf(it: { cat: string } & Placed): Placed[] {
+  const shape = CATALOG_BY_ID.get(it.cat)?.shape, a = it.rot * Math.PI / 180, out = CHAIR / 2 - 7;
+  const at = (u: number, v: number, rot: number): Placed => ({ x: it.x + u * Math.cos(a) - v * Math.sin(a), y: it.y + u * Math.sin(a) + v * Math.cos(a), w: CHAIR, d: CHAIR, rot: (it.rot + rot) % 360 });
+  if (shape === 'dining') { const n = Math.max(1, Math.round(it.w / 60)); return Array.from({ length: n }, (_, k) => -it.w / 2 + (k + 0.5) * it.w / n).flatMap(u => [at(u, -it.d / 2 - out, 0), at(u, it.d / 2 + out, 180)]); }
+  if (shape === 'round' && it.w >= 90) return [at(0, -it.d / 2 - out, 0), at(it.w / 2 + out, 0, 90), at(0, it.d / 2 + out, 180), at(-it.w / 2 - out, 0, 270)];
+  return [];
+}

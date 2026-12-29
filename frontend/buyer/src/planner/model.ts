@@ -220,11 +220,37 @@ export function roomClear(f: DocFloor, r: DocRoom, segs = floorWalls(f)): { rect
   return { rect: null, area: Math.max(0, polygonArea(r.pts) - strip) };
 }
 
+// ---- Open areas: balconies, terraces and gardens ----
+export const RAILING = 100; // cm high
+// The open edges of balconies and terraces above the ground floor, where a railing stands: not where a wall or another open
+// area is beside them. The 2D editor, the preview and the 3D view all draw these.
+export function railings(doc: PlanDoc, k: number, segs = floorWalls(doc.floors[k])): { a: Pt; b: Pt }[] {
+  const out: { a: Pt; b: Pt }[] = [], f = doc.floors[k]; if (k === 0) return out;
+  const open = f.rooms.filter(r => !isWalled(r));
+  for (const r of open) r.pts.forEach((a, i) => {
+    const b = r.pts[(i + 1) % r.pts.length], len = dist(a, b); if (len < 5) return;
+    const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len }, at = (p: Pt) => (p.x - a.x) * u.x + (p.y - a.y) * u.y, off = (p: Pt) => Math.abs(-(p.x - a.x) * u.y + (p.y - a.y) * u.x);
+    const sides: [Pt, Pt][] = [...segs.map(s => [s.a, s.b] as [Pt, Pt]), ...open.filter(q => q !== r).flatMap(q => q.pts.map((p, j) => [p, q.pts[(j + 1) % q.pts.length]] as [Pt, Pt]))];
+    const cover = sides.filter(([p, q]) => off(p) < 13 && off(q) < 13).map(([p, q]) => [Math.min(at(p), at(q)), Math.max(at(p), at(q))]).filter(([lo, hi]) => hi - lo > 1).sort((p, q) => p[0] - q[0]);
+    let from = 0; const add = (lo: number, hi: number) => { if (hi - lo > 5) out.push({ a: { x: a.x + u.x * lo, y: a.y + u.y * lo }, b: { x: a.x + u.x * hi, y: a.y + u.y * hi } }); };
+    for (const [lo, hi] of cover) { add(from, Math.min(lo, len)); from = Math.max(from, hi); }
+    add(from, len);
+  });
+  return out;
+}
+// Trees shown in a ground-floor garden that has no plants of its own (designs saved before gardens were planted).
+export function gardenTrees(f: DocFloor, r: DocRoom): { x: number; y: number; r: number }[] {
+  if (f.level !== 0 || r.kind !== 'garden' || f.items.some(it => /^(tree|palm|plant)$/.test(it.cat) && pointInPolygon(it, r.pts))) return [];
+  const b = bounds(r.pts), n = Math.max(1, Math.min(6, Math.floor(b.w * b.h / 90000))), size = Math.min(80, b.w / 2 - 8, b.h / 2 - 8);
+  return size < 25 ? [] : Array.from({ length: n }, (_, k) => ({ x: b.x + b.w * (0.2 + 0.6 * ((k * 0.618) % 1)), y: b.y + b.h * (0.25 + 0.5 * ((k * 0.382 + 0.3) % 1)), r: size })).map(t => ({ ...t, x: Math.max(b.x + size, Math.min(b.x + b.w - size, t.x)), y: Math.max(b.y + size, Math.min(b.y + b.h - size, t.y)) }));
+}
+
 // Floor area summary in sq ft. indoor: the clear (carpet) area of the rooms inside the walls. builtUp: the floor's footprint
 // to the outside face of the outer walls. outdoor: open spaces (lawn, porch, courtyard).
 export function floorAreas(f: DocFloor) {
   const segs = floorWalls(f), walled = f.rooms.filter(isWalled);
-  const indoor = f.rooms.filter(r => !r.outdoor).reduce((n, r) => n + roomClear(f, r, segs).area, 0), outdoor = f.rooms.filter(r => r.outdoor).reduce((n, r) => n + polygonArea(r.pts), 0);
+  // A car porch has a roof but no walls: it is not carpet area.
+  const indoor = walled.reduce((n, r) => n + roomClear(f, r, segs).area, 0), outdoor = f.rooms.filter(r => !isWalled(r)).reduce((n, r) => n + polygonArea(r.pts), 0);
   // Outlines run along wall centres: add the outer half of every outer wall plus the corner squares. For one right-angled
   // footprint (rectangle, L, notched for a porch) outside corners less inside corners is always 4, so this is exact.
   const outerHalf = segs.filter(s => s.ext && !s.manual).reduce((n, s) => n + dist(s.a, s.b) * s.t / 2, 0);

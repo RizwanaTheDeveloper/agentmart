@@ -25,6 +25,7 @@ the person enters.
 | 7 | b970300 | Irregular four-sided plots |
 | 8 | 1f84eb3 | Validation matrix, results, screenshots, this report |
 | 9 | (this) | Known limits fixed (stairs in the walk-through, kitchen window sill, fridge), corner-cut and L-shaped plots, better Vastu on south- and west-facing plots, room-list homes checked and fixed |
+| 10 | — | Repair of room arrangement, furniture placement and 2D/3D agreement for every building type: [audit](repair-audit.md), [results](repair-results.md) |
 
 ## 1. Root causes found (stage 1)
 

@@ -382,7 +382,7 @@ function upperFloor(ground: Placed[], cfg: LayoutConfig, i: LayoutInput): { plac
     if (s.entry) {
       // The front of the family lounge becomes a balcony when the lounge stays a usable size.
       if (i.balcony !== false && p.r.y < 1e-6 && p.r.h >= 4.5 + ROOM_PRESETS.living.min.w + cfg.extWall + cfg.intWall) {
-        out.push({ ...p, r: { ...p.r, h: 4.5 }, spec: { name: 'Balcony', key: 'balcony', kind: 'room', flex: 0 } });
+        out.push({ ...p, r: { ...p.r, h: 4.5 }, spec: { name: 'Balcony', key: 'balcony', kind: 'room', flex: 0, outdoor: true, attach: 'Family lounge' } });
         out.push({ ...p, r: { ...p.r, y: p.r.y + 4.5, h: p.r.h - 4.5 }, spec: { ...s, name: 'Family lounge', entry: true } });
       } else keep({ name: 'Family lounge' });
       continue;

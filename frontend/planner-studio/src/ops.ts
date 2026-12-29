@@ -1,7 +1,7 @@
 // Editing operations of the iSmart Realty Planner Studio. Pure functions on a floor, no DOM, so they can be tested.
 // A drag re-applies its operation to a copy of the floor taken when the drag began, so nothing drifts.
 import { CATALOG_BY_ID } from '../../buyer/src/planner/catalog.ts';
-import { bounds, dist, emptyFloor, floorWalls, isRect, kindOfId, nearestWall, newId, pointInPolygon, polygonArea, projectOnSegment, rectPts, type DocDim, type DocFloor, type DocItem, type DocLabel, type DocOpening, type DocRoom, type DocWall, type PlanDoc, type Pt, type WallSeg } from '../../buyer/src/planner/model.ts';
+import { roomClear, bounds, dist, emptyFloor, floorWalls, isRect, kindOfId, nearestWall, newId, pointInPolygon, polygonArea, projectOnSegment, rectPts, type DocDim, type DocFloor, type DocItem, type DocLabel, type DocOpening, type DocRoom, type DocWall, type PlanDoc, type Pt, type WallSeg } from '../../buyer/src/planner/model.ts';
 
 export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -100,6 +100,23 @@ export function resizeRoom(orig: DocFloor, f: DocFloor, id: string, h: Handle, p
     const n = f.openings.find(x => x.id === oo.id); if (!n) continue;
     const a = r.pts[at.edge], c = r.pts[(at.edge + 1) % r.pts.length];
     n.x = a.x + (c.x - a.x) * at.t; n.y = a.y + (c.y - a.y) * at.t;
+  }
+  if (!h.startsWith('v')) carryFurniture(orig, f, o, r);
+}
+// When a room changes size, a piece standing near a wall that moved goes with it, and every piece stays inside the walls.
+// Nothing is made smaller or removed: what no longer fits is shown by the design check.
+function carryFurniture(orig: DocFloor, f: DocFloor, o: DocRoom, r: DocRoom) {
+  const was = roomClear(orig, o).rect, now = roomClear(f, r).rect; if (!was || !now) return;
+  for (const oi of orig.items) {
+    if (!pointInPolygon(oi, o.pts)) continue;
+    const it = f.items.find(x => x.id === oi.id); if (!it) continue;
+    const cs = itemCorners(oi), hw = Math.max(...cs.map(p => Math.abs(p.x - oi.x))), hh = Math.max(...cs.map(p => Math.abs(p.y - oi.y)));
+    const along = (v: number, half: number, a0: number, a1: number, b0: number, b1: number) => {
+      const lo = v - half - a0, hi = a1 - v - half; // free floor on each side before
+      const at = lo <= hi ? (lo < 60 ? b0 + (v - a0) : b0 + (v - a0) * (b1 - b0) / Math.max(1, a1 - a0)) : hi < 60 ? b1 - (a1 - v) : b0 + (v - a0) * (b1 - b0) / Math.max(1, a1 - a0);
+      return b1 - b0 >= half * 2 ? Math.max(b0 + half, Math.min(b1 - half, at)) : (b0 + b1) / 2;
+    };
+    it.x = along(oi.x, hw, was.x, was.x + was.w, now.x, now.x + now.w); it.y = along(oi.y, hh, was.y, was.y + was.h, now.y, now.y + now.h);
   }
 }
 

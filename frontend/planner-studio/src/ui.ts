@@ -2,6 +2,7 @@
 import { CATALOG, CATALOG_BY_ID, CATALOG_GROUPS } from '../../buyer/src/planner/catalog.ts';
 import { bounds, dist, floorAreas, formatArea, formatLength, isRect, polygonArea, roomClear, type DocDim, type DocItem, type DocLabel, type DocOpening, type DocRoom, type DocWall } from '../../buyer/src/planner/model.ts';
 import type { RoomKind } from '../../buyer/src/planner/engine.ts';
+import { validateDoc, type Finding } from '../../buyer/src/planner/validate.ts';
 import { copy, entity, floorAbove, paste, remove, rotateItems, setRoomSize } from './ops.ts';
 import { itemPreview } from './render.ts';
 import { furnishFloor } from '../../buyer/src/planner/convert.ts';
@@ -146,6 +147,21 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
   const dupSel = () => { const clip = copy(floor(st), st.sel); let ids: string[] = []; change(() => { ids = paste(floor(st), clip, 50, 50); }); st.sel = new Set(ids); app.selectionChanged(); };
   const actionsRow = (...b: HTMLElement[]) => h('div', { class: 'row wrap' }, ...b);
 
+  // ---- The design check: what is wrong with the design, worst first (validate.ts) ----
+  const LEVEL: Record<Finding['level'], string> = { error: 'Must fix', warning: 'Check', suggestion: 'Idea' };
+  const findingRow = (x: Finding) => h('button', { class: `finding ${x.level}`, onclick: () => { if (st.mode === '3d') app.setMode('2d'); st.fi = x.floor; st.draft = null; st.sel = new Set([x.item ?? x.room].filter((id): id is string => !!id)); refresh(); app.redraw(); } },
+    h('b', {}, LEVEL[x.level]), h('span', {}, x.message), x.advice ? h('em', {}, x.advice) : null);
+  let showAll = false;
+  function checkPanel(only?: string): Child[] {
+    const all = validateDoc(st.doc).filter(x => !only || x.item === only || (!x.item && x.room === only)), n = (l: Finding['level']) => all.filter(x => x.level === l).length;
+    if (only) return all.length ? [h('h3', {}, 'Design check'), ...all.slice(0, 4).map(findingRow)] : [];
+    const rows = showAll ? all : all.slice(0, 5);
+    return [h('h3', {}, 'Design check'),
+      all.length ? h('p', { class: 'help' }, `${n('error')} to fix · ${n('warning')} to check · ${n('suggestion')} ideas`) : h('p', { class: 'help' }, 'No problems found in the rooms, doors, windows and furniture.'),
+      ...rows.map(findingRow), all.length > rows.length ? actionsRow(btn(`Show all ${all.length}`, 'panel', () => { showAll = true; refreshPanel(); })) : null,
+      h('p', { class: 'help' }, 'A design aid only: it does not check local building rules.')];
+  }
+
   // ---- The details panel for the selection, or the floor when nothing is selected ----
   function roomPanel(r: DocRoom) {
     // Width and length are the clear room inside its walls; the outline (wall centre-lines) moves by the same amount.
@@ -199,6 +215,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
       readout('Rooms', `${f.rooms.filter(r => !r.outdoor).length} · ${sq(a.indoor)} carpet`), readout('Built-up', sq(a.builtUp)), a.outdoor ? readout('Outdoor', sq(a.outdoor)) : null,
       length('Floor height', f.height, v => change(() => { f.height = v; }), 200),
       h('div', { class: 'row two' }, num('Outer walls', toThick(f.ext), thickUnit(), v => change(() => { f.ext = fromThick(v); }), 2, 0.5), num('Inner walls', toThick(f.int), thickUnit(), v => change(() => { f.int = fromThick(v); }), 2, 0.5)),
+      ...(st.doc.floors.some(q => q.rooms.length) ? checkPanel() : []),
       h('h3', {}, 'Drawing'),
       select('Units', unit(), [['ft', 'Feet'], ['m', 'Metres']], v => { st.doc.unit = v as 'ft' | 'm'; st.doc.grid = v === 'm' ? 10 : 15.24; app.changed(); }),
       check('Snap to grid and corners', st.snap, v => { st.snap = v; }),
@@ -218,7 +235,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
         actionsRow(btn('Duplicate', 'copy', dupSel), btn('Delete', 'trash', delSel, 'danger'))];
     } else if (ids.length === 1) {
       const e = entity(f, ids[0])!;
-      body = 'pts' in e ? roomPanel(e) : 'cat' in e ? itemPanel(e) : 'kind' in e ? openingPanel(e) : 'text' in e ? labelPanel(e) : 'off' in e ? dimPanel(e) : wallPanel(e as DocWall);
+      body = 'pts' in e ? [...roomPanel(e), ...checkPanel(e.id)] : 'cat' in e ? [...itemPanel(e), ...checkPanel(e.id)] : 'kind' in e ? openingPanel(e) : 'text' in e ? labelPanel(e) : 'off' in e ? dimPanel(e) : wallPanel(e as DocWall);
     } else body = floorPanel();
     if (st.mode === '3d') body = panel3d();
     panel.replaceChildren(...body.filter((x): x is Node | string => !!x));

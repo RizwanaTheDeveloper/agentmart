@@ -1,17 +1,20 @@
 // Draws the plan on a canvas: plot, road and setbacks, rooms, walls, doors and windows, furniture, labels, dimensions and the selection.
-import { CATALOG_BY_ID, type Shape } from '../../buyer/src/planner/catalog.ts';
-import { bounds, centroid, compoundGates, dist, GATE, roadEdge, floorWalls, formatArea, formatLength, isRect, roomClear, type DocDim, type DocFloor, type DocItem, type DocOpening, type DocRoom, type Pt, type WallSeg } from '../../buyer/src/planner/model.ts';
+import { CATALOG_BY_ID } from '../../buyer/src/planner/catalog.ts';
+import { bounds, centroid, compoundGates, dist, gardenTrees, GATE, roadEdge, floorWalls, formatArea, formatLength, isRect, isWalled, pointInPolygon, railings, roomClear, type DocDim, type DocFloor, type DocItem, type DocOpening, type DocRoom, type Pt, type WallSeg } from '../../buyer/src/planner/model.ts';
+import { FURN_LINE as FURN, symbolOf } from '../../buyer/src/planner/symbols.ts';
+import { doorZones, isFlat, itemBoxes } from '../../buyer/src/planner/validate.ts';
 import { roomStairs, type StairPlan } from '../../buyer/src/planner/stairs.ts';
 import { buildingDims, dimOffset, entity, itemCorners, itemRotateHandle, labelBox, roomHandles, type AutoDim } from './ops.ts';
 import { floor, toScreen, type Studio } from './state.ts';
 
 export const BRAND = '#6534DC';
-const INK = '#2E2A3D', SOFT = '#8C87A0', WALL = '#34304A', FURN = '#5B5670';
+const INK = '#2E2A3D', SOFT = '#8C87A0', WALL = '#34304A';
 const ROOM_FILL: Record<string, string> = {
   bed: '#EFE9FD', living: '#F4F0FF', hall: '#F1ECFC', unit: '#EEE8FD', kitchen: '#FFF4E3', bath: '#E4F1FC', pooja: '#FFF8E2', stairs: '#ECEEF3',
   lift: '#E3E4EA', parking: '#EDEDF0', open: '#F6F5F8', room: '#F8F6FC', garden: '#E2F3E0', pool: '#D5ECFA',
 };
-export const roomFill = (r: DocRoom) => r.outdoor && r.kind !== 'pool' ? ROOM_FILL.garden : ROOM_FILL[r.kind] || ROOM_FILL.room;
+const PAVED = '#EFEAE2';
+export const roomFill = (r: DocRoom) => r.outdoor && r.kind !== 'pool' ? (r.kind === 'garden' && !/terrace/i.test(r.name) ? ROOM_FILL.garden : PAVED) : ROOM_FILL[r.kind] || ROOM_FILL.room;
 
 export function render(ctx: CanvasRenderingContext2D, st: Studio, dpr: number) {
   const f = floor(st), { s } = st.view, px = (n: number) => n / s; // px(n): n screen pixels in world units
@@ -33,9 +36,13 @@ export function render(ctx: CanvasRenderingContext2D, st: Studio, dpr: number) {
   ctx.lineCap = 'square';
   for (const w of segs) { ctx.strokeStyle = w.manual ? '#4A4566' : WALL; ctx.lineWidth = w.t; ctx.beginPath(); ctx.moveTo(w.a.x, w.a.y); ctx.lineTo(w.b.x, w.b.y); ctx.stroke(); }
   ctx.lineCap = 'butt';
+  // Railings of balconies and terraces: a double line.
+  for (const q of railings(st.doc, st.fi, segs)) for (const [w, c] of [[8, '#5B5670'], [4, '#FFFFFF']] as const) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(q.a.x, q.a.y); ctx.lineTo(q.b.x, q.b.y); ctx.stroke(); }
+  for (const r of f.rooms) for (const q of gardenTrees(f, r)) drawItem(ctx, { id: '', cat: 'tree', x: q.x, y: q.y, w: q.r * 2, d: q.r * 2, rot: 0 }, px);
   for (const o of f.openings) drawOpening(ctx, o, segs.reduce((t, w) => Math.max(t, dist(w.a, w.b) && distToSeg(o, w.a, w.b) < 3 ? w.t : t), f.int), px);
-  for (const it of f.items) drawItem(ctx, it, px);
-  if (st.dims) for (const d of buildingDims(f, px(26), segs, st.doc.plot.road)) drawDim(ctx, st, d, px, true);
+  for (const it of [...f.items.filter(isFlat), ...f.items.filter(it => !isFlat(it))]) drawItem(ctx, it, px); // rugs under everything else
+  const lines = st.dims ? buildingDims(f, px(26), segs, st.doc.plot.road) : [];
+  for (const d of lines) drawDim(ctx, st, d, px, true);
   for (const d of f.dims) drawDim(ctx, st, d, px);
   for (const l of f.labels) { ctx.fillStyle = INK; ctx.font = `600 ${l.size || 28}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(l.text, l.x, l.y); }
   drawSelection(ctx, st, f, px);
@@ -43,7 +50,7 @@ export function render(ctx: CanvasRenderingContext2D, st: Studio, dpr: number) {
 
   // Screen-space text and overlays.
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  for (const r of f.rooms) roomText(ctx, st, f, r, segs);
+  for (const r of f.rooms) roomText(ctx, st, f, r, segs, lines);
   if (st.snapAt) { const p = toScreen(st, st.snapAt); ctx.strokeStyle = BRAND; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI * 2); ctx.stroke(); }
   draftText(ctx, st);
   scaleBar(ctx, st);
@@ -160,6 +167,9 @@ function drawOpening(ctx: CanvasRenderingContext2D, o: DocOpening, t: number, px
     ctx.strokeRect(-half, -t / 2, o.width, t);
     ctx.beginPath(); ctx.moveTo(-half, 0); ctx.lineTo(half, 0); ctx.stroke();
     ctx.strokeStyle = '#6FA8DC'; ctx.beginPath(); ctx.moveTo(-half, -t / 6); ctx.lineTo(half, -t / 6); ctx.moveTo(-half, t / 6); ctx.lineTo(half, t / 6); ctx.stroke();
+  } else if (o.style === 'opening') {
+    // No door: the edge of the floor finish across the gap.
+    ctx.lineWidth = px(1); ctx.setLineDash([px(4), px(4)]); ctx.beginPath(); for (const y of [-t / 2, t / 2]) { ctx.moveTo(-half, y); ctx.lineTo(half, y); } ctx.stroke(); ctx.setLineDash([]);
   } else {
     const dir = o.flip ? -1 : 1, leaves = o.style === 'double' || o.style === 'main' ? 2 : 1;
     if (o.style === 'sliding') { ctx.lineWidth = px(2.5); ctx.beginPath(); ctx.moveTo(-half, -t / 4); ctx.lineTo(half * 0.1, -t / 4); ctx.moveTo(-half * 0.1, t / 4); ctx.lineTo(half, t / 4); ctx.stroke(); }
@@ -180,37 +190,16 @@ function drawOpening(ctx: CanvasRenderingContext2D, o: DocOpening, t: number, px
 
 // Top-view furniture symbols, drawn in the item's own frame: x across its width, y along its depth, the back at -d/2.
 function drawItem(ctx: CanvasRenderingContext2D, it: DocItem, px: (n: number) => number) {
-  const shape: Shape = CATALOG_BY_ID.get(it.cat)?.shape ?? 'box', w = it.w, d = it.d, x0 = -w / 2, y0 = -d / 2;
   ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.rot * Math.PI / 180);
-  ctx.lineWidth = px(1.2); ctx.strokeStyle = FURN; ctx.fillStyle = '#FFFFFF';
-  const box = (x: number, y: number, bw: number, bh: number, r = 0) => { ctx.beginPath(); if (r && ctx.roundRect) ctx.roundRect(x, y, bw, bh, r); else ctx.rect(x, y, bw, bh); ctx.fill(); ctx.stroke(); };
-  const circle = (x: number, y: number, r: number) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); };
-  const lineSeg = (a: number, b: number, c: number, e: number) => { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, e); ctx.stroke(); };
-  switch (shape) {
-    case 'bed': { box(x0, y0, w, d, 6); const pw = w > 120 ? w / 2 - 12 : w - 16; box(x0 + 8, y0 + 8, pw, 32, 8); if (w > 120) box(x0 + w / 2 + 4, y0 + 8, pw, 32, 8); ctx.fillStyle = '#F1ECFC'; box(x0 + 3, y0 + d * 0.32, w - 6, d * 0.66, 4); break; }
-    case 'sofa': box(x0, y0, w, d, 8); box(x0 + 2, y0 + 2, w - 4, d * 0.28, 6); box(x0 + 2, y0 + d * 0.28, 16, d * 0.7, 5); box(x0 + w - 18, y0 + d * 0.28, 16, d * 0.7, 5); break;
-    case 'chair': box(x0, y0, w, d, 6); box(x0 + 3, y0 + 2, w - 6, d * 0.22, 4); break;
-    case 'table': box(x0, y0, w, d, 4); break;
-    case 'dining': { const n = Math.max(2, Math.round(w / 60)); for (let k = 0; k < n; k++) { const cx = x0 + (k + 0.5) * w / n; box(cx - 18, y0 - 26, 36, 30, 5); box(cx - 18, y0 + d - 4, 36, 30, 5); } box(x0, y0, w, d, 4); break; }
-    case 'round': circle(0, 0, Math.min(w, d) / 2); break;
-    case 'wc': box(x0 + 2, y0, w - 4, d * 0.28, 3); ctx.beginPath(); ctx.ellipse(0, y0 + d * 0.62, w / 2 - 2, d * 0.36, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); break;
-    case 'basin': box(x0, y0, w, d, 4); ctx.beginPath(); ctx.ellipse(0, 4, w * 0.34, d * 0.3, 0, 0, Math.PI * 2); ctx.stroke(); break;
-    case 'shower': box(x0, y0, w, d); lineSeg(x0, y0, x0 + w, y0 + d); lineSeg(x0 + w, y0, x0, y0 + d); circle(0, 0, 5); break;
-    case 'tub': box(x0, y0, w, d, 10); box(x0 + 8, y0 + 8, w - 16, d - 16, 18); break;
-    case 'counter': box(x0, y0, w, d); lineSeg(x0, y0 + d - 6, x0 + w, y0 + d - 6); break;
-    case 'stove': box(x0, y0, w, d, 3); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) circle(a * w / 4, b * d / 4, Math.min(w, d) / 7); break;
-    case 'fridge': box(x0, y0, w, d, 3); lineSeg(x0, y0 + d - 10, x0 + w, y0 + d - 10); break;
-    case 'sink': box(x0, y0, w, d, 3); box(x0 + 6, y0 + 8, w / 2 - 9, d - 16, 5); box(3, y0 + 8, w / 2 - 9, d - 16, 5); break;
-    case 'wardrobe': box(x0, y0, w, d); lineSeg(0, y0, 0, y0 + d); ctx.setLineDash([px(3), px(3)]); lineSeg(x0, y0 + d / 2, x0 + w, y0 + d / 2); ctx.setLineDash([]); break;
-    case 'desk': box(x0, y0, w, d, 3); break;
-    case 'shelf': { box(x0, y0, w, d); const n = Math.max(2, Math.round(w / 30)); for (let k = 1; k < n; k++) lineSeg(x0 + k * w / n, y0, x0 + k * w / n, y0 + d); break; }
-    case 'tv': box(x0, y0, w, d, 3); ctx.lineWidth = px(3); lineSeg(x0 + w * 0.15, y0 + d * 0.35, x0 + w * 0.85, y0 + d * 0.35); break;
-    case 'plant': ctx.fillStyle = '#DDF0DA'; ctx.strokeStyle = '#6C9E68'; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; circle(Math.cos(a) * w * 0.2, Math.sin(a) * d * 0.2, Math.min(w, d) * 0.22); } circle(0, 0, Math.min(w, d) * 0.15); break;
-    case 'car': box(x0, y0, w, d, 30); ctx.fillStyle = '#E6E3F0'; box(x0 + 14, y0 + d * 0.22, w - 28, d * 0.16, 10); box(x0 + 14, y0 + d * 0.62, w - 28, d * 0.12, 10); break;
-    case 'pooja': box(x0, y0, w, d, 3); ctx.beginPath(); ctx.moveTo(0, y0 + 6); ctx.lineTo(w * 0.22, y0 + d - 8); ctx.lineTo(-w * 0.22, y0 + d - 8); ctx.closePath(); ctx.stroke(); break;
-    case 'washer': box(x0, y0, w, d, 4); circle(0, 4, Math.min(w, d) * 0.3); break;
-    case 'rug': ctx.fillStyle = '#F1EAFB'; box(x0, y0, w, d, 10); ctx.setLineDash([px(3), px(3)]); box(x0 + 8, y0 + 8, w - 16, d - 16, 6); ctx.setLineDash([]); break;
-    default: box(x0, y0, w, d, 3);
+  for (const m of symbolOf(it)) {
+    ctx.lineWidth = px(m.heavy ? 3 : 1.2); ctx.strokeStyle = m.stroke ?? FURN; ctx.setLineDash(m.dash ? [px(3), px(3)] : []);
+    ctx.beginPath();
+    if (m.t === 'rect') { if (m.r && ctx.roundRect) ctx.roundRect(m.x, m.y, m.w, m.h, m.r); else ctx.rect(m.x, m.y, m.w, m.h); }
+    else if (m.t === 'oval') ctx.ellipse(m.x, m.y, m.rx, m.ry, 0, 0, Math.PI * 2);
+    else if (m.t === 'line') { ctx.moveTo(m.x1, m.y1); ctx.lineTo(m.x2, m.y2); }
+    else { m.pts.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); }
+    if (m.fill) { ctx.fillStyle = m.fill; ctx.fill(); }
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -218,7 +207,7 @@ function drawItem(ctx: CanvasRenderingContext2D, it: DocItem, px: (n: number) =>
 // A furniture symbol fitted into a small canvas, for the palette.
 export function itemPreview(canvas: HTMLCanvasElement, cat: string, dpr: number) {
   const c = CATALOG_BY_ID.get(cat), ctx = canvas.getContext('2d'); if (!c || !ctx) return;
-  const size = canvas.width / dpr, extra = c.shape === 'dining' ? 60 : 0, k = (size - 8) / Math.max(c.w, c.d + extra);
+  const size = canvas.width / dpr, extra = c.shape === 'dining' || c.shape === 'round' ? 60 : 0, k = (size - 8) / Math.max(c.w, c.d + extra);
   ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * size / 2, dpr * size / 2);
   drawItem(ctx, { id: 'preview', cat, x: 0, y: 0, rot: 0, w: c.w, d: c.d }, n => n / k);
 }
@@ -244,17 +233,33 @@ function drawDim(ctx: CanvasRenderingContext2D, st: Studio, d: DocDim | AutoDim,
 }
 
 // Sizes are the clear room inside its walls (carpet size), the same figures the planner screen shows.
-function roomText(ctx: CanvasRenderingContext2D, st: Studio, f: DocFloor, r: DocRoom, segs: WallSeg[]) {
+// Where a room's name goes: the place that covers the least furniture and door swing, nearest the middle.
+type Box = { x0: number; x1: number; y0: number; y1: number };
+function labelSpot(f: DocFloor, r: DocRoom, lines: Box[], w: number, h: number): Pt {
+  const b = bounds(r.pts), mid = isRect(r.pts) ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : centroid(r.pts);
+  if (!isRect(r.pts) || r.kind === 'stairs') return mid;
+  const edge = isWalled(r) ? 14 : 8, bx = Math.max(0, (b.w - w) / 2 - edge), by = Math.max(0, (b.h - h) / 2 - edge);
+  const parts = [...f.items.filter(it => pointInPolygon(it, r.pts) && !isFlat(it)).flatMap(itemBoxes), ...f.openings.filter(o => o.kind === 'door' && o.style !== 'opening').flatMap(o => doorZones(o).slice(0, 1))]
+    .map(q => { const a = q.rot * Math.PI / 180, ex = (Math.abs(Math.cos(a)) * q.w + Math.abs(Math.sin(a)) * q.d) / 2, ey = (Math.abs(Math.sin(a)) * q.w + Math.abs(Math.cos(a)) * q.d) / 2; return { x0: q.x - ex, x1: q.x + ex, y0: q.y - ey, y1: q.y + ey }; }).concat(lines, gardenTrees(f, r).map(q => ({ x0: q.x - q.r, x1: q.x + q.r, y0: q.y - q.r, y1: q.y + q.r }))).filter(q => q.x1 > b.x && q.x0 < b.x + b.w && q.y1 > b.y && q.y0 < b.y + b.h);
+  let best = mid, top = Infinity; const N = 6;
+  for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
+    const p = { x: mid.x + bx * i / N, y: mid.y + by * j / N }, hit = parts.reduce((n, q) => n + Math.max(0, Math.min(p.x + w / 2, q.x1) - Math.max(p.x - w / 2, q.x0)) * Math.max(0, Math.min(p.y + h / 2, q.y1) - Math.max(p.y - h / 2, q.y0)), 0) / (w * h);
+    const s = hit * 10 + Math.hypot(i, j) / N * 0.6; if (s < top - 1e-6) { top = s; best = p; }
+  }
+  return best;
+}
+function roomText(ctx: CanvasRenderingContext2D, st: Studio, f: DocFloor, r: DocRoom, segs: WallSeg[], dims: AutoDim[]) {
   const b = bounds(r.pts), sw = b.w * st.view.s, sh = b.h * st.view.s;
   if (sw < 46 || sh < 26) return;
-  const c = toScreen(st, isRect(r.pts) ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : centroid(r.pts)), unit = st.doc.unit;
+  const unit = st.doc.unit;
   const lines: [string, string][] = [[`700 12px system-ui, sans-serif`, r.name]], clear = roomClear(f, r, segs);
   if (sh >= 44) lines.push(['11px system-ui, sans-serif', clear.rect ? `${formatLength(clear.rect.w, unit)} × ${formatLength(clear.rect.h, unit)}` : formatArea(clear.area, unit)]);
   if (sh >= 60 && clear.rect) lines.push(['11px system-ui, sans-serif', formatArea(clear.area, unit)]);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  lines.forEach(([font, text], k) => {
-    ctx.font = font; ctx.fillStyle = k ? SOFT : INK;
-    let t = window.STUDIO_TR?.(text) ?? text; while (t.length > 3 && ctx.measureText(t).width > sw - 8) t = t.slice(0, -2) + '…';
+  const texts = lines.map(([font, text]) => { ctx.font = font; let t = window.STUDIO_TR?.(text) ?? text; while (t.length > 3 && ctx.measureText(t).width > sw - 8) t = t.slice(0, -2) + '…'; return t; });
+  const c = toScreen(st, labelSpot(f, r, r.outdoor ? dims.map(d => { const o = dimOffset({ id: '', ...d }), m = 8 / st.view.s; return { x0: Math.min(o.a.x, o.b.x) - m, x1: Math.max(o.a.x, o.b.x) + m, y0: Math.min(o.a.y, o.b.y) - m, y1: Math.max(o.a.y, o.b.y) + m }; }) : [], Math.max(...lines.map(([font], k) => { ctx.font = font; return ctx.measureText(texts[k]).width; })) / st.view.s, (lines.length * 15 + 2) / st.view.s));
+  lines.forEach(([font], k) => {
+    const t = texts[k]; ctx.font = font; ctx.fillStyle = k ? SOFT : INK;
     const y = c.y + (k - (lines.length - 1) / 2) * 15;
     // A soft halo keeps the text readable over furniture.
     ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.strokeText(t, c.x, y); ctx.fillText(t, c.x, y);

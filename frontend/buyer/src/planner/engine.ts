@@ -114,7 +114,7 @@ export type RoomCat = 'habitable' | 'service' | 'circulation';
 // transit: people walk through it (corridor, entry, courtyard). outdoor: open to the sky. outside: outside the building walls (lawn, pool).
 // attach: the bedroom an attached bathroom or dressing area opens from. common: a bathroom opening only from a hall or passage.
 export type Room = { id: string; name: string; zone: Zone; vz: Zone; kind: RoomKind; cat: RoomCat; x: number; y: number; w: number; h: number; inner: Rect; area: number; transit?: boolean; outdoor?: boolean; outside?: boolean; entry?: boolean; attach?: string; common?: boolean };
-export type Door = { id: string; room: string; from: string | null; x: number; y: number; wall: 'h' | 'v'; width: number; t: number; swing: { x: number; y: number }; hinge: 'lo' | 'hi'; entry?: boolean };
+export type Door = { id: string; room: string; from: string | null; x: number; y: number; wall: 'h' | 'v'; width: number; t: number; swing: { x: number; y: number }; hinge: 'lo' | 'hi'; entry?: boolean; open?: boolean }; // open: an opening with no door leaf
 export type Opening = { id: string; room: string; x: number; y: number; wall: 'h' | 'v'; width: number; t: number; type: 'window' | 'vent' };
 export type FloorArea = { gross: number; usable: number; circulation: number; walls: number };
 export type Floor = { label: string; rooms: Room[]; doors: Door[]; windows: Opening[]; area: FloorArea };
@@ -336,6 +336,33 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
     return null;
   };
   const doorWidth = (r: Room) => r.kind === 'bath' || r.kind === 'pooja' ? cfg.bathDoor : cfg.door;
+  // Openings beyond each room's own door, for buildings used by the public: the stage front an audience looks through, an open
+  // reception, the kitchen's service door to the restaurant, a guest room's entry, and a second way out of a large hall.
+  const extraOpenings = (f: Floor) => {
+    const add = (id: string, a: Room, b: Room, width: number, open: boolean, at = 0.5) => {
+      const s = shared(a, b); if (!s) return;
+      const w = Math.min(width, s.hi - s.lo - 1.5), c = Math.max(s.lo + 0.75 + w / 2, Math.min(s.hi - 0.75 - w / 2, s.lo + (s.hi - s.lo) * at));
+      if (w < cfg.door - 1e-6 || f.doors.some(d => d.wall === s.wall && near(s.wall === 'v' ? d.x : d.y, s.at) && Math.abs((s.wall === 'v' ? d.y : d.x) - c) < (d.width + w) / 2 + 0.3)) return;
+      const side = s.wall === 'v' ? (b.x >= s.at - EPS ? 1 : -1) : (b.y >= s.at - EPS ? 1 : -1);
+      f.doors.push({ id, room: b.id, from: a.id, x: s.wall === 'v' ? s.at : c, y: s.wall === 'v' ? c : s.at, wall: s.wall, width: w, t: ti, swing: s.wall === 'v' ? { x: side, y: 0 } : { x: 0, y: side }, hinge: at > 0.5 ? 'hi' : 'lo', ...(open ? { open: true } : {}) });
+    };
+    const find = (re: RegExp) => f.rooms.find(r => re.test(r.name)), hall = find(/^Auditorium/), stage = find(/^Screen/), eat = find(/^Restaurant/), cook = f.rooms.find(r => r.kind === 'kitchen');
+    if (hall && stage) add(`stage-${hall.id}`, hall, stage, Math.max(hall.w, hall.h), true);
+    if (eat && cook) add(`service-${cook.id}`, eat, cook, cfg.door, false, 0.25);
+    for (const d of f.doors) {
+      const a = f.rooms.find(r => r.id === d.from), b = f.rooms.find(r => r.id === d.room)!;
+      if (a?.name.startsWith('Room entry') || b.name.startsWith('Lift hall')) d.open = true;
+      if (a?.entry && /^(Reception|Ticket counter)/.test(b.name)) { const s = shared(a, b)!; d.open = true; d.width = Math.min(8, s.hi - s.lo - 1.5); }
+    }
+    // A hall for more than about 50 people gets two doors far apart.
+    for (const r of f.rooms) if (r.kind === 'hall' && r.w * r.h > 400 && !/^Screen/.test(r.name)) {
+      const d = f.doors.find(q => q.room === r.id && !q.open), way = d && f.rooms.find(q => q.id === d.from), s = way && shared(way, r);
+      if (!d || !s || s.hi - s.lo < 14) continue;
+      const off = cfg.door / 2 + 1.5; // the first door moves to one end of the wall, the second stands at the other
+      if (s.wall === 'v') d.y = s.lo + off; else d.x = s.lo + off;
+      add(`exit-${r.id}`, way!, r, cfg.door, false, 0.97);
+    }
+  };
   let entryDoor: Door | null = null;
   for (const f of floors) {
     const ground = f === floors[0];
@@ -347,12 +374,14 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
       open.sort((a, b) => dist.get(a.id)! - dist.get(b.id)!);
       const cur = open.shift()!;
       if (done.has(cur.id)) continue; done.add(cur.id);
-      const attached = cur.kind === 'bed' || cur.kind === 'kitchen' || cur.name.startsWith('Store'); // a bedroom can open into its own bath, but nobody walks through it to reach other rooms
+      const attached = cur.kind === 'bed' || cur.kind === 'kitchen' || cur.name.startsWith('Store') || f.rooms.some(x => x.attach === cur.name); // a bedroom can open into its own bath, but nobody walks through it to reach other rooms
       if (cur !== start && !isTransit(cur) && !attached) continue; // bedrooms, baths and the kitchen are never passed through
       for (const nb of f.rooms) {
         if (nb === cur || done.has(nb.id) || nb.kind === 'parking' || nb.outside) continue;
         if (nb.attach && cur.name !== nb.attach) continue; // an attached bathroom or dressing area opens only from its own bedroom
         if (nb.common && cur !== start && !isTransit(cur)) continue; // a common bathroom opens from a hall or passage
+        // Stairs beside the corridor open from it on every floor, so each flight is met at the same place.
+        if (program && nb.kind === 'stairs' && !/^(Corridor|Passage)/.test(cur.name) && f.rooms.some(q => { const t = /^(Corridor|Passage)/.test(q.name) && shared(q, nb); return !!t && t.hi - t.lo >= doorWidth(nb) + 0.5; })) continue;
         const s = shared(cur, nb);
         if (!s || s.hi - s.lo < doorWidth(nb) + 0.5) continue;
         if (cur !== start && !isTransit(cur) && !(nb.kind === 'bath' && cur.kind === 'bed') && !(nb.attach && nb.attach === cur.name) && !(/^(Utility|Linen)/.test(nb.name) && (cur.kind === 'kitchen' || cur.name.startsWith('Store')))) continue;
@@ -365,7 +394,8 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
       const p = parent.get(r.id);
       if (p === null && r === start && ground) {
         // Entry door on the road wall of the foyer.
-        const w = cfg.mainDoor, e = onEdge(r);
+        // A building open to the public has a wider main door than a home.
+        const w = program && !BUILDING_TYPES[type].residential && (road === 'N' || road === 'S' ? r.w : r.h) > 10 ? 6 : cfg.mainDoor, e = onEdge(r);
         if (!e[road]) continue;
         const horizontal = road === 'N' || road === 'S', lo = horizontal ? r.x : r.y, hi = horizontal ? r.x + r.w : r.y + r.h;
         // In the middle of the wall, or slid towards one end when only then is there room for a window beside it (the room
@@ -387,12 +417,14 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
         continue;
       }
       if (!p) { if (r !== start) issue(`access-${r.name}`, 'error', `${r.name} has no door-accessible neighbour; make the rooms around it larger or reduce the room count.`); continue; }
-      const s = shared(p, r)!, w = doorWidth(r), mid = (s.lo + s.hi) / 2;
+      // A door to a balcony stands at one end of the wall, which leaves the rest of it for the window.
+      const s = shared(p, r)!, w = doorWidth(r), mid = r.outdoor && r.attach && s.hi - s.lo > w + 5 ? s.lo + te + 0.5 + w / 2 : (s.lo + s.hi) / 2;
       const roomLo = s.wall === 'v' ? r.y : r.x, roomHi = s.wall === 'v' ? r.y + r.h : r.x + r.w;
       const hinge: 'lo' | 'hi' = (mid - w / 2 - roomLo) <= (roomHi - mid - w / 2) ? 'lo' : 'hi';
       const side = s.wall === 'v' ? (r.x >= s.at - EPS ? 1 : -1) : (r.y >= s.at - EPS ? 1 : -1);
       f.doors.push({ id: `d-${r.id}`, room: r.id, from: p.id, x: s.wall === 'v' ? s.at : mid, y: s.wall === 'v' ? mid : s.at, wall: s.wall, width: w, t: ti, swing: s.wall === 'v' ? { x: side, y: 0 } : { x: 0, y: side }, hinge });
     }
+    if (program) extraOpenings(f);
   }
   // ---- Every room against its Indian room preset (rooms.ts): smallest clear width and area. A bathroom whose door opens
   // from a bedroom is an attached bathroom; other rooms with no preset (study, store, shops) use the habitable-room rule.
@@ -407,13 +439,15 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
     const small = rule.key === 'passage' ? (Math.min(r.inner.w, r.inner.h) < rule.min.w - 1e-6 ? `${r.name} is only ${r1(Math.min(r.inner.w, r.inner.h))} ft wide; a passage needs at least ${Math.ceil(rule.min.w * 10) / 10} ft.` : null) : belowMinimum(rule.key, r.inner.w, r.inner.h, r.name, rule.min);
     if (small) issue(`min-${f.label}-${r.name}`, 'error', small);
   }
+  if (type === 'theatre') for (const r of floors[0].rooms) if (r.name === 'Auditorium') issue('seats', 'error', `The auditorium is only ${r1(Math.min(r.inner.w, r.inner.h))} ft across at its narrowest: there is no room for rows of seats with aisles and space in front of the screen. Use a larger plot, or make the other rooms smaller.`);
   if (!entryDoor) issue('entry', 'error', `The ${program ? 'entry room' : 'entry foyer'} is not wide enough on the road side for a door.`);
   const glass = ARCH_STYLES[i.arch || 'contemporary'].window; // modern homes get wider windows, traditional ones smaller
 
   // ---- Windows and ventilation on external walls ----
   for (const f of floors) for (const r of f.rooms) {
-    if ((r.kind === 'open' && !/^Passage/.test(r.name)) || r.kind === 'parking' || r.outside || r.kind === 'garden' || r.kind === 'pool' || r.name.startsWith('Balcony')) continue;
-    const e = sideContact(r, f.rooms), small = r.kind === 'bath' || r.kind === 'pooja' || r.kind === 'stairs' || r.kind === 'open' || /^(Utility|Linen|Store|Dress)/.test(r.name);
+    if ((r.kind === 'open' && !/^Passage/.test(r.name)) || r.kind === 'parking' || r.outside || r.kind === 'garden' || r.kind === 'pool' || r.kind === 'lift' || r.outdoor || r.name.startsWith('Balcony')) continue;
+    if (/^(Auditorium|Screen|Balcony seating|Projection|Home theatre)/.test(r.name)) continue; // dark rooms
+    const e = sideContact(r, f.rooms), small = r.kind === 'bath' || r.kind === 'pooja' || r.kind === 'stairs' || r.kind === 'open' || /^(Utility|Linen|Store|Dress|Pantry|Shop store|Office store|Walk-in)/.test(r.name);
     const want = (r.kind === 'kitchen' ? cfg.kitchenWindow : small ? cfg.smallWindow : cfg.window) * (small ? 1 : glass);
     let got = 0;
     for (const side of ['N', 'E', 'S', 'W'] as Side[]) {
@@ -422,9 +456,9 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
       if (len < 1.5) continue;
       const at = horizontal ? (side === 'N' ? r.y : r.y + r.h) : (side === 'W' ? r.x : r.x + r.w);
       const put = (c: number, w: number, k: number) => { f.windows.push({ id: `w-${r.id}-${side}${k}`, room: r.id, x: horizontal ? c : at, y: horizontal ? at : c, wall: horizontal ? 'h' : 'v', width: w, t: te, type: 'window' }); got++; };
-      const door = f.doors.find(d => d.entry && d.room === r.id && (horizontal ? d.wall === 'h' && near(d.y, at) : d.wall === 'v' && near(d.x, at)));
+      const door = f.doors.find(d => (d.room === r.id || d.from === r.id) && (horizontal ? d.wall === 'h' && near(d.y, at) : d.wall === 'v' && near(d.x, at)));
       if (door) {
-        // The main door's wall: a window in the longer stretch beside the door, when there is room for one.
+        // A wall with a door in it (the main door, or one to a balcony or terrace): a window in the longer stretch beside the door, when there is room for one.
         const dc = horizontal ? door.x : door.y, segs: [number, number][] = [[lo + te, dc - door.width / 2 - 0.75], [dc + door.width / 2 + 0.75, hi - te]];
         const [a, b] = segs.reduce((p, q) => (q[1] - q[0] > p[1] - p[0] ? q : p)), room = b - a;
         if (room >= Math.min(want, 3) + 0.5) put((a + b) / 2, Math.min(want, room - 0.5), 0);
@@ -611,7 +645,7 @@ export const presetInput = (key: PresetKey, from: PlanInput): PlanInput => {
 // Every room meets its National Building Code minimum (rooms.ts), with a door, light and air (layout.ts).
 // The planner tests check that each still fits and is still the smallest.
 export const PRESET_PLOTS: Partial<Record<PresetKey, { width: number; depth: number }>> = {
-  '1bhk': { width: 20, depth: 30 }, '2bhk': { width: 30, depth: 30 }, '3bhk': { width: 35, depth: 45 }, '4bhk': { width: 40, depth: 45 }, villa: { width: 35, depth: 65 }, duplex: { width: 45, depth: 65 },
+  '1bhk': { width: 20, depth: 30 }, '2bhk': { width: 30, depth: 30 }, '3bhk': { width: 35, depth: 45 }, '4bhk': { width: 40, depth: 45 }, villa: { width: 35, depth: 65 }, duplex: { width: 35, depth: 50 },
 };
 
 // ---- Layouts that fit: when the person's rooms do not fit, several alternatives that do, each built and checked ----
