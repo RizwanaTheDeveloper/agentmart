@@ -1,5 +1,6 @@
 // Coins: the buyer's balance and the coin packs. The server keeps every balance and checks every Google Play purchase.
 // Packs are bought with Google Play on Android (coin-purchase.native.tsx). Other platforms show the Buy buttons and explain that purchases are set up in the Android app.
+import { dateLocale, t } from '../i18n';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -23,13 +24,13 @@ const reasonIcons: Record<string, keyof typeof Ionicons.glyphMap> = { purchase: 
 
 // Pastel tints for the pack tiles: pink, lavender and mint, fading to the card colour at the bottom.
 const packTints = () => isDarkTheme() ? ['#5A2A46', '#443063', '#22493D'] : ['#FFD9EC', '#E2D6FF', '#CFF3E4'];
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const when = (iso: string) => new Date(iso).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 // The iSmart coin: a polished gold coin. A metal rim, a bright face, an engraved iS and a sparkle,
 // so it looks like a shiny game coin.
 function CoinLogo({ size }: { size: number }) {
   const rim = Math.max(2, size * 0.09);
-  return <View accessibilityLabel="Smart coin" style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#E0A100', backgroundImage: 'linear-gradient(145deg, #FFF6BF 0%, #F7C21A 45%, #B97700 100%)', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 16px -6px rgba(185,119,0,0.9)' }}>
+  return <View accessibilityLabel={t('Smart coin')} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#E0A100', backgroundImage: 'linear-gradient(145deg, #FFF6BF 0%, #F7C21A 45%, #B97700 100%)', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 16px -6px rgba(185,119,0,0.9)' }}>
     <View style={{ width: size - rim * 2, height: size - rim * 2, borderRadius: size, backgroundColor: '#FFD94A', backgroundImage: 'linear-gradient(160deg, #FFF3A6 0%, #FFD23F 50%, #E8A000 100%)', borderWidth: Math.max(1, size * 0.03), borderColor: 'rgba(255,255,255,0.7)', alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ position: 'absolute', width: size * 0.6, height: size * 0.6, borderRadius: size * 0.3, borderWidth: Math.max(1, size * 0.03), borderColor: 'rgba(160,95,0,0.35)' }} />
       <Text style={{ color: '#FFF9DC', fontSize: size * 0.34, letterSpacing: -size * 0.01, textShadowColor: '#A8640A', textShadowOffset: { width: 0, height: size * 0.03 }, textShadowRadius: 0 }}>iS</Text>
@@ -58,7 +59,7 @@ function CoinPair({ size, stacked = 2, faces = 1 }: { size: number; stacked?: nu
   const stackH = edge + step * (stacked - 1);
   const shift = size * 0.2 * (faces - 1);
   const stackLeft = size - stackW * 0.8 + shift;
-  return <View accessibilityLabel="iSmart coins" style={{ width: size + stackW * 0.2 + shift, height: size }}>
+  return <View accessibilityLabel={t('iSmart coins')} style={{ width: size + stackW * 0.2 + shift, height: size }}>
     <View style={{ position: 'absolute', left: stackLeft, top: size - stackH, width: stackW, height: stackH }}>
       {Array.from({ length: stacked }, (_, i) => <View key={i} style={{ position: 'absolute', left: i % 2 ? size * 0.05 : 0, top: (stacked - 1 - i) * step }}><CoinEdge width={width} height={edge} /></View>)}
     </View>
@@ -126,7 +127,7 @@ export default function Coins() {
   // No top inset here: the coloured strip behind the status bar (WorkspaceSwitch) already takes that space.
   return <SafeAreaView edges={['left', 'right', 'bottom']} style={s.screen}>
     <View style={s.header}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={s.back}><Ionicons name="chevron-back" size={24} color={colors.ink} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={() => router.back()} style={s.back}><Ionicons name="chevron-back" size={24} color={colors.ink} /></Pressable>
       <Text accessibilityRole="header" style={s.headerTitle}>Wallet</Text>
     </View>
     <ScrollView contentContainerStyle={s.content}>
@@ -138,12 +139,12 @@ export default function Coins() {
           <View style={s.heroTop}>
             <Ionicons name="wallet" size={18} color="#FFFFFF" />
             <Text style={s.heroLabel}>Your balance</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Refresh balance" hitSlop={6} disabled={loading} onPress={() => void load()} style={({ pressed }) => [s.refresh, (loading || pressed) && { opacity: 0.6 }]}><Ionicons name="refresh" size={19} color="#FFFFFF" /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Refresh balance')} hitSlop={6} disabled={loading} onPress={() => void load()} style={({ pressed }) => [s.refresh, (loading || pressed) && { opacity: 0.6 }]}><Ionicons name="refresh" size={19} color="#FFFFFF" /></Pressable>
           </View>
           <View style={s.heroMain}>
             <View style={s.heroFigures}>
-              {loading && balance === null ? <ActivityIndicator color="#FFFFFF" style={s.heroLoading} accessibilityLabel="Loading your coins" />
-                : <Text numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Coin balance: ${balance ?? 0}`} style={s.balance}>{(balance ?? 0).toLocaleString()}</Text>}
+              {loading && balance === null ? <ActivityIndicator color="#FFFFFF" style={s.heroLoading} accessibilityLabel={t('Loading your coins')} />
+                : <Text numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={t('Coin balance: {v0}', { v0: balance ?? 0 })} style={s.balance}>{(balance ?? 0).toLocaleString()}</Text>}
               <Text style={s.heroUnit}>iSmart coins</Text>
             </View>
             <CoinPair size={72} stacked={4} />
@@ -167,7 +168,7 @@ export default function Coins() {
                 <Text style={s.packNumber}>{pack.coins.toLocaleString()}</Text>
                 <Text style={s.packUnit}>coins</Text>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Buy ${pack.coins} coins${price ? ` for ${price}` : ''}`} disabled={!canBuy} onPress={() => purchase.buy(pack.productId)} style={({ pressed }) => [s.buy, !canBuy && s.buyOff, pressed && canBuy && s.pressed]}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`${t('Buy {count} coins', { count: pack.coins })}${price ? `, ${price}` : ''}`} disabled={!canBuy} onPress={() => purchase.buy(pack.productId)} style={({ pressed }) => [s.buy, !canBuy && s.buyOff, pressed && canBuy && s.pressed]}>
                 <Text numberOfLines={1} adjustsFontSizeToFit style={[s.buyText, !canBuy && s.buyOffText]}>{label}</Text>
               </Pressable>
             </View>;
@@ -187,10 +188,10 @@ export default function Coins() {
               <Text style={s.entryTitle}>{reasonLabels[entry.reason] || entry.reason}</Text>
               <Text style={s.entryDate}>{when(entry.created)}</Text>
             </View>
-            <View style={[s.delta, added ? s.added : s.spent]}><Text accessibilityLabel={`${added ? 'Added' : 'Spent'} ${Math.abs(entry.delta)} coins`} style={[s.deltaText, { color: added ? colors.emerald : colors.danger }]}>{added ? '+' : '−'}{Math.abs(entry.delta).toLocaleString()}</Text></View>
+            <View style={[s.delta, added ? s.added : s.spent]}><Text accessibilityLabel={t('{v0} {v1} coins', { v0: added ? 'Added' : 'Spent', v1: Math.abs(entry.delta) })} style={[s.deltaText, { color: added ? colors.emerald : colors.danger }]}>{added ? '+' : '−'}{Math.abs(entry.delta).toLocaleString()}</Text></View>
             {openId === entry.id && <Text style={s.entryNote}>{explain(entry)}</Text>}
           </Pressable>; })}
-          {loading && !entries.length && <ActivityIndicator color={colors.green} accessibilityLabel="Loading your history" />}
+          {loading && !entries.length && <ActivityIndicator color={colors.green} accessibilityLabel={t('Loading your history')} />}
           {!!token && !entries.length && !loading && !error && <Text style={s.text}>No coins bought or spent yet.</Text>}
         </View>
       </>

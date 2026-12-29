@@ -114,7 +114,7 @@ export default function BuyerSettings() {
 
     <Section tight title="Notifications">
       <Row icon="notifications-outline" label="All notifications" caption={Object.values(notify.prefs).every(Boolean) ? 'On. Turn off to stop every notification.' : Object.values(notify.prefs).some(Boolean) ? 'Some are on. Turn on to get all of them.' : 'Off. Turn on to get notifications.'}
-        right={<Switch style={!noticeUserId || !notify.ready ? { opacity: 0.45 } : undefined} accessibilityLabel="All notifications" value={Object.values(notify.prefs).every(Boolean)} disabled={!noticeUserId || !notify.ready} onValueChange={on => notify.setAll(on)} trackColor={{ true: colors.green, false: colors.line }} thumbColor="white" ios_backgroundColor={colors.line} {...(Platform.OS === 'web' ? { activeThumbColor: 'white', activeTrackColor: colors.green } : {})} />} />
+        right={<Switch style={!noticeUserId || !notify.ready ? { opacity: 0.45 } : undefined} accessibilityLabel={t('All notifications')} value={Object.values(notify.prefs).every(Boolean)} disabled={!noticeUserId || !notify.ready} onValueChange={on => notify.setAll(on)} trackColor={{ true: colors.green, false: colors.line }} thumbColor="white" ios_backgroundColor={colors.line} {...(Platform.OS === 'web' ? { activeThumbColor: 'white', activeTrackColor: colors.green } : {})} />} />
       {toggle('replies', 'Seller responses', 'When a seller replies to your enquiry', 'chatbubble-ellipses-outline')}
       {toggle('status', 'Enquiry updates', 'When an enquiry is accepted or declined', 'checkmark-done-outline')}
       {toggle('followUps', 'Site visit and follow-up reminders', 'When a seller plans a follow-up with you', 'calendar-outline')}

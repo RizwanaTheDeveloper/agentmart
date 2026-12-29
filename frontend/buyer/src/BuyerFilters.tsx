@@ -29,7 +29,8 @@ function SheetFrame({ children }: { children: React.ReactNode }) {
 }
 
 type Lists = { locations: { state: string; district: string; village?: string }[]; microMarkets: string[] };
-const pick = (list: string[], none = 'Any') => [{ label: t(none), value: '' }, ...list.map(value => ({ label: t(value), value }))];
+// The names stay in English here: Dropdown translates the ones it shows, so hundreds of district names are not translated while the list is closed.
+const pick = (list: string[], none = 'Any') => [{ label: t(none), value: '' }, ...list.map(value => ({ label: value, value }))];
 
 // "Filters" button plus a full-screen sheet holding every search filter. Changes apply when "Show results" is pressed.
 export default function BuyerFilters({ value, onChange, lists, sort, onSort }: { value: PropertyFilters; onChange: (next: PropertyFilters) => void; lists: Lists; sort: string; onSort: (next: string) => void }) {

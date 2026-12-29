@@ -4,7 +4,7 @@ import { tr } from './translations';
 // download all thirteen. English needs no dictionary. Until a language has loaded, translateText returns null and the
 // English text stays on screen; the page is translated again once the dictionary arrives (see app/appearance.tsx).
 type Dictionary = Record<string, string>;
-type Pattern = { match: RegExp; replace: string };
+type Pattern = { match: RegExp; names: string[]; value: string };
 
 const loaders: Record<string, () => Promise<Dictionary>> = {
   te: () => Promise.all([import('./ui-translations'), import('./extra-ui-translations')]).then(([m, x]) => ({ ...x.extraUi.te, ...m.uiTranslations.te, ...tr.te })),
@@ -30,14 +30,13 @@ const loading: Record<string, Promise<void>> = {};
 function buildPatterns(dictionary: Dictionary): Pattern[] {
   return Object.entries(dictionary).filter(([key]) => /\{\w+\}/.test(key)).map(([key, value]) => {
     const names: string[] = [];
-    const source = key.split(/(\{\w+\})/).map(part => {
+    const source = key.split(/(\{\w+\})/).map((part, index, parts) => {
       const name = /^\{(\w+)\}$/.exec(part)?.[1];
-      if (name) { names.push(name); return '(.+?)'; }
+      // An ending right after a word (level{v1} for level / levels) may be empty.
+      if (name) { names.push(name); return /[a-z]$/.test(parts[index - 1] ?? '') ? '(\\w{0,2})' : '(.+?)'; }
       return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }).join('');
-    let replace = value;
-    names.forEach((name, index) => { replace = replace.replace(`{${name}}`, `$${index + 1}`); });
-    return { match: new RegExp(`^${source}$`), replace };
+    return { match: new RegExp(`^${source}$`), names, value };
   });
 }
 
@@ -66,7 +65,11 @@ export function translateText(text: string, lang: string): string | null {
   }
   if (hit === undefined) {
     const pattern = patterns[lang].find(p => p.match.test(key));
-    if (pattern) hit = key.replace(pattern.match, pattern.replace);
+    if (pattern) {
+      const found = pattern.match.exec(key)!, parts = Object.fromEntries(pattern.names.map((name, index) => [name, found[index + 1]]));
+      // A word inside the sentence ("Plot", "Expected") is translated too when it has a translation of its own.
+      hit = pattern.value.replace(/\{(\w+)\}/g, (whole, name: string) => name in parts ? dictionary[parts[name]] ?? parts[name] : whole);
+    }
   }
   if (hit === undefined) hit = runtime[lang]?.[key];
   if (hit === undefined) return null;
@@ -77,9 +80,9 @@ export function translateText(text: string, lang: string): string | null {
 // Text with no stored translation (new screens, property descriptions, replies) is translated by the server with Gemini,
 // remembered on this device, and the page is translated again when the answers arrive.
 const runtime: Record<string, Record<string, string>> = {};
-const tried = new Set<string>();
+const asked = new Set<string>(), failures = new Map<string, number>();
 const queue = new Map<string, Set<string>>();
-let timer = 0, disabled = false;
+let timer = 0, busy = false, disabledUntil = 0;
 
 function runtimeFor(lang: string) {
   if (!runtime[lang]) {
@@ -90,36 +93,65 @@ function runtimeFor(lang: string) {
 
 // True when a text is worth translating: it has words, and is not an email address, link, code or number.
 function translatable(key: string) {
-  return key.length >= 2 && key.length <= 800 && /[A-Za-z]{2}/.test(key) && !/^[\w.+-]+@[\w.-]+$/.test(key) && !/^(https?:|www\.)/i.test(key) && !/^[A-Z0-9_-]{6,}$/.test(key);
+  // Text that already has Indian-language letters is a translation (it may hold an English word such as EMI): never send it again.
+  return key.length >= 2 && key.length <= 800 && !/[\u0600-\u0DFF]/.test(key) && /[A-Za-z]{2}/.test(key) && !/^[\w.+-]+@[\w.-]+$/.test(key) && !/^(https?:|www\.)/i.test(key) && !/^[A-Z0-9_-]{6,}$/.test(key);
 }
 
 export function requestTranslation(text: string, lang: string, onDone: () => void) {
-  if (disabled || !loaders[lang]) return;
+  if (!loaders[lang]) return;
   const key = text.replace(/\s+/g, ' ').trim();
   runtimeFor(lang);
   const id = lang + '\u0000' + key;
-  if (!translatable(key) || tried.has(id) || runtime[lang][key] !== undefined) return;
-  tried.add(id);
+  if (!translatable(key) || asked.has(id) || runtime[lang][key] !== undefined) return;
+  asked.add(id);
   (queue.get(lang) ?? queue.set(lang, new Set()).get(lang)!).add(key);
+  schedule(onDone, 400);
+}
+
+function schedule(onDone: () => void, wait: number) {
+  if (busy || !queue.size) return;
   window.clearTimeout(timer);
-  timer = window.setTimeout(async () => {
-    let changed = false;
-    for (const [language, set] of [...queue]) {
-      queue.delete(language);
-      const all = [...set];
-      for (let i = 0; i < all.length && !disabled; i += 40) {
-        const texts = all.slice(i, i + 40);
-        try {
-          const response = await fetch('/api/buyer/translate', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lang: language, texts }) });
-          if (response.status === 503 || response.status === 401) { disabled = true; break; }
-          if (!response.ok) continue;
+  timer = window.setTimeout(() => void flush(onDone), Math.max(wait, disabledUntil - Date.now()));
+}
+
+const batchSize = 40, maxFailures = 4;
+// Sends the waiting texts a few at a time, newest first. A failed batch goes back in the queue and is tried again after a
+// pause; before, one failure left its texts in English until the page was reloaded.
+async function flush(onDone: () => void) {
+  if (busy) return;
+  busy = true;
+  let wait = 400;
+  try {
+    while (queue.size) {
+      const lang = document.documentElement.lang && queue.has(document.documentElement.lang) ? document.documentElement.lang : [...queue.keys()][0];
+      const set = queue.get(lang)!, texts = [...set].slice(-batchSize);
+      texts.forEach(text => set.delete(text));
+      if (!set.size) queue.delete(lang);
+      let status = 0;
+      try {
+        const response = await fetch('/api/buyer/translate', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lang, texts }) });
+        status = response.status;
+        if (response.ok) {
           const data = await response.json() as { translations?: Record<string, string> };
-          Object.assign(runtimeFor(language), data.translations ?? {});
-          changed = true;
-        } catch { /* Offline: the English text stays. */ }
+          Object.assign(runtimeFor(lang), data.translations ?? {});
+          try { localStorage.setItem('seller-rt-' + lang, JSON.stringify(runtimeFor(lang))); } catch { /* Storage full or unavailable. */ }
+          onDone();
+          continue;
+        }
+      } catch { /* Offline: tried again below. */ }
+      const unavailable = status === 401 || status === 503, again = queue.get(lang) ?? new Set<string>();
+      let worst = 0;
+      for (const text of texts) {
+        const id = lang + '\u0000' + text, count = (failures.get(id) ?? 0) + (unavailable ? 0 : 1);
+        failures.set(id, count);
+        if (count < maxFailures) { again.add(text); worst = Math.max(worst, count); }
       }
-      try { localStorage.setItem('seller-rt-' + language, JSON.stringify(runtimeFor(language))); } catch { /* Storage full or unavailable. */ }
+      if (again.size) queue.set(lang, again);
+      // Not signed in yet, or not set up on the server: look again in a few minutes.
+      if (unavailable) disabledUntil = Date.now() + 180000;
+      else wait = 5000 * 2 ** worst;
+      break;
     }
-    if (changed) onDone();
-  }, 400);
+  } finally { busy = false; }
+  schedule(onDone, wait);
 }

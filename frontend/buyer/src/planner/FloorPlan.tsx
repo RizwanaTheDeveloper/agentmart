@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
@@ -172,7 +173,7 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
   return <View>
     <View>
       <View>
-        <Svg width={drawW} height={height} accessibilityLabel={`Floor plan, ${floor.label}, north up, road on the ${input.facing.toLowerCase()} side`}>
+        <Svg width={drawW} height={height} accessibilityLabel={t('Floor plan, {v0}, north up, road on the {v1} side', { v0: floor.label, v1: input.facing.toLowerCase() })}>
           <Defs><LinearGradient id="plot" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#EFE7FB" /><Stop offset="1" stopColor="#FDE6F3" /></LinearGradient></Defs>
           {plan.outline ? <G><Polygon points={poly(plan.outline)} fill="url(#plot)" stroke="#B9A4E6" strokeWidth={1.2} />{!!plan.buildOutline?.length && <Polygon points={poly(plan.buildOutline)} fill="none" stroke="#E0A3B8" strokeDasharray="5 4" />}</G>
             : <Rect x={pad} y={pad} width={plotW} height={plotH} fill="url(#plot)" stroke="#B9A4E6" strokeDasharray="5 4" />}
@@ -227,7 +228,7 @@ function Controls({ zoom, setZoom, onExpand }: { zoom: number; setZoom: (f: (z: 
   return <>{btns.map(([icon, onPress, label]) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={iconBtn}><Ionicons name={icon} size={18} color={colors.ink} /></Pressable>)}</>;
 }
 
-const Compass = () => <Svg width={44} height={44} viewBox="-22 -22 44 44" accessibilityLabel="Compass, north is up"><Circle cx={0} cy={2} r={14} fill="#fff" stroke={colors.ink} strokeWidth={0.8} /><Path d="M0 -9 L4 4 L0 1 L-4 4 Z" fill={colors.ink} /><Path d="M0 13 L4 0 L0 3 L-4 0 Z" fill="#CFC6E8" /><SvgText x={0} y={-12} fontSize={8} fontWeight="700" fill={colors.ink} textAnchor="middle">N</SvgText></Svg>;
+const Compass = () => <Svg width={44} height={44} viewBox="-22 -22 44 44" accessibilityLabel={t('Compass, north is up')}><Circle cx={0} cy={2} r={14} fill="#fff" stroke={colors.ink} strokeWidth={0.8} /><Path d="M0 -9 L4 4 L0 1 L-4 4 Z" fill={colors.ink} /><Path d="M0 13 L4 0 L0 3 L-4 0 Z" fill="#CFC6E8" /><SvgText x={0} y={-12} fontSize={8} fontWeight="700" fill={colors.ink} textAnchor="middle">N</SvgText></Svg>;
 
 // Full-screen viewer: the whole plot fits the screen at 100%; pinch with two fingers or use +/- to zoom, drag to pan in both directions.
 function FullScreen({ plan, input, startFloor, onClose }: { plan: Plan; input: PlanInput; startFloor: number; onClose: () => void }) {
@@ -251,7 +252,7 @@ function FullScreen({ plan, input, startFloor, onClose }: { plan: Plan; input: P
           <Text style={{ fontSize: 11, color: colors.muted }} numberOfLines={1}>{`${Math.round(zoom * 100)}% · pinch or use +/− · drag to pan`}</Text>
         </View>
         <Controls zoom={zoom} setZoom={setZoom} />
-        <Pressable accessibilityRole="button" accessibilityLabel="Close full screen" onPress={onClose} style={[iconBtn, { backgroundColor: colors.deep, borderColor: colors.deep }]}><Ionicons name="close" size={20} color="#fff" /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Close full screen')} onPress={onClose} style={[iconBtn, { backgroundColor: colors.deep, borderColor: colors.deep }]}><Ionicons name="close" size={20} color="#fff" /></Pressable>
       </View>
       {plan.floors.length > 1 && <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
         {plan.floors.map((f, k) => <Pressable key={f.label} accessibilityRole="button" accessibilityState={{ selected: k === fi }} onPress={() => { setFi(k); setZoom(1); }} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: k === fi ? colors.deep : colors.line, backgroundColor: k === fi ? colors.deep : colors.surface }}><Text style={{ fontSize: 12, fontWeight: '600', color: k === fi ? '#fff' : colors.ink }}>{f.label}</Text></Pressable>)}
@@ -287,7 +288,7 @@ export default function FloorPlan({ plan, input, floor }: { plan: Plan; input: P
 export function MiniPlan({ plan, input, width = 150, floorIndex = 0 }: { plan: Plan; input: PlanInput; width?: number; floorIndex?: number }) {
   const floor = plan.floors[Math.min(floorIndex, plan.floors.length - 1)], arch: ArchStyle = input.arch || 'contemporary', FILL = PALETTES[arch], b = plan.shell || plan.build;
   const s = width / Math.max(plan.plotE, plan.plotN), w = plan.plotE * s, h = plan.plotN * s;
-  return <Svg width={w} height={h} accessibilityLabel={`Preview of ${floor.label.toLowerCase()} floor`}>
+  return <Svg width={w} height={h} accessibilityLabel={t('Preview of {v0} floor', { v0: floor.label.toLowerCase() })}>
     {plan.outline ? <Polygon points={plan.outline.map(p => `${p.x * s},${p.y * s}`).join(' ')} fill="#F4EFFB" stroke="#CFC2EA" /> : <Rect x={0} y={0} width={w} height={h} fill="#F4EFFB" stroke="#CFC2EA" strokeDasharray="3 2" />}
     {floor.rooms.filter(r => r.outside).map(r => <Rect key={r.id} x={r.x * s} y={r.y * s} width={r.w * s} height={r.h * s} fill={FILL[r.kind]} />)}
     <Rect x={b.x * s} y={b.y * s} width={b.w * s} height={b.h * s} fill={WALL_BY_STYLE[arch]} />

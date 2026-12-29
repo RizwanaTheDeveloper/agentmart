@@ -111,7 +111,7 @@ export default function NearbyMap({ latitude, longitude, radius, places, selecte
       ? <View style={st.callout}>
         <View style={[st.dot, { backgroundColor: pinColor(selected.category) }]}><Ionicons name={categoryInfo(selected.category).icon as 'school-outline'} size={18} color="white" /></View>
         <View style={{ flex: 1 }}><Text style={st.title}>{selected.name}</Text><Text style={s.location}>{t(categoryInfo(selected.category).label)} · {t('{distance} away', { distance: showDistance(selected.distanceM) })}</Text></View>
-        <Pressable accessibilityRole="link" accessibilityLabel={`${selected.name} · Google Maps`} onPress={() => open(streetViewUrl(selected))} style={s.chip}><Text style={s.chipText}>Google Maps</Text></Pressable>
+        <Pressable accessibilityRole="link" accessibilityLabel={t('{v0} · Google Maps', { v0: selected.name })} onPress={() => open(streetViewUrl(selected))} style={s.chip}><Text style={s.chipText}>Google Maps</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Close details')} onPress={() => onSelect(null)} style={st.close}><Ionicons name="close" size={18} color={colors.muted} /></Pressable>
       </View>
       : null}

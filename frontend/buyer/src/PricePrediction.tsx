@@ -626,7 +626,7 @@ export default function PricePrediction({
 
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="About prediction uncertainty"
+            accessibilityLabel={t('About prediction uncertainty')}
             accessibilityState={{
               expanded: showInfo,
             }}
@@ -667,7 +667,7 @@ export default function PricePrediction({
               <Text style={[styles.sectionTitle, { fontSize: 14, marginTop: 0, flex: 1 }]}>
                 Understanding Price Predictions
               </Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} onPress={() => setShowInfo(false)} style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: -10, marginRight: -10 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Close')} hitSlop={10} onPress={() => setShowInfo(false)} style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: -10, marginRight: -10 }}>
                 <Ionicons name="close" size={18} color="#D63A3A" />
               </Pressable>
             </View>

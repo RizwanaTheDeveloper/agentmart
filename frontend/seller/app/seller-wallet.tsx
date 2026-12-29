@@ -2,6 +2,7 @@
 // The Seller wallet, the same design as the buyer app's Wallet (buyer/src/app/coins.tsx): keep the two alike. Its styles are the .sw-* rules in cute-pages.css.
 // Sellers get 30 starting coins. Their coins are used by Airaa.
 import {useEffect,useState} from 'react';
+import {dateLocale} from '../lib/seller-preferences';
 import {ArrowDown,ArrowUp,Gift,RefreshCw,Smartphone,Sparkles,Undo2,Wallet} from 'lucide-react';
 
 type Entry={id:string;delta:number;reason:string;ref:string;created:string};
@@ -9,7 +10,7 @@ type Summary={balance:number;cost:number;freeReplies:number;starter:number;packs
 const reasons:Record<string,string>={starter:'Starting coins',airaa:'Airaa reply',refund:'Refund',manual:'Manual grant'};
 // The icon in front of each kind of movement in the history.
 const icons:Record<string,typeof Gift>={starter:Gift,manual:Gift,airaa:Sparkles,refund:Undo2};
-const when=(iso:string)=>new Date(iso).toLocaleString(undefined,{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
+const when=(iso:string)=>new Date(iso).toLocaleString(dateLocale(),{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'});
 
 // The iSmart coin: a polished gold coin with a bright face and an engraved "iS".
 function CoinLogo({size}:{size:number}){
@@ -104,7 +105,7 @@ export default function SellerWallet(){
       </div>
     </div>
     {error&&<p role="alert" className="sw-error">{error}</p>}
-    {summary&&<p className="sw-tip"><Sparkles size={18} aria-hidden="true"/><span>The first {summary.freeReplies} Airaa replies are free. After that each reply costs {summary.cost} coins, and Airaa asks before spending them.</span></p>}
+    {summary&&<p className="sw-tip"><Sparkles size={18} aria-hidden="true"/><span>{`The first ${summary.freeReplies} Airaa replies are free. After that each reply costs ${summary.cost} coins, and Airaa asks before spending them.`}</span></p>}
 
     <div className="sw-card">
       <h2>Top up</h2>

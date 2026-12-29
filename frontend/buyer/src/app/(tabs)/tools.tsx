@@ -40,7 +40,7 @@ export default function BuyerTools() {
     {showCards ? <BuyerSettings /> : <>
     {destination !== 'map' && destination !== 'legal' && <View style={s.intro}><Text style={s.title}>{t(heading)}</Text>{!!description && <Text style={s.note}>{t(description)}</Text>}</View>}
     {!!error && <View style={s.error}><Text style={s.errorText}>{error}</Text><Pressable accessibilityRole="button" onPress={() => setError('')} style={s.dismiss}><Text>{t('Dismiss')}</Text></Pressable></View>}
-    {html ? <ToolsView html={html} channel={channel} destination={destination} onError={showError} /> : !error && <ActivityIndicator color={colors.green} style={{ marginTop: 30 }} accessibilityLabel="Loading Buyer tools" />}
+    {html ? <ToolsView html={html} channel={channel} destination={destination} onError={showError} /> : !error && <ActivityIndicator color={colors.green} style={{ marginTop: 30 }} accessibilityLabel={t('Loading Buyer tools')} />}
     </>}
   </SafeAreaView>;
 }

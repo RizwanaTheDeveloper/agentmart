@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
@@ -106,16 +107,16 @@ function Home({ projects, cloud, cloudNote, onNew, onOpen, onOpenCloud, onDelete
       <SectionTitle icon="bookmark-outline" title="Saved projects" />
       {projects.length === 0 ? <View style={[st.card, st.cardRow, { alignItems: 'center' }]}><View style={[st.cardIcon, { backgroundColor: pastel(0)[0] }]}><Ionicons name="home-outline" size={20} color={pastel(0)[1]} /></View><Text style={[st.sub, { flex: 1 }]}>No saved projects yet. Create a concept and press “Save project”.</Text></View> : projects.map((p, k) => <Pressable key={p.id} accessibilityRole="button" onPress={() => onOpen(p)} style={({ pressed }) => [st.card, st.cardRow, { alignItems: 'center' }, pressed && { transform: [{ scale: 0.98 }] }]}>
         <View style={[st.cardIcon, { backgroundColor: pastel(k)[0] }]}><Ionicons name="home" size={20} color={pastel(k)[1]} /></View>
-        <View style={[st.rowBetween, { flex: 1, minWidth: 0 }]}><View style={{ flex: 1, minWidth: 0, gap: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text numberOfLines={1} style={[st.cardTitle, { flexShrink: 1 }]}>{p.input.name}</Text>{!!p.cloudVersion && <Ionicons name="cloud-done-outline" size={16} color={colors.emerald} accessibilityLabel="Also in your account" />}</View>
+        <View style={[st.rowBetween, { flex: 1, minWidth: 0 }]}><View style={{ flex: 1, minWidth: 0, gap: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text numberOfLines={1} style={[st.cardTitle, { flexShrink: 1 }]}>{p.input.name}</Text>{!!p.cloudVersion && <Ionicons name="cloud-done-outline" size={16} color={colors.emerald} accessibilityLabel={t('Also in your account')} />}</View>
           <View style={st.chipRow}>{!!p.input.city && <InfoChip icon="location-outline" text={p.input.city} k={2} />}<InfoChip icon="resize-outline" text={plotLabel(p.input)} k={0} /><InfoChip icon="layers-outline" text={p.input.levels > 1 ? `G + ${p.input.levels - 1}` : 'Ground floor'} k={4} /></View></View>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Duplicate ${p.input.name}`} hitSlop={6} onPress={() => onDuplicate(p)} style={[st.roundAction, { backgroundColor: pastel(0)[0], marginRight: 8 }]}><Ionicons name="copy-outline" size={17} color={pastel(0)[1]} /></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${p.input.name}`} hitSlop={10} onPress={() => Alert.alert('Delete project?', p.cloudVersion ? `${p.input.name}\nIt is also removed from your iSmart account.` : p.input.name, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => onDelete(p) }])} style={[st.roundAction, { backgroundColor: colors.dangerSoft }]}><Ionicons name="trash-outline" size={17} color={colors.danger} /></Pressable></View>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Duplicate {v0}', { v0: p.input.name })} hitSlop={6} onPress={() => onDuplicate(p)} style={[st.roundAction, { backgroundColor: pastel(0)[0], marginRight: 8 }]}><Ionicons name="copy-outline" size={17} color={pastel(0)[1]} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Delete {v0}', { v0: p.input.name })} hitSlop={10} onPress={() => Alert.alert(t('Delete project?'), p.cloudVersion ? `${p.input.name}\n${t('It is also removed from your iSmart account.')}` : p.input.name, [{ text: t('Cancel'), style: 'cancel' }, { text: t('Delete'), style: 'destructive', onPress: () => onDelete(p) }])} style={[st.roundAction, { backgroundColor: colors.dangerSoft }]}><Ionicons name="trash-outline" size={17} color={colors.danger} /></Pressable></View>
       </Pressable>)}
       {cloud === null ? <Text style={st.note}>Sign in to keep your plans in your iSmart account and open them on any device.</Text>
         : cloud.length > 0 && <View style={{ gap: 10 }}>
           <SectionTitle icon="cloud-outline" title="In your iSmart account" sub="Saved from another device" />
           {cloud.map(c => <View key={c.id} style={st.card}><View style={st.rowBetween}><View style={{ flex: 1 }}><Text style={st.cardTitle}>{c.name}</Text><Text style={st.sub}>Saved {new Date(c.updatedAt).toLocaleDateString('en-IN')}</Text></View>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Open ${c.name}`} onPress={() => onOpenCloud(c.id)} style={st.smallBtn}><Text style={st.smallBtnText}>Open</Text></Pressable></View></View>)}
+            <Pressable accessibilityRole="button" accessibilityLabel={t('Open {v0}', { v0: c.name })} onPress={() => onOpenCloud(c.id)} style={st.smallBtn}><Text style={st.smallBtnText}>Open</Text></Pressable></View></View>)}
         </View>}
       {!!cloudNote && <Text style={st.note}>{cloudNote}</Text>}
     </View>
@@ -161,7 +162,7 @@ function FitNotice({ plan, input, onApply, onUse }: { plan: Plan; input: PlanInp
           <Text style={st.label}>{o.title}</Text>
           <Text style={st.note} numberOfLines={3}>{o.detail}</Text>
           <Text style={st.note}>{o.input.levels === 1 ? 'Ground floor' : `G + ${o.input.levels - 1}`} · {Math.round(o.plan.grossBuiltUp).toLocaleString('en-IN')} sq ft built</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Use option ${k + 1}: ${o.title}`} onPress={() => onUse(o.input)} style={[st.smallBtn, { marginTop: 'auto' }]}><Text style={st.smallBtnText}>Use this layout</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Use option {v0}: {v1}', { v0: k + 1, v1: o.title })} onPress={() => onUse(o.input)} style={[st.smallBtn, { marginTop: 'auto' }]}><Text style={st.smallBtnText}>Use this layout</Text></Pressable>
         </View>)}
       </ScrollView>
     </View>}
@@ -181,8 +182,8 @@ function Num({ label, value, onChange, suffix, flex = 1 }: { label: string; valu
 }
 function Stepper({ label, hint, value, min, max, onChange }: { label: string; hint: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
   return <View style={st.rowBetween}><View><Text style={st.label}>{label}</Text><Text style={st.note}>{hint}</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Less ${label}`} onPress={() => onChange(Math.max(min, value - 1))} style={st.stepBtn}><Ionicons name="remove" size={18} color={colors.ink} /></Pressable><Text style={st.stepValue}>{value}</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={`More ${label}`} onPress={() => onChange(Math.min(max, value + 1))} style={st.stepBtn}><Ionicons name="add" size={18} color={colors.ink} /></Pressable></View></View>;
+    <Pressable accessibilityRole="button" accessibilityLabel={t('Less {label}', { label })} onPress={() => onChange(Math.max(min, value - 1))} style={st.stepBtn}><Ionicons name="remove" size={18} color={colors.ink} /></Pressable><Text style={st.stepValue}>{value}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('More {label}', { label })} onPress={() => onChange(Math.min(max, value + 1))} style={st.stepBtn}><Ionicons name="add" size={18} color={colors.ink} /></Pressable></View></View>;
 }
 function Toggle({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
   return <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={st.rowBetween}><View style={{ flex: 1 }}><Text style={st.label}>{label}</Text><Text style={st.note}>{hint}</Text></View><View style={[st.switch, value && { backgroundColor: colors.fill }]}><View style={[st.knob, value && { alignSelf: 'flex-end' }]} /></View></Pressable>;
@@ -234,9 +235,9 @@ function RoomsEditor({ input, onChange }: { input: PlanInput; onChange: (program
       <View style={st.rowBetween}>
         <View style={{ flex: 1, minWidth: 0 }}><Text style={st.label} numberOfLines={1}>{s.name}</Text><Text style={st.note}>{[levelsNote(s), ZONE_TAG[s.zone]].filter(Boolean).join(' · ')} · {Math.round(s.w * s.l * s.count).toLocaleString('en-IN')} sq ft{s.count > 1 ? ` (${s.count} × ${Math.round(s.w * s.l)})` : ''}</Text></View>
         {!s.entry && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Fewer ${s.name}`} onPress={() => s.count > 1 ? update(s.id, { count: s.count - 1 }) : remove(s.id)} style={st.miniBtn}><Ionicons name={s.count > 1 ? 'remove' : 'trash-outline'} size={15} color={s.count > 1 ? colors.ink : colors.danger} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Fewer {v0}', { v0: s.name })} onPress={() => s.count > 1 ? update(s.id, { count: s.count - 1 }) : remove(s.id)} style={st.miniBtn}><Ionicons name={s.count > 1 ? 'remove' : 'trash-outline'} size={15} color={s.count > 1 ? colors.ink : colors.danger} /></Pressable>
           <Text style={st.stepValue}>{s.count}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={`More ${s.name}`} onPress={() => update(s.id, { count: Math.min(99, s.count + 1) })} style={st.miniBtn}><Ionicons name="add" size={15} color={colors.ink} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('More {v0}', { v0: s.name })} onPress={() => update(s.id, { count: Math.min(99, s.count + 1) })} style={st.miniBtn}><Ionicons name="add" size={15} color={colors.ink} /></Pressable>
         </View>}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -246,7 +247,7 @@ function RoomsEditor({ input, onChange }: { input: PlanInput; onChange: (program
       </View>
     </View>)}
     <Text style={st.label}>Add a room</Text>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{ROOM_CATALOG.map(c => <Pressable key={c.name} accessibilityRole="button" accessibilityLabel={`Add ${c.name}`} onPress={() => add(c)} style={st.addChip}><Ionicons name="add" size={13} color={colors.green} /><Text style={st.addChipText}>{c.name}</Text></Pressable>)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{ROOM_CATALOG.map(c => <Pressable key={c.name} accessibilityRole="button" accessibilityLabel={t('Add {v0}', { v0: c.name })} onPress={() => add(c)} style={st.addChip}><Ionicons name="add" size={13} color={colors.green} /><Text style={st.addChipText}>{c.name}</Text></Pressable>)}</View>
   </View>;
 }
 
@@ -342,7 +343,7 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   const roomsLabel = i.type === 'apartment' ? 'Bedrooms per flat' : 'Bedrooms', roomsHint = i.type === 'apartment' ? 'BHK of each flat' : program ? 'In the whole building' : 'Per floor';
   const showBeds = meta.residential, showBaths = meta.residential && i.type !== 'apartment';
   return <Screen>
-    <View style={st.headCard}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={step === 0 ? onBack : () => setStep(step - 1)} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable><View style={st.headBubble}><Ionicons name={editing ? 'create' : 'home'} size={20} color="#fff" /></View><View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" numberOfLines={1} style={st.h1}>{editing ? 'Edit project' : 'New home project'}</Text><Text style={st.sub}>A home, thoughtfully planned</Text></View></View>
+    <View style={st.headCard}><Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={step === 0 ? onBack : () => setStep(step - 1)} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable><View style={st.headBubble}><Ionicons name={editing ? 'create' : 'home'} size={20} color="#fff" /></View><View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" numberOfLines={1} style={st.h1}>{editing ? 'Edit project' : 'New home project'}</Text><Text style={st.sub}>A home, thoughtfully planned</Text></View></View>
     {/* Steps: numbered bubbles joined by a line; finished steps show a tick. */}
     <View style={st.stepRow}>{['Plot', 'Spaces', 'Budget'].map((label, k) => { const done = k < step, on = k === step; return <Fragment key={label}>
       {k > 0 && <View style={[st.stepLine, k <= step && st.stepLineOn]} />}
@@ -364,7 +365,7 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
       </View>
       <View style={st.card}>
         <SectionTitle icon="location-outline" title="Start with your plot" sub="Tell us what you are building on." />
-        <View style={{ gap: 6 }}><Text style={st.label}>Project name</Text><TextInput accessibilityLabel="Project name" value={i.name} onChangeText={v => set('name', v)} style={st.inputBox2} placeholderTextColor={colors.muted} /></View>
+        <View style={{ gap: 6 }}><Text style={st.label}>Project name</Text><TextInput accessibilityLabel={t('Project name')} value={i.name} onChangeText={v => set('name', v)} style={st.inputBox2} placeholderTextColor={colors.muted} /></View>
         <View style={{ gap: 4 }}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
           <Dropdown title="State" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(states, i.state, 'Select state')} value={i.state || ''} onChange={pickState} />
@@ -373,7 +374,7 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
           {i.state && !listed ? typedField("Mandal / taluk", i.mandal || "", v => set("mandal", v)) : <Dropdown title="Mandal" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(mandals, i.mandal, 'Select mandal')} value={i.mandal || ''} onChange={v => set('mandal', v)} />}
           <View style={st.placeWrap}><Text numberOfLines={1} style={[st.label, { marginBottom: 3 }]}>Village / town</Text>
-            <View style={st.placeField}><TextInput accessibilityLabel="Village or town" value={i.village || ''} onChangeText={typeVillage} placeholder="e.g. Mangalagiri" style={st.placeInput} placeholderTextColor={colors.muted} /><Ionicons name="search-outline" size={18} color={colors.muted} /></View></View>
+            <View style={st.placeField}><TextInput accessibilityLabel={t('Village or town')} value={i.village || ''} onChangeText={typeVillage} placeholder={t('e.g. Mangalagiri')} style={st.placeInput} placeholderTextColor={colors.muted} /><Ionicons name="search-outline" size={18} color={colors.muted} /></View></View>
           </View>
           {(locating || !!locationNote) && <Text style={st.note}>{locating ? 'Finding mandal, city and state…' : locationNote}</Text>}
         </View>
@@ -525,10 +526,10 @@ function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, o
   const docRooms = doc ? doc.floors.reduce((n, f) => n + f.rooms.filter(r => !r.outdoor).length, 0) : 0, docArea = doc ? doc.floors.reduce((n, f) => n + floorAreas(f).indoor, 0) : 0, docItems = doc ? doc.floors.reduce((n, f) => n + f.items.length, 0) : 0;
   if (editing) return <PlanEditor doc={editing.doc} mode={editing.mode} title={input.name} onCancel={() => setEditing(null)} onDone={d => { setDoc(d); setEditing(null); setSaved(false); setMessage('Design updated. Press “Update project” to keep it.'); }} />;
   return <View style={{ flex: 1 }}><Screen>
-    <View style={st.headCard}><Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
+    <View style={st.headCard}><Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={onBack} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
       <View style={st.headBubble}><Ionicons name="home" size={20} color="#fff" /></View>
       <View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" numberOfLines={1} style={st.h1}>{input.name}</Text><Text style={st.sub}>{input.city ? input.city + ' · ' : ''}{plotLabel(input)}</Text></View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Edit plot and rooms" onPress={() => onEdit(input, doc, tab, !saved)} style={st.iconBtn}><Ionicons name="create-outline" size={20} color={colors.ink} /></Pressable></View>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Edit plot and rooms')} onPress={() => onEdit(input, doc, tab, !saved)} style={st.iconBtn}><Ionicons name="create-outline" size={20} color={colors.ink} /></Pressable></View>
     <View style={st.tabs}>{TABS.map((label, k) => <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => onTab(k)} style={[st.tab, tab === k && st.tabOn]}><Ionicons name={(['grid-outline', 'wallet-outline', 'compass-outline', 'document-text-outline'] as const)[k]} size={15} color={tab === k ? '#fff' : colors.muted} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[st.tabText, { flexShrink: 1 }, tab === k && { color: '#fff', fontWeight: '800' }]}>{label}</Text></Pressable>)}</View>
 
     {tab === 0 && <>
@@ -602,7 +603,7 @@ function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, o
     {!!message && <Text style={st.ok}>{message}</Text>}
   </Screen>
     <View style={st.dock}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Share the design" accessibilityState={{ busy: !!card }} disabled={!!card} onPress={share} style={[st.outline, { flex: 0, paddingHorizontal: 18 }, !!card && { opacity: 0.5 }]}><Ionicons name={card ? 'hourglass-outline' : 'share-social-outline'} size={20} color={colors.ink} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Share the design')} accessibilityState={{ busy: !!card }} disabled={!!card} onPress={share} style={[st.outline, { flex: 0, paddingHorizontal: 18 }, !!card && { opacity: 0.5 }]}><Ionicons name={card ? 'hourglass-outline' : 'share-social-outline'} size={20} color={colors.ink} /></Pressable>
       <Pressable accessibilityRole="button" onPress={save} style={[st.primary, { flex: 1, marginTop: 0 }]}><Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={18} color="#fff" /><Text style={st.primaryText}>{saved ? 'Update project' : 'Save project'}</Text></Pressable>
     </View>
     {card && <DesignCard doc={card.doc} info={card.info} channel={card.channel} onImage={image => void onCardImage(image)} onError={onCardError} />}

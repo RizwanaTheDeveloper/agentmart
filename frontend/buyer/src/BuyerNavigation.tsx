@@ -63,7 +63,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
       <View style={s.profile}>
         <View style={s.profileTop}>
           <View style={s.logoPlate}><BrandLockup width={170} /></View>
-          {drawer && <Pressable accessibilityRole="button" accessibilityLabel="Close buyer navigation" onPress={() => setOpen(false)} style={s.iconButton}><Ionicons name="close-outline" color="#FFFFFF" size={26} /></Pressable>}
+          {drawer && <Pressable accessibilityRole="button" accessibilityLabel={t('Close buyer navigation')} onPress={() => setOpen(false)} style={s.iconButton}><Ionicons name="close-outline" color="#FFFFFF" size={26} /></Pressable>}
         </View>
         {!!user?.name && <Text numberOfLines={1} style={s.profileName}>{user.name}</Text>}
         {!!user?.email && <Text numberOfLines={1} style={s.profileEmail}>{user.email}</Text>}
@@ -72,11 +72,11 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
         {destinations.map(item => {
           const selected = item.path === activePath || (item.path === '/discover' && pathname.startsWith('/property/'));
           const count = item.path === '/saved' ? store.saved.length : item.path === '/compare' ? store.compared.length : item.path === '/notifications' ? unread : 0;
-          return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Buyer ${item.label}`} accessibilityState={{ selected }} aria-pressed={selected} onPress={() => { setOpen(false); router.navigate(item.path); }} style={({ pressed }) => [s.item, selected && s.selected, pressed && s.pressed]}>
+          return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={t('Buyer {v0}', { v0: item.label })} accessibilityState={{ selected }} aria-pressed={selected} onPress={() => { setOpen(false); router.navigate(item.path); }} style={({ pressed }) => [s.item, selected && s.selected, pressed && s.pressed]}>
             <Ionicons name={item.icon} size={22} color={selected ? '#FFFFFF' : 'rgba(255,255,255,0.88)'} />
             <Text style={[s.itemText, selected && s.selectedText]}>{t(item.label)}</Text>
             {count > 0 && <View style={s.badge}><Text style={s.badgeText}>{count}</Text></View>}
-            {item.path === '/enquiries' && unreadChats > 0 && <View accessibilityLabel={`${unreadChats} new messages`} style={s.unreadBadge}><Text style={s.unreadBadgeText}>{unreadChats > 99 ? '99+' : unreadChats}</Text></View>}
+            {item.path === '/enquiries' && unreadChats > 0 && <View accessibilityLabel={t('{unreadChats} new messages', { unreadChats })} style={s.unreadBadge}><Text style={s.unreadBadgeText}>{unreadChats > 99 ? '99+' : unreadChats}</Text></View>}
           </Pressable>;
         })}
       </ScrollView>
@@ -86,17 +86,17 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
   return <View style={s.layout}>
     {desktop && navigation(false)}
     <View style={s.main}>
-      {!desktop && <SafeAreaView edges={['left', 'right']} style={s.mobileBar}><Pressable accessibilityRole="button" accessibilityLabel="Open buyer navigation" aria-expanded={open} onPress={() => setOpen(true)} style={s.menuButton}><Ionicons name="menu-outline" size={26} color={colors.green} /><Text style={s.menuText}>{t('Menu')}</Text></Pressable><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'} onPress={() => router.navigate('/notifications')} style={s.iconButton}><Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.green} />{unread > 0 && <View style={s.bellBadge}><Text style={s.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text></View>}</Pressable><Pressable accessibilityRole="button" accessibilityLabel="Buyer profile" onPress={() => router.navigate('/profile')} style={s.iconButton}><Ionicons name="person-circle-outline" size={29} color={colors.green} /></Pressable></SafeAreaView>}
+      {!desktop && <SafeAreaView edges={['left', 'right']} style={s.mobileBar}><Pressable accessibilityRole="button" accessibilityLabel={t('Open buyer navigation')} aria-expanded={open} onPress={() => setOpen(true)} style={s.menuButton}><Ionicons name="menu-outline" size={26} color={colors.green} /><Text style={s.menuText}>{t('Menu')}</Text></Pressable><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel={unread ? t('Notifications, {unread} new', { unread }) : t('Notifications')} onPress={() => router.navigate('/notifications')} style={s.iconButton}><Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.green} />{unread > 0 && <View style={s.bellBadge}><Text style={s.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text></View>}</Pressable><Pressable accessibilityRole="button" accessibilityLabel={t('Buyer profile')} onPress={() => router.navigate('/profile')} style={s.iconButton}><Ionicons name="person-circle-outline" size={29} color={colors.green} /></Pressable></SafeAreaView>}
       {/* Dock the assistant so the page and navigation remain usable during a conversation. */}
       <AssistantChat hideButton={keyboardOpen || !['/discover', '/saved', '/planner'].includes(pathname)}>{children}</AssistantChat>
       {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{['/discover', '/saved', '/planner', '/enquiries', '/tools?view=home'].map(path => destinations.find(d => d.path === path)!).map(item => {
         const selected = item.path === activePath;
-        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={`Quick ${item.label}`} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomHalo, selected && s.bottomHaloOn]}><View style={[s.bottomIcon, selected && s.bottomIconOn]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
+        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={t('Quick {v0}', { v0: item.label })} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomHalo, selected && s.bottomHaloOn]}><View style={[s.bottomIcon, selected && s.bottomIconOn]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
       })}</View></SafeAreaView>}
     </View>
     <Modal visible={!desktop && open} transparent animationType="fade" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
       <View style={s.overlay}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss buyer navigation" onPress={() => setOpen(false)} style={StyleSheet.absoluteFill} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Dismiss buyer navigation')} onPress={() => setOpen(false)} style={StyleSheet.absoluteFill} />
         {navigation(true)}
       </View>
     </Modal>

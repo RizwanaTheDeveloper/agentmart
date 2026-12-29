@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { gradients } from '../palette';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -42,9 +43,9 @@ function LegacyAccount() {
       <Text accessibilityRole="header" style={s.title}>{title}</Text>
       <Text style={s.text}>{seller ? 'Sign in with your iSmart Realty seller account to open your seller dashboard.' : store.session ? `Signed in as ${store.session.user.name} (${store.session.user.email}). Your saved properties and drafts sync to this account.` : 'Sign in to save properties across devices and send enquiries to sellers.'}</Text>
       {!seller && !store.session && <View style={{ gap: 12 }}>
-        {create && <TextInput accessibilityLabel="Your name" placeholder="Your name" value={name} onChangeText={setName} maxLength={100} autoComplete="name" style={s.field} />}
-        <TextInput accessibilityLabel="Email" placeholder="Email" value={email} onChangeText={setEmail} maxLength={254} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" style={s.field} />
-        <TextInput accessibilityLabel="Password" placeholder="Password (at least 10 characters)" value={password} onChangeText={setPassword} maxLength={128} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete={create ? 'new-password' : 'current-password'} style={s.field} />
+        {create && <TextInput accessibilityLabel={t('Your name')} placeholder={t('Your name')} value={name} onChangeText={setName} maxLength={100} autoComplete="name" style={s.field} />}
+        <TextInput accessibilityLabel={t('Email')} placeholder={t('Email')} value={email} onChangeText={setEmail} maxLength={254} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" style={s.field} />
+        <TextInput accessibilityLabel={t('Password')} placeholder={t('Password (at least 10 characters)')} value={password} onChangeText={setPassword} maxLength={128} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete={create ? 'new-password' : 'current-password'} style={s.field} />
         <Pressable accessibilityRole="button" disabled={busy || !email.trim() || password.length < 10 || (create && !name.trim())} onPress={() => void authenticate()} style={[s.primary, (busy || !email.trim() || password.length < 10 || (create && !name.trim())) && { opacity: 0.5 }]}><Text style={s.primaryText}>{busy ? 'Please wait…' : create ? 'Create Buyer account' : 'Sign in'}</Text></Pressable>
         <Pressable accessibilityRole="button" onPress={() => router.replace({ pathname: '/account', params: { workspace: 'buyer', legacy: '1', mode: create ? 'login' : 'create' } })} style={s.back}><Text style={s.secondaryText}>{create ? 'Already have an account? Sign in' : 'Create a Buyer account'}</Text></Pressable>
       </View>}

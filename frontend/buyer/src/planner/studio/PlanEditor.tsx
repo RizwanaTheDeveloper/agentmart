@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Alert, BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -9,7 +10,7 @@ import StudioView from './StudioView';
 // Asks before throwing work away. Alert has no buttons on web, so the browser's own dialog is used there.
 export function confirmDiscard(title: string, message: string, onDiscard: () => void) {
   if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${message}`)) onDiscard(); return; }
-  Alert.alert(title, message, [{ text: 'Keep editing', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: onDiscard }]);
+  Alert.alert(title, message, [{ text: t('Keep editing'), style: 'cancel' }, { text: t('Discard'), style: 'destructive', onPress: onDiscard }]);
 }
 
 // Full-screen 2D editor for a project's design. Done hands the edited document back; back asks before dropping changes.
@@ -21,7 +22,7 @@ export default function PlanEditor({ doc, title, mode = '2d', onDone, onCancel }
   useEffect(() => { const sub = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; }); return () => sub.remove(); }, [back]);
   return <View style={s.screen}>
     <View style={s.header}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} style={s.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={back} style={s.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable>
       <View style={{ flex: 1 }}><Text accessibilityRole="header" numberOfLines={1} style={s.title}>{title}</Text><Text numberOfLines={1} style={s.sub}>{changed ? 'Edited · press Done to keep it' : '2D / 3D plan editor'}</Text></View>
       <Pressable accessibilityRole="button" onPress={() => (changed ? onDone(latest.current) : onCancel())} style={s.done}><Ionicons name="checkmark" size={18} color="#fff" /><Text style={s.doneText}>Done</Text></Pressable>
     </View>

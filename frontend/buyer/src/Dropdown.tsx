@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from './AppText';
 import { colors, styles as s, themed } from './theme';
-import { t } from './i18n';
+import { storedTranslation, t } from './i18n';
 
 export type Option = { label: string; value: string };
 // Adds a "Custom" row that lets the person type their own number. preview turns the typed amount into a friendly label.
@@ -17,14 +17,14 @@ export default function Dropdown({ title, options, value, onChange, inline, cust
   const [open, setOpen] = useState(false), [editing, setEditing] = useState(false), [text, setText] = useState(''), [query, setQuery] = useState('');
   const current = options.find(option => option.value === value);
   const needle = query.trim().toLowerCase();
-  const shown = needle ? options.filter((option, index) => index === 0 || option.label.toLowerCase().includes(needle)) : options;
+  const shown = needle ? options.filter((option, index) => index === 0 || option.label.toLowerCase().includes(needle) || (storedTranslation(option.label) ?? '').toLowerCase().includes(needle)) : options;
   const close = () => { setOpen(false); setEditing(false); setText(''); setQuery(''); };
   const choose = (next: string) => { close(); if (next !== value) onChange(next); };
   const amount = Number(text) || 0;
   const applyCustom = () => { if (amount > 0) choose(String(amount)); };
   return <View style={[st.wrap, compact && { flexGrow: 0, flexBasis: 'auto' }, inline && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '24%', minWidth: 0, overflow: 'hidden' }]}>
     {!hideLabel && <Text numberOfLines={1} style={[s.filterLabel, { fontSize: inline ? 11 : 12, marginBottom: 3 }, labelStyle]}>{title}</Text>}
-    <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${current?.label ?? value}. Change`} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={[st.field, small && st.smallField, soft && st.softField, soft && open && st.softFieldOpen]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('{title}: {v1}. Change', { title, v1: current?.label ?? value })} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={[st.field, small && st.smallField, soft && st.softField, soft && open && st.softFieldOpen]}>
       {current && shownNode ? shownNode(current) : <Text numberOfLines={1} style={[st.value, soft && st.softValue]}>{current?.label ?? value}</Text>}
       <Ionicons name="chevron-down" size={small ? 15 : 18} color={soft ? colors.green : colors.muted} />
     </Pressable>
@@ -37,8 +37,8 @@ export default function Dropdown({ title, options, value, onChange, inline, cust
           </View>
           {searchable && <View style={st.searchBox}>
             <Ionicons name="search-outline" size={18} color={colors.muted} />
-            <TextInput accessibilityLabel={`Search ${title}`} placeholder={t('Search')} placeholderTextColor={colors.muted} value={query} onChangeText={setQuery} autoCorrect={false} returnKeyType="search" style={st.searchInput} />
-            {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={8}><Ionicons name="close" size={18} color={colors.muted} /></Pressable> : null}
+            <TextInput accessibilityLabel={t('Search {title}', { title })} placeholder={t('Search')} placeholderTextColor={colors.muted} value={query} onChangeText={setQuery} autoCorrect={false} returnKeyType="search" style={st.searchInput} />
+            {query ? <Pressable accessibilityRole="button" accessibilityLabel={t('Clear search')} onPress={() => setQuery('')} hitSlop={8}><Ionicons name="close" size={18} color={colors.muted} /></Pressable> : null}
           </View>}
           <ScrollView keyboardShouldPersistTaps="handled">
             {shown.map(option => {
@@ -51,7 +51,7 @@ export default function Dropdown({ title, options, value, onChange, inline, cust
             {needle && shown.length <= 1 ? <Text style={st.customPreview}>{t('No matches for “{query}”', { query: query.trim() })}</Text> : null}
             {custom && (editing
               ? <View style={st.customBox}>
-                  <TextInput autoFocus accessibilityLabel={`Custom ${title}`} keyboardType="number-pad" placeholder={custom.placeholder} placeholderTextColor={colors.muted} value={text} onChangeText={next => setText(next.replace(/\D/g, ''))} onSubmitEditing={applyCustom} returnKeyType="done" style={st.customInput} />
+                  <TextInput autoFocus accessibilityLabel={t('Custom {title}', { title })} keyboardType="number-pad" placeholder={custom.placeholder} placeholderTextColor={colors.muted} value={text} onChangeText={next => setText(next.replace(/\D/g, ''))} onSubmitEditing={applyCustom} returnKeyType="done" style={st.customInput} />
                   <Pressable accessibilityRole="button" accessibilityState={{ disabled: !amount }} disabled={!amount} onPress={applyCustom} style={[st.customApply, !amount && { opacity: 0.5 }]}><Text style={st.customApplyText}>{t('Apply')}</Text></Pressable>
                 </View>
               : <Pressable accessibilityRole="menuitem" onPress={() => setEditing(true)} style={st.option}>

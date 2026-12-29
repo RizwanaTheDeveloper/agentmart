@@ -28,7 +28,7 @@ export default function CourtCaseCard() {
   return <View style={s.card}>
     <Text accessibilityRole="header" style={s.title}>{t('Court case status')}</Text>
     <Text style={s.muted}>{t('Enter the CNR number printed on the case papers to see its status and hearing dates.')}</Text>
-    <TextInput accessibilityLabel={t('CNR number')} value={cnr} onChangeText={v => { setCnr(v); setFound(null); setError(''); }} onSubmitEditing={() => void run()} placeholder="APGN010001232024" placeholderTextColor={colors.muted}
+    <TextInput accessibilityLabel={t('CNR number')} value={cnr} onChangeText={v => { setCnr(v); setFound(null); setError(''); }} onSubmitEditing={() => void run()} placeholder={t('APGN010001232024')} placeholderTextColor={colors.muted}
       autoCapitalize="characters" autoCorrect={false} returnKeyType="search" style={s.input} />
     {auth.signedIn
       ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run()} style={[s.button, busy && { opacity: 0.6 }]}><Ionicons name="search-outline" size={18} color="white" /><Text style={s.buttonText}>{busy ? t('Checking records…') : t('Look up')}</Text></Pressable>

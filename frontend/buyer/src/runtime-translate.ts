@@ -6,10 +6,10 @@ import { getAppPrefs, type Language } from './app-preferences';
 // Gemini, kept on this device, and shown as soon as the answer arrives. Needs a signed-in buyer; otherwise English stays.
 const cache: Partial<Record<Language, Record<string, string>>> = {};
 const loading: Partial<Record<Language, Promise<void>>> = {};
-const tried = new Set<string>();
+const asked = new Set<string>(), failures = new Map<string, number>();
 const queue = new Map<Language, Set<string>>();
 const listeners = new Set<() => void>();
-let token = '', timer: ReturnType<typeof setTimeout> | undefined, version = 0, disabled = false;
+let token = '', timer: ReturnType<typeof setTimeout> | undefined, version = 0, disabled = false, busy = false, waitUntil = 0;
 const storageKey = (lang: Language) => `agentmart-runtime-translations-${lang}-v1`;
 
 export const setTranslateToken = (value: string | undefined) => { token = value || ''; if (token && disabled) disabled = false; if (token) schedule(); };
@@ -23,7 +23,8 @@ function load(lang: Language) {
 }
 
 function worthTranslating(text: string) {
-  return text.length >= 2 && text.length <= 800 && /[A-Za-z]{2}/.test(text) && !/^[\w.+-]+@[\w.-]+$/.test(text) && !/^(https?:|www\.)/i.test(text) && !/^[A-Z0-9_-]{6,}$/.test(text);
+  // Text that already has Indian-language letters is a translation (it may hold an English word such as EMI): never send it again.
+  return text.length >= 2 && text.length <= 800 && !/[\u0600-\u0DFF]/.test(text) && /[A-Za-z]{2}/.test(text) && !/^[\w.+-]+@[\w.-]+$/.test(text) && !/^(https?:|www\.)/i.test(text) && !/^[A-Z0-9_-]{6,}$/.test(text);
 }
 
 // The saved translation for a text, if one has arrived; otherwise asks for it and returns undefined.
@@ -35,31 +36,47 @@ export function runtimeTranslation(text: string): string | undefined {
   const hit = cache[lang]![key];
   if (hit !== undefined) return text.replace(key, hit);
   const id = lang + '\u0000' + key;
-  if (!disabled && worthTranslating(key) && !tried.has(id)) { tried.add(id); (queue.get(lang) ?? queue.set(lang, new Set()).get(lang)!).add(key); schedule(); }
+  if (!disabled && worthTranslating(key) && !asked.has(id)) { asked.add(id); (queue.get(lang) ?? queue.set(lang, new Set()).get(lang)!).add(key); schedule(); }
   return undefined;
 }
 
 function schedule() {
-  if (timer || !token || disabled || !queue.size) return;
-  timer = setTimeout(() => { timer = undefined; void flush(); }, 500);
+  if (timer || busy || !token || disabled || !queue.size) return;
+  timer = setTimeout(() => { timer = undefined; void flush(); }, Math.max(500, waitUntil - Date.now()));
 }
 
+const batchSize = 40, maxFailures = 4;
+// Sends the waiting texts a few at a time, newest first, so the screen in view is done before a long list opened earlier.
+// A failed batch goes back in the queue and is tried again after a pause; before, one failure left its texts in English until a restart.
 async function flush() {
-  let changed = false;
-  for (const [lang, set] of [...queue]) {
-    queue.delete(lang);
-    const all = [...set];
-    for (let i = 0; i < all.length && !disabled; i += 40) {
+  if (busy) return;
+  busy = true;
+  try {
+    while (queue.size && token && !disabled) {
+      const lang = queue.has(getAppPrefs().language) ? getAppPrefs().language : [...queue.keys()][0];
+      const set = queue.get(lang)!, texts = [...set].slice(-batchSize);
+      texts.forEach(text => set.delete(text));
+      if (!set.size) queue.delete(lang);
       try {
-        const result = await buyerApi<{ translations: Record<string, string> }>('translate', { method: 'POST', token, body: { lang, texts: all.slice(i, i + 40) } });
+        const result = await buyerApi<{ translations: Record<string, string> }>('translate', { method: 'POST', token, body: { lang, texts } });
         cache[lang] = { ...cache[lang], ...result.translations };
-        changed = true;
+        publish();
+        try { await AsyncStorage.setItem(storageKey(lang), JSON.stringify(cache[lang])); } catch { /* Storage unavailable: kept for this session only. */ }
       } catch (error) {
         const status = (error as { status?: number }).status;
-        if (status === 503 || status === 401) disabled = true;
+        const again = queue.get(lang) ?? new Set<string>();
+        let worst = 0;
+        for (const text of texts) {
+          const id = lang + '\u0000' + text, count = (failures.get(id) ?? 0) + (status === 401 || status === 503 ? 0 : 1);
+          failures.set(id, count);
+          if (count < maxFailures) { again.add(text); worst = Math.max(worst, count); }
+        }
+        if (again.size) queue.set(lang, again);
+        // Not signed in, or not set up on the server: wait for the next sign-in. The texts stay in the queue.
+        if (status === 401 || status === 503) disabled = true;
+        else { waitUntil = Date.now() + 5000 * 2 ** worst; break; }
       }
     }
-    try { await AsyncStorage.setItem(storageKey(lang), JSON.stringify(cache[lang] ?? {})); } catch { /* Storage unavailable: kept for this session only. */ }
-  }
-  if (changed) publish();
+  } finally { busy = false; }
+  schedule();
 }

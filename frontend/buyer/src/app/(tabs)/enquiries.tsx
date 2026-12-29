@@ -107,10 +107,10 @@ export default function Enquiries() {
       <ScrollView keyboardShouldPersistTaps="handled" style={c.list} contentContainerStyle={!filtered.length ? c.emptyList : c.listContent}>
         {filtered.length ? filtered.map(e => {
           const last = e.messages?.at(-1);
-          return <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Open enquiry about ${title(e)}`} accessibilityState={{ selected: e.id === id }} onPress={() => router.push({ pathname: '/enquiries', params: { id: e.id } })} style={({ pressed }) => [c.chatRow, (e.id === id || pressed) && c.selectedRow]}>
+          return <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={t('Open enquiry about {v0}', { v0: title(e) })} accessibilityState={{ selected: e.id === id }} onPress={() => router.push({ pathname: '/enquiries', params: { id: e.id } })} style={({ pressed }) => [c.chatRow, (e.id === id || pressed) && c.selectedRow]}>
             <Avatar name={seller(e)} />
             <View style={c.chatSummary}><View style={c.row}><Text numberOfLines={1} style={c.chatName}>{seller(e)}</Text><Text style={[c.time, isUnread(e) && c.timeUnread]}>{chatDate(e.updated || e.created)}</Text></View>
-              <View style={c.row}><Text numberOfLines={1} style={[c.preview, { flex: 1, minWidth: 0 }, isUnread(e) && c.previewUnread]}>{last?.from === 'buyer' ? `${t('You')}: ` : ''}{last?.body || e.message}</Text>{isUnread(e) && <View accessibilityLabel={`${unreadCount(e, read)} new messages`} style={c.unreadBadge}><Text style={c.unreadBadgeText}>{Math.min(unreadCount(e, read), 99)}</Text></View>}</View>
+              <View style={c.row}><Text numberOfLines={1} style={[c.preview, { flex: 1, minWidth: 0 }, isUnread(e) && c.previewUnread]}>{last?.from === 'buyer' ? `${t('You')}: ` : ''}{last?.body || e.message}</Text>{isUnread(e) && <View accessibilityLabel={t('{v0} new messages', { v0: unreadCount(e, read) })} style={c.unreadBadge}><Text style={c.unreadBadgeText}>{Math.min(unreadCount(e, read), 99)}</Text></View>}</View>
               <View style={c.propertyPill}><Text numberOfLines={1} style={c.property}>{title(e)}</Text></View>
             </View>
           </Pressable>;
