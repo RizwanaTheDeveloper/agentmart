@@ -1,14 +1,16 @@
 import { t } from '../i18n';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { memo, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, PixelRatio, Platform, Pressable, useWindowDimensions, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { AppText as Text } from '../AppText';
+import { ScrollLock } from '../scroll-lock';
 import { colors } from '../theme';
 import { planToDoc } from './convert';
 import { plotLabel, type ArchStyle, type Door, type Floor, type Opening, type Plan, type PlanInput, type Room } from './engine';
 import { bounds, CM_PER_FT, floorWalls, gardenTrees, railings, type DocItem, type PlanDoc } from './model';
+import { drawnSize, follow, maxDrawnZoom, redrawAt, settle, wholePlan, zoomOf, type Frame, type Gesture, type PlanView } from './pinch';
 import { roomStairs } from './stairs';
 import { FURN_LINE as FURN, symbolOf } from './symbols';
 import { boxCorners, isFlat, itemBoxes } from './validate';
@@ -41,7 +43,18 @@ function fitLabel(name: string, w: number, h: number): { text: string; size: num
 // Where a label may go in its room, from the middle (0, 0) to the edges (±1), nearest first.
 const LABEL_SPOTS = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].flatMap(u => [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map(v => [u, v])).sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
 
-const MIN_ZOOM = 1, MAX_ZOOM = 5;
+// The margin round the plot (dimensions, road) and the strip below it (scale bar), in pixels at any zoom.
+const PAD = 46, FOOT = 18;
+// The largest drawing kept in memory on a phone, in screen pixels (4 bytes each). Android stops the app near 100 MB.
+const MAX_PIXELS = 12e6;
+// How the plan fits a window: by its width, and also by its height when `fitH` is given.
+function frameOf(plan: Plan, w: number, h: number, fitH?: number): Frame {
+  const size = { plotE: plan.plotE, plotN: plan.plotN, pad: PAD, foot: FOOT, fit: Math.max(1, Math.min((w - PAD * 2) / plan.plotE, fitH ? (fitH - PAD * 2 - FOOT) / plan.plotN : Infinity)) };
+  return { ...size, w, h, maxDrawn: Platform.OS === 'web' ? Infinity : maxDrawnZoom(size, PixelRatio.get(), MAX_PIXELS) };
+}
+// The rooms too small for a name at this scale: the drawing numbers them and the list below it names them.
+const labelFor = (r: Room, scale: number) => fitLabel(r.kind === 'open' ? 'Open' : r.name, r.inner.w * scale - 4, r.inner.h * scale - 4);
+const numbered = (floor: Floor, scale: number) => floor.rooms.filter(r => r.kind !== 'open' && !labelFor(r, scale));
 
 // The floor as the 2D editor and the 3D view know it: the preview draws the same furniture, stairs, railings and trees, at the
 // same places and sizes. k: pixels per centimetre; the pieces are drawn in centimetres from the plot's corner.
@@ -77,13 +90,13 @@ const Contents = memo(function Contents({ doc, level, k }: { doc: PlanDoc; level
 
 // Compass-aligned drawing generated from the plan geometry: north is always up. Plot, margins, road, walls with thickness,
 // doors with their swing, windows, dimension chains, clear room sizes, compass and scale bar.
-// viewW/viewH is the space the drawing may use at 100% zoom; with viewH the whole plot fits both ways (full-screen), without it the plot fits the width.
-function Drawing({ plan, input, doc, floor, viewW, viewH, zoom }: { plan: Plan; input: PlanInput; doc: PlanDoc; floor: Floor; viewW: number; viewH?: number; zoom: number }) {
+// scale: pixels per foot. Memoised, because drawing it is slow: a pinch enlarges the drawing it has and draws once at the end.
+const Drawing = memo(function Drawing({ plan, input, doc, floor, scale }: { plan: Plan; input: PlanInput; doc: PlanDoc; floor: Floor; scale: number }) {
   const road = plan.roadSide, ink = colors.ink, muted = colors.muted, b = plan.shell || plan.build;
   const arch: ArchStyle = input.arch || 'contemporary', FILL = PALETTES[arch], wall = WALL_BY_STYLE[arch];
-  const pad = 46, fit = Math.max(1, Math.min((viewW - pad * 2) / plan.plotE, viewH ? (viewH - pad * 2 - 18) / plan.plotN : Infinity)), scale = fit * zoom, drawW = pad * 2 + plan.plotE * scale;
+  const pad = PAD, drawW = pad * 2 + plan.plotE * scale;
   const sx = (v: number) => pad + v * scale, sy = (v: number) => pad + v * scale;
-  const plotW = plan.plotE * scale, plotH = plan.plotN * scale, height = pad * 2 + plotH + 18;
+  const plotW = plan.plotE * scale, plotH = plan.plotN * scale, height = pad * 2 + plotH + FOOT;
   const roadRect = road === 'N' ? { x: pad, y: 4, w: plotW, h: 14 } : road === 'S' ? { x: pad, y: pad + plotH + 28, w: plotW, h: 14 }
     : road === 'W' ? { x: 4, y: pad, w: 14, h: plotH } : { x: pad + plotW + 28, y: pad, w: 14, h: plotH };
   // Dimension chains go on the sides that do not carry the road band.
@@ -144,14 +157,13 @@ function Drawing({ plan, input, doc, floor, viewW, viewH, zoom }: { plan: Plan; 
   const pieces = (drawn?.items ?? []).filter(it => !isFlat(it)).flatMap(itemBoxes).map(q => { const c = boxCorners(q), xs = c.map(p => sx(p.x / CM_PER_FT)), ys = c.map(p => sy(p.y / CM_PER_FT)); return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
 
   // Label placement: names and clear sizes sit in the middle of the clear room; rooms too small for any label get a number.
-  const unlabeled: { n: number; room: Room }[] = [];
+  const small = numbered(floor, scale);
   const labels = floor.rooms.map(r => {
     const w = r.inner.w * scale, h = r.inner.h * scale, x = sx(r.inner.x), y = sy(r.inner.y), cx = x + w / 2, cy = y + h / 2;
-    const open = r.kind === 'open', fit = fitLabel(open ? 'Open' : r.name, w - 4, h - 4);
+    const open = r.kind === 'open', fit = labelFor(r, scale);
     const dimText = `${feetInches(r.inner.w)} × ${feetInches(r.inner.h)}`;
     const showDim = !open && !!fit && !fit.rotate && textWidth(dimText, 8) <= w - 6 && h >= 36;
-    let n = 0;
-    if (!fit && !open) { n = unlabeled.length + 1; unlabeled.push({ n, room: r }); }
+    const n = small.indexOf(r) + 1;
     // Keep the label clear of the furniture and of the door swings that open into this room: try places from the middle outwards, take the least overlap.
     let lx = cx, ly = cy;
     if (fit && !open) {
@@ -174,10 +186,7 @@ function Drawing({ plan, input, doc, floor, viewW, viewH, zoom }: { plan: Plan; 
   });
   const barFt = plan.plotE >= 40 ? 10 : 5;
 
-  return <View style={{ width: drawW }}>
-    <View>
-      <View>
-        <Svg width={drawW} height={height} accessibilityLabel={t('Floor plan, {v0}, north up, road on the {v1} side', { v0: floor.label, v1: input.facing.toLowerCase() })}>
+  return <Svg width={drawW} height={height} accessibilityLabel={t('Floor plan, {v0}, north up, road on the {v1} side', { v0: floor.label, v1: input.facing.toLowerCase() })}>
           <Defs><LinearGradient id="plot" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#EFE7FB" /><Stop offset="1" stopColor="#FDE6F3" /></LinearGradient></Defs>
           {plan.outline ? <G><Polygon points={poly(plan.outline)} fill="url(#plot)" stroke="#B9A4E6" strokeWidth={1.2} />{!!plan.buildOutline?.length && <Polygon points={poly(plan.buildOutline)} fill="none" stroke="#E0A3B8" strokeDasharray="5 4" />}</G>
             : <Rect x={pad} y={pad} width={plotW} height={plotH} fill="url(#plot)" stroke="#B9A4E6" strokeDasharray="5 4" />}
@@ -214,60 +223,98 @@ function Drawing({ plan, input, doc, floor, viewW, viewH, zoom }: { plan: Plan; 
           <SvgText x={sx(plan.plotE / 2)} y={chainTop ? height - 6 : 14} fontSize={9} fill={muted} textAnchor="middle">{t(plan.outline ? `Plot: ${plotLabel(input)}` : `Plot ${ft(plan.plotE)} × ${ft(plan.plotN)} ft`)}</SvgText>
           {/* Scale bar */}
           <G transform={`translate(${pad} ${height - 10})`}><Line x1={0} y1={0} x2={barFt * scale} y2={0} stroke={ink} strokeWidth={2} /><Line x1={0} y1={-3} x2={0} y2={3} stroke={ink} /><Line x1={barFt * scale} y1={-3} x2={barFt * scale} y2={3} stroke={ink} /><SvgText x={barFt * scale + 5} y={3} fontSize={8} fill={muted}>{`${barFt} ft`}</SvgText></G>
-        </Svg>
-      </View>
-    </View>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
+        </Svg>;
+});
+
+// What the colours mean, and the names of the numbered rooms.
+function Legend({ floor, arch, scale }: { floor: Floor; arch: ArchStyle; scale: number }) {
+  const small = numbered(floor, scale), wall = WALL_BY_STYLE[arch], muted = colors.muted;
+  return <View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
       {[['Door (swing shown)', DOOR], ['Window', '#4A90D9'], ['Wall', wall], ['Furniture (indicative)', FURN], ...(floor.rooms.some(r => r.outside) ? [['Garden / open', '#A8DDB0']] : [])].map(([label, c]) => <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 12, height: 5, borderRadius: 2, backgroundColor: c, borderWidth: 0.5, borderColor: colors.muted }} /><Text style={{ fontSize: 11, color: muted }}>{label}</Text></View>)}
     </View>
-    {unlabeled.length > 0 && <Text style={{ fontSize: 11, color: muted, marginTop: 4 }}>{unlabeled.map(u => `${u.n} = ${t(u.room.name)}`).join(' · ')}</Text>}
+    {small.length > 0 && <Text style={{ fontSize: 11, color: muted, marginTop: 4 }}>{small.map((r, k) => `${k + 1} = ${t(r.name)}`).join(' · ')}</Text>}
   </View>;
 }
 
 const iconBtn = () => ({ width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' } as const);
 
-function Controls({ zoom, setZoom, onExpand }: { zoom: number; setZoom: (f: (z: number) => number) => void; onExpand?: () => void }) {
-  const btns: [React.ComponentProps<typeof Ionicons>['name'], () => void, string][] = [['remove', () => setZoom(z => Math.max(MIN_ZOOM, z - 0.5)), 'Zoom out'], ['scan-outline', () => setZoom(() => 1), 'Fit to screen'], ['add', () => setZoom(z => Math.min(MAX_ZOOM, z + 0.5)), 'Zoom in']];
+function Controls({ setZoom, onExpand }: { setZoom: (f: (z: number) => number) => void; onExpand?: () => void }) {
+  const btns: [React.ComponentProps<typeof Ionicons>['name'], () => void, string][] = [['remove', () => setZoom(z => z - 0.5), 'Zoom out'], ['scan-outline', () => setZoom(() => 1), 'Fit to screen'], ['add', () => setZoom(z => z + 0.5), 'Zoom in']];
   if (onExpand) btns.push(['expand-outline', onExpand, 'Open full screen']);
   return <>{btns.map(([icon, onPress, label]) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={t(label)} onPress={onPress} style={iconBtn()}><Ionicons name={icon} size={18} color={colors.ink} /></Pressable>)}</>;
 }
 
 const Compass = () => <Svg width={44} height={44} viewBox="-22 -22 44 44" accessibilityLabel={t('Compass, north is up')}><Circle cx={0} cy={2} r={14} fill="#fff" stroke={PAPER_INK} strokeWidth={0.8} /><Path d="M0 -9 L4 4 L0 1 L-4 4 Z" fill={PAPER_INK} /><Path d="M0 13 L4 0 L0 3 L-4 0 Z" fill="#CFC6E8" /><SvgText x={0} y={-12} fontSize={8} fontWeight="700" fill={colors.ink} textAnchor="middle">N</SvgText></Svg>;
 
+// The zoom and place of a plan in its window. During a gesture only the drawing's position and size change; when the fingers
+// lift it is drawn once more, sharp, at the zoom reached.
+function usePlanView(frame: Frame, about: unknown) {
+  const [state, setState] = useState<{ about: unknown; view: PlanView } | null>(null);
+  const view = state && state.about === about ? settle(frame, state.view) : wholePlan(frame);
+  const setView = (v: PlanView) => setState({ about, view: v });
+  return { frame, view, zoom: zoomOf(view), setView, setZoom: (f: (z: number) => number) => setView(redrawAt(frame, view, f(zoomOf(view)), { x: frame.w / 2, y: frame.h / 2 })) };
+}
+
+// The window the plan is seen through. Two fingers always belong to the plan. One finger moves it when it is zoomed in, and
+// otherwise scrolls the page; on a card nearly as tall as the screen it still scrolls the page once the plan's edge is reached.
+function PlanWindow({ pane, plan, input, doc, floor, tall }: { pane: ReturnType<typeof usePlanView>; plan: Plan; input: PlanInput; doc: PlanDoc; floor: Floor; tall?: boolean }) {
+  const { frame, view, zoom, setView } = pane, lockScroll = useContext(ScrollLock);
+  const gesture = useRef<Gesture | null>(null), began = useRef({ x: 0, y: 0 });
+  useEffect(() => () => lockScroll(false), [lockScroll]);
+  const zoomed = zoom > 1.001, size = drawnSize(frame, view.drawn);
+  const two = (e: GestureResponderEvent) => e.nativeEvent.touches.length > 1;
+  const canMove = (e: GestureResponderEvent) => {
+    const { locationX, locationY } = e.nativeEvent, dx = locationX - began.current.x, dy = locationY - began.current.y;
+    if (!zoomed || Math.hypot(dx, dy) < 2) return false;
+    return Math.abs(dx) >= Math.abs(dy) || (dy > 0 ? view.y < -1 : view.y > frame.h - size.h * view.scale + 1);
+  };
+  const end = () => {
+    const g = gesture.current; gesture.current = null; lockScroll(false);
+    if (g) setView(redrawAt(frame, g.last, zoomOf(g.last), g.mid));
+  };
+  // The browser must leave the fingers to the plan too (web only; there is no such style on a phone).
+  const web = Platform.OS === 'web' ? { touchAction: zoomed && !tall ? 'none' : 'pan-y', cursor: zoomed ? 'grab' : 'auto', userSelect: 'none' } as unknown as ViewStyle : null;
+  return <View testID="plan-window" style={[{ width: frame.w, height: frame.h, overflow: 'hidden' }, web]}
+    onTouchStart={e => { if (!two(e)) began.current = { x: e.nativeEvent.locationX, y: e.nativeEvent.locationY }; }}
+    onStartShouldSetResponderCapture={two} onMoveShouldSetResponderCapture={two}
+    onStartShouldSetResponder={e => two(e) || (zoomed && !tall)} onMoveShouldSetResponder={e => two(e) || canMove(e)}
+    onResponderGrant={() => { gesture.current = null; lockScroll(true); return true; /* keeps the page's own scrolling out of it */ }}
+    onResponderMove={e => {
+      const { touches } = e.nativeEvent; if (!touches.length || (touches.length < 2 && !zoomed && !gesture.current)) return;
+      gesture.current = follow(frame, gesture.current, touches, view); setView(gesture.current.last);
+    }}
+    onResponderTerminationRequest={() => false} onResponderRelease={end} onResponderTerminate={end}>
+    <View style={{ pointerEvents: 'none', position: 'absolute', left: 0, top: 0, width: size.w, height: size.h, transformOrigin: 'left top', transform: [{ translateX: view.x }, { translateY: view.y }, { scale: view.scale }] }}>
+      <Drawing plan={plan} input={input} doc={doc} floor={floor} scale={frame.fit * view.drawn} />
+    </View>
+  </View>;
+}
+
 // Full-screen viewer: the whole plot fits the screen at 100%; pinch with two fingers or use +/- to zoom, drag to pan in both directions.
 function FullScreen({ plan, input, doc, startFloor, onClose }: { plan: Plan; input: PlanInput; doc: PlanDoc; startFloor: number; onClose: () => void }) {
-  const [zoom, setZoom] = useState(1), [fi, setFi] = useState(startFloor), [box, setBox] = useState({ w: 0, h: 0 }), [pinching, setPinching] = useState(false);
-  const pinch = useRef<{ d: number; z: number } | null>(null);
-  const dist = (t: readonly { pageX: number; pageY: number }[]) => Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
+  const [fi, setFi] = useState(startFloor), [box, setBox] = useState({ w: 0, h: 0 }), [legendH, setLegendH] = useState(0);
   const floor = plan.floors[Math.min(fi, plan.floors.length - 1)];
-  const onMove = (e: { nativeEvent: { touches: readonly { pageX: number; pageY: number }[] } }) => {
-    const t = e.nativeEvent.touches;
-    if (t.length < 2) return;
-    if (!pinch.current) { pinch.current = { d: dist(t), z: zoom }; setPinching(true); return; }
-    setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, pinch.current.z * dist(t) / pinch.current.d)));
-  };
-  const end = (e: { nativeEvent: { touches: readonly unknown[] } }) => { if (e.nativeEvent.touches.length < 2 && pinch.current) { pinch.current = null; setPinching(false); } };
+  const pane = usePlanView(useMemo(() => frameOf(plan, box.w, box.h, box.h), [plan, box]), floor);
   return <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line }}>
         <Compass />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink }} numberOfLines={1}>{`Floor plan · ${floor.label}`}</Text>
-          <Text style={{ fontSize: 11, color: colors.muted }} numberOfLines={1}>{`${Math.round(zoom * 100)}% · pinch or use +/− · drag to pan`}</Text>
+          <Text style={{ fontSize: 11, color: colors.muted }} numberOfLines={1}>{`${Math.round(pane.zoom * 100)}% · pinch or use +/− · drag to pan`}</Text>
         </View>
-        <Controls zoom={zoom} setZoom={setZoom} />
+        <Controls setZoom={pane.setZoom} />
         <Pressable accessibilityRole="button" accessibilityLabel={t('Close full screen')} onPress={onClose} style={[iconBtn(), { backgroundColor: colors.fill, borderColor: colors.fill }]}><Ionicons name="close" size={20} color="#fff" /></Pressable>
       </View>
       {plan.floors.length > 1 && <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
-        {plan.floors.map((f, k) => <Pressable key={f.label} accessibilityRole="button" accessibilityState={{ selected: k === fi }} onPress={() => { setFi(k); setZoom(1); }} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: k === fi ? colors.fill : colors.line, backgroundColor: k === fi ? colors.fill : colors.surface }}><Text style={{ fontSize: 12, fontWeight: '600', color: k === fi ? '#fff' : colors.ink }}>{f.label}</Text></Pressable>)}
+        {plan.floors.map((f, k) => <Pressable key={f.label} accessibilityRole="button" accessibilityState={{ selected: k === fi }} onPress={() => setFi(k)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: k === fi ? colors.fill : colors.line, backgroundColor: k === fi ? colors.fill : colors.surface }}><Text style={{ fontSize: 12, fontWeight: '600', color: k === fi ? '#fff' : colors.ink }}>{f.label}</Text></Pressable>)}
       </View>}
-      <View style={{ flex: 1 }} onLayout={e => setBox({ w: Math.floor(e.nativeEvent.layout.width), h: Math.floor(e.nativeEvent.layout.height) })} onTouchMove={onMove} onTouchEnd={end} onTouchCancel={end}>
-        {box.w > 0 && <ScrollView scrollEnabled={!pinching} showsVerticalScrollIndicator={zoom > 1} contentContainerStyle={{ flexGrow: 1 }}>
-          <ScrollView horizontal scrollEnabled={!pinching} showsHorizontalScrollIndicator={zoom > 1} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
-            <View style={{ minWidth: box.w, minHeight: box.h, justifyContent: 'center' }}><Drawing plan={plan} input={input} doc={doc} floor={floor} viewW={box.w} viewH={box.h - 40} zoom={zoom} /></View>
-          </ScrollView>
-        </ScrollView>}
+      <View style={{ flex: 1 }} onLayout={e => { const { width, height } = e.nativeEvent.layout; setBox({ w: Math.floor(width), h: Math.floor(height) }); }}>
+        {box.w > 0 && <PlanWindow pane={pane} plan={plan} input={input} doc={doc} floor={floor} />}
       </View>
+      {/* Never shrinks again: the list gets shorter as names fit, and the plan must not shift for it. */}
+      <View onLayout={e => { const h = Math.ceil(e.nativeEvent.layout.height); setLegendH(v => Math.max(v, h)); }} style={{ minHeight: legendH, paddingHorizontal: 12, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.line }}><Legend floor={floor} arch={input.arch || 'contemporary'} scale={pane.frame.fit * pane.view.drawn} /></View>
     </SafeAreaView>
   </Modal>;
 }
@@ -275,16 +322,18 @@ function FullScreen({ plan, input, doc, startFloor, onClose }: { plan: Plan; inp
 // Inline plan card: compass, zoom controls, a full-screen button, and the drawing at the width of the card.
 export default function FloorPlan({ plan, input, floor }: { plan: Plan; input: PlanInput; floor: Floor }) {
   const doc = useMemo(() => planToDoc(plan, input), [plan, input]);
-  const [width, setWidth] = useState(0), [zoom, setZoom] = useState(1), [full, setFull] = useState(false);
+  const [width, setWidth] = useState(0), [full, setFull] = useState(false), screen = useWindowDimensions();
+  const frame = useMemo(() => { const f = frameOf(plan, width, 0); return { ...f, h: Math.ceil(drawnSize(f, 1).h) }; }, [plan, width]), pane = usePlanView(frame, plan);
   return <View style={{ gap: 8 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Compass />
-      <Text style={{ flex: 1, fontSize: 12, color: colors.muted }} numberOfLines={2}>{`Zoom ${Math.round(zoom * 100)}% · scroll sideways to pan`}</Text>
-      <Controls zoom={zoom} setZoom={setZoom} onExpand={() => setFull(true)} />
+      <Text style={{ flex: 1, fontSize: 12, color: colors.muted }} numberOfLines={2}>{`${Math.round(pane.zoom * 100)}% · pinch or use +/− · drag to pan`}</Text>
+      <Controls setZoom={pane.setZoom} onExpand={() => setFull(true)} />
     </View>
     <View onLayout={e => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ width: '100%' }}>
-      {width > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={zoom > 1} scrollEnabled={zoom > 1} nestedScrollEnabled><Drawing plan={plan} input={input} doc={doc} floor={floor} viewW={width} zoom={zoom} /></ScrollView>}
+      {width > 0 && <PlanWindow pane={pane} plan={plan} input={input} doc={doc} floor={floor} tall={frame.h > screen.height * 0.7} />}
     </View>
+    <Legend floor={floor} arch={input.arch || 'contemporary'} scale={frame.fit * pane.view.drawn} />
     {full && <FullScreen plan={plan} input={input} doc={doc} startFloor={Math.max(0, plan.floors.indexOf(floor))} onClose={() => setFull(false)} />}
   </View>;
 }

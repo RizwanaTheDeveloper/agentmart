@@ -27,7 +27,8 @@ button, input, select { font: inherit; color: inherit; }
 
 .stage { grid-area: stage; position: relative; overflow: hidden; min-height: 0; }
 .stage canvas { display: block; touch-action: none; }
-.hintbar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100% - 90px); }
+.hintbar { pointer-events: none; position: absolute; left: 50%; top: 10px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; max-width: calc(100% - 90px); }
+.hintbar > button { pointer-events: auto; }
 .hint { background: rgba(46, 42, 61, .82); color: #fff; padding: 7px 12px; border-radius: 999px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .chip { flex: none; padding: 7px 14px; border-radius: 999px; border: 0; font-weight: 700; font-size: 12px; cursor: pointer; }
 .chip.primary { background: #6534DC; color: #fff; }

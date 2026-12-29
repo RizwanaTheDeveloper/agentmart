@@ -68,6 +68,27 @@ export function createViewer(container: HTMLElement): Viewer3D {
   let doc: PlanDoc | null = null, generation = 0, frame = 0, pending: Promise<unknown>[] = [];
   const render = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; renderer.render(scene, camera); }); };
   controls.addEventListener('change', render);
+  // Two fingers move the 3D view; a third is kept from the controls, which would otherwise stop the pinch or jump to it.
+  // When the second lands, the point the view turns about is put on the floor in the middle of the picture (nothing on screen
+  // moves), so the pinch reaches as close to what is there as it should, wherever earlier moves left that point.
+  const fingers = new Set<number>(), extra = new Set<number>();
+  const onFinger = (e: PointerEvent) => {
+    if (e.pointerType !== 'touch') return;
+    if (e.type === 'pointerdown') {
+      if (e.isPrimary) { fingers.clear(); extra.clear(); }
+      if (fingers.size >= 2) extra.add(e.pointerId); else fingers.add(e.pointerId);
+      if (fingers.size === 2 && !extra.size && controls.enabled) aimAtFloor();
+    }
+    if (extra.has(e.pointerId)) e.stopPropagation();
+    if (e.type === 'pointerup' || e.type === 'pointercancel') { fingers.delete(e.pointerId); extra.delete(e.pointerId); }
+  };
+  const FINGER_EVENTS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
+  for (const type of FINGER_EVENTS) container.addEventListener(type, onFinger, true);
+  function aimAtFloor() {
+    const dir = camera.getWorldDirection(new THREE.Vector3()); if (dir.y > -0.15) return; // looking almost level: the floor is too far off
+    const far = (PLINTH - camera.position.y) / dir.y;
+    if (far > controls.minDistance && far < controls.maxDistance) controls.target.copy(camera.position).addScaledVector(dir, far);
+  }
 
   function resize() {
     const w = Math.max(10, container.clientWidth), h = Math.max(10, container.clientHeight);
@@ -158,7 +179,7 @@ export function createViewer(container: HTMLElement): Viewer3D {
     placeEye();
   }
   function leaveWalk() {
-    walking = false; wFloor = wTab = -1; wDoc = null; world = null; drive.fwd = drive.turn = 0; keys.clear();
+    walking = false; wFloor = wTab = -1; wDoc = null; world = null; drive.fwd = drive.turn = 0; keys.clear(); touching.clear(); look = pinch = null;
     pad.style.display = 'none'; roomLight.intensity = 0;
     controls.enabled = true; camera.fov = 45; camera.near = 10; camera.updateProjectionMatrix();
     resetCamera('corner');
@@ -190,14 +211,25 @@ export function createViewer(container: HTMLElement): Viewer3D {
     ticking = requestAnimationFrame(tick);
   }
   // Dragging looks round (the view follows the finger, as when turning a photo sphere).
-  let look: { x: number; y: number; id: number } | null = null;
-  renderer.domElement.addEventListener('pointerdown', e => { if (!walking) return; look = { x: e.clientX, y: e.clientY, id: e.pointerId }; renderer.domElement.setPointerCapture(e.pointerId); });
+  // Two fingers zoom: the view narrows, as with a camera, and the walker stays where they are.
+  const touching = new Map<number, Pt>();
+  const apart = () => { const [a, b] = [...touching.values()]; return Math.max(1, dist(a, b)); };
+  let look: { x: number; y: number; id: number } | null = null, pinch: { d: number; fov: number } | null = null;
+  renderer.domElement.addEventListener('pointerdown', e => { if (!walking) return;
+    if (e.isPrimary) touching.clear();
+    touching.set(e.pointerId, { x: e.clientX, y: e.clientY }); renderer.domElement.setPointerCapture(e.pointerId);
+    if (touching.size === 2) { look = null; pinch = { d: apart(), fov: camera.fov }; } else { pinch = null; look = { x: e.clientX, y: e.clientY, id: e.pointerId }; }
+  });
   renderer.domElement.addEventListener('pointermove', e => {
-    if (!walking || !look || e.pointerId !== look.id) return;
+    if (!walking || !touching.has(e.pointerId)) return;
+    touching.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) { camera.fov = Math.max(25, Math.min(85, pinch.fov * pinch.d / apart())); camera.updateProjectionMatrix(); render(); return; }
+    if (!look || e.pointerId !== look.id) return;
     yaw -= (e.clientX - look.x) * 0.005; pitch = Math.max(-0.9, Math.min(0.9, pitch + (e.clientY - look.y) * 0.004));
     look = { x: e.clientX, y: e.clientY, id: e.pointerId }; placeEye();
   });
-  const endLook = () => { look = null; };
+  // After a pinch the finger still down looks round from where it is.
+  const endLook = (e: PointerEvent) => { touching.delete(e.pointerId); pinch = null; const [left] = touching; look = walking && left ? { ...left[1], id: left[0] } : null; };
   renderer.domElement.addEventListener('pointerup', endLook); renderer.domElement.addEventListener('pointercancel', endLook);
   const WALK_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
   const onKey = (e: KeyboardEvent) => {
@@ -241,7 +273,7 @@ export function createViewer(container: HTMLElement): Viewer3D {
   renderer.domElement.addEventListener('webglcontextlost', e => e.preventDefault());
   const ro = new ResizeObserver(resize); ro.observe(container); resize();
   const loaded = async () => { await Promise.all(pending); };
-  const detach = () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); pad.remove(); if (ticking) cancelAnimationFrame(ticking); };
+  const detach = () => { for (const type of FINGER_EVENTS) container.removeEventListener(type, onFinger, true); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); pad.remove(); if (ticking) cancelAnimationFrame(ticking); };
   const capture = () => { if (frame) { cancelAnimationFrame(frame); frame = 0; } renderer.render(scene, camera); return renderer.domElement; };
   return { update, resize, resetCamera, loaded, capture, dispose() { detach(); ro.disconnect(); controls.dispose(); dispose3(scene); renderer.dispose(); renderer.domElement.remove(); } };
 }
