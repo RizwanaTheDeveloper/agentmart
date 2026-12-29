@@ -5,7 +5,7 @@
 //
 // It signs in with YOUR seller account, so nothing secret passes through anyone else. Set the login in the terminal first:
 //   PowerShell:  $env:SELLER_EMAIL="you@example.com"; $env:SELLER_PASSWORD="your password"
-//   Optional:    FROM_URL (default http://localhost:5173), TO_URL (default https://agentmart-seller.onrender.com),
+//   Optional:    FROM_URL (default http://localhost:5173), TO_URL (default https://agentmart-api-fjpr.onrender.com),
 //                AUTH_API_URL (default https://agentmart-api-vn05.onrender.com/api/v1)
 //
 // Copied properties arrive as PRIVATE DRAFTS (the server always saves them that way). Review them in the target
@@ -14,7 +14,7 @@
 
 const AUTH = (process.env.AUTH_API_URL || 'https://agentmart-api-vn05.onrender.com/api/v1').replace(/\/$/, '');
 const FROM = (process.env.FROM_URL || 'http://localhost:5173').replace(/\/$/, '');
-const TO = (process.env.TO_URL || 'https://agentmart-seller.onrender.com').replace(/\/$/, '');
+const TO = (process.env.TO_URL || 'https://agentmart-api-fjpr.onrender.com').replace(/\/$/, '');
 const apply = process.argv.includes('--apply');
 const email = process.env.SELLER_EMAIL, password = process.env.SELLER_PASSWORD;
 // The free Render servers can take about a minute to wake up.
