@@ -55,6 +55,7 @@ export default function RootLayout() {
     <Stack screenLayout={languageLayout} screenOptions={{ animation: 'fade', animationDuration: 260, headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.green, headerTitleStyle: { fontFamily: fonts.heading }, contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Screen name="index" options={{ headerShown: false, title: 'iSmart Realty' }} />
       <Stack.Screen name="seller" options={{ headerShown: false, title: 'iSmart Realty Seller' }} />
+      <Stack.Screen name="studio" options={{ headerShown: false, title: 'iSmart Realty Seller' }} />
       <Stack.Screen name="account" options={{ headerShown: false, title: 'iSmart Realty account' }} />
       <Stack.Screen name="login" options={{ headerShown: false, title: 'iSmart Realty login' }} />
 
