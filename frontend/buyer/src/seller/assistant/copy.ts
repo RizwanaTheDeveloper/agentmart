@@ -1,5 +1,5 @@
 // Airaa's own text for Seller Studio, in English, Telugu and Hindi. The same wording as the web seller assistant
-// (frontend/seller/app/seller-assistant.tsx). Machine-assisted translation: have a native speaker review it before release.
+// (the former seller web assistant). Machine-assisted translation: have a native speaker review it before release.
 import type { VoiceError } from '../../voice-input';
 
 export type Lang = 'en' | 'te' | 'hi';

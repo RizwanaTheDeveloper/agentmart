@@ -1,0 +1,43 @@
+# The AgentMart API for the native apps: buyer routes, seller workspace and research.
+# It replaces the Next.js seller web app (render-seller.yaml) once the apps point at this service.
+services:
+  - type: web
+    name: agentmart-api
+    runtime: node
+    repo: https://github.com/RizwanaTheDeveloper/agentmart
+    region: oregon
+    plan: free
+    buildCommand: cd backend && npm ci && npm run build:seller-api
+    startCommand: cd backend && npm run start:seller-api
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: AUTH_API_URL
+        value: https://agentmart-api-vn05.onrender.com/api/v1
+      - key: DATABASE_URL
+        sync: false
+      - key: DOCUMENT_KEY
+        sync: false
+      - key: BUYER_ORIGINS
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: INDIAPROPERTYREGISTER_API_KEY
+        sync: false
+      - key: ECOURTSINDIA_API_KEY
+        sync: false
+      - key: CHAT_AI_IP_DAILY_LIMIT
+        sync: false

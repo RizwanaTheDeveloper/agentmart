@@ -130,7 +130,7 @@ const credentials = { name: 'Buyer One', email: 'one@example.test', password: 'a
 before(async () => {
   mf = startHarness();
   db = mf.db;
-  for (const file of ['scripts/sql/bootstrap-seller.sql', '../frontend/seller/lib/render-schema.sql']) {
+  for (const file of ['scripts/sql/bootstrap-seller.sql', 'src/seller-api/render-schema.sql']) {
     const sql = readFileSync(new URL(file, root), 'utf8').replace(/^--.*$/gm, '').replaceAll('--> statement-breakpoint', '');
     await db.batch(sql.split(';').map(s => s.trim()).filter(Boolean).map(s => db.prepare(s)));
   }

@@ -8,8 +8,8 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "npm --prefix ../frontend/seller run dev --",
-    "start": "npm --prefix ../frontend/seller start --",
+    "dev": "npm run build:seller-api && node --env-file-if-exists=.env dist/seller-api.mjs",
+    "start": "npm run start:seller-api",
     "setup": "node scripts/migrate-local.mjs",
     "seed:listings": "node --experimental-strip-types scripts/seed-sample-listings.mjs",
     "test": "node --test tests/buyer-api.test.mjs",
@@ -31,7 +31,9 @@
     "postinstall": "node scripts/prisma-cli.mjs generate",
     "test:auth": "npm run build && powershell -NoProfile -File scripts/test-auth.ps1",
     "auth:setup": "node scripts/setup-auth-env.mjs",
-    "auth:demo": "node --env-file-if-exists=.env scripts/create-demo-accounts.mjs"
+    "auth:demo": "node --env-file-if-exists=.env scripts/create-demo-accounts.mjs",
+    "build:seller-api": "node scripts/build-seller-api.mjs",
+    "start:seller-api": "node dist/seller-api.mjs"
   },
   "dependencies": {
     "@nestjs/common": "11.2.11",
@@ -64,9 +66,11 @@
     "@types/express": "^5.0.0",
     "@types/node": "22.19.19",
     "@types/passport-jwt": "^4.0.1",
+    "esbuild": "0.28.2",
     "eslint": "9.39.4",
     "globals": "^16.0.0",
     "prisma": "6.19.0",
+    "sharp": "0.35.4",
     "typescript": "5.9.3",
     "typescript-eslint": "8.74.0"
   }

@@ -1,4 +1,4 @@
-import { createPool, PostgresDatabase } from '../../frontend/seller/lib/render-postgres.mjs';
+import { createPool, PostgresDatabase } from '../src/seller-api/render-postgres.mjs';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 //   node scripts/attach-photos.mjs <property-id> <photo> [more photos, up to 8]
 //   node scripts/attach-photos.mjs rental-house-mangalagiri-1 C:/photos/house1.jpg C:/photos/house1-inside.jpg
 // Add --dry-run to check the pictures without saving. The first photo becomes the cover.
-const sharp = createRequire(import.meta.url)('../../frontend/seller/node_modules/sharp');
+const sharp = createRequire(import.meta.url)('sharp');
 const args = process.argv.slice(2), dry = args.includes('--dry-run'), [id, ...files] = args.filter(a => a !== '--dry-run');
 if (!id || !files.length) { console.log('Usage: node scripts/attach-photos.mjs <property-id> <photo> [more photos] [--dry-run]'); process.exit(1); }
 if (files.length > 8) throw Error('A listing can have up to 8 photos.');

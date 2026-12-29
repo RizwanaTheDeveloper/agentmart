@@ -2,14 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import ts from 'typescript';
-import { createPool, PostgresDatabase, PostgresDocuments } from '../../frontend/seller/lib/render-postgres.mjs';
+import { createPool, PostgresDatabase, PostgresDocuments } from '../src/seller-api/render-postgres.mjs';
 
 // Read configuration without printing credentials or changing the caller's environment.
 const root = new URL('../', import.meta.url);
 const settings = file => parseEnv(readFileSync(new URL(file, root), 'utf8'));
-const seller = settings('../frontend/seller/.env.local');
 const backend = settings('.env');
-const databaseUrl = process.env.DATABASE_URL || seller.DATABASE_URL;
+const databaseUrl = process.env.DATABASE_URL || backend.DATABASE_URL;
 assert.ok(databaseUrl, 'DATABASE_URL is required.');
 const target = new URL(databaseUrl);
 const accountTarget = new URL(backend.DATABASE_URL);
@@ -61,7 +60,7 @@ async function writeTest() {
     url.searchParams.set('options', `-c search_path=${schema}`);
     isolated = createPool(url.href);
     assert.equal((await isolated.query('SELECT current_schema() AS name')).rows[0].name, schema);
-    await isolated.query(readFileSync(new URL('../../frontend/seller/lib/render-schema.sql', import.meta.url), 'utf8'));
+    await isolated.query(readFileSync(new URL('../src/seller-api/render-schema.sql', import.meta.url), 'utf8'));
     let db = new PostgresDatabase(isolated);
     const bindings = { DB: db, BUCKET: new PostgresDocuments(isolated),
       DOCUMENT_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64') };

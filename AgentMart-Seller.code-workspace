@@ -20,11 +20,11 @@
       "**/dist": true,
       "**/package-lock.json": true
     },
-    "typescript.tsdk": "frontend/seller/node_modules/typescript/lib",
+    "typescript.tsdk": "frontend/buyer/node_modules/typescript/lib",
     "editor.tabSize": 2,
     "typescript.enablePromptUseWorkspaceTsdk": true,
     "eslint.workingDirectories": [
-      "./frontend/seller",
+      "./backend",
       "./frontend/buyer"
     ]
   },

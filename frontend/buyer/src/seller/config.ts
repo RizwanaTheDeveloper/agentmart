@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-// Seller Studio is a separate web app from the Nest account API.
+// The seller API is the same server as the buyer API; the account service (Nest) is separate.
 // Never fall back to the old private site that requires ChatGPT sign-in.
 export const hostedSellerUrl = process.env.EXPO_PUBLIC_SELLER_URL?.trim() || '';
 

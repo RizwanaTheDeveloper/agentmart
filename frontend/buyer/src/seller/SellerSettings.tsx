@@ -1,5 +1,5 @@
 // Seller Studio settings on the phone: profile and photo, business name, notifications, language, theme, distance unit,
-// change password, sign out and delete account. Mirrors frontend/seller/app/seller-settings.tsx. The account itself lives on
+// change password, sign out and delete account. Mirrors the former seller web settings. The account itself lives on
 // the account service (see auth/client.ts); the seller's own data lives on the seller server (see seller-api.ts).
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState, type ComponentProps } from 'react';
@@ -179,7 +179,7 @@ function BusinessSheet({ admin, current, busy, error, onClose, onSave }: { admin
 }
 
 // Settings -> Delete account. Asks for the password and a confirmation, then the seller server checks the password, deletes the
-// iSmart Realty account and the seller's Seller Studio data (see frontend/seller/app/api/app-auth/delete/route.ts).
+// iSmart Realty account and the seller's Seller Studio data (see backend/src/routes/buyer.ts).
 function DeleteDialog({ token, owner, onCancel, onDeleted }: { token: string; owner: boolean; onCancel: () => void; onDeleted: () => void }) {
   const [password, setPassword] = useState(''), [show, setShow] = useState(false), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const ready = !!password && sure;

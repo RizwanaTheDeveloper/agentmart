@@ -2,7 +2,7 @@
 //   buyer/src/planner/studio/studio.json   = { js, css }  the 2D editor, loaded with the page
 //   buyer/src/planner/studio/studio3d.json = { js }       three.js, the 3D view, the CC0 models and the share picture, loaded when needed
 // Run after changing the studio: npm run build:studio (first time: npm --prefix planner-studio install, for three.js).
-// esbuild is taken from the seller app's dependencies, so the buyer app gains no new package.
+// esbuild is taken from the backend's dependencies, so the buyer app gains no new package.
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -10,9 +10,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const studio = join(root, 'planner-studio');
-const require = createRequire(join(root, 'seller', 'package.json'));
+const require = createRequire(join(root, '..', 'backend', 'package.json'));
 let esbuild;
-try { esbuild = require('esbuild'); } catch { console.error('esbuild was not found. Run "npm install" in frontend/seller first.'); process.exit(1); }
+try { esbuild = require('esbuild'); } catch { console.error('esbuild was not found. Run "npm install" in backend first.'); process.exit(1); }
 if (!existsSync(join(studio, 'node_modules', 'three'))) { console.error('three.js is missing. Run: npm --prefix planner-studio install'); process.exit(1); }
 
 // `import models from 'virtual:models'`: every GLB in planner-studio/models as base64, by file name.

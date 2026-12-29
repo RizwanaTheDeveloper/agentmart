@@ -12,9 +12,9 @@ pg_restore --verbose --no-owner --no-privileges --dbname "postgresql://postgres:
 Set the resulting connection URL as `DATABASE_URL` in both ignored local files:
 
 - `backend/.env` for the Nest/Prisma account API.
-- `frontend/seller/.env.local` for Seller workspace storage and its additive `seller_*` tables.
+- `backend/.env` for Seller workspace storage and its additive `seller_*` tables.
 
-Use `frontend/seller/.env.example` as the Seller environment template. Keep credentials, `SESSION_SECRET`, and `DOCUMENT_KEY` local. Seller startup creates its workspace tables in the same PostgreSQL database without replacing account tables. The database archive has not been restored or validated from this checkout; `pg_restore` and a running PostgreSQL server are required.
+Use `backend/.env.example` as the environment template. Keep credentials, `SESSION_SECRET`, and `DOCUMENT_KEY` local. Seller startup creates its workspace tables in the same PostgreSQL database without replacing account tables. The database archive has not been restored or validated from this checkout; `pg_restore` and a running PostgreSQL server are required.
 
 Start the account API from the repository root with `npm.cmd --prefix backend run start:dev`. Start the frontend with `npm.cmd run dev`. Restart existing processes after changing local environment settings.
 
