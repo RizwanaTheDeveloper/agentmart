@@ -17,6 +17,13 @@ function ensure(db: Database) {
   return p;
 }
 
+// Deleting an account removes everything Airaa kept for that person.
+export async function forgetAiraa(db: Database, userId: string) {
+  if (!userId) return;
+  await ensure(db);
+  await db.batch([db.prepare('DELETE FROM airaa_messages WHERE user_id=?').bind(userId), db.prepare('DELETE FROM airaa_chats WHERE user_id=?').bind(userId)]);
+}
+
 export type AiraaEntry = { userId?: string; role: string; lang: string; message: string; reply: string; source: 'rules' | 'ai' | 'fallback'; answered: boolean; listings: number };
 
 export type AiraaDeletedChat = { userId?: string; role: string; messages: { from: string; text: string }[] };

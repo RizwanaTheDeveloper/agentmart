@@ -415,8 +415,9 @@ function DeleteAccount({ t, owner, onCancel, onDeleted }: { t: Props['t']; owner
     setBusy(true); setError('');
     try {
       const response = await fetch('/api/app-auth/delete', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
-      const result = await response.json().catch(() => ({})) as { error?: string };
+      const result = await response.json().catch(() => ({})) as { error?: string; cleanup?: boolean };
       if (!response.ok) throw new Error(result.error || t('Could not delete your account.'));
+      if (result.cleanup === false) window.alert(t('Your account is deleted, but some of your Seller Studio data could not be removed yet. Contact support so we can finish it.'));
       setPassword('');
       try { localStorage.removeItem('seller-workspace-cache'); } catch { /* Nothing cached. */ }
       onDeleted();

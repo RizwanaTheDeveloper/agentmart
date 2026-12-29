@@ -6,6 +6,8 @@ import { View } from 'react-native';
 import { openPropertyId, sellerPreviewAddress } from './config';
 import { styles as s } from './theme';
 import SellerUnavailable from './SellerUnavailable';
+import { showMessage } from '../dialogs';
+import { t } from '../i18n';
 
 export default function SellerWebView({ demo = false, onTheme }: { demo?: boolean; onTheme?: (dark: boolean) => void }) {
   const address = sellerPreviewAddress(demo);
@@ -22,7 +24,7 @@ export default function SellerWebView({ demo = false, onTheme }: { demo?: boolea
       if (event.data === 'agentmart:theme:dark' || event.data === 'agentmart:theme:light') onTheme?.(event.data === 'agentmart:theme:dark');
       if (event.data === 'agentmart:ready') send();
       // Signing out returns to the seller sign-in screen, not the buyer app.
-      if (event.data === 'agentmart:switch-buyer') void auth.switchRole('BUYER').catch(() => undefined).finally(() => router.replace('/discover'));
+      if (event.data === 'agentmart:switch-buyer') void auth.switchRole('BUYER').then(() => router.replace('/discover'), error => showMessage(t('Could not switch accounts'), t((error as Error).message)));
       // The Seller Studio assistant opens another seller's listing on the buyer property page.
       const listing = typeof event.data === 'string' ? openPropertyId(event.data) : undefined;
       if (listing) router.push({ pathname: '/property/[id]', params: { id: listing } });

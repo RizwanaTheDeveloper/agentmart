@@ -3,8 +3,9 @@ import pg from 'pg';
 // Adapter for the small prepared-statement API used by the existing workspace handlers.
 // Keep values parameterized; only the known SQLite syntax is translated.
 export function postgresSql(source) {
-  let sql = source.replace(/json_extract\(payload,'\$\.published'\)=1/g, "(payload::jsonb ->> 'published')='true'")
-    .replace(/json_extract\(payload,'\$\.([a-zA-Z_]+)'\)/g, "(payload::jsonb ->> '$1')");
+  // The column may carry a table alias (v.payload) when a query joins two tables.
+  let sql = source.replace(/json_extract\(((?:\w+\.)?payload),'\$\.published'\)=1/g, "($1::jsonb ->> 'published')='true'")
+    .replace(/json_extract\(((?:\w+\.)?payload),'\$\.([a-zA-Z_]+)'\)/g, "($1::jsonb ->> '$2')");
   if (/^INSERT OR IGNORE INTO /i.test(sql)) sql = sql.replace(/^INSERT OR IGNORE INTO /i, 'INSERT INTO ') + ' ON CONFLICT DO NOTHING';
   let parameter = 0, quoted = false, result = '';
   for (let index = 0; index < sql.length; index++) {

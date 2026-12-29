@@ -38,6 +38,16 @@ async function sourceJson(url: string, signal?: AbortSignal) {
   return data;
 }
 
+// The same request through our own server, for browser pages (see seller/app/api/planning/route.ts). The phone app asks APCRDA directly.
+export async function relayedPlanningRequest(relay: string, input: Record<string, unknown>, signal?: AbortSignal): Promise<Awaited<ReturnType<typeof planningRequest>>> {
+  const parameters = new URLSearchParams();
+  for (const name of ['action', 'layer', 'code', 'lat', 'lon']) if (typeof input[name] === 'string' || typeof input[name] === 'number') parameters.set(name, String(input[name]));
+  const response = await fetch(`${relay}?${parameters}`, { signal, credentials: 'omit' });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw Error(typeof data?.error === 'string' ? data.error : 'APCRDA could not be reached. Try again.');
+  return data;
+}
+
 export async function planningRequest(input: Record<string, unknown>, signal?: AbortSignal) {
   const layer = planningLayers.find(item => item.id === input.layer);
   if (!layer) throw Error('Choose a supported planning layer.');

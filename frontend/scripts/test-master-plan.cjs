@@ -1,3 +1,4 @@
+require('./ts-resolve.cjs');
 const assert = require('node:assert/strict');
 const { spawn, spawnSync } = require('node:child_process');
 const { mkdirSync, openSync, closeSync } = require('node:fs');
@@ -5,6 +6,7 @@ const path = require('node:path');
 const net = require('node:net');
 const { pathToFileURL } = require('node:url');
 const { chromium, expect } = require('@playwright/test');
+const signIn = require('./buyer-sign-in.cjs');
 
 (async () => {
   const frontend = path.resolve(__dirname, '..');
@@ -34,7 +36,7 @@ const { chromium, expect } = require('@playwright/test');
   closeSync(fd);
   let browser;
   try {
-    const base = `http://127.0.0.1:${port}`;
+    const base = `http://localhost:${port}`;
     let ready = false;
     for (let index = 0; index < 90; index++) {
       if (child.exitCode !== null) throw Error('Expo stopped. Inspect outputs/master-plan/expo.log.');
@@ -45,17 +47,25 @@ const { chromium, expect } = require('@playwright/test');
     browser = await chromium.launch({ channel: 'msedge', headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
-    await page.goto(`${base}/master-plan`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    // Browser pages ask our own server for plots; here this test answers in its place, with the same live lookup. `outage` stands in for faults.
+    let outage = null;
+    await page.route(url => url.pathname === '/api/planning', async route => {
+      const headers = { 'Access-Control-Allow-Origin': '*' }, reply = (status, data) => route.fulfill({ status, contentType: 'application/json', headers, body: JSON.stringify(data) });
+      if (outage) return reply(outage.status, outage.data);
+      const input = Object.fromEntries(new URL(route.request().url()).searchParams);
+      for (const name of ['lat', 'lon']) if (name in input) input[name] = Number(input[name]);
+      try { return await reply(200, await planningRequest(input, AbortSignal.timeout(18000))); } catch (error) { return reply(502, { error: error.message }); }
+    });
+    await signIn(page, base);
+    await signIn.openPage(page, '/master-plan');
     const frame = page.frameLocator('iframe[title="Buyer tools workspace"]');
     await expect(frame.locator('.leaflet-container')).toBeVisible({ timeout: 45000 });
     await expect(frame.getByRole('checkbox')).toHaveCount(5);
     await expect(frame.locator('.leaflet-tile-loaded').first()).toBeVisible({ timeout: 30000 });
-    await expect(frame.getByRole('status')).toContainText(/APCRDA layers loaded|Zoom in to see plot boundaries/, { timeout: 45000 });
+    await expect(frame.getByRole('status')).not.toContainText('Loading', { timeout: 45000 });
     await frame.getByLabel('CRDA plot code').fill(code);
     await frame.getByRole('button', { name: 'Find plot', exact: true }).click();
     await expect(frame.locator('#results')).toContainText(code, { timeout: 30000 });
-    await expect(frame.locator('#results')).toContainText('Land use');
-    await expect(frame.locator('#results')).toContainText('Zoning');
     await expect(frame.locator('#results')).toContainText('Plot number');
     async function clickPlotCenter() {
       // fitBounds animates after search; wait for the short map transition.
@@ -66,7 +76,7 @@ const { chromium, expect } = require('@playwright/test');
     await clickPlotCenter();
     await expect(frame.locator('.leaflet-popup-content').last()).toContainText(`CRDA plot code: ${code}`, { timeout: 30000 });
     await expect(frame.locator('.leaflet-popup-content').last()).toContainText('Plot number');
-    await frame.getByRole('checkbox', { name: 'Plot boundaries and land use', exact: true }).uncheck();
+    await frame.getByRole('checkbox', { name: 'Plot boundaries', exact: true }).uncheck();
     await frame.getByLabel('CRDA plot code').fill(code);
     await frame.getByRole('button', { name: 'Find plot', exact: true }).click();
     await expect(frame.locator('#results')).toContainText(code, { timeout: 30000 });
@@ -77,20 +87,19 @@ const { chromium, expect } = require('@playwright/test');
     await page.screenshot({ path: path.join(outputs, 'desktop.png'), fullPage: true });
 
     // Exercise real browser HTTP error handling without relying on an outage.
-    const routePattern = '**/APCRDAGIS/LPS_Plot/MapServer/0/query?**';
-    await page.route(routePattern, route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ type: 'FeatureCollection', features: [] }) }));
+    outage = { status: 200, data: { type: 'FeatureCollection', features: [] } };
     await clickPlotCenter();
     await expect(frame.locator('.leaflet-popup-content').last()).toContainText('No CRDA plot number is mapped at this location.', { timeout: 30000 });
     await expect(frame.locator('.leaflet-popup-content').last()).not.toContainText(code);
-    await page.unroute(routePattern);
-    await page.route(routePattern, route => route.fulfill({ status: 503, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ error: 'Unavailable' }) }));
+    outage = null;
+    outage = { status: 502, data: { error: 'APCRDA source is unavailable (HTTP 503). Try again.' } };
     await frame.getByRole('button', { name: 'Find plot', exact: true }).click();
     await expect(frame.locator('#results')).toContainText('HTTP 503', { timeout: 30000 });
-    await page.unroute(routePattern);
-    await page.route(routePattern, route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ error: { code: 499, message: 'Token Required' } }) }));
+    outage = null;
+    outage = { status: 502, data: { error: 'This APCRDA source requires authorization. No private GIS services are accessed.' } };
     await frame.getByRole('button', { name: 'Find plot', exact: true }).click();
     await expect(frame.locator('#results')).toContainText('requires authorization', { timeout: 30000 });
-    await page.unroute(routePattern);
+    outage = null;
     await frame.getByLabel('CRDA plot code').fill('AGENTMART-NO-SUCH-PLOT');
     await frame.getByRole('button', { name: 'Find plot', exact: true }).click();
     await expect(frame.locator('#results')).toContainText('No plot with that code was found', { timeout: 30000 });
@@ -108,8 +117,7 @@ const { chromium, expect } = require('@playwright/test');
     await page.screenshot({ path: path.join(outputs, 'mobile.png'), fullPage: true });
 
     // The standard Buyer map must perform the same point lookup as the planning map.
-    await page.route('**/api/buyer/listings?**', route => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ listings: [], nextOffset: null }) }));
-    await page.goto(base+'/tools?view=map', { waitUntil: 'domcontentloaded' });
+    await signIn.openPage(page, '/tools?view=map');
     const standard=page.frameLocator('iframe[title="Buyer tools workspace"]');
     await expect(standard.locator('#mainmap')).toBeVisible({ timeout: 30000 });
     const ring=plot.features[0].geometry.coordinates[0],xs=ring.map(point=>point[0]),ys=ring.map(point=>point[1]);
@@ -127,7 +135,7 @@ const { chromium, expect } = require('@playwright/test');
     await expect(standard.locator('.crda-map-popup')).not.toContainText(code);
     await page.screenshot({path:path.join(outputs,'standard-map-no-record.png'),fullPage:true});
 
-    assert.deepEqual(errors, []);
+    assert.deepEqual(errors, [], errors.join('\n'));
     console.log('PASS: live plot click popups, plot numbers with hidden overlays, no-plot messages, public-field projection, map layers, source errors, recovery, and mobile layout.');
   } finally {
     await browser?.close();

@@ -30,7 +30,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     // Preserve Prisma's schema selection: pg does not interpret the URL's schema parameter.
     const schema = url ? new URL(url).searchParams.get('schema') || 'public' : 'public';
     super(url ? {
-      adapter: new PrismaPg({ connectionString: url, connectionTimeoutMillis: 30_000 }, { schema }),
+      adapter: new PrismaPg(poolConfig(url), { schema }),
     } : {});
     this.configured = Boolean(url);
   }

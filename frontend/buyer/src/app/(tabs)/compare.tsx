@@ -9,6 +9,7 @@ import { useResponsive } from '../../responsive';
 import { t } from '../../i18n';
 import { rentalMoveIn } from '../../rental';
 import { hasValue } from '../../../../shared/property-fields';
+import { areaSqFt } from '../../../../shared/property-filters';
 
 export default function Compare() {
   const r = useResponsive();
@@ -24,7 +25,7 @@ export default function Compare() {
   // Two properties always fit side by side, each fully readable; a third one scrolls in, one card at a time.
   const gap = 10, shown = Math.min(Math.max(properties.length, 1), 2), colW = Math.floor((r.width - r.pad * 2 - gap * (shown - 1)) / shown);
   const samePurpose = properties.every(p => p.purpose === properties[0]?.purpose);
-  const prices = properties.map(p => p.price), areas = properties.map(p => p.area);
+  const prices = properties.map(p => p.price), areas = properties.map(p => areaSqFt(p)); // in square feet, because listings use different units
   // Optional rows (bedrooms, facing) appear only when at least one compared property has a value; a property without one leaves a blank space, never a placeholder.
   const rentals = properties.map(rentalMoveIn), totals = rentals.flatMap(r => r ? [r.total] : []);
   const hasBedrooms = properties.some(p => !!p.bedrooms), hasFacing = properties.some(p => hasValue(p.facing));

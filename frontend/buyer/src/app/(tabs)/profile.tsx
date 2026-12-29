@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, View, Alert } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { showMessage } from '../../dialogs';
 import { AppText as Text } from '../../AppText';
 import { Screen } from '../../components';
 import { ProfileAvatar } from '../../ProfileAvatar';
@@ -38,7 +39,7 @@ export default function BuyerProfile() {
     void beginRoleSwitch('SELLER', () => auth.switchRole('SELLER')).then(message => {
       if (!message) return;
       router.replace('/profile');
-      Alert.alert(t('Could not switch accounts'), t(message));
+      showMessage(t('Could not switch accounts'), t(message));
     });
   }
 

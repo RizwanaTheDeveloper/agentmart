@@ -2,10 +2,11 @@ import { t } from '../../i18n';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '../../AppText';
 import { Screen } from '../../components';
 import { useBuyer, useBuyerAuth } from '../../state';
+import { askFirst } from '../../dialogs';
 import { ApiError } from '../../api';
 import { deleteCloudPlan, listCloudPlans, openCloudPlan, saveCloudPlan, type CloudPlan } from '../../planner/cloud';
 import { colors, gradients, themed } from '../../theme';
@@ -62,7 +63,11 @@ export default function Planner() {
   useFocusEffect(refreshCloud);
   const openCloud = async (planId: string) => {
     setCloudNote('Opening…');
-    try { const p = await openCloudPlan(await getToken.current(), planId); await saveProject(p.input, p.id, p.doc ?? null, p.cloudVersion); refresh(); setCloudNote(''); setView({ name: 'project', key: projectKey(), input: p.input, id: p.id, tab: 0, doc: p.doc }); }
+    try {
+      const p = await openCloudPlan(await getToken.current(), planId), mine = projects.find(x => x.id === planId);
+      // This device has an older copy: keep it as a separate project, in case it holds changes that never reached the account.
+      if (mine) await saveProject({ ...mine.input, name: `${mine.input.name} (this device)`.slice(0, 60) }, undefined, mine.doc ?? null);
+      await saveProject(p.input, p.id, p.doc ?? null, p.cloudVersion); refresh(); setCloudNote(''); setView({ name: 'project', key: projectKey(), input: p.input, id: p.id, tab: 0, doc: p.doc }); }
     catch (e) { setCloudNote(e instanceof Error ? e.message : 'Could not open the plan.'); }
   };
   const removeProject = async (p: Project) => {
@@ -75,7 +80,7 @@ export default function Planner() {
   if (view.name === 'project') return <ProjectView key={view.key} input={view.input} doc={view.doc} id={view.id} dirty={!!view.dirty} tab={view.tab} onTab={tab => setView({ ...view, tab })}
     onEdit={(current, doc, tab, unsaved) => setView({ name: 'wizard', step: 0, input: current, id: view.id, doc, back: { ...view, key: projectKey(), input: current, doc, tab, dirty: unsaved } })}
     onBack={() => { refresh(); setView({ name: 'home' }); }} onSaved={(id, doc, input) => { setView({ ...view, id, doc, input, dirty: false }); refresh(); }} />;
-  return <Home projects={projects} onNew={input => setView({ name: 'wizard', step: 0, input: input || defaultInput() })} onOpen={p => setView({ name: 'project', key: projectKey(), input: p.input, id: p.id, tab: 0, doc: p.doc })} cloud={signedIn ? cloud.filter(c => !projects.some(p => p.id === c.id)) : null} cloudNote={cloudNote} onOpenCloud={openCloud} onDelete={removeProject} onDuplicate={async p => { await saveProject({ ...p.input, name: `${p.input.name} (copy)` }, undefined, p.doc); refresh(); }} />;
+  return <Home projects={projects} onNew={input => setView({ name: 'wizard', step: 0, input: input || defaultInput() })} onOpen={p => setView({ name: 'project', key: projectKey(), input: p.input, id: p.id, tab: 0, doc: p.doc })} cloud={signedIn ? cloud.filter(c => !projects.some(p => p.id === c.id && (p.cloudVersion || 0) >= c.version)) : null} cloudNote={cloudNote} onOpenCloud={openCloud} onDelete={removeProject} onDuplicate={async p => { try { await saveProject({ ...p.input, name: `${p.input.name} (copy)` }, undefined, p.doc); setCloudNote(''); } catch (e) { setCloudNote((e as Error).message); } refresh(); }} />;
 }
 
 function Home({ projects, cloud, cloudNote, onNew, onOpen, onOpenCloud, onDelete, onDuplicate }: { projects: Project[]; cloud: CloudPlan[] | null; cloudNote: string; onNew: (input?: PlanInput) => void; onOpen: (p: Project) => void; onOpenCloud: (id: string) => void; onDelete: (p: Project) => void; onDuplicate: (p: Project) => void }) {
@@ -110,11 +115,11 @@ function Home({ projects, cloud, cloudNote, onNew, onOpen, onOpenCloud, onDelete
         <View style={[st.rowBetween, { flex: 1, minWidth: 0 }]}><View style={{ flex: 1, minWidth: 0, gap: 6 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text numberOfLines={1} style={[st.cardTitle, { flexShrink: 1 }]}>{p.input.name}</Text>{!!p.cloudVersion && <Ionicons name="cloud-done-outline" size={16} color={colors.emerald} accessibilityLabel={t('Also in your account')} />}</View>
           <View style={st.chipRow}>{!!p.input.city && <InfoChip icon="location-outline" text={p.input.city} k={2} />}<InfoChip icon="resize-outline" text={plotLabel(p.input)} k={0} /><InfoChip icon="layers-outline" text={p.input.levels > 1 ? `G + ${p.input.levels - 1}` : 'Ground floor'} k={4} /></View></View>
           <Pressable accessibilityRole="button" accessibilityLabel={t('Duplicate {v0}', { v0: p.input.name })} hitSlop={6} onPress={() => onDuplicate(p)} style={[st.roundAction, { backgroundColor: pastel(0)[0], marginRight: 8 }]}><Ionicons name="copy-outline" size={17} color={pastel(0)[1]} /></Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('Delete {v0}', { v0: p.input.name })} hitSlop={10} onPress={() => Alert.alert(t('Delete project?'), p.cloudVersion ? `${p.input.name}\n${t('It is also removed from your iSmart account.')}` : p.input.name, [{ text: t('Cancel'), style: 'cancel' }, { text: t('Delete'), style: 'destructive', onPress: () => onDelete(p) }])} style={[st.roundAction, { backgroundColor: colors.dangerSoft }]}><Ionicons name="trash-outline" size={17} color={colors.danger} /></Pressable></View>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Delete {v0}', { v0: p.input.name })} hitSlop={10} onPress={() => askFirst(t('Delete project?'), p.cloudVersion ? `${p.input.name}\n${t('It is also removed from your iSmart account.')}` : p.input.name, t('Delete'), () => onDelete(p))} style={[st.roundAction, { backgroundColor: colors.dangerSoft }]}><Ionicons name="trash-outline" size={17} color={colors.danger} /></Pressable></View>
       </Pressable>)}
       {cloud === null ? <Text style={st.note}>Sign in to keep your plans in your iSmart account and open them on any device.</Text>
         : cloud.length > 0 && <View style={{ gap: 10 }}>
-          <SectionTitle icon="cloud-outline" title="In your iSmart account" sub="Saved from another device" />
+          <SectionTitle icon="cloud-outline" title="In your iSmart account" sub="Saved or changed on another device" />
           {cloud.map(c => <View key={c.id} style={st.card}><View style={st.rowBetween}><View style={{ flex: 1 }}><Text style={st.cardTitle}>{c.name}</Text><Text style={st.sub}>Saved {new Date(c.updatedAt).toLocaleDateString('en-IN')}</Text></View>
             <Pressable accessibilityRole="button" accessibilityLabel={t('Open {v0}', { v0: c.name })} onPress={() => onOpenCloud(c.id)} style={st.smallBtn}><Text style={st.smallBtnText}>Open</Text></Pressable></View></View>)}
         </View>}
@@ -479,10 +484,11 @@ function ProjectView({ input: initial, doc: initialDoc, id, dirty, tab, onTab, o
   const auth = useBuyerAuth();
   // Saves on this device, and in the buyer's account when signed in. A copy changed on another device is never overwritten.
   async function save() {
-    let p = await saveProject(input, id, doc ?? null), note = 'Project saved on this device.';
+    let p: Project, note = 'Project saved on this device.';
+    try { p = await saveProject(input, id, doc ?? null); } catch (e) { setMessage((e as Error).message); return; }
     if (auth.signedIn) {
       try { const version = await saveCloudPlan(await auth.getToken(), p); p = await saveProject(input, p.id, doc ?? null, version); note = 'Saved on this device and in your iSmart account.'; }
-      catch (e) { note = e instanceof ApiError && e.status === 409 ? 'Saved on this device. The copy in your account was changed on another device, so it was left as it is.' : `Saved on this device. Your account copy was not updated: ${e instanceof Error ? e.message : 'try again later.'}`; }
+      catch (e) { note = e instanceof ApiError && e.status === 409 ? 'Saved on this device. The copy in your account was changed on another device, so it was left as it is. To get that copy, go back and open it under “In your iSmart account”. This one is then kept as a separate project.' : `Saved on this device. Your account copy was not updated: ${e instanceof Error ? e.message : 'try again later.'}`; }
     }
     setSaved(true); setMessage(note); onSaved(p.id, doc, input);
   }

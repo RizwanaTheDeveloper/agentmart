@@ -1,5 +1,5 @@
 import { env } from '../../../../lib/render-bindings.mjs';
-import { authApiFor } from '../../../app-session';
+import { authApiFor, forwardedHeaders } from '../../../app-session';
 
 export const dynamic = 'force-dynamic';
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   const api = authApiFor(env, host);
   if (!api) return json({ error: 'Seller sign-in is not configured.' }, 503);
   try {
-    const response = await fetch(`${api}/auth/password/reset`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Client': 'native' },
+    const response = await fetch(`${api}/auth/password/reset`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Client': 'native', ...forwardedHeaders(request, env) },
       body: JSON.stringify({ phoneProof: input.phoneProof, newPassword: input.newPassword }), signal: AbortSignal.timeout(60000) });
     const data = await response.json().catch(() => ({})) as { message?: unknown };
     if (!response.ok) {

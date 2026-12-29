@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsEnum, IsOptional, IsString, MaxLength, MinLength, Matches, ValidateIf } from 'class-validator';
+import { IsEmail, IsEnum, IsOptional, IsString, IsUUID, MaxLength, MinLength, Matches, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AccountRole } from '@prisma/client';
 import { refreshPattern } from '../../../common/constants/auth.constants.js';
@@ -114,6 +114,15 @@ export class CurrentUserResponseDto {
 
 export class SwitchRoleDto {
   @ApiProperty({ enum: AccountRole }) @IsEnum(AccountRole) role!: AccountRole;
+}
+
+export class SessionStatusDto {
+  @ApiProperty() @IsUUID() userId!: string;
+  @ApiProperty() @IsUUID() sessionId!: string;
+}
+
+export class SessionStatusResponseDto {
+  @ApiProperty() active!: boolean;
 }
 
 export class LogoutResponseDto {

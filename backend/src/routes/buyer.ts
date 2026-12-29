@@ -12,7 +12,7 @@ import {
   saveEventPreferences,
   updateSavedSearch,
 } from "../lib/buyer-events";
-import { propertyViewStats, recordPropertyView } from "../lib/property-views";
+import { forgetPropertyViews, propertyViewStats, recordPropertyView } from "../lib/property-views";
 import { forgetBuyerActivity, recordSellerActivity, recordShortlistChange } from "../lib/seller-activity";
 import { legalCheck, legalMissing, readLayers, registerCache, restrictedFor } from "../lib/legal-check";
 import { recordLookup } from "../lib/record-lookup";
@@ -41,9 +41,9 @@ import {
   videoTypes,
 } from "../lib/cloudinary";
 import { botCleanQuery, botMatches, botNearMatch, botNoMatch } from "../lib/chatbot-search";
-import { recordAiraa, recordDeletedAiraaChat } from "../lib/airaa-log";
+import { forgetAiraa, recordAiraa, recordDeletedAiraaChat } from "../lib/airaa-log";
 import { botAiAnswer, botAiKeys, botCleanHistory, type BotAiFetch, type BotAiKeys } from "../lib/chatbot-ai";
-import { COIN_COSTS, COIN_PACKS, checkPlayPurchase, coinBalance, coinHistory, consumePlayPurchase, creditPurchase, refundCoins, sellerWalletId, SELLER_STARTING_COINS, spendCoins } from "../lib/coins";
+import { COIN_COSTS, COIN_PACKS, checkPlayPurchase, coinBalance, coinHistory, consumePlayPurchase, creditPurchase, hasPaid, purchaseRecorded, refundCoins, sellerWalletId, SELLER_STARTING_COINS, spendCoins } from "../lib/coins";
 import {
   iprAuctions,
   iprCall,
@@ -531,9 +531,8 @@ export function createBuyerHandler(
         ["auth/register", "auth/login"].includes(path) &&
         req.method === "POST"
       ) {
-        // CF supplies this header in production; no caller-controlled X-Forwarded-For.
         await limit(
-          `auth-ip:${req.headers.get("cf-connecting-ip") || "local"}`,
+          `auth-ip:${chatClientIp(req)}`,
           50,
         );
         const b = await body(req),
@@ -672,7 +671,7 @@ export function createBuyerHandler(
         const person = seller ? `seller:${seller.userId}` : `buyer:${(await session()).user.id}`;
         const key = botAiKeys().gemini || "";
         if (!key) fail("Voice typing is not set up on the server yet.", 503);
-        const b = await body(req);
+        const b = await body(req, 2_900_000);
         const mime = typeof b.mime === "string" && /^audio\/(mp4|m4a|aac|wav|mpeg|webm|ogg)$/.test(b.mime) ? b.mime : "";
         if (!mime) fail("Unsupported recording type.", 400);
         const audio = typeof b.audio === "string" ? b.audio : "";
@@ -755,7 +754,8 @@ export function createBuyerHandler(
         await limit(`seller-coins-purchase-ip:${chatClientIp(req)}`, 30, 86400000);
         const id = await sellerWalletId(database, seller!.userId, seller!.email, seller!.fullName || seller!.displayName);
         try {
-          await checkPlayPurchase(productId, purchaseToken);
+          const purchase = await checkPlayPurchase(productId, purchaseToken);
+          if (purchase.consumed && !(await purchaseRecorded(database, purchaseToken))) throw new Error("This purchase was already used.");
         } catch (error) {
           fail(error instanceof Error ? error.message : "The purchase could not be checked.", 402);
         }
@@ -792,7 +792,8 @@ export function createBuyerHandler(
         if (!COIN_PACKS[productId]) fail("That coin pack does not exist.");
         await limit(`coins-purchase-ip:${chatClientIp(req)}`, 30, 86400000);
         try {
-          await checkPlayPurchase(productId, purchaseToken);
+          const purchase = await checkPlayPurchase(productId, purchaseToken);
+          if (purchase.consumed && !(await purchaseRecorded(database, purchaseToken))) throw new Error("This purchase was already used.");
         } catch (error) {
           fail(error instanceof Error ? error.message : "The purchase could not be checked.", 402);
         }
@@ -825,7 +826,8 @@ export function createBuyerHandler(
         try {
           const response = await (options.prediction?.fetcher || fetch)(`${base.replace(/\/$/, "")}/api/v1/price-prediction/forecast`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            // The shared key tells the forecast service that this request was paid for here.
+            headers: { "Content-Type": "application/json", ...(process.env.INTERNAL_API_KEY ? { "X-Internal-Key": process.env.INTERNAL_API_KEY.trim() } : {}) },
             body: JSON.stringify({ prices, years }),
           });
           const result = (await response.json().catch(() => null)) as { success?: boolean; message?: string } | null;
@@ -852,7 +854,7 @@ export function createBuyerHandler(
       }
       if (path === "chat" && req.method === "POST") {
         // Airaa, the iSmart Realty assistant. Gemini writes the reply and, when the person asks to find properties, the search
-        // filters. The server applies the filters to the published listings and returns the matches as cards. No account.
+        // filters. The server applies the filters to the published listings and returns the matches as cards. Signed-in people only.
         const b = await body(req),
           message = text(b.message, "Message", 100000);
         const chatListings = async () => (await publishedRows(2000))
@@ -878,7 +880,10 @@ export function createBuyerHandler(
         const who = await session().then((s) => s.user.id, () => "");
         // A buyer pays from their own wallet. A seller pays from the seller wallet, which starts with SELLER_STARTING_COINS.
         const sellerUser = role === "seller" && !req.headers.get("authorization") ? await options.seller?.() : null;
-        const payer = role === "seller" ? (sellerUser ? await sellerWalletId(database, sellerUser.userId, sellerUser.email, sellerUser.fullName || sellerUser.displayName) : "") : who;
+        const payer = sellerUser ? await sellerWalletId(database, sellerUser.userId, sellerUser.email, sellerUser.fullName || sellerUser.displayName) : who;
+        // Every reply costs the service money, so only signed-in people are answered, whichever role the request names.
+        if (!payer) fail("Sign in to chat with Airaa.", 401);
+        await limit(`airaa:${payer}`, 60);
         const note = (reply: string, source: "ai" | "fallback", count: number) =>
           recordAiraa(database, { userId: payer, role, lang, message, reply, source, answered: source !== "fallback", listings: count });
         const keys = options.ai?.keys ?? botAiKeys();
@@ -890,7 +895,7 @@ export function createBuyerHandler(
         // Gemini writes every reply. Without a Gemini key, or if Gemini fails, the reply says so.
         if (!keys.gemini) return fallback(unavailable);
         // A buyer's first free replies are free; after that each reply costs coins. The app asks first and resends with payWith: true
-        // when the buyer agrees. 428 means "ask first", 402 means not enough coins. Sellers and people without an account are not charged.
+        // when the buyer agrees. 428 means "ask first", 402 means not enough coins. A seller pays from the seller wallet.
         let airaaCharged = false;
         if (payer) {
           const counted = await database
@@ -972,13 +977,13 @@ export function createBuyerHandler(
         return json({ saved });
       }
       if (path === "photo" && req.method === "GET") {
-        // Public, like listings: only the picture of a published, available listing.
+        // Public, like listings: only the picture of a published listing, including sold and rented ones, which buyers can still browse.
         const propertyId = url.searchParams.get("id") || "";
         if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId))
           fail("Property not found.", 404);
         const row = await database
           .prepare(
-            `SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${publicWhere}`,
+            `SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${listedWhere}`,
           )
           .bind(propertyId)
           .first<PropertyRow>();
@@ -1198,33 +1203,42 @@ export function createBuyerHandler(
         if (!register.key)
           fail("Government records are not set up on this server.", 503);
         await limit(
-          `register-ip:${req.headers.get("cf-connecting-ip") || "local"}`,
+          `register-ip:${chatClientIp(req)}`,
           120,
         );
         // A signed-in buyer pays coins for each government record view that reaches India Property Register. A kept answer is free,
         // and the coins come back if the lookup fails. Sellers (who have no buyer token) and anonymous visitors are not charged here.
         const viewer = req.headers.get("authorization") ? (await session()).user.id : "";
-        let viewCharged = false;
+        // Parts of one view run side by side: they share a single charge, which comes back only if none of them got an answer.
+        let viewCharge: Promise<boolean> | null = null,
+          viewsRunning = 0,
+          viewAnswered = false;
         const callPaid = async (
           route: string,
           params: Record<string, string | number | undefined> = {},
           method: "GET" | "POST" = "GET",
         ) => {
           if (!viewer) return iprCall(route, params, { ...register, method });
-          if (!viewCharged) {
-            if (!(await spendCoins(database, viewer, COIN_COSTS.registerView, "register-view", path)))
-              fail(`Each government record view costs ${COIN_COSTS.registerView} coins. Top up in the Wallet to view this record.`, 402);
-            viewCharged = true;
-          }
+          viewCharge ??= spendCoins(database, viewer, COIN_COSTS.registerView, "register-view", path);
+          viewsRunning++;
+          let paid = false;
           try {
-            return await iprCall(route, params, { ...register, method });
+            paid = await viewCharge;
+            if (!paid)
+              fail(`Each government record view costs ${COIN_COSTS.registerView} coins. Top up in the Wallet to view this record.`, 402);
+            const answer = await iprCall(route, params, { ...register, method });
+            viewAnswered = true;
+            return answer;
           } catch (error) {
             // A "nothing found" answer (404) was paid for by India Property Register, so it is not refunded.
-            if ((error as { status?: number })?.status !== 404) {
-              await refundCoins(database, viewer, COIN_COSTS.registerView, path);
-              viewCharged = false;
-            }
+            if (paid && (error as { status?: number })?.status === 404) viewAnswered = true;
             throw error;
+          } finally {
+            viewsRunning--;
+            if (!viewsRunning && !viewAnswered) {
+              viewCharge = null;
+              if (paid) await refundCoins(database, viewer, COIN_COSTS.registerView, path);
+            }
           }
         };
         const call = (
@@ -1736,7 +1750,7 @@ export function createBuyerHandler(
         // Lets a signed-in iSmart Realty buyer account use enquiries without a second sign-in. The account service vouches for the token;
         // the buyer record is keyed by the account id (never by email), so nobody can claim another person's buyer data by registering their email.
         await limit(
-          `auth-ip:${req.headers.get("cf-connecting-ip") || "local"}`,
+          `auth-ip:${chatClientIp(req)}`,
           50,
         );
         const b = await body(req),
@@ -1942,6 +1956,9 @@ export function createBuyerHandler(
         const updated = new Date(now).toISOString();
         // Sellers' "opened" and "saved" notices and save counts no longer include this buyer.
         await forgetBuyerActivity(database, user.id);
+        // Airaa conversations and the list of opened properties are kept in tables that are not linked to the account, so they are cleared here.
+        await forgetAiraa(database, user.id);
+        await forgetPropertyViews(database, user.id);
         await database.batch([
           // Document requests and view logs stay in the seller's records without the buyer's name or email, and any open access ends.
           ...docRows.results.map((row) =>
@@ -2318,6 +2335,9 @@ export function createBuyerHandler(
               updated: row.updated || row.created,
               messages,
               followUp: typeof p.nextAt === "string" ? p.nextAt : "",
+              // When the seller accepted or declined, and when they planned the follow-up: later messages do not move these.
+              statusAt: typeof p.statusAt === "string" ? p.statusAt : "",
+              followUpAt: typeof p.followUpAt === "string" ? p.followUpAt : "",
               message: p.buyerMessage || "",
               sellerSeenAt:
                 typeof p.sellerSeenAt === "string" ? p.sellerSeenAt : "",
@@ -2423,17 +2443,21 @@ export function createBuyerHandler(
           .bind(user.id, propertyId)
           .first<{ id: string }>();
         if (existing) return json({ unlocked: true, charged: false });
-        await coinBalance(database, user.id); // makes sure the coin tables exist before checking the ledger
-        const paid = await database
-          .prepare("SELECT id FROM buyer_coin_ledger WHERE user_id=? AND reason='chat-unlock' AND ref=? LIMIT 1")
-          .bind(user.id, propertyId)
+        if (await hasPaid(database, user.id, "chat-unlock", propertyId)) return json({ unlocked: true, charged: false });
+        // Checked before any coins are taken: a sold, withdrawn or unknown property cannot be asked about.
+        const open = await database
+          .prepare(`SELECT id FROM seller_records WHERE id=? AND ${publicWhere}`)
+          .bind(propertyId)
           .first<{ id: string }>();
-        if (paid) return json({ unlocked: true, charged: false });
+        if (!open) fail("This property is no longer available.", 404);
         const cost = COIN_COSTS.chatUnlock;
         if (b.payWith !== true)
           return json({ error: `An enquiry with the seller about this property costs ${cost} coins. Do you want to spend ${cost} coins from your wallet to start the enquiry?`, cost, confirm: true }, 428);
-        if (!(await spendCoins(database, user.id, cost, "chat-unlock", propertyId)))
+        if (!(await spendCoins(database, user.id, cost, "chat-unlock", propertyId, true))) {
+          // A second tap can arrive while the first is being charged: that one is already paid.
+          if (await hasPaid(database, user.id, "chat-unlock", propertyId)) return json({ unlocked: true, charged: false });
           return json({ error: `You need ${cost} coins to chat with the seller. Top up in the Wallet.`, cost }, 402);
+        }
         return json({ unlocked: true, charged: true });
       }
       if (path === "enquiries" && req.method === "POST") {
@@ -2460,6 +2484,13 @@ export function createBuyerHandler(
           .bind(propertyId)
           .first<PropertyRow>();
         if (!property) fail("This property is no longer available.", 404);
+        // The chat must have been paid for (enquiries/unlock), unless this buyer already has one about the property.
+        const earlier = await database
+          .prepare("SELECT id FROM buyer_enquiries WHERE buyer_id=? AND property_id=? LIMIT 1")
+          .bind(user.id, propertyId)
+          .first<{ id: string }>();
+        if (!earlier && !(await hasPaid(database, user.id, "chat-unlock", propertyId)))
+          return json({ error: `An enquiry about this property costs ${COIN_COSTS.chatUnlock} coins. Open the property and tap Enquiry to start it.`, cost: COIN_COSTS.chatUnlock }, 402);
         const p = JSON.parse(property!.payload),
           id = crypto.randomUUID(),
           created = new Date(now).toISOString();

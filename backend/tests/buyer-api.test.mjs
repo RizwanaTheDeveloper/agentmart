@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, after, test } from 'node:test';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createHash, createSign, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createHarness } from './sqlite-harness.mjs';
 import ts from 'typescript';
@@ -11,6 +12,8 @@ const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared
 const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{seller:async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller")}:null,accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},court:{key:request.headers.get("x-test-court-off")?"":"test-court-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+// The handlers run as one script without their imports, so the Node functions the purchase check uses are provided here.
+Object.assign(globalThis, { createSign, readFileSync });
 const persist = fileURLToPath(new URL(`outputs/buyer-tests-${crypto.randomUUID()}/`, root));
 mkdirSync(persist, { recursive: true });
 // Stand-ins for the free public map services, so the tests never touch the internet.
@@ -48,6 +51,11 @@ const outbound = async request => {
     const content = ai.answer || 'Airaa test answer.';
     return ai.down.includes(url.hostname) ? new Response('limit', { status: 429 }) : Response.json({ choices: [{ finish_reason: ai.finish || 'stop', message: { content } }], usage: { total_tokens: ai.tokens ?? 0 } });
   }
+  if (url.hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'play-test' });
+  if (url.hostname === 'androidpublisher.googleapis.com') {
+    if (request.method === 'POST') { if (play.consumeFails) return new Response('down', { status: 503 }); play.used.add(url.pathname.replace(':consume', '')); return new Response('{}'); }
+    return Response.json({ purchaseState: 0, consumptionState: play.used.has(url.pathname) ? 1 : 0 });
+  }
   if (url.hostname === 'indiapropertyregister.com') return registerAnswer(request, url);
   if (url.hostname === 'webapi.ecourtsindia.com') return courtAnswer(request, url);
   upstream.calls.push(url.hostname);
@@ -57,6 +65,8 @@ const outbound = async request => {
 };
 // Stand-in for the two AI services behind the assistant's backup.
 const ai = { calls: [], down: [], busy: 0, answer: '', echoFacts: true };
+// Stand-in for Google Play: which purchases have been marked as used.
+const play = { used: new Set(), consumeFails: false };
 // Stand-in for OpenAI's Moderation API, the last backup of the photo check.
 const moderation = { calls: [], down: false, flag: '' };
 // Stand-in for India Property Register (paid per call), answering with the field names its documentation shows.
@@ -118,7 +128,16 @@ function courtAnswer(request, url) {
 const startHarness = () => createHarness(persist + '/test.sqlite', script, outbound);
 let mf, db, account, second;
 let chatCalls = 0;
-async function call(path, { method = 'GET', token, body, headers } = {}) {
+async function unlockFree(token, propertyId) {
+  const hash = createHash('sha256').update(token).digest('hex');
+  const buyer = await db.prepare('SELECT user_id FROM buyer_sessions WHERE token_hash=?').bind(hash).first();
+  if (!buyer || !propertyId) return;
+  await call('coins', { token });
+  await db.prepare("INSERT INTO buyer_coin_ledger(id,user_id,delta,reason,ref,created) VALUES(?,?,0,'chat-unlock',?,'2026-01-01T00:00:00Z')").bind(randomUUID(), buyer.user_id, propertyId).run();
+}
+async function call(path, { method = 'GET', token, body, headers, unpaid = false } = {}) {
+  // Starting a chat is paid for first (enquiries/unlock, tested on its own below), so other tests get the property unlocked for free.
+  if (path === 'enquiries' && method === 'POST' && token && !unpaid) await unlockFree(token, body?.propertyId);
   // Each chat call gets its own address, so the per-address AI limit only counts the test that sets it.
   if (headers === undefined) headers = path === 'chat' ? { 'x-test-ai': JSON.stringify({ gemini: 'g-key' }), 'cf-connecting-ip': `10.${Math.floor(++chatCalls / 65536) % 256}.${Math.floor(chatCalls / 256) % 256}.${chatCalls % 256}` } : {};
   const response = await mf.dispatchFetch(`http://localhost:5173/api/buyer/${path}`, { method,
@@ -243,7 +262,7 @@ test('the AI answers every message as Gemini writes it, and a busy or failed Gem
   const odd = 'my cousin feels nervous about big decisions';
   // No key: the usual reply, and nothing leaves the server.
   ai.calls.length = 0;
-  const off = await ask({ message: odd }, {});
+  const off = await ask({ message: odd }, { authorization: 'Bearer ' + chatToken });
   assert.match(off.data.reply, /could not answer right now/); assert.equal(off.data.ai, undefined); assert.equal(ai.calls.length, 0);
   // Gemini answers as it writes the reply: no greeting, markdown or length rule is added by the server.
   ai.answer = '**That is normal.** Take your time.';
@@ -1236,7 +1255,6 @@ test('a government record view costs 10 coins, a kept answer is free, and the hi
   const listing = { title: 'Coin view plot', type: 'Plot', purpose: 'Sale', price: 1000000, area: 100, unit: 'sq yd', city: 'Amaravati', village: 'Rayapudi', mandal: 'Thullur', district: 'Guntur', survey: '77/1', published: true, status: 'Available', insights: { rera: 'P00000000077' } };
   await db.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES('register-coins','seller-one','property',?,1,?,?)").bind(JSON.stringify(listing), '2026-11-20T00:00:00Z', '2026-11-20T00:00:00Z').run();
   // Login is limited per email, so a session for the shared account is stored directly (the app keeps only a hash of the token).
-  const { createHash } = await import('node:crypto');
   const token = Array.from({ length: 64 }, (_, i) => '0123456789abcdef'[(i * 7 + 3) % 16]).join('');
   const sharedId = (await db.prepare('SELECT id FROM buyer_users WHERE email=?').bind(credentials.email).first()).id;
   await db.prepare('INSERT INTO buyer_sessions(token_hash,user_id,expires) VALUES(?,?,?)').bind(createHash('sha256').update(token).digest('hex'), sharedId, Date.now() + 86400000).run();
@@ -1262,7 +1280,6 @@ test('a government record view costs 10 coins, a kept answer is free, and the hi
 // A buyer made directly in the test database, with a signed-in session (no registration or login, so the account limits are not used).
 async function directBuyer(id, email, coins) {
   await db.prepare("INSERT INTO buyer_users(id,email,name,password_hash,salt,created) VALUES(?,?,?,?,?,?)").bind(id, email, 'Direct Buyer', 'x', 'x', '2026-12-01T00:00:00Z').run();
-  const { createHash } = await import('node:crypto');
   const token = Array.from({ length: 64 }, (_, i) => 'fedcba9876543210'[(i * 5 + id.length) % 16]).join('');
   await db.prepare('INSERT INTO buyer_sessions(token_hash,user_id,expires) VALUES(?,?,?)').bind(createHash('sha256').update(token).digest('hex'), id, Date.now() + 86400000).run();
   await db.prepare("INSERT OR REPLACE INTO buyer_coin_accounts(user_id,balance) VALUES(?,?)").bind(id, coins).run();
@@ -1328,18 +1345,111 @@ test('starting a chat with a seller: 10 coins once per property, asked first, fr
   const balance = async () => (await db.prepare("SELECT balance FROM buyer_coin_accounts WHERE user_id=?").bind('chat-unlock-buyer').first()).balance;
   const unlock = (propertyId, body = {}) => call('enquiries/unlock', { method: 'POST', token, body: { propertyId, ...body } });
 
-  const asked = await unlock('property-chat-a');
+  const asked = await unlock('public-one');
   assert.equal(asked.status, 428); assert.match(asked.data.error, /10 coins/);
   assert.equal(await balance(), 12, 'nothing is taken before the buyer agrees');
 
-  const paid = await unlock('property-chat-a', { payWith: true });
+  const paid = await unlock('public-one', { payWith: true });
   assert.equal(paid.status, 200); assert.equal(paid.data.charged, true);
   assert.equal(await balance(), 2);
 
-  const again = await unlock('property-chat-a', { payWith: true });
+  const again = await unlock('public-one', { payWith: true });
   assert.equal(again.status, 200); assert.equal(again.data.charged, false, 'the same property is not charged twice');
   assert.equal(await balance(), 2);
 
-  assert.equal((await unlock('property-chat-b', { payWith: true })).status, 402, 'not enough coins for a second property');
+  assert.equal((await unlock('public-two', { payWith: true })).status, 402, 'not enough coins for a second property');
   assert.equal(await balance(), 2);
+});
+
+test('paid requests: a chat cannot be opened for free, Airaa needs a signed-in person, and parallel report views charge once', async () => {
+  const token = await directBuyer('paid-only-buyer', 'paid-only@example.test', 40);
+  const balance = async () => (await db.prepare("SELECT balance FROM buyer_coin_accounts WHERE user_id='paid-only-buyer'").first()).balance;
+  const enquiry = { propertyId: 'public-one', message: 'Is this available?', requestId: 'paid-only-request' };
+  assert.equal((await call('enquiries', { method: 'POST', token, unpaid: true, body: enquiry })).status, 402, 'the message itself is refused without the unlock');
+  assert.equal((await call('chat', { method: 'POST', body: { message: 'hello' } })).status, 401);
+
+  const listing = { title: 'Parallel plot', type: 'Plot', purpose: 'Sale', price: 1000000, area: 100, unit: 'sq yd', city: 'Amaravati', village: 'Rayapudi', mandal: 'Thullur', district: 'Guntur', survey: '88/1', published: true, status: 'Available', insights: { rera: 'P00000000088' } };
+  await db.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES('register-parallel','seller-one','property',?,1,?,?)").bind(JSON.stringify(listing), '2026-11-20T00:00:00Z', '2026-11-20T00:00:00Z').run();
+  const views = await Promise.all([1, 2, 3].map(() => call('register/rera?id=register-parallel', { token })));
+  assert.deepEqual(views.map(v => v.status), [200, 200, 200]);
+  assert.equal(await balance(), 30, 'three taps at once are one paid view');
+});
+
+test('Airaa never sends contact or identity numbers to the AI service', async () => {
+  const token = await directBuyer('private-buyer', 'private-buyer@example.test', 10);
+  ai.answer = JSON.stringify({ reply: 'Noted.', search: null }); ai.calls.length = 0;
+  assert.equal((await call('chat', { method: 'POST', token, body: { message: 'Call me on 98765 43210 or mail someone@example.test, PAN ABCDE1234F, Aadhaar 1234 5678 9012. Plots under 5000000?', history: [{ from: 'user', text: 'my number is +91 9876543210' }] } })).status, 200);
+  const sent = JSON.stringify(ai.calls.map(c => c.body));
+  for (const secret of ['98765 43210', '9876543210', 'someone@example.test', 'ABCDE1234F', '1234 5678 9012']) assert.ok(!sent.includes(secret), secret);
+  assert.ok(sent.includes('5000000'), 'prices are kept');
+});
+
+test('a voice recording above the ordinary request size is accepted, and a far larger one is not', async () => {
+  const token = await directBuyer('voice-recording-size-buyer', 'voice-size@example.test', 0);
+  const send = size => call('transcribe', { method: 'POST', token, body: { audio: 'A'.repeat(size), mime: 'audio/aac', lang: 'en' } });
+  const before = process.env.GEMINI_API_KEY; process.env.GEMINI_API_KEY = 'test-gemini-key'; ai.calls.length = 0;
+  try {
+    await send(1_200_000);
+    assert.equal(ai.calls.length, 1, 'the recording reaches the speech service');
+    assert.equal((await send(3_200_000)).status, 413);
+    assert.equal(ai.calls.length, 1);
+  } finally { if (before === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = before; }
+});
+
+test('deleting an account also clears its Airaa messages and property views', async () => {
+  const token = await directBuyer('forget-me', 'forget-me@example.test', 10);
+  ai.answer = JSON.stringify({ reply: 'Hello.', search: null });
+  await call('chat', { method: 'POST', token, body: { message: 'remember this sentence' } });
+  await call('property-interest', { method: 'POST', token, body: { propertyId: 'public-one' } });
+  assert.equal((await call('auth/delete', { method: 'POST', token })).status, 200);
+  const tables = (await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all()).results.map(t => t.name).filter(n => /airaa|property_view/.test(n));
+  assert.ok(tables.length >= 2);
+  for (const table of tables) assert.ok(!JSON.stringify((await db.prepare(`SELECT * FROM ${table}`).all()).results).includes('forget-me'), table);
+});
+
+test('accepting an enquiry and planning a follow-up keep their own dates when more messages arrive', async () => {
+  const token = await directBuyer('dates-buyer', 'dates-buyer@example.test', 0);
+  await db.prepare("INSERT OR IGNORE INTO seller_workspaces(id,name,created) VALUES('seller-one','Seller one','2026-01-01T00:00:00Z')").run();
+  await db.prepare("INSERT INTO seller_members(workspace_id,user_id,email,name,role,active,joined) VALUES('seller-one','dates-seller','dates-seller@example.test','Dates Seller','owner',1,'2026-01-01T00:00:00Z')").run();
+  const id = (await call('enquiries', { method: 'POST', token, body: { propertyId: 'public-two', message: 'Dates please.', requestId: 'dates-request-1' } })).data.id;
+  const seller = body => mf.dispatchFetch('http://local/api/workspace', { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'x-test-seller': 'dates-seller' }, ...(body ? { body: JSON.stringify(body) } : {}) }).then(r => r.json());
+  const mine = async () => (await call('enquiries', { token })).data.enquiries.find(e => e.id === id);
+  const row = async () => { const r = await db.prepare('SELECT payload,version FROM seller_records WHERE id=?').bind(id).first(); return { version: r.version, data: JSON.parse(r.payload) }; };
+  assert.equal((await mine()).statusAt, '');
+  const first = await row(), accepted = await seller({ action: 'save', kind: 'enquiry', id, version: first.version, data: { ...first.data, status: 'Accepted' } });
+  if (accepted.error) return assert.fail(accepted.error);
+  const at = (await mine()).statusAt;
+  assert.ok(Date.parse(at));
+  const next = await row();
+  await seller({ action: 'save', kind: 'enquiry', id, version: next.version, data: { ...next.data, messages: [...next.data.messages, { body: 'Hello from the seller' }] } });
+  const after = await mine();
+  assert.equal(after.statusAt, at); assert.equal(after.messages.at(-1).body, 'Hello from the seller');
+});
+
+test('PostgreSQL: JSON fields are read through a table alias too', async () => {
+  const { postgresSql } = await import('../../frontend/seller/lib/render-postgres.mjs');
+  const sql = postgresSql("SELECT json_extract(v.payload,'$.status') FROM seller_records v WHERE json_extract(payload,'$.buyerId')=?");
+  assert.ok(!/json_extract/i.test(sql), sql); assert.match(sql, /v\.payload/); assert.match(sql, /\$1/);
+});
+
+test('coin purchases: a pack is added once, can be sent again after a lost reply, and cannot be used again by a new account', async () => {
+  const keyFile = persist + '/play-key.json';
+  writeFileSync(keyFile, JSON.stringify({ client_email: 'play@example.test', private_key: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' }) }));
+  process.env.GOOGLE_PLAY_PACKAGE_NAME = 'test.package'; process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON = keyFile;
+  try {
+    const token = await directBuyer('play', 'play-buyer@example.test', 0);
+    const buy = (who, purchaseToken = 'play-token-1') => call('coins/purchase', { method: 'POST', token: who, body: { productId: 'coins_100', purchaseToken } });
+    const first = await buy(token);
+    assert.equal(first.status, 200); assert.deepEqual([first.data.credited, first.data.balance], [true, 100]);
+    const again = await buy(token);
+    assert.equal(again.status, 200); assert.deepEqual([again.data.credited, again.data.balance], [false, 100], 'sending it again adds nothing');
+    const both = await Promise.all([buy(token, 'play-token-2'), buy(token, 'play-token-2')]);
+    assert.equal(both.filter(r => r.data.credited).length, 1); assert.equal(Math.max(...both.map(r => r.data.balance)), 200);
+
+    // The old account is deleted: its purchase must not give coins to a new one.
+    assert.equal((await call('auth/delete', { method: 'POST', token })).status, 200);
+    const fresh = await directBuyer('play-two', 'play-two@example.test', 0), reused = await buy(fresh);
+    assert.notEqual(reused.data.credited, true);
+    assert.equal((await call('coins', { token: fresh })).data.balance, 0);
+  } finally { delete process.env.GOOGLE_PLAY_PACKAGE_NAME; delete process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON; }
 });

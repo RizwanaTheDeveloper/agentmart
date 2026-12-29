@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { sellerAddress } from '../seller/config';
 import { authStorage } from './storage';
@@ -7,6 +8,10 @@ export type AccountSession = { accessToken: string; expiresAt: number; user: Acc
 export class AuthError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
+// Who is signed in on this device, so the app opens to their account without a connection. Not a credential: the server still decides.
+const profileKey = 'agentmart-account-profile-v1';
+const keepProfile = (user: AccountUser) => AsyncStorage.setItem(profileKey, JSON.stringify(user)).catch(() => undefined);
+const forgetProfile = () => AsyncStorage.removeItem(profileKey).catch(() => undefined);
 let current: AccountSession | null = null;
 let refreshFlight: Promise<AccountSession | null> | null = null;
 let epoch = 0;
@@ -40,13 +45,13 @@ async function request<T>(path: string, options: { body?: unknown; token?: strin
 async function attempt<T>(path: string, options: { body?: unknown; token?: string; method?: string } = {}): Promise<T> {
   const controller = new AbortController();
   // The free server sleeps when idle and can take about a minute to wake, so sign-in and sign-up wait longer than other calls.
-  const slow = /^(register|login|google|password\/reset)$/.test(path.split('?')[0]);
+  const slow = /^(register|login|google|refresh|password\/reset)$/.test(path.split('?')[0]);
   const timer = setTimeout(() => controller.abort(), slow ? 60000 : 30000);
   // Resolve the address first so a missing configuration is reported as such, not as a network failure.
   const url = address(path);
   try {
     const response = await fetch(url, {
-      method: options.method || (options.body !== undefined ? 'POST' : 'GET'), signal: controller.signal,
+      method: options.method || (options.body !== undefined ? 'POST' : 'GET'), signal: controller.signal, ...(path === 'logout' ? { keepalive: true } : {}),
       credentials: web ? 'include' : 'omit',
       headers: { 'X-Auth-Client': web ? 'web' : 'native', ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}) },
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
@@ -77,6 +82,7 @@ async function remember(session: AccountSession, operation: number) {
   if (!web && session.refreshToken) await authStorage.set(session.refreshToken);
   if (operation !== epoch) return null;
   current = session;
+  void keepProfile(session.user);
   return session;
 }
 
@@ -90,7 +96,7 @@ async function refresh(): Promise<AccountSession | null> {
       const session = await request<AccountSession>('refresh', { body: web ? {} : { refreshToken } });
       return await remember(session, operation);
     } catch (error) {
-      if (error instanceof AuthError && error.status === 401 && operation === epoch) { current = null; await authStorage.remove(); return null; }
+      if (error instanceof AuthError && error.status === 401 && operation === epoch) { current = null; await authStorage.remove(); await forgetProfile(); return null; }
       throw error;
     }
   })().finally(() => { refreshFlight = null; });
@@ -111,6 +117,15 @@ async function authenticated<T>(path: string, method = 'GET', body?: unknown): P
 
 export const authClient = {
   restore: refresh,
+  // The account last used on this device, when the server could not be reached. It has no access token yet: calls get one when the connection is back.
+  async remembered(): Promise<AccountSession | null> {
+    const operation = epoch;
+    if (!web && !(await authStorage.get())) return null;
+    try {
+      const user = JSON.parse(await AsyncStorage.getItem(profileKey) || 'null') as AccountUser | null;
+      return operation === epoch && user && typeof user.id === 'string' && ['BUYER', 'SELLER'].includes(user.role) ? { accessToken: '', expiresAt: 0, user } : null;
+    } catch { return null; }
+  },
   warmUp,
   // A valid access token: access tokens last only 15 minutes, and timers pause while the app is in the background,
   // so the stored one may already have expired. This refreshes it first when needed.
@@ -148,20 +163,24 @@ export const authClient = {
   // One account serves both workspaces: this flips it between Buyer and Seller without signing in again.
   async switchRole(role: AccountUser['role']) {
     const response = await authenticated<{ user: AccountUser }>('switch-role', 'POST', { role });
-    if (current) current = { ...current, user: response.user };
+    if (current) { current = { ...current, user: response.user }; void keepProfile(response.user); }
     return current;
   },
   // Deletes the signed-in account on the server, then forgets it on this device.
   async deleteAccount() {
     await authenticated<{ ok: boolean }>('me', 'DELETE');
     epoch++; current = null;
+    void forgetProfile();
     try { await authStorage.remove(); } catch { /* Cleared on the next start. */ }
   },
   async signOut() {
     // Sign out on this device immediately; the server revoke runs in the background so a sleeping or slow server never delays or blocks it.
-    const token = current?.accessToken;
+    const token = current?.accessToken || undefined;
+    // The refresh token (on the web, the browser's own cookie) ends the session even when the access token has expired.
+    const refreshToken = web ? undefined : current?.refreshToken || await authStorage.get().catch(() => null) || undefined;
     epoch++; current = null;
+    void forgetProfile();
     try { await authStorage.remove(); } catch { /* Cleared on the next start. */ }
-    if (token) void request('logout', { method: 'POST', token }).catch(() => undefined);
+    if (web || token || refreshToken) void request('logout', { token, body: refreshToken ? { refreshToken } : {} }).catch(() => undefined);
   },
 };

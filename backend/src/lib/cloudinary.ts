@@ -31,6 +31,19 @@ export async function uploadPhoto(config: CloudinaryConfig, file: string, folder
   return data.secure_url;
 }
 
+// Deletes every photo and video stored under a folder, when the workspace that owns them is deleted.
+export async function deleteCloudinaryFolder(config: CloudinaryConfig, folder: string): Promise<void> {
+  for (const type of ['image', 'video']) {
+    // Each call removes up to 1,000 files and says when there are more.
+    for (let round = 0, more = true; more && round < 20; round++) {
+      const response = await fetch(`${CLOUDINARY_API_BASE}/${encodeURIComponent(config.cloudName)}/resources/${type}/upload?prefix=${encodeURIComponent(folder + '/')}`, {
+        method: 'DELETE', headers: { Authorization: 'Basic ' + btoa(`${config.apiKey}:${config.apiSecret}`) }, signal: AbortSignal.timeout(60000) });
+      if (!response.ok) throw new Error(`Cloudinary could not delete the ${type} files (${response.status}).`);
+      more = (await response.json() as { partial?: boolean }).partial === true;
+    }
+  }
+}
+
 // A resized, automatically compressed version of a Cloudinary photo, for lists and cards.
 export function sizedPhoto(url: string, width = 800) {
   return url.replace('/image/upload/', `/image/upload/f_auto,q_auto,c_limit,w_${width}/`);

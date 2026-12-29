@@ -6,7 +6,7 @@ import type { CookieOptions, Request, Response } from 'express';
 import type { AuthenticatedRequest, AuthTokens } from '../../common/interfaces/auth.interface.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard.js';
 import { AuthService } from './auth.service.js';
-import { ChangePasswordDto, CurrentUserResponseDto, GoogleLoginDto, LoginDto, LogoutResponseDto, RefreshDto, RegisterDto, ResetPasswordDto, SessionResponseDto, SwitchRoleDto, UpdatePhoneDto } from './dto/auth.dto.js';
+import { ChangePasswordDto, CurrentUserResponseDto, GoogleLoginDto, LoginDto, LogoutResponseDto, RefreshDto, RegisterDto, ResetPasswordDto, SessionResponseDto, SessionStatusDto, SessionStatusResponseDto, SwitchRoleDto, UpdatePhoneDto } from './dto/auth.dto.js';
 
 const cookieName = 'agentmart_refresh';
 
@@ -68,6 +68,15 @@ export class AuthController {
     catch (error) { if (client === 'web' && error instanceof UnauthorizedException) response.clearCookie(cookieName, this.cookieOptions()); throw error; }
   }
 
+  // Seller Studio keeps its own cookie. Its server asks here whether the sign-in behind that cookie has ended since
+  // (signed out, password changed or reset, account deleted). Both ids are random, and the answer is only yes or no.
+  @Post('session-status')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 600, ttl: 60000 } })
+  @ApiOperation({ summary: 'Whether a sign-in session is still active' })
+  @ApiOkResponse({ type: SessionStatusResponseDto })
+  async sessionStatus(@Body() input: SessionStatusDto) { return { active: await this.auth.sessionActive(input.userId, input.sessionId) }; }
+
   @Get('me')
   @ApiBearerAuth()
   @ApiOkResponse({ type: CurrentUserResponseDto })
@@ -125,14 +134,17 @@ export class AuthController {
     return { ok: true };
   }
 
+  // Works with an access token (even one that has just expired), the refresh token, or the browser's refresh cookie,
+  // so signing out always ends the session. The cookie is cleared whatever happens.
   @Post('logout')
   @HttpCode(200)
   @ApiBearerAuth()
   @ApiOkResponse({ type: LogoutResponseDto })
-  @UseGuards(JwtAuthGuard)
-  async logout(@Req() request: AuthenticatedRequest, @Res({ passthrough: true }) response: Response) {
-    await this.auth.logout(request.user);
+  async logout(@Body() input: RefreshDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    const cookies = request.cookies as Record<string, unknown> | undefined, cookie = cookies?.[cookieName];
     response.clearCookie(cookieName, this.cookieOptions());
+    const ended = await this.auth.logout(/^Bearer (.+)$/i.exec(request.get('authorization') || '')?.[1], input.refreshToken ?? (typeof cookie === 'string' ? cookie : undefined));
+    if (!ended) throw new UnauthorizedException('This session has already ended.');
     return { ok: true };
   }
 }

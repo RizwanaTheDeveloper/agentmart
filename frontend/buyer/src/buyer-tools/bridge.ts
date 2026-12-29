@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking, Platform, Share } from 'react-native';
 import { mapProvider } from './maps';
 import { router } from 'expo-router';
-import { planningRequest } from '../master-plan/api';
+import { planningRequest, relayedPlanningRequest } from '../master-plan/api';
+import { sellerAddress } from '../seller/config';
 import { publishedListings } from '../api';
 import { CRDA_PLOT_QUERY_URL, DEVELOPMENT_QUERY_URL, OVERPASS_URL } from '../constants';
 
@@ -77,7 +78,7 @@ export function createToolsBridge(reply: Reply, onError: (message: string) => vo
         return;
       }
       if (message.type === 'planning') {
-        const data = await planningRequest(d, controller.signal);
+        const data = Platform.OS === 'web' ? await relayedPlanningRequest(new URL('/api/planning', process.env.EXPO_PUBLIC_API_URL || sellerAddress().url).toString(), d, controller.signal) : await planningRequest(d, controller.signal);
         if (!disposed) reply(d.id, { status: 200, data });
         return;
       }

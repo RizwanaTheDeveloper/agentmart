@@ -8,7 +8,7 @@ export type SavedSearch = { id: string; name: string; city: string; type: string
 export type BuyerUser = { id: string; name: string; email: string };
 export type BuyerSession = { token: string; user: BuyerUser; expires: number };
 export type EnquiryMessage = { from: 'buyer' | 'seller'; body: string; at: string };
-export type BuyerEnquiry = { id: string; propertyId: string; message: string; created: string; status: string; stage: string; updated?: string; messages?: EnquiryMessage[]; followUp?: string; sellerSeenAt?: string; buyerSeenAt?: string };
+export type BuyerEnquiry = { id: string; propertyId: string; message: string; created: string; status: string; stage: string; updated?: string; messages?: EnquiryMessage[]; followUp?: string; statusAt?: string; followUpAt?: string; sellerSeenAt?: string; buyerSeenAt?: string };
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }

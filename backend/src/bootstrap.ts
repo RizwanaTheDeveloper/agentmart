@@ -15,7 +15,10 @@ export async function createApplication() {
   const config = app.get(ConfigService);
   const prefix = config.getOrThrow<string>('app.prefix');
   app.disable('x-powered-by');
-  app.set('trust proxy', false);
+  // Behind a hosting proxy every request comes from the proxy's address, so login limits would be shared by everyone. The proxy adds the
+  // caller's address as the last X-Forwarded-For entry, which a caller cannot fake: trust exactly that many hops (none on a local computer).
+  const hops = Number(process.env.TRUST_PROXY_HOPS ?? (process.env.NODE_ENV === 'production' ? 1 : 0));
+  app.set('trust proxy', Number.isInteger(hops) && hops > 0 && hops <= 5 ? hops : false);
   const swagger = config.getOrThrow<boolean>('app.swaggerEnabled');
   app.use(helmet({ contentSecurityPolicy: swagger ? false : undefined }));
   app.use(json({ limit: '64kb' }), urlencoded({ extended: false, limit: '64kb' }));

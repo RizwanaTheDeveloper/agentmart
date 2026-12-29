@@ -5,9 +5,11 @@ import {
   HttpCode,
   HttpStatus,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 
 import { PricePredictionService } from './price-prediction.service.js';
+import { ForecastGuard } from './forecast.guard.js';
 
 @Controller('price-prediction')
 export class PricePredictionController {
@@ -16,6 +18,7 @@ export class PricePredictionController {
   ) {}
 
   @Post('forecast')
+  @UseGuards(ForecastGuard)
   @HttpCode(HttpStatus.OK)
   async forecast(
     @Body() body: {

@@ -111,3 +111,15 @@ RealEstateAPI.com (US property data). `REAL_ESTATE_API_KEY` appears in `backend/
 ## Map tile provider setting
 
 `EXPO_PUBLIC_TILE_URL` (`frontend/.env`) replaces the default Esri tile address. Use `{z}`, `{x}` and `{y}` in the URL. Check any provider's terms before a public launch.
+
+## Server settings shared by the two servers
+
+These are our own settings, not outside services.
+
+| Setting | Where | What it does |
+| --- | --- | --- |
+| `INTERNAL_API_KEY` | Account server and Seller Studio server, the same value on both | A random value of 32 characters or more. It stops outsiders from calling the price forecast without paying, and lets the account server count sign-in attempts per seller. Until it is set, forecasts still work but are not protected, and the account server logs a warning. |
+| `TRUST_PROXY_HOPS` | Account server | How many proxies stand in front of the server. The default is 1 in production and 0 elsewhere. Set it only if the host uses a different number. |
+| `BUYER_ORIGINS` | Seller Studio server | Addresses of the hosted buyer website, separated by commas. Only these sites may show Seller Studio inside their pages. Rebuild after changing it. The Android app does not need it. |
+
+Set `INTERNAL_API_KEY` on both servers at the same time, and deploy the account server before Seller Studio.

@@ -16,8 +16,8 @@ export function buildNotices(enquiries: BuyerEnquiry[]): Notice[] {
   for (const e of enquiries) {
     const base = { enquiryId: e.id, propertyId: e.propertyId };
     for (const m of e.messages || []) if (m.from === 'seller') notices.push({ ...base, kind: 'replies', id: `${e.id}:m:${m.at}`, title: 'The seller replied', body: m.body, at: m.at });
-    if (e.status === 'Accepted' || e.status === 'Declined') notices.push({ ...base, kind: 'status', id: `${e.id}:s:${e.status}`, title: e.status === 'Accepted' ? 'Your enquiry was accepted' : 'Your enquiry was declined', body: e.status === 'Accepted' ? 'The seller will be in touch about this property.' : 'The seller cannot take this enquiry forward.', at: e.updated || e.created });
-    if (e.followUp && Number.isFinite(Date.parse(e.followUp))) notices.push({ ...base, kind: 'followUps', id: `${e.id}:f:${e.followUp}`, title: 'A follow-up is planned', body: `The seller plans to follow up on ${new Date(e.followUp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}.`, at: e.updated || e.created });
+    if (e.status === 'Accepted' || e.status === 'Declined') notices.push({ ...base, kind: 'status', id: `${e.id}:s:${e.status}`, title: e.status === 'Accepted' ? 'Your enquiry was accepted' : 'Your enquiry was declined', body: e.status === 'Accepted' ? 'The seller will be in touch about this property.' : 'The seller cannot take this enquiry forward.', at: e.statusAt || e.updated || e.created });
+    if (e.followUp && Number.isFinite(Date.parse(e.followUp))) notices.push({ ...base, kind: 'followUps', id: `${e.id}:f:${e.followUp}`, title: 'A follow-up is planned', body: `The seller plans to follow up on ${new Date(e.followUp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}.`, at: e.followUpAt || e.updated || e.created });
   }
   return notices.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }

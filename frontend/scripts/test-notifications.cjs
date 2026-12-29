@@ -21,15 +21,15 @@ test('buyer: the switch reaches the server and the phone registers for push when
   assert.match(read('buyer/src/ListingAlertsBridge.tsx'), /promotions: prefs\.promotions/);
   const push = read('buyer/src/NativePropertyPush.native.tsx');
   assert.match(push, /prefs\.listings \|\| prefs\.promotions/);
-  assert.match(push, /\[token, ready, prefs\.listings, prefs\.promotions, refreshEnquiries\]/, 'turning the switch on registers straight away');
+  assert.match(push, /\[token, ready, prefs\.listings, prefs\.promotions,[^\]]* refreshEnquiries\]/, 'turning the switch on registers straight away');
 });
 
 test('buyer: promotional alerts show in the inbox, open the property and follow the switch', () => {
   const notices = read('buyer/src/notifications.ts');
-  assert.match(notices, /n\.kind === 'promotions' \? 'promotions' : 'listings'/);
+  assert.match(notices, /n\.kind === 'promotions'[^?]*\? n\.kind : 'listings'/);
   assert.match(notices, /\.filter\(n => prefs\[n\.kind\]\)/, 'a switched-off kind is hidden');
   const screen = read('buyer/src/app/(tabs)/notifications.tsx');
-  assert.match(screen, /n\.kind === 'listings' \|\| n\.kind === 'promotions' \? router\.push\(\{ pathname: '\/property\/\[id\]'/);
+  assert.match(screen, /\['listings', 'promotions', 'savedSearches', 'priceDrops', 'visits'\][^?]*\? router\.push\(\{ pathname: '\/property\/\[id\]'/);
   assert.match(read('buyer/src/api.ts'), /kind\?: 'listings' \| 'promotions'/);
 });
 

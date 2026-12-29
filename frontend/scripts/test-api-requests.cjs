@@ -1,3 +1,4 @@
+require('./ts-resolve.cjs');
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const http = require('node:http');

@@ -1,5 +1,6 @@
 // Checks the geometry behind the nearby-landmarks map: zoom choice, pin positions and tile coverage.
 // Run from frontend/: npm run test:nearby-map
+require('./ts-resolve.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 

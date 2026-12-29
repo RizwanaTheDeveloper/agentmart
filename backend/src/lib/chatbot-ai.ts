@@ -60,11 +60,18 @@ export function botAiParse(content: string): BotAiAnswerResult | undefined {
 }
 
 // Returns Gemini's answer (the reply, and the search filters when the person asked for properties), or undefined when no service could answer.
+// Personal details are taken out before a message leaves the server: email addresses, PANs, Aadhaar numbers and mobile numbers.
+export const botRedact = (text: string) => text
+  .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[email removed]')
+  .replace(/\b[A-Za-z]{5}\d{4}[A-Za-z]\b/g, '[PAN removed]')
+  .replace(/(?<!\d)\d{4}[ -]?\d{4}[ -]?\d{4}(?!\d)/g, '[Aadhaar removed]')
+  .replace(/(?<!\d)(?:\+?91[ -]?|0)?[6-9]\d{4}[ -]?\d{5}(?!\d)/g, '[mobile number removed]');
+
 export async function botAiAnswer(input: { message: string; role: BotRole; cities: string[]; history: BotTurn[]; previous?: BotQuery }, options: { keys?: BotAiKeys; fetcher?: BotAiFetch } = {}): Promise<BotAiAnswerResult | undefined> {
   const messages = [
     { role: 'system', content: botAiPrompt(input.role, input.cities, input.previous) },
-    ...input.history.map(turn => ({ role: turn.from === 'user' ? 'user' : 'assistant', content: turn.text })),
-    { role: 'user', content: input.message },
+    ...input.history.map(turn => ({ role: turn.from === 'user' ? 'user' : 'assistant', content: botRedact(turn.text) })),
+    { role: 'user', content: botRedact(input.message) },
   ];
   for (const service of botAiServices(options.keys ?? botAiKeys(), botAiEnv('CHAT_GEMINI_MODEL') || 'gemini-3.1-flash-lite')) {
     try {

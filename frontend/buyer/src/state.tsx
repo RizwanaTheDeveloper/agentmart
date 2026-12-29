@@ -17,7 +17,7 @@ type Store = Data & {
   listingAlerts: ListingAlert[]; enquiries: BuyerEnquiry[]; refresh: () => Promise<void>; refreshEnquiries: () => Promise<void>; browse: (live: boolean) => void;
   authenticate: (create: boolean, name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>; sendEnquiry: (propertyId: string, message: string, requestId: string) => Promise<string>;
-  ensureSession: () => Promise<BuyerSession | null>; deleteData: () => Promise<void>;
+  ensureSession: () => Promise<BuyerSession | null>; deleteAccount: (removeAccount: () => Promise<void>) => Promise<void>;
 };
 const initial = (): Data => ({ saved: [], compared: [], drafts: [] });
 const demoKey = 'agentmart-buyer-expo-v1';
@@ -25,6 +25,9 @@ const demoKey = 'agentmart-buyer-expo-v1';
 const oldGuestKey = 'agentmart-buyer-guest-v1';
 const listingsKey = 'agentmart-buyer-listings-v1';
 const Context = createContext<Store | null>(null);
+
+// True once the server has no data left for this session (401: it was already deleted).
+const eraseData = (token: string) => buyerApi('auth/delete', { method: 'POST', token }).then(() => true, error => error instanceof ApiError && error.status === 401);
 
 export function BuyerProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Data>(initial), [ready, setReady] = useState(false);
@@ -52,7 +55,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
         } catch { setNotice('Device demo data could not be read.'); }
       }
       if (savedSession) {
-        try { const saved = JSON.parse(savedSession); if (typeof saved.token === 'string' && saved.user?.id && saved.expires > Date.now()) { viaAccount.current = saved.viaAccount === true; setSession(saved); setLive(true); } } catch { /* Ignore invalid cached session. */ }
+        try { const saved = JSON.parse(savedSession); if (typeof saved.erase === 'string') void eraseData(saved.erase).then(done => done ? sessionStorage.remove() : undefined).catch(() => undefined); else if (typeof saved.token === 'string' && saved.user?.id && saved.expires > Date.now()) { viaAccount.current = saved.viaAccount === true; setSession(saved); setLive(true); } } catch { /* Ignore invalid cached session. */ }
       }
     }).catch(() => { if (active) setNotice('Device storage could not be loaded.'); }).finally(() => { if (active) setHydrated(true); });
     return () => { active = false; };
@@ -78,11 +81,12 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     }).catch(() => { linkedFor.current = ''; /* Try again shortly (the server may have been asleep), so no second sign-in is ever needed. */ setTimeout(() => setLinkTry(n => n + 1), 5000); });
   }, [account.session, account.restoring, hydrated, session, linkTry]);
   useEffect(() => {
-    if (!hydrated || account.restoring || account.session || !session || !viaAccount.current) return;
+    // Not while the account service is out of reach: then it is unknown, not signed out.
+    if (!hydrated || account.restoring || account.session || account.connectionError || !session || !viaAccount.current) return;
     viaAccount.current = false; linkedFor.current = '';
     void signOut().catch(() => { /* Cleared locally on the next start. */ });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [account.session, account.restoring, hydrated, session]);
+  }, [account.session, account.restoring, account.connectionError, hydrated, session]);
 
   const refresh = useCallback(async () => {
     const current = ++generation.current;
@@ -109,7 +113,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       if (current !== generation.current) return;
       setConnectionError((error as Error).message);
-      if (error instanceof ApiError && error.status === 401) { setSession(null); await sessionStorage.remove(); }
+      if (error instanceof ApiError && error.status === 401) { linkedFor.current = ''; setSession(null); await sessionStorage.remove(); }
     } finally { if (current === generation.current) setLoading(false); }
   }, [live, session, apply]);
   useEffect(() => {
@@ -122,11 +126,21 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     });
     return () => { active = false; invalidate(); };
   }, [hydrated, refresh, apply, invalidate]);
+  // Saved properties could not be loaded (no connection, or the server is waking up): try again every 10 seconds and when the app is opened again.
+  useEffect(() => {
+    if (!hydrated || ready || loading || !connectionError) return;
+    const timer = setTimeout(() => { void refresh(); }, 10000);
+    const subscription = AppState.addEventListener('change', next => { if (next === 'active') void refresh(); });
+    return () => { clearTimeout(timer); subscription.remove(); };
+  }, [hydrated, ready, loading, connectionError, refresh]);
 
   // Save, Compare and drafts change on screen the moment they are tapped; the save to the server or the phone follows
   // behind, one at a time and in order. If a save fails, the screen goes back to how it was and the reason is shown.
   function change(transform: (previous: Data) => Data): Promise<void> {
-    if (!ready) return Promise.resolve();
+    if (!ready) {
+      if (connectionError) { setNotice('Your saved properties are not loaded yet. Check your connection and try again.'); if (!loading) void refresh(); }
+      return Promise.resolve();
+    }
     if (live && !session) {
       // No guest saves: a signed-in account whose buyer workspace is still connecting links now, and the buyer tries again.
       // Checked before anything changes on screen, so a signed-out tap never looks saved.
@@ -174,11 +188,17 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     try { await sessionStorage.remove(); } catch { /* Cleared on the next start. */ }
     generation.current++; setReady(false); setSession(null); apply(initial()); setEnquiries([]);
   }
-  // Account deletion: removes this buyer's saved properties, drafts and enquiry links on the server, then forgets them here.
-  async function deleteData() {
-    const active = await ensureSession();
-    if (active) await buyerApi('auth/delete', { method: 'POST', token: active.token });
-    try { await sessionStorage.remove(); } catch { /* Cleared on the next start. */ }
+  // Account deletion. The account goes first: the account service refuses while it still owns a firm or listings, and then nothing here
+  // may be erased. After that, this buyer's saved properties, drafts and enquiry details are removed from the listings server.
+  async function deleteAccount(removeAccount: () => Promise<void>) {
+    const active = await ensureSession(), linked = viaAccount.current;
+    viaAccount.current = false; // The account disappearing must not sign this session out before its data is deleted.
+    try { await removeAccount(); } catch (error) { viaAccount.current = linked; throw error; }
+    let erased = !active;
+    for (let attempt = 0; active && !erased && attempt < 3; attempt++) erased = await eraseData(active.token);
+    // Still not reachable: keep the token and finish the next time the app opens.
+    try { if (erased) await sessionStorage.remove(); else await sessionStorage.set(JSON.stringify({ erase: active!.token })); } catch { /* Cleared on the next start. */ }
+    linkedFor.current = '';
     generation.current++; setReady(false); setSession(null); apply(initial()); setEnquiries([]);
   }
   // Signed in to the app but not yet linked (the server was asleep or busy): link now, so there is no second sign-in.
@@ -228,7 +248,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
   }, [hydrated, live]);
   function browse(_next: boolean) { /* The sample catalogue was removed: the Buyer app only shows seller-published listings. */ }
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 7000); return () => clearTimeout(timer); }, [notice]);
-  return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, listingAlerts, enquiries, refresh, refreshEnquiries, browse, authenticate, signOut, sendEnquiry, ensureSession, deleteData,
+  return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, listingAlerts, enquiries, refresh, refreshEnquiries, browse, authenticate, signOut, sendEnquiry, ensureSession, deleteAccount,
     save: id => change(old => ({ ...old, saved: old.saved.includes(id) ? old.saved.filter(x => x !== id) : [...old.saved, id] })),
     compare: id => change(old => { if (!old.compared.includes(id) && old.compared.length >= 3) throw Error('Compare up to three properties. Remove one first.'); return { ...old, compared: old.compared.includes(id) ? old.compared.filter(x => x !== id) : [...old.compared, id] }; }),  }}>{children}</Context.Provider>;
 }

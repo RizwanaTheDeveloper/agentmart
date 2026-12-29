@@ -1,5 +1,5 @@
 import { env } from '../../../lib/render-bindings.mjs';
-import { authApiFor, cookieHeader, signSession } from '../../app-session';
+import { authApiFor, cookieHeader, sessionIdOf, signSession } from '../../app-session';
 import { publicRequest } from '../../public-request';
 
 export const dynamic = 'force-dynamic';
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   if (!me?.id || !me?.email) return json({ error: 'Invalid account.' }, 401);
   if (me.role !== 'SELLER') return json({ error: 'This account is not a seller account.' }, 403);
   try {
-    const value = await signSession({ userId: 'app_' + me.id, email: me.email, displayName: me.name || me.email, fullName: me.name || null }, env as any, host);
+    const value = await signSession({ userId: 'app_' + me.id, email: me.email, displayName: me.name || me.email, fullName: me.name || null, sessionId: sessionIdOf(token) }, env as any, host);
     return json({ ok: true }, 200, { 'set-cookie': cookieHeader(value, host, url.protocol === 'https:') });
   } catch (e: any) { return json({ error: e.message }, 503); }
 }

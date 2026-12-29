@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { tileUrl } from '../lib/constants';
 import { masterPlanDocument } from '../../buyer/src/master-plan/document';
-import { planningRequest } from '../../buyer/src/master-plan/api';
+import { relayedPlanningRequest } from '../../buyer/src/master-plan/api';
 
 export default function CrdaMap({ latitude, longitude }: { latitude: number; longitude: number }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -19,7 +19,7 @@ export default function CrdaMap({ latitude, longitude }: { latitude: number; lon
       const timer = setTimeout(() => controller.abort(), 20000);
       let result;
       try {
-        if (type === 'planning') result = { status: 200, data: await planningRequest(data, controller.signal) };
+        if (type === 'planning') result = { status: 200, data: await relayedPlanningRequest('/api/planning', data, controller.signal) };
         else {
           const { z, x, y } = data;
           if (![z, x, y].every(value => typeof value === 'number' && Number.isInteger(value)) || z < 0 || z > 19 || x < 0 || y < 0 || x >= 2 ** z || y >= 2 ** z) throw Error('Invalid map tile.');

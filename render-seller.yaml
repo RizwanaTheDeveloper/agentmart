@@ -39,3 +39,9 @@ services:
       # Optional, paid per call: court case status by CNR number (eCourtsIndia).
       - key: ECOURTSINDIA_API_KEY
         sync: false
+      # Shared with the account server: the same random value (32 characters or more) on both. See docs/THIRD_PARTY_APIS.md.
+      - key: INTERNAL_API_KEY
+        sync: false
+      # Only if the buyer website is hosted: its address, such as https://buyer.example.com. Read during the build.
+      - key: BUYER_ORIGINS
+        sync: false

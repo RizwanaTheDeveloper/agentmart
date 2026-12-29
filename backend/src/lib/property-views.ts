@@ -26,6 +26,12 @@ export async function recordPropertyView(db: Database, propertyId: string, viewe
   return result.meta.changes > 0;
 }
 
+// Deleting an account cuts the link to the person. The view itself stays, so the seller's counts do not change.
+export async function forgetPropertyViews(db: Database, viewerId: string) {
+  await ensurePropertyViews(db);
+  await db.prepare('UPDATE property_views SET viewer_id=? WHERE viewer_id=?').bind(`deleted:${crypto.randomUUID()}`, viewerId).run();
+}
+
 export type ViewStats = { views: number; viewers: number; lastViewedAt: string };
 export async function propertyViewStats(db: Database, propertyIds: string[]) {
   const stats = new Map<string, ViewStats>();

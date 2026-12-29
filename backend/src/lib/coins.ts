@@ -11,6 +11,10 @@ const coinSchema = [
   "CREATE TABLE IF NOT EXISTS buyer_coin_accounts (user_id TEXT PRIMARY KEY REFERENCES buyer_users(id) ON DELETE CASCADE, balance INTEGER NOT NULL DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS buyer_coin_ledger (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES buyer_users(id) ON DELETE CASCADE, delta INTEGER NOT NULL, reason TEXT NOT NULL, ref TEXT NOT NULL DEFAULT '', created TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS buyer_coin_purchases (purchase_token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES buyer_users(id) ON DELETE CASCADE, product_id TEXT NOT NULL, coins INTEGER NOT NULL, created TEXT NOT NULL)",
+  // Every purchase token ever credited, kept even after the buyer deletes their account, so one payment can never be credited twice.
+  // It holds no personal details. `claim` marks the request that recorded the token.
+  "CREATE TABLE IF NOT EXISTS coin_used_tokens (purchase_token TEXT PRIMARY KEY, claim TEXT NOT NULL, created TEXT NOT NULL)",
+  "INSERT OR IGNORE INTO coin_used_tokens(purchase_token,claim,created) SELECT purchase_token,'earlier',created FROM buyer_coin_purchases",
 ];
 
 const coinsInitialized = new WeakMap<Database, Promise<void>>();
@@ -45,53 +49,75 @@ export async function coinBalance(db: Database, userId: string) {
   return row?.balance ?? 0;
 }
 
-async function writeLedger(db: Database, userId: string, delta: number, reason: string, ref: string) {
-  await db
-    .prepare("INSERT INTO buyer_coin_ledger(id,user_id,delta,reason,ref,created) VALUES(?,?,?,?,?,?)")
-    .bind(crypto.randomUUID(), userId, delta, reason, ref, new Date().toISOString())
-    .run();
+// Adds coins and writes the history line together: either both are saved or neither is.
+async function addCoins(db: Database, userId: string, amount: number, reason: string, ref: string) {
+  await ensureCoins(db);
+  await db.batch([
+    db.prepare("INSERT OR IGNORE INTO buyer_coin_accounts(user_id,balance) VALUES(?,0)").bind(userId),
+    db.prepare("UPDATE buyer_coin_accounts SET balance=balance+? WHERE user_id=?").bind(amount, userId),
+    db
+      .prepare("INSERT INTO buyer_coin_ledger(id,user_id,delta,reason,ref,created) VALUES(?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(), userId, amount, reason, ref, new Date().toISOString()),
+  ]);
 }
 
 // Takes exactly `amount` coins, or nothing if the buyer has fewer. Returns whether the coins were taken.
-export async function spendCoins(db: Database, userId: string, amount: number, reason: string, ref = "") {
+// With `once`, a purchase with the same reason and ref is never charged a second time, even by two requests at the same moment.
+export async function spendCoins(db: Database, userId: string, amount: number, reason: string, ref = "", once = false) {
   await ensureCoins(db);
-  await db.prepare("INSERT OR IGNORE INTO buyer_coin_accounts(user_id,balance) VALUES(?,0)").bind(userId).run();
-  const result = await db
-    .prepare("UPDATE buyer_coin_accounts SET balance=balance-? WHERE user_id=? AND balance>=?")
-    .bind(amount, userId, amount)
-    .run();
-  if (!result.meta.changes) return false;
-  await writeLedger(db, userId, -amount, reason, ref);
-  return true;
+  const id = crypto.randomUUID();
+  const results = await db.batch([
+    db.prepare("INSERT OR IGNORE INTO buyer_coin_accounts(user_id,balance) VALUES(?,0)").bind(userId),
+    // Holds this wallet until the batch ends, so another request waits here and then sees the new balance.
+    db.prepare("UPDATE buyer_coin_accounts SET balance=balance WHERE user_id=?").bind(userId),
+    db
+      .prepare(
+        "INSERT INTO buyer_coin_ledger(id,user_id,delta,reason,ref,created) SELECT ?,?,CAST(? AS INTEGER),?,?,? WHERE EXISTS(SELECT 1 FROM buyer_coin_accounts WHERE user_id=? AND balance>=?)" +
+          (once ? " AND NOT EXISTS(SELECT 1 FROM buyer_coin_ledger WHERE user_id=? AND reason=? AND ref=?)" : ""),
+      )
+      .bind(id, userId, -amount, reason, ref, new Date().toISOString(), userId, amount, ...(once ? [userId, reason, ref] : [])),
+    db.prepare("UPDATE buyer_coin_accounts SET balance=balance-? WHERE user_id=? AND EXISTS(SELECT 1 FROM buyer_coin_ledger WHERE id=?)").bind(amount, userId, id),
+  ]);
+  return Number(results[3].meta.changes) > 0;
+}
+
+// Whether this buyer has already paid for something that is charged only once.
+export async function hasPaid(db: Database, userId: string, reason: string, ref: string) {
+  await ensureCoins(db);
+  return !!(await db.prepare("SELECT id FROM buyer_coin_ledger WHERE user_id=? AND reason=? AND ref=? LIMIT 1").bind(userId, reason, ref).first());
 }
 
 // Sellers start with a few coins for Airaa. Their wallet is a row in the coin tables under the id seller:<id>.
 export const SELLER_STARTING_COINS = 30;
-export async function grantCoins(db: Database, userId: string, amount: number, reason: string, ref = "") {
-  await ensureCoins(db);
-  await db.prepare("INSERT OR IGNORE INTO buyer_coin_accounts(user_id,balance) VALUES(?,0)").bind(userId).run();
-  await db.prepare("UPDATE buyer_coin_accounts SET balance=balance+? WHERE user_id=?").bind(amount, userId).run();
-  await writeLedger(db, userId, amount, reason, ref);
-}
+export const grantCoins = (db: Database, userId: string, amount: number, reason: string, ref = "") => addCoins(db, userId, amount, reason, ref);
 export async function sellerWalletId(db: Database, sellerId: string, email: string, name: string) {
   await ensureCoins(db);
   const id = `seller:${sellerId}`;
   // The coin tables point at the buyer user table, so the seller wallet gets a placeholder row there. It cannot be signed in to.
-  const made = await db
-    .prepare("INSERT OR IGNORE INTO buyer_users(id,email,name,password_hash,salt,created) VALUES(?,?,?,?,?,?)")
-    .bind(id, `seller-wallet+${sellerId}@wallet.invalid`, name || email, "", "", new Date().toISOString())
-    .run();
-  if (made.meta.changes) await grantCoins(db, id, SELLER_STARTING_COINS, "starter", "seller");
+  // The placeholder, the starting coins and their history line are saved together. The coins are given only when the wallet has no history yet.
+  const existing = await db.prepare("SELECT id FROM buyer_coin_ledger WHERE id=?").bind(`starter:${id}`).first();
+  if (existing) return id;
+  const created = new Date().toISOString();
+  await db.batch([
+    db
+      .prepare("INSERT OR IGNORE INTO buyer_users(id,email,name,password_hash,salt,created) VALUES(?,?,?,?,?,?)")
+      .bind(id, `seller-wallet+${sellerId}@wallet.invalid`, name || email, "", "", created),
+    db.prepare("INSERT OR IGNORE INTO buyer_coin_accounts(user_id,balance) VALUES(?,0)").bind(id),
+    db.prepare("UPDATE buyer_coin_accounts SET balance=balance WHERE user_id=?").bind(id),
+    db
+      .prepare("UPDATE buyer_coin_accounts SET balance=balance+? WHERE user_id=? AND NOT EXISTS(SELECT 1 FROM buyer_coin_ledger WHERE user_id=? AND reason='starter')")
+      .bind(SELLER_STARTING_COINS, id, id),
+    db
+      .prepare(
+        "INSERT OR IGNORE INTO buyer_coin_ledger(id,user_id,delta,reason,ref,created) SELECT ?,?,CAST(? AS INTEGER),'starter','seller',? WHERE NOT EXISTS(SELECT 1 FROM buyer_coin_ledger WHERE user_id=? AND reason='starter')",
+      )
+      .bind(`starter:${id}`, id, SELLER_STARTING_COINS, created, id),
+  ]);
   return id;
 }
 
 // Gives back coins that were taken for a lookup that failed. The refund is recorded in the history.
-export async function refundCoins(db: Database, userId: string, amount: number, ref = "") {
-  await ensureCoins(db);
-  await db.prepare("INSERT OR IGNORE INTO buyer_coin_accounts(user_id,balance) VALUES(?,0)").bind(userId).run();
-  await db.prepare("UPDATE buyer_coin_accounts SET balance=balance+? WHERE user_id=?").bind(amount, userId).run();
-  await writeLedger(db, userId, amount, "refund", ref);
-}
+export const refundCoins = (db: Database, userId: string, amount: number, ref = "") => addCoins(db, userId, amount, "refund", ref);
 
 // Takes as many coins as the buyer has, up to `amount`. Used when a reply has already been written.
 export async function spendUpTo(db: Database, userId: string, amount: number, reason: string, ref = "") {
@@ -101,21 +127,32 @@ export async function spendUpTo(db: Database, userId: string, amount: number, re
   return take;
 }
 
+// Whether a purchase token was ever credited, to any account.
+export async function purchaseRecorded(db: Database, purchaseToken: string) {
+  await ensureCoins(db);
+  return !!(await db.prepare("SELECT purchase_token FROM coin_used_tokens WHERE purchase_token=?").bind(purchaseToken).first());
+}
+
 // Records a Google Play purchase once. A purchase token that was already recorded adds no coins again.
+// The token, the coins and the history line are saved together, so a dropped connection never leaves a paid purchase without its coins.
 export async function creditPurchase(db: Database, userId: string, productId: string, purchaseToken: string) {
   const coins = COIN_PACKS[productId];
   if (!coins) throw new Error("Unknown coin pack.");
   await ensureCoins(db);
-  const inserted = await db
-    .prepare("INSERT OR IGNORE INTO buyer_coin_purchases(purchase_token,user_id,product_id,coins,created) VALUES(?,?,?,?,?)")
-    .bind(purchaseToken, userId, productId, coins, new Date().toISOString())
-    .run();
-  if (inserted.meta.changes) {
-    await db.prepare("INSERT OR IGNORE INTO buyer_coin_accounts(user_id,balance) VALUES(?,0)").bind(userId).run();
-    await db.prepare("UPDATE buyer_coin_accounts SET balance=balance+? WHERE user_id=?").bind(coins, userId).run();
-    await writeLedger(db, userId, coins, "purchase", productId);
-  }
-  return { credited: inserted.meta.changes > 0, balance: await coinBalance(db, userId) };
+  const claim = crypto.randomUUID(), created = new Date().toISOString();
+  const mine = "EXISTS(SELECT 1 FROM coin_used_tokens WHERE purchase_token=? AND claim=?)";
+  const results = await db.batch([
+    db.prepare("INSERT OR IGNORE INTO coin_used_tokens(purchase_token,claim,created) VALUES(?,?,?)").bind(purchaseToken, claim, created),
+    db
+      .prepare(`INSERT INTO buyer_coin_purchases(purchase_token,user_id,product_id,coins,created) SELECT ?,?,?,CAST(? AS INTEGER),? WHERE ${mine}`)
+      .bind(purchaseToken, userId, productId, coins, created, purchaseToken, claim),
+    db.prepare("INSERT OR IGNORE INTO buyer_coin_accounts(user_id,balance) VALUES(?,0)").bind(userId),
+    db.prepare(`UPDATE buyer_coin_accounts SET balance=balance+? WHERE user_id=? AND ${mine}`).bind(coins, userId, purchaseToken, claim),
+    db
+      .prepare(`INSERT INTO buyer_coin_ledger(id,user_id,delta,reason,ref,created) SELECT ?,?,CAST(? AS INTEGER),'purchase',?,? WHERE ${mine}`)
+      .bind(claim, userId, coins, productId, created, purchaseToken, claim),
+  ]);
+  return { credited: Number(results[0].meta.changes) > 0, balance: await coinBalance(db, userId) };
 }
 
 // ---- Google Play Developer API ----
@@ -149,13 +186,15 @@ function playPurchaseUrl(packageName: string, productId: string, purchaseToken: 
 }
 
 // Confirms with Google that the purchase is paid for (purchaseState 0) before any coins are added.
+// `consumed` means it was already marked as used, which this server only does after adding the coins.
 export async function checkPlayPurchase(productId: string, purchaseToken: string) {
   const { packageName, keyFile } = playConfig();
   const access = await playAccessToken(keyFile);
   const response = await fetch(playPurchaseUrl(packageName, productId, purchaseToken), { headers: { Authorization: `Bearer ${access}` } });
   if (!response.ok) throw new Error(`Google could not confirm the purchase (${response.status}).`);
-  const purchase = (await response.json()) as { purchaseState?: number };
+  const purchase = (await response.json()) as { purchaseState?: number; consumptionState?: number };
   if (purchase.purchaseState !== 0) throw new Error("This purchase is not complete.");
+  return { consumed: purchase.consumptionState === 1 };
 }
 
 // Marks the purchase as used, so Google does not refund it. Coins are already added by then.

@@ -75,6 +75,7 @@ model User {
   comparisons        ComparedProperty[]
   drafts             EnquiryDraft[]
   sessions           RefreshSession[]
+  unverifiedEmail    UnverifiedEmail?
   auditLogs          AuditLog[]
 }
 
@@ -287,6 +288,13 @@ model RefreshSession {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
+}
+
+// Accounts made with a password whose email address nobody has proved they own yet (src/modules/auth/unverified-emails.ts).
+model UnverifiedEmail {
+  userId    String   @id @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model AuditLog {

@@ -1,3 +1,4 @@
+require('./ts-resolve.cjs');
 const assert = require('node:assert/strict');
 const { chromium, expect } = require('@playwright/test');
 const { mkdirSync } = require('node:fs');
@@ -6,7 +7,7 @@ const { pathToFileURL } = require('node:url');
 
 (async () => {
   const frontend = path.resolve(__dirname, '..');
-  const origin = process.env.SELLER_TEST_ORIGIN || 'http://127.0.0.1:5173';
+  const origin = process.env.SELLER_TEST_ORIGIN || 'http://localhost:5173';
   assert.ok(['localhost', '127.0.0.1'].includes(new URL(origin).hostname));
   const { planningRequest } = await import(pathToFileURL(path.join(frontend, 'buyer/src/master-plan/api.ts')).href);
   const code = '13-535-2974-11-C18';
@@ -31,7 +32,7 @@ const { pathToFileURL } = require('node:url');
     await page.getByRole('button', { name: 'Location', exact: true }).click();
     await page.getByLabel('Latitude', { exact: true }).fill(String(lat));
     await page.getByLabel('Longitude', { exact: true }).fill(String(lon));
-    await page.getByRole('button', { name: 'Review pin on map', exact: true }).click();
+    await page.getByRole('button', { name: 'Show master plan at the pin', exact: true }).click();
     const frame = page.frameLocator('iframe[title="Interactive CRDA property map"]');
     await expect(frame.locator('.leaflet-container')).toBeVisible({ timeout: 45000 });
     const box = await frame.locator('#map').boundingBox();

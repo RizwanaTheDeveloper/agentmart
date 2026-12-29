@@ -6,7 +6,8 @@ const MAX_AGE = 60 * 60 * 24 * 7;
 const LOCAL = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
 type Env = Record<string, any> | undefined;
-export type AppUser = { userId: string; email: string; displayName: string; fullName: string | null };
+// sessionId: the account sign-in this cookie came from. When that sign-in ends (sign-out, new password, deleted account), the cookie stops working too.
+export type AppUser = { userId: string; email: string; displayName: string; fullName: string | null; sessionId?: string };
 
 // Development hosts: loopback, plus private network addresses so a phone on the same Wi-Fi (Expo Go) can sign in.
 // A hosted deployment uses a public domain, so it must set SESSION_SECRET and AUTH_API_URL.
@@ -19,6 +20,35 @@ const enc = new TextEncoder();
 const b64 = (bytes: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(bytes as ArrayBuffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64 = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function key(secret: string) { return crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']); }
+
+// The session id inside an access token that the account service has just issued or accepted.
+export function sessionIdOf(accessToken: string): string | undefined {
+  try { const sid = JSON.parse(new TextDecoder().decode(unb64(accessToken.split('.')[1]))).sid; return typeof sid === 'string' ? sid : undefined; } catch { return undefined; }
+}
+
+// Sent with calls made for a seller, so the account service counts sign-in attempts per person and not all sellers together.
+// It is believed only when both servers have the same INTERNAL_API_KEY.
+export function forwardedHeaders(request: Request, env: Env): Record<string, string> {
+  const secret = String(env?.INTERNAL_API_KEY || '').trim();
+  const address = request.headers.get('cf-connecting-ip') || (request.headers.get('x-forwarded-for') || '').split(',').map(part => part.trim()).filter(Boolean).at(-1);
+  return secret && address ? { 'X-Internal-Key': secret, 'X-Client-Address': address } : {};
+}
+
+// Asks the account service whether a sign-in is still active. The answer is kept for 30 seconds. If the service cannot be reached
+// (asleep, or an older version without this route), sellers stay signed in.
+const checked = new Map<string, { until: number; active: Promise<boolean> }>();
+export async function sessionActive(userId: string, sessionId: string, env: Env, host: string): Promise<boolean> {
+  const api = authApiFor(env, host);
+  if (!api || !userId.startsWith('app_')) return true;
+  const id = userId + ':' + sessionId, now = Date.now(), known = checked.get(id);
+  if (known && known.until > now) return known.active;
+  if (checked.size > 5000) checked.clear();
+  const active = fetch(`${api}/auth/session-status`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: userId.slice(4), sessionId }), signal: AbortSignal.timeout(4000) })
+    .then(async response => !response.ok || ((await response.json()) as { active?: unknown }).active !== false).catch(() => true);
+  checked.set(id, { until: now + 30000, active });
+  return active;
+}
+export function forgetSession(userId: string) { for (const id of checked.keys()) if (id.startsWith(userId + ':')) checked.delete(id); }
 
 export async function signSession(user: AppUser, env: Env, host: string) {
   const secret = secretFor(env, host);
@@ -37,7 +67,9 @@ export async function readSession(cookieHeader: string | null, env: Env, host: s
     if (!(await crypto.subtle.verify('HMAC', await key(secret), unb64(sig), enc.encode(body)))) return null;
     const data = JSON.parse(new TextDecoder().decode(unb64(body)));
     if (!data.exp || data.exp < Date.now() / 1000 || !data.userId || !data.email) return null;
-    return { userId: data.userId, email: data.email, displayName: data.displayName, fullName: data.fullName ?? null };
+    const sessionId = typeof data.sessionId === 'string' ? data.sessionId : undefined;
+    if (sessionId && !(await sessionActive(data.userId, sessionId, env, host))) return null;
+    return { userId: data.userId, email: data.email, displayName: data.displayName, fullName: data.fullName ?? null, ...(sessionId ? { sessionId } : {}) };
   } catch { return null; }
 }
 

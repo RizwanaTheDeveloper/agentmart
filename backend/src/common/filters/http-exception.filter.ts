@@ -31,7 +31,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
     } else if (error && typeof error === 'object' && 'type' in error && error.type === 'entity.parse.failed') {
       status = HttpStatus.BAD_REQUEST; message = 'Invalid JSON body.';
     }
-    if (status === HttpStatus.NOT_FOUND) message = 'Route not found.';
+    // Nest's own message for an unknown address repeats the address; a 404 raised by a handler keeps its explanation.
+    if (status === HttpStatus.NOT_FOUND && (typeof message !== 'string' || /^Cannot [A-Z]+ /.test(message) || message === 'Not Found')) message = 'Route not found.';
     const deliberate = error instanceof HttpException && status === HttpStatus.SERVICE_UNAVAILABLE && typeof message === 'string';
     if (status >= 500 && !deliberate) {
       message = 'Internal server error';

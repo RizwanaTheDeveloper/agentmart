@@ -73,13 +73,12 @@ export default function BuyerSettings() {
   const [confirmOut, setConfirmOut] = useState(false);
   const confirmSignOut = () => setConfirmOut(true);
 
-  // Delete account: the buyer data on the listings server first (it needs the account to link), then the account itself.
+  // Delete account: the account itself first, then the buyer data on the listings server (see deleteAccount in state.tsx).
   async function deleteAccount() {
     if (busy) return;
     setBusy(true); setError('');
     try {
-      await buyer.deleteData();
-      await auth.deleteAccount();
+      await buyer.deleteAccount(auth.deleteAccount);
       router.replace({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } });
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }

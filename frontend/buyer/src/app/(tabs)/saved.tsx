@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../AppText';
-import { Empty, PropertyGrid, Screen } from '../../components';
+import { Empty, Primary, PropertyGrid, Screen } from '../../components';
 import { useBuyer } from '../../state';
 import { colors, gradients, themed } from '../../theme';
 import { t } from '../../i18n';
@@ -23,7 +23,7 @@ export default function Saved() {
         {store.ready && properties.length > 0 && <View style={st.count}><Ionicons name="bookmark" size={12} color="#fff" /><Text style={st.countText}>{t('{count} saved', { count: properties.length })}</Text></View>}
       </View>
     </View>
-    {!store.ready ? <ActivityIndicator color={colors.green} /> : properties.length ? <PropertyGrid properties={properties} /> : <Empty title={t('Your shortlist starts here.')} message={t('Tap the heart on a property to keep it here.')} />}
+    {!store.ready ? store.connectionError && !store.loading ? <View style={{ gap: 12, alignItems: 'center', paddingVertical: 24 }}><Text accessibilityRole="alert" style={[st.sub, { textAlign: 'center' }]}>{t('Your saved properties could not be loaded. Check your connection and try again.')}</Text><Primary label={t('Try again')} onPress={() => { void store.refresh(); }} /></View> : <ActivityIndicator color={colors.green} /> : properties.length ? <PropertyGrid properties={properties} /> : <Empty title={t('Your shortlist starts here.')} message={t('Tap the heart on a property to keep it here.')} />}
   </Screen>;
 }
 

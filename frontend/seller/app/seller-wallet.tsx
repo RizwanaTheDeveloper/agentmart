@@ -71,13 +71,15 @@ export default function SellerWallet(){
           const j=await r.json();
           if(!r.ok)throw Error(j.error||'Your coins could not be added. Please try again.');
           (window as any).ReactNativeWebView?.postMessage('agentmart:coin-credited:'+d.purchaseToken);
-          setNotice('Coins added to your wallet.');
+          setNotice(j.credited===false?'These coins were already added to your wallet.':'Coins added to your wallet.');
           await load();
         }catch(e){setPurchaseError(e instanceof Error?e.message:'Your coins could not be added. Please try again.')}
         finally{setBuying('')}
       })();
     };
     window.addEventListener('agentmart:coin-purchase',onResult);
+    // Ask the app for paid packs that never reached the server (the connection dropped, or the app closed), so they are added now.
+    (window as any).ReactNativeWebView?.postMessage('agentmart:restore-coins');
     return()=>window.removeEventListener('agentmart:coin-purchase',onResult);
   },[]);
   function buy(productId:string){

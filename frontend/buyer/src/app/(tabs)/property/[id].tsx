@@ -6,7 +6,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import {
-  Alert,
   Platform,
   Pressable,
   StyleSheet,
@@ -40,6 +39,7 @@ import PricePrediction from '../../../PricePrediction';
 import NearbyLandmarks from '../../../NearbyLandmarks';
 import { colors, fonts, styles as s, themed } from '../../../theme';
 import { t } from '../../../i18n';
+import { showMessage } from '../../../dialogs';
 import OriginalDocuments from '../../../OriginalDocuments';
 import SiteVisit from '../../../SiteVisit';
 
@@ -56,7 +56,7 @@ export default function PropertyDetails() {
       router.push({ pathname: '/enquiries', params: { propertyId } });
     } catch (e) {
       if (e instanceof ApiError && e.status === 428) setChatAsk({ propertyId, message: e.message });
-      else Alert.alert(t('Enquiry'), t((e as Error).message));
+      else showMessage(t('Enquiry'), t((e as Error).message));
     }
   };
 
