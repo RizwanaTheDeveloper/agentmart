@@ -1,5 +1,5 @@
 import { t } from './i18n';
-// The coin drawings shared by the Buyer's Wallet (app/coins.tsx) and the Seller's (seller/modules/WalletScreen.tsx).
+// The coin drawings shared by the Buyer's Wallet (app/coins.tsx) and the Seller's (seller/screens/WalletScreen.tsx).
 import { View } from 'react-native';
 import { AppText as Text } from './AppText';
 

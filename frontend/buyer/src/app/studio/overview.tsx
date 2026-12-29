@@ -2,13 +2,13 @@
 // (editor, Properties, Chats) open in the current Seller screen.
 import { useState } from 'react';
 import { router, type Href } from 'expo-router';
-import OverviewScreen from '../../seller/modules/OverviewScreen';
-import PropertySheet from '../../seller/native/PropertySheet';
-import StudioPage from '../../seller/native/StudioPage';
+import OverviewScreen from '../../seller/screens/OverviewScreen';
+import PropertySheet from '../../seller/components/PropertySheet';
+import StudioPage from '../../seller/components/StudioPage';
 
 export default function Overview() {
   const [openId, setOpenId] = useState('');
-  return <StudioPage page="Overview">{({ data, origin, theme, language, currency, perform }) => {
+  return <StudioPage page="Overview">{({ data, origin, theme, language, currency, rates, perform }) => {
     const properties = (data.records || []).filter(r => r.kind === 'property') as any[];
     const open = properties.find(p => p.id === openId);
     function press(selector: string, index = 0) {
@@ -20,7 +20,7 @@ export default function Overview() {
       else router.replace('/seller');
     }
     return <>
-      <OverviewScreen data={data} origin={origin} theme={theme} language={language} currency={currency} rates={null} newViews={[]} press={press} />
+      <OverviewScreen data={data} origin={origin} theme={theme} language={language} currency={currency} rates={rates} newViews={[]} press={press} />
       {open && <PropertySheet key={open.id} property={open} data={data} origin={origin} theme={theme} currency={currency} perform={perform} onClose={() => setOpenId('')} />}
     </>;
   }}</StudioPage>;

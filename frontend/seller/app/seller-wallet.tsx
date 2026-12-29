@@ -37,9 +37,13 @@ function CoinPair({size,stacked=2,faces=1}:{size:number;stacked?:number;faces?:n
   </div>;
 }
 
-export default function SellerWallet(){
-  const [summary,setSummary]=useState<Summary|null>(null);
-  const [entries,setEntries]=useState<Entry[]>([]);
+// The wallet as last loaded, per seller: shown at once when the Wallet is opened again, while fresh figures load.
+const last=new Map<string,{summary?:Summary;entries?:Entry[]}>();
+const remember=(userId:string,part:{summary?:Summary;entries?:Entry[]})=>{if(userId)last.set(userId,{...last.get(userId),...part})};
+
+export default function SellerWallet({userId=''}:{userId?:string}){
+  const [summary,setSummary]=useState<Summary|null>(()=>last.get(userId)?.summary??null);
+  const [entries,setEntries]=useState<Entry[]>(()=>last.get(userId)?.entries??[]);
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(true);
   // Coin packs are bought in the Android app. The page asks the app to buy, and the app hands the purchase back here.
@@ -51,10 +55,11 @@ export default function SellerWallet(){
   async function load(){
     setLoading(true);setError('');
     try{
-      const [a,b]=await Promise.all([fetch('/api/buyer/seller/coins',{cache:'no-store'}),fetch('/api/buyer/seller/coins/history',{cache:'no-store'})]);
-      const aj=await a.json(),bj=await b.json();
-      if(!a.ok)throw Error(aj.error||'Your wallet could not be loaded.');
-      setSummary(aj);setEntries(Array.isArray(bj.entries)?bj.entries:[]);
+      // Each part shows as soon as it arrives: the balance does not wait for the history.
+      await Promise.all([
+        (async()=>{const a=await fetch('/api/buyer/seller/coins',{cache:'no-store'}),aj=await a.json();if(!a.ok)throw Error(aj.error||'Your wallet could not be loaded.');setSummary(aj);remember(userId,{summary:aj})})(),
+        (async()=>{const b=await fetch('/api/buyer/seller/coins/history',{cache:'no-store'}),bj=await b.json();const list:Entry[]=Array.isArray(bj.entries)?bj.entries:[];setEntries(list);remember(userId,{entries:list})})(),
+      ]);
     }catch(e){setError(e instanceof Error?e.message:'Your wallet could not be loaded.')}
     finally{setLoading(false)}
   }

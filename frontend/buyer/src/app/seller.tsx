@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import SellerView from '../seller/SellerView';
-import SellerDomView from '../seller/SellerDomView';
+import SellerView from '../seller/web-view/SellerView';
+import SellerDomView from '../seller/web-view/SellerDomView';
 import SystemBars from '../SystemBars';
 import { isDarkTheme } from '../theme';
 

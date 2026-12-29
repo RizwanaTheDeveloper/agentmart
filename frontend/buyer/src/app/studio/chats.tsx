@@ -4,10 +4,10 @@ import { BackHandler } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { canWrite, isAdmin } from '../../../../seller/lib/access';
 import { loadTranslations, translateText } from '../../../../seller/lib/seller-i18n';
-import ChatScreen from '../../seller/modules/ChatScreen';
-import ChatsScreen from '../../seller/modules/ChatsScreen';
-import StudioPage, { type Page } from '../../seller/native/StudioPage';
-import { useChats } from '../../seller/native/useChats';
+import ChatScreen from '../../seller/screens/ChatScreen';
+import ChatsScreen from '../../seller/screens/ChatsScreen';
+import StudioPage, { type Page } from '../../seller/components/StudioPage';
+import { useChats } from '../../seller/hooks/useChats';
 
 function Content({ data, theme, language, perform, reload, first, onOpen }: Page & { first: string; onOpen: (open: boolean) => void }) {
   const [, setLoaded] = useState('');

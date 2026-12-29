@@ -1,9 +1,9 @@
 // Documents with no web page underneath: list, upload, download and delete against the Seller server.
 import { useState } from 'react';
 import type { Item } from '../../../../seller/lib/model';
-import DocumentsScreen from '../../seller/modules/DocumentsScreen';
-import { DeleteDocument, UploadDocument } from '../../seller/native/DocumentDialogs';
-import StudioPage from '../../seller/native/StudioPage';
+import DocumentsScreen from '../../seller/screens/DocumentsScreen';
+import { DeleteDocument, UploadDocument } from '../../seller/components/DocumentDialogs';
+import StudioPage from '../../seller/components/StudioPage';
 
 export default function Documents() {
   const [uploading, setUploading] = useState(false);
