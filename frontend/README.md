@@ -28,7 +28,7 @@ Buyer discovery uses a fictional sample catalogue. Saves, comparison and unsent 
 
 Seller uses a WebView on Android/iOS and an iframe on web, served locally on port 5173. Seller records load from the authenticated workspace API. Choose View seller / owner demo for the read-only sample workspace. Seller sign-in uses the existing hosted workspace. Set `EXPO_PUBLIC_SELLER_URL` to use a hosted seller service; local startup is skipped in that case. `SELLER_PORT` changes the local seller port.
 
-For the older standalone seller-only Expo shell, use `npm.cmd run seller:expo`; its source remains in `seller/expo/`. It is not needed for the combined AgentMart app.
+The old standalone seller Expo shell has been retired. The seller is part of this one AgentMart app.
 
 ## Validation
 

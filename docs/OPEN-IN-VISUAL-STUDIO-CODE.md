@@ -1,6 +1,6 @@
 # Open and run in Visual Studio Code
 
-To run **Seller in Expo**, use `npm run seller:expo` from the root or `frontend/`. It starts the seller web server and the Expo app in `frontend/seller/expo/` together. Scan its QR code in Expo Go; use `npm run seller:expo:web` for the browser. For the combined AgentMart app, run `npx.cmd expo start` directly in the parent `frontend` folder. It starts the seller service and displays one Expo QR code.
+Seller Studio and the buyer app run as one AgentMart Expo app. Use `npm run dev` from the root or `frontend/`. It starts the seller service and displays one Expo QR code. Scan it in Expo Go, or press `w` for the browser.
 
 Open `AgentMart-Seller.code-workspace`. Expand **frontend**, then **seller** or **buyer** in the Explorer.
 

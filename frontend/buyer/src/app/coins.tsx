@@ -2,11 +2,12 @@
 // Packs are bought with Google Play on Android (coin-purchase.native.tsx). Other platforms show the Buy buttons and explain that purchases are set up in the Android app.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../AppText';
 import { buyerApi } from '../api';
+import { authClient } from '../auth/client';
 import { gradients } from '../palette';
 import { useBuyer } from '../state';
 import { colors, themed } from '../theme';
@@ -16,10 +17,10 @@ type CoinsResponse = { balance: number; packs: Record<string, number> };
 type CoinPack = { productId: string; coins: number };
 type CoinEntry = { id: string; delta: number; reason: string; ref: string; created: string };
 // What each kind of movement is called in the history. Unknown kinds are shown as they are.
-const reasonLabels: Record<string, string> = { purchase: 'Coins bought', trends: 'Future price trends', airaa: 'Airaa reply', manual: 'Manual grant', 'register-view': 'Government record view', 'chat-unlock': 'Seller enquiry', refund: 'Refund' };
+const reasonLabels: Record<string, string> = { starter: 'Starting coins', purchase: 'Coins bought', trends: 'Future price trends', airaa: 'Airaa reply', manual: 'Manual grant', 'register-view': 'Government record view', 'chat-unlock': 'Seller enquiry', refund: 'Refund' };
 
 // Pastel tints for the pack tiles, so each pack looks like a little sticker.
-const packTints = ['#FFE6F2', '#EBE3FF', '#E0F8EE'];
+import { packStack, packTints } from '../../../shared/coin-packs';
 
 // The iSmart coin: a polished gold coin. A metal rim, a bright face, an engraved iS and a sparkle,
 // so it looks like a shiny game coin.
@@ -78,9 +79,14 @@ function explain(entry: { delta: number; reason: string; ref: string }) {
 // The wallet as it was last loaded, for this sign-in: shown at once when the Wallet is opened again, while fresh figures load.
 let saved: { token: string; balance: number; packs: CoinPack[]; entries?: CoinEntry[] } | null = null;
 
-export default function Coins() {
+export default function Coins({ seller = false }: { seller?: boolean } = {}) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const token = useBuyer().session?.token || '';
+  const buyerToken = useBuyer().session?.token || '';
+  // The seller wallet uses the seller's account login; the buyer wallet uses the buyer login.
+  const [sellerToken, setSellerToken] = useState('');
+  useEffect(() => { if (seller) void authClient.freshToken().then(value => setSellerToken(value || '')); }, [seller]);
+  const token = seller ? sellerToken : buyerToken;
+  const path = (name: string) => (seller ? `seller/${name}` : name);
   // Phones narrower than 400px: the Buy button moves under each pack name, and the cards get less padding.
   const compact = useWindowDimensions().width < 400;
   const last = saved?.token === token ? saved : null;
@@ -97,13 +103,13 @@ export default function Coins() {
       // The balance and packs show as soon as they arrive, without waiting for the history.
       let loaded: CoinEntry[] | undefined = saved?.token === token ? saved.entries : undefined;
       await Promise.all([
-        buyerApi<CoinsResponse>('coins', { token }).then(data => {
+        buyerApi<CoinsResponse>(path('coins'), { token }).then(data => {
           const list = Object.entries(data.packs).map(([productId, coins]) => ({ productId, coins })).sort((a, b) => a.coins - b.coins);
           saved = { token, balance: data.balance, packs: list, entries: loaded };
           setBalance(data.balance);
           setPacks(list);
         }),
-        buyerApi<{ entries: CoinEntry[] }>('coins/history', { token }).then(history => {
+        buyerApi<{ entries: CoinEntry[] }>(path('coins/history'), { token }).then(history => {
           loaded = history.entries;
           if (saved?.token === token) saved.entries = loaded;
           setEntries(history.entries);
@@ -119,7 +125,7 @@ export default function Coins() {
   // Reload the balance and history every time the Wallet is opened, so coins spent elsewhere show up at once.
   useFocusEffect(useCallback(() => { void Promise.resolve().then(load); }, [load]));
 
-  const purchase = useCoinPurchase({ token, productIds: packs.map(p => p.productId), onCredited: () => void load() });
+  const purchase = useCoinPurchase({ token, productIds: packs.map(p => p.productId), onCredited: () => void load(), creditPath: path('coins/purchase') });
 
   return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}>
     <View style={s.header}>
@@ -154,7 +160,7 @@ export default function Coins() {
               : purchase.status === 'connecting' ? 'Connecting…'
               : purchase.status === 'ready' ? 'Loading price…' : 'Buy';
             return <View key={pack.productId} style={[s.pack, s.packTile, { backgroundColor: packTints[index % packTints.length] }]}>
-              <CoinPair size={26} stacked={pack.coins >= 1000 ? 6 : pack.coins >= 500 ? 4 : 2} faces={pack.coins >= 500 ? 2 : 1} />
+              <CoinPair size={26} {...packStack(pack.coins)} />
               <View style={[s.packBody, s.packTileBody]}>
                 <Text style={s.packNumber}>{pack.coins}</Text>
               </View>

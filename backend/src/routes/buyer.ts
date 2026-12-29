@@ -668,7 +668,7 @@ export function createBuyerHandler(
       if (path === "transcribe" && req.method === "POST") {
         // Airaa's voice typing: a short recording becomes text with Google Gemini, so it works in Expo Go too. Signed-in buyers and sellers only, limited per account.
         // Buyers send their app token; Seller Studio pages (on this server) use the seller's sign-in instead, as the legal check does.
-        const seller = req.headers.get("authorization") ? null : await options.seller?.();
+        const seller = await options.seller?.();
         const person = seller ? `seller:${seller.userId}` : `buyer:${(await session()).user.id}`;
         const key = botAiKeys().gemini || "";
         if (!key) fail("Voice typing is not set up on the server yet.", 503);
@@ -701,7 +701,7 @@ export function createBuyerHandler(
       if (path === "translate" && req.method === "POST") {
         // Screen text that has no stored translation yet (new screens, property descriptions, replies) is translated with Google Gemini
         // and remembered, so every screen follows the chosen language. Signed-in buyers and sellers only, limited per account.
-        const seller = req.headers.get("authorization") ? null : await options.seller?.();
+        const seller = await options.seller?.();
         const person = seller ? `seller:${seller.userId}` : `buyer:${(await session()).user.id}`;
         const key = botAiKeys().gemini || "";
         if (!key) fail("Translation is not set up on the server yet.", 503);
@@ -877,7 +877,7 @@ export function createBuyerHandler(
         // Every exchange is saved in the database (see lib/airaa-log.ts). A signed-in buyer is recorded by id.
         const who = await session().then((s) => s.user.id, () => "");
         // A buyer pays from their own wallet. A seller pays from the seller wallet, which starts with SELLER_STARTING_COINS.
-        const sellerUser = role === "seller" && !req.headers.get("authorization") ? await options.seller?.() : null;
+        const sellerUser = role === "seller" ? await options.seller?.() : null;
         const payer = role === "seller" ? (sellerUser ? await sellerWalletId(database, sellerUser.userId, sellerUser.email, sellerUser.fullName || sellerUser.displayName) : "") : who;
         const note = (reply: string, source: "ai" | "fallback", count: number) =>
           recordAiraa(database, { userId: payer, role, lang, message, reply, source, answered: source !== "fallback", listings: count });
@@ -1162,9 +1162,7 @@ export function createBuyerHandler(
         if (path === "court/status") return json({ enabled: !!key });
         if (path !== "court/case") fail("Not found.", 404);
         if (!key) fail("Court case lookup is not set up on this server.", 503);
-        const seller = req.headers.get("authorization")
-          ? null
-          : await options.seller?.();
+        const seller = await options.seller?.();
         const person = seller
           ? `seller:${seller.userId}`
           : `buyer:${(await session()).user.id}`;
@@ -1313,9 +1311,7 @@ export function createBuyerHandler(
         }
         // Checks of any plot or record need a signed-in buyer or seller, and share these daily limits because new answers are paid for.
         async function checker() {
-          const seller = req.headers.get("authorization")
-            ? null
-            : await options.seller?.();
+          const seller = await options.seller?.();
           const person = seller
             ? `seller:${seller.userId}`
             : `buyer:${(await session()).user.id}`;
@@ -1357,9 +1353,7 @@ export function createBuyerHandler(
         if (path === "register/tool") {
           // Any India Property Register tool (frontend/shared/register-tools.ts) for a signed-in buyer or seller. Only answers that are
           // not already kept count against the limits: 60 a day per person, and REGISTER_TOOLS_DAILY_LIMIT (default 300) for everyone.
-          const seller = req.headers.get("authorization")
-            ? null
-            : await options.seller?.();
+          const seller = await options.seller?.();
           const person = seller
             ? `seller:${seller.userId}`
             : `buyer:${(await session()).user.id}`;

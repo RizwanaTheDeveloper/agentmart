@@ -4,10 +4,9 @@ import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 const frontend = new URL('../', import.meta.url);
-const sellerExpo = process.argv.includes('--seller-expo');
-const expoArgs = process.argv.slice(2).filter(arg => arg !== '--seller-expo');
+const expoArgs = process.argv.slice(2);
 const sellerPort = Number(process.env.SELLER_PORT || 5173);
-const buyerPort = sellerExpo ? Number(process.env.SELLER_EXPO_PORT || 8082) : Number(process.env.BUYER_PORT || 8081);
+const buyerPort = Number(process.env.BUYER_PORT || 8081);
 const apps = [
   {
     name: 'Seller',
@@ -18,11 +17,11 @@ const apps = [
     stdin: 'ignore',
   },
   {
-    name: sellerExpo ? 'Seller Expo' : 'AgentMart',
-    cwd: new URL(sellerExpo ? 'seller/expo/' : './', frontend),
-    cli: new URL(sellerExpo ? 'seller/expo/node_modules/expo/bin/cli' : 'node_modules/expo/bin/cli', frontend),
-    dependency: new URL(sellerExpo ? 'seller/expo/node_modules/expo/package.json' : 'node_modules/expo/package.json', frontend),
-    args: ['start', '--go', ...(sellerExpo ? [] : ['--web']), '--port', String(buyerPort), ...expoArgs],
+    name: 'AgentMart',
+    cwd: new URL('./', frontend),
+    cli: new URL('node_modules/expo/bin/cli', frontend),
+    dependency: new URL('node_modules/expo/package.json', frontend),
+    args: ['start', '--go', '--web', '--port', String(buyerPort), ...expoArgs],
     stdin: 'inherit',
   },
 ];
@@ -54,7 +53,7 @@ try {
   if (sellerPort === buyerPort) throw Error('Seller web and Expo must use different ports.');
   for (const app of apps) {
     try { await access(app.dependency); }
-    catch { throw Error(`${app.name} dependencies are missing. Run ${sellerExpo ? 'npm run install:seller:expo' : 'npm run install:all'} from the repository root.`); }
+    catch { throw Error(`${app.name} dependencies are missing. Run npm run install:all from the repository root.`); }
   }
   await Promise.all([checkPort(sellerPort), checkPort(buyerPort)]);
 } catch (error) {
@@ -62,7 +61,7 @@ try {
   process.exit(1);
 }
 
-console.log(`\nStarting ${sellerExpo ? 'Seller Studio with Expo' : 'AgentMart (Seller + Buyer)'}:\n  Seller web: http://127.0.0.1:${sellerPort}\n  ${sellerExpo ? 'Seller Expo' : 'AgentMart app (choose Buyer or Seller)'}: http://localhost:${buyerPort}\n\nScan Expo's QR code on your phone.\nPress Ctrl+C to stop both servers.\n`);
+console.log(`\nStarting AgentMart (Seller + Buyer):\n  Seller web: http://127.0.0.1:${sellerPort}\n  AgentMart app (choose Buyer or Seller): http://localhost:${buyerPort}\n\nScan Expo's QR code on your phone.\nPress Ctrl+C to stop both servers.\n`);
 
 const children = [];
 let stopping = false;

@@ -4,7 +4,7 @@ A redesigned seller-only property workspace based on inspection of AgentMart_Cus
 
 ## Run locally
 
-For **Seller in Expo**, run `npm run seller:expo` from the repository root or `frontend/`. The launcher starts the seller web/API server and the separate Expo shell in [`expo/`](expo/README.md) together. Expo dependencies are isolated there from this web app's React version.
+Seller Studio runs in the one AgentMart Expo app as a WebView. Run `npm run dev` from the repository root or `frontend/` to start this web/API server together with that app.
 
 This folder contains the Seller frontend and framework host. API handlers and database code live in the top-level `backend/` package. From the repository root, run `npm run seller`, or run the commands below after changing into `frontend/seller`. The Expo buyer lives separately in [`../buyer/`](../buyer/README.md).
 

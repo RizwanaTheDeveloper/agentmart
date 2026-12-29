@@ -17,7 +17,8 @@
     "verify": "node --experimental-strip-types scripts/verify-seller.mjs",
     "db:migrate:local": "npm --prefix ../../backend run setup",
     "test:backend": "npm --prefix ../../backend test",
-    "verify:render": "node scripts/verify-render.mjs"
+    "verify:render": "node scripts/verify-render.mjs",
+    "test": "node --test tests/bearer-session.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

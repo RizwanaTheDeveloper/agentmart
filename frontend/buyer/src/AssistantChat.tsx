@@ -9,6 +9,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { KeyboardAvoidingView, KeyboardProvider } from 'react-native-keyboard-controller';
 import { AppText as Text } from './AppText';
 import { ApiError, buyerApi } from './api';
+import { authClient } from './auth/client';
+import { useAuth } from './auth/AuthProvider';
 import CoinConfirm from './CoinConfirm';
 import ChatButton from './ChatButton';
 import { gradients } from './palette';
@@ -50,20 +52,27 @@ function money(value: number) {
   return `₹${Math.round(value).toLocaleString('en-IN')}`;
 }
 
-export default function AssistantChat({ children, bottomOffset = 16, hideButton = false }: PropsWithChildren<{ bottomOffset?: number; hideButton?: boolean }>) {
-  const [open, setOpen] = useState(false), [area, setArea] = useState({ width: 0, height: 0 });
+// seller: the Seller Studio's Airaa, signed in with the seller's account. startOpen opens it straight away (a screen of its own), and onClose runs when it closes.
+export default function AssistantChat({ children, bottomOffset = 16, hideButton = false, seller = false, startOpen = false, onClose }: PropsWithChildren<{ bottomOffset?: number; hideButton?: boolean; seller?: boolean; startOpen?: boolean; onClose?: () => void }>) {
+  const [open, setOpen] = useState(startOpen), [area, setArea] = useState({ width: 0, height: 0 });
+  const auth = useAuth();
+  const [sellerToken, setSellerToken] = useState('');
+  useEffect(() => { if (seller) void authClient.freshToken().then(value => setSellerToken(value || '')); }, [seller]);
+  const role = seller ? ('seller' as const) : ('buyer' as const);
+  function close() { setOpen(false); onClose?.(); }
   const [messages, setMessages] = useState<Message[]>(() => [{ id: 0, from: 'bot', text: t(welcome) }]);
   const [suggestions, setSuggestions] = useState(() => starters.map(x => t(x)));
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const context = useRef<Record<string, unknown> | undefined>(undefined);
   const store = useBuyer();
+  const sessionToken = seller ? sellerToken : store.session?.token || '';
   // A paid Airaa reply waiting for the buyer to agree to spend coins.
   const [paidQuestion, setPaidQuestion] = useState<{ message: string; text: string } | null>(null);
   const nextId = useRef(1);
   // The conversation is kept on this device, separately for each account and for guests, so it is still there after the app
   // restarts. Only the latest messages are kept.
-  const historyKey = `agentmart-aira-chat-v1:${store.session?.user.id || 'guest'}`;
+  const historyKey = `agentmart-aira-chat-v1:${seller ? 'seller:' : ''}${(seller ? auth.session?.user.id : store.session?.user.id) || 'guest'}`;
   const [restored, setRestored] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   useEffect(() => {
@@ -98,7 +107,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
   function clearChat() {
     if (!confirmClear) { setConfirmClear(true); return; }
     // The conversation is saved on the server as deleted, and it is removed from this device either way.
-    void buyerApi('chat/delete', { method: 'POST', body: { role: 'buyer', messages: messages.filter(m => m.from !== 'note').map(m => ({ from: m.from, text: m.text })) } }).catch(() => undefined);
+    void buyerApi('chat/delete', { method: 'POST', body: { role, messages: messages.filter(m => m.from !== 'note').map(m => ({ from: m.from, text: m.text })) } }).catch(() => undefined);
     setConfirmClear(false); stopSpeaking(); cancelVoice(); resetChat();
   }
   const voice = useRef<VoiceSession | null>(null);
@@ -177,7 +186,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
       await recorder.stop();
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
       const uri = recorder.uri;
-      const token = store.session?.token;
+      const token = sessionToken;
       if (!uri) throw Error(t("I didn't hear anything. Please try again."));
       if (!token) throw Error(t('Sign in to use voice typing.'));
       const audio = await new File(uri).base64();
@@ -204,11 +213,11 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     setBusy(true);
     const history = messages.filter(m => m.from !== 'note').slice(-6).map(m => ({ from: m.from, text: m.text }));
     try {
-      const answer = await buyerApi<BotAnswer>('chat', { method: 'POST', token: store.session?.token, body: { message, role: 'buyer', lang: voiceLang.value, context: context.current, history, payWith: paid } });
+      const answer = await buyerApi<BotAnswer>('chat', { method: 'POST', token: sessionToken, body: { message, role, lang: voiceLang.value, context: context.current, history, payWith: paid } });
       context.current = answer.query;
       setMessages(list => [...list, { id: nextId.current++, from: 'bot', text: answer.reply, ai: answer.ai, listings: answer.listings }]);
       // Once the free replies are used up, say so (once) and explain that the next replies cost coins.
-      if (store.session?.token) void buyerApi<{ free: number; freeLeft: number; cost: number }>('airaa/allowance', { token: store.session.token }).then(a => {
+      if (sessionToken) void buyerApi<{ free: number; freeLeft: number; cost: number }>(seller ? 'seller/airaa/allowance' : 'airaa/allowance', { token: sessionToken }).then(a => {
         // The note is added once, into the thread, and stays where it first appeared.
         if (a.freeLeft === 0) setMessages(list => list.some(m => m.from === 'note') ? list : [...list, { id: nextId.current++, from: 'note', text: `You have used your ${a.free} free prompts with Airaa.` }]);
       }).catch(() => undefined);
@@ -229,7 +238,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     <View style={s.content} onLayout={event => { const { width, height } = event.nativeEvent.layout; setArea({ width, height }); }}>{children}
     {!open && !hideButton && <ChatButton area={area} bottomOffset={bottomOffset} onPress={() => setOpen(true)} />}
     </View>
-    <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
+    <Modal visible={open} animationType="slide" onRequestClose={close} supportedOrientations={['portrait', 'landscape']}>
       {/* A Modal is its own window, so it needs its own keyboard provider. */}
       <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
         <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: brand }}><SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.surface }}><View style={[s.panel, { flex: 1 }]}>{chat()}</View></SafeAreaView></SafeAreaView>
@@ -245,7 +254,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
     return <Root style={{ flex: 1 }} {...(Platform.OS === 'web' ? {} : { behavior: 'padding', keyboardVerticalOffset: insets.top })}>
             <CoinConfirm message={paidQuestion?.text ?? null} onCancel={() => setPaidQuestion(null)} onConfirm={() => { const q = paidQuestion; setPaidQuestion(null); if (q) void ask(q.message, true); }} />
             <View style={s.header}><View style={[s.column, s.headerRow]}>
-              <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={6} onPress={() => setOpen(false)} style={({ pressed }) => [s.back, pressed && { opacity: 0.7 }]}><Ionicons name="arrow-back" size={22} color="white" /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={6} onPress={close} style={({ pressed }) => [s.back, pressed && { opacity: 0.7 }]}><Ionicons name="arrow-back" size={22} color="white" /></Pressable>
               <View style={s.avatar}><MaterialCommunityIcons name="robot-outline" size={28} color={brand} /></View>
               <View style={{ flex: 1 }}>
                 <Text accessibilityRole="header" style={s.title}>{t('Airaa')}</Text>
@@ -297,7 +306,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
             {!!voiceNote && <Text accessibilityRole="alert" style={[s.column, s.voiceNote]}>{voiceNote}</Text>}
             <View style={s.inputBar}><View style={[s.column, s.inputRow]}>
               <TextInput value={draft} onChangeText={setDraft} onSubmitEditing={() => void send(draft)} editable={!listening && !recording && !transcribing} placeholder={t(listening ? 'Listening…' : recording ? 'Recording… tap the stop button' : transcribing ? 'Turning your voice into text…' : 'Ask about properties or the app')} placeholderTextColor={colors.ink + 'C7'} accessibilityLabel={t('Message to Airaa')} maxLength={500} returnKeyType="send" submitBehavior="submit" style={s.input} />
-              {(canSpeak || !!store.session?.token) && <Pressable accessibilityRole="button" accessibilityLabel={t(canSpeak ? (listening ? 'Stop listening' : 'Ask by voice') : (recording ? 'Stop recording' : 'Record voice'))} accessibilityState={{ selected: listening || recording }} disabled={busy || transcribing} onPress={canSpeak ? toggleVoice : () => void toggleRecording()} style={[s.mic, (listening || recording) && s.micOn, (busy || transcribing) && { opacity: 0.5 }]}>{transcribing ? <ActivityIndicator color={colors.green} /> : <Ionicons name={listening || recording ? 'stop' : 'mic'} size={22} color={listening || recording ? 'white' : colors.green} />}</Pressable>}
+              {(canSpeak || (!!sessionToken && !seller)) && <Pressable accessibilityRole="button" accessibilityLabel={t(canSpeak ? (listening ? 'Stop listening' : 'Ask by voice') : (recording ? 'Stop recording' : 'Record voice'))} accessibilityState={{ selected: listening || recording }} disabled={busy || transcribing} onPress={canSpeak ? toggleVoice : () => void toggleRecording()} style={[s.mic, (listening || recording) && s.micOn, (busy || transcribing) && { opacity: 0.5 }]}>{transcribing ? <ActivityIndicator color={colors.green} /> : <Ionicons name={listening || recording ? 'stop' : 'mic'} size={22} color={listening || recording ? 'white' : colors.green} />}</Pressable>}
               {/* With a mic, Send appears once something is typed, which leaves room for the whole hint on phones. */}
               {(!canSpeak || !!draft.trim()) && <Pressable accessibilityRole="button" accessibilityLabel={t('Send message')} disabled={!draft.trim() || busy} onPress={() => void send(draft)} style={[s.send, (!draft.trim() || busy) && { opacity: 0.6 }]}><Ionicons name="send" size={20} color="white" /></Pressable>}
             </View></View>

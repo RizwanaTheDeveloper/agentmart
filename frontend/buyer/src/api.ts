@@ -13,6 +13,11 @@ export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 // The free seller server sleeps when idle and can take about a minute to wake, so wait longer and retry a read once.
+// The full address of a buyer API route, for requests that need the raw response (files).
+export function buyerUrl(path: string) {
+  const base = process.env.EXPO_PUBLIC_API_URL || sellerAddress().url;
+  return new URL(`/api/buyer/${path}`, base).toString();
+}
 export async function buyerApi<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
   try { return await buyerRequest<T>(path, options); }
   catch (error) {

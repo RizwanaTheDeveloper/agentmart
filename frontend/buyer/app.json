@@ -27,7 +27,8 @@
         }
       ],
       "expo-audio",
-      "expo-iap"
+      "expo-iap",
+      "expo-sharing"
     ],
     "version": "1.1.0",
     "orientation": "default",

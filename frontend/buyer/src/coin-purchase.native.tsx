@@ -7,7 +7,7 @@ import { useIAP, type Purchase } from 'expo-iap';
 import { buyerApi } from './api';
 import type { CoinPurchase } from './coin-purchase';
 
-function useStoreCoinPurchase({ token, productIds, onCredited }: { token: string; productIds: string[]; onCredited: () => void }): CoinPurchase {
+function useStoreCoinPurchase({ token, productIds, onCredited, creditPath = 'coins/purchase' }: { token: string; productIds: string[]; onCredited: () => void; creditPath?: string }): CoinPurchase {
   const android = Platform.OS === 'android';
   const [buying, setBuying] = useState('');
   const [error, setError] = useState('');
@@ -30,7 +30,7 @@ function useStoreCoinPurchase({ token, productIds, onCredited }: { token: string
       return;
     }
     try {
-      await buyerApi<{ credited: boolean; balance: number }>('coins/purchase', { method: 'POST', token, body: { productId: purchase.productId, purchaseToken } });
+      await buyerApi<{ credited: boolean; balance: number }>(creditPath, { method: 'POST', token, body: { productId: purchase.productId, purchaseToken } });
       // If the server has already used the purchase, this fails quietly; it also clears a purchase the server could not use.
       await finishTransaction({ purchase, isConsumable: true }).catch(() => undefined);
       setNotice('Coins added to your wallet.');
@@ -71,7 +71,7 @@ function useStoreCoinPurchase({ token, productIds, onCredited }: { token: string
 }
 
 // An app installed before expo-iap was added (or Expo Go) has no purchase module: calling the store there crashes, so say so instead.
-function useMissingStore(_options: { token: string; productIds: string[]; onCredited: () => void }): CoinPurchase {
+function useMissingStore(_options: { token: string; productIds: string[]; onCredited: () => void; creditPath?: string }): CoinPurchase {
   const [error, setError] = useState('');
   return {
     status: 'unavailable',
