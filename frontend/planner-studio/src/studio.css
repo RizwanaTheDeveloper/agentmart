@@ -67,6 +67,12 @@ button, input, select { font: inherit; color: inherit; }
 .btn.mirror svg { transform: scaleX(-1); }
 .help { color: #8C87A0; font-size: 12px; margin: 12px 0 0; }
 
+.finding { display: block; width: 100%; text-align: left; background: #FBFAFE; border: 1px solid #ECE8F6; border-left: 3px solid #8C87A0; border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: 12.5px; cursor: pointer; color: #2E2A3D; }
+.finding b { display: block; font-size: 11px; color: #77738A; }
+.finding em { display: block; font-style: normal; color: #77738A; margin-top: 2px; }
+.finding.error { border-left-color: #C0392B; } .finding.error b { color: #C0392B; }
+.finding.warning { border-left-color: #D98A1F; } .finding.warning b { color: #A8660B; }
+
 .dialog-back { position: fixed; inset: 0; background: rgba(30, 25, 50, .35); display: grid; place-items: center; z-index: 10; padding: 20px; }
 .dialog { width: min(360px, 100%); background: #fff; border-radius: 18px; padding: 18px; box-shadow: 0 20px 50px rgba(30, 25, 50, .25); }
 .dialog h3 { margin: 0 0 12px; font-size: 16px; }

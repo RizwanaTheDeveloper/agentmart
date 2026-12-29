@@ -1,14 +1,20 @@
 import { t } from '../i18n';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import { AppText as Text } from '../AppText';
 import { colors } from '../theme';
+import { planToDoc } from './convert';
 import { plotLabel, type ArchStyle, type Door, type Floor, type Opening, type Plan, type PlanInput, type Room } from './engine';
+import { bounds, CM_PER_FT, floorWalls, gardenTrees, railings, type DocItem, type PlanDoc } from './model';
+import { roomStairs } from './stairs';
+import { FURN_LINE as FURN, symbolOf } from './symbols';
+import { boxCorners, isFlat, itemBoxes } from './validate';
 
 // Room colours per style: cool greys and glass blues for modern, the app's lavender for present-day, terracotta and earth for old / traditional.
+const PAVED = '#EFEAE2'; // open floors people walk on: terraces, balconies
 const OUTSIDE = { garden: '#D7F0DA', pool: '#BFE6FF' };
 const PALETTES: Record<ArchStyle, Record<Room['kind'], string>> = {
   contemporary: { room: '#F6F0FC', bath: '#DDEEFF', bed: '#E6DCFB', kitchen: '#FFE3CF', pooja: '#FFE08A', stairs: '#D8D0EE', open: '#FFFFFF', living: '#FBDDF3', parking: '#ECEAF1', hall: '#EDE2FF', unit: '#E4ECFF', lift: '#D8D0EE', ...OUTSIDE },
@@ -32,65 +38,47 @@ function fitLabel(name: string, w: number, h: number): { text: string; size: num
   return null;
 }
 
-const MIN_ZOOM = 1, MAX_ZOOM = 5;
-const FURN = '#7A6FA3';
+// Where a label may go in its room, from the middle (0, 0) to the edges (±1), nearest first.
+const LABEL_SPOTS = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].flatMap(u => [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map(v => [u, v])).sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
 
-// Furniture symbols drawn to real size (feet) inside the clear room, so the plan reads like an architect's sketch. Purely decorative: they scale with the room.
-function furniture(r: Room, x: number, y: number, w: number, h: number, s: number) {
-  const fw = w / s, fh = h / s, sw = 0.8, el: React.ReactNode[] = [];
-  const rect = (k: string, ax: number, ay: number, aw: number, ah: number, rx = 0.2, fill = 'none') => <Rect key={k} x={x + ax * s} y={y + ay * s} width={aw * s} height={ah * s} rx={rx * s} fill={fill} stroke={FURN} strokeWidth={sw} />;
-  const dot = (k: string, cx: number, cy: number, rr: number, fill = 'none') => <Circle key={k} cx={x + cx * s} cy={y + cy * s} r={rr * s} fill={fill} stroke={FURN} strokeWidth={sw} />;
-  if (r.kind === 'bed' && fw >= 6.5 && fh >= 6.5) {
-    const bw = Math.min(r.name === 'Main bedroom' ? 6 : 5, fw - 2), bh = Math.min(6.5, fh - 1.5), bx = (fw - bw) / 2;
-    el.push(rect('bed', bx, 0.4, bw, bh, 0.3), rect('p1', bx + 0.4, 0.7, bw / 2 - 0.6, 1.2, 0.3), rect('p2', bx + bw / 2 + 0.2, 0.7, bw / 2 - 0.6, 1.2, 0.3), rect('blanket', bx, 0.4 + bh * 0.45, bw, bh * 0.55, 0.3));
-  } else if (r.kind === 'bath' && fw >= 3.2 && fh >= 4) {
-    el.push(rect('cistern', 0.4, 0.3, 1.3, 0.6, 0.1), dot('wc', 1.05, 1.9, 0.75), rect('sink', fw - 1.6, 0.4, 1.2, 1.0, 0.4));
-    if (fh >= 6 && fw >= 4) el.push(rect('shower', fw - 2.6, fh - 2.6, 2.4, 2.4, 0.1), Line_({ k: 'sh', x1: x + (fw - 2.6) * s, y1: y + (fh - 2.6) * s, x2: x + (fw - 0.2) * s, y2: y + (fh - 0.2) * s }));
-  } else if (r.kind === 'kitchen' && fw >= 5 && fh >= 5) {
-    el.push(rect('c1', 0, 0, fw, 1.9, 0.05), rect('c2', 0, 1.9, 1.9, Math.min(fh - 1.9, 6), 0.05), rect('sink', fw * 0.2, 0.4, 1.8, 1.1, 0.3), dot('h1', fw * 0.6, 0.65, 0.35), dot('h2', fw * 0.6 + 0.9, 0.65, 0.35), dot('h3', fw * 0.6, 1.4, 0.3), dot('h4', fw * 0.6 + 0.9, 1.4, 0.3));
-  } else if ((r.kind === 'living' || r.kind === 'room' || r.kind === 'open') && /living/i.test(r.name) && fw >= 9 && fh >= 8) {
-    const sw2 = Math.min(7, fw - 3);
-    el.push(rect('sofa', (fw - sw2) / 2, fh - 2.8, sw2, 2.4, 0.4), rect('back', (fw - sw2) / 2, fh - 3.1, sw2, 0.5, 0.2), rect('table', fw / 2 - 1.5, fh - 5.8, 3, 1.8, 0.2), rect('tv', fw / 2 - 2, 0.2, 4, 0.6, 0.1));
-    if (/dining/i.test(r.name) && fw >= 12 && fh >= 12) el.push(rect('dt', fw / 2 - 2.5, 3.2, 5, 3, 0.2), ...[-1.6, 0, 1.6].flatMap((o, k) => [dot(`ca${k}`, fw / 2 + o, 2.7, 0.4), dot(`cb${k}`, fw / 2 + o, 6.7, 0.4)]));
-  } else if (/dining/i.test(r.name) && fw >= 6 && fh >= 6) {
-    el.push(rect('dt', fw / 2 - 2.2, fh / 2 - 1.4, 4.4, 2.8, 0.2), ...[-1.3, 1.3].flatMap((o, k) => [dot(`ca${k}`, fw / 2 + o, fh / 2 - 1.9, 0.4), dot(`cb${k}`, fw / 2 + o, fh / 2 + 1.9, 0.4)]));
-  } else if (r.kind === 'stairs' && fw >= 3 && fh >= 5) {
-    const along = fh >= fw, n = Math.max(4, Math.floor((along ? fh : fw) / 0.9));
-    for (let k = 1; k < n; k++) el.push(along ? Line_({ k: `s${k}`, x1: x, y1: y + (fh * k / n) * s, x2: x + w, y2: y + (fh * k / n) * s }) : Line_({ k: `s${k}`, x1: x + (fw * k / n) * s, y1: y, x2: x + (fw * k / n) * s, y2: y + h }));
-  } else if (r.kind === 'pooja' && fw >= 3 && fh >= 3) {
-    el.push(rect('m', fw / 2 - 1, 0.2, 2, 1.1, 0.1, '#FFF4C2'));
-  } else if (r.kind === 'hall' && /^(Auditorium|Balcony seating)/.test(r.name) && fw >= 12 && fh >= 12) {
-    // Rows of seats facing the screen, with a centre aisle.
-    const rows = Math.min(40, Math.floor((fh - 3) / 3)), seats = Math.max(1, Math.floor((fw / 2 - 3) / 1.8));
-    for (let k = 0; k < rows; k++) for (const side of [0, 1]) el.push(rect(`s${k}-${side}`, side ? fw / 2 + 1.5 : fw / 2 - 1.5 - seats * 1.8, 1.5 + k * 3, seats * 1.8, 1.6, 0.4));
-  } else if (r.kind === 'hall' && /stage|screen/i.test(r.name) && fw >= 8) {
-    el.push(rect('screen', fw * 0.1, 0.6, fw * 0.8, 0.6, 0.1, '#CFC6E8'));
-  } else if ((r.kind === 'hall' || /^(Restaurant|Café)/.test(r.name)) && fw >= 10 && fh >= 10) {
-    // Round tables with chairs.
-    for (let tx = 4; tx < fw - 2; tx += 7) for (let ty = 4; ty < fh - 2; ty += 7) el.push(dot(`t${tx}-${ty}`, tx, ty, 1.4), dot(`a${tx}-${ty}`, tx - 2.2, ty, 0.5), dot(`b${tx}-${ty}`, tx + 2.2, ty, 0.5));
-  } else if (r.kind === 'unit' && /shop/i.test(r.name) && fw >= 6 && fh >= 6) {
-    el.push(rect('counter', 1, fh - 3, fw - 2, 1.4, 0.2), rect('rack', 0.3, 0.3, fw - 0.6, 1.2, 0.1));
-  } else if (r.kind === 'lift' && fw >= 3 && fh >= 3) {
-    el.push(Line_({ k: 'l1', x1: x, y1: y, x2: x + w, y2: y + h }), Line_({ k: 'l2', x1: x + w, y1: y, x2: x, y2: y + h }));
-  } else if (r.kind === 'pool' && fw >= 6 && fh >= 6) {
-    el.push(<Rect key="water" x={x + 0.8 * s} y={y + 0.8 * s} width={(fw - 1.6) * s} height={(fh - 1.6) * s} rx={0.8 * s} fill="#7CC8F2" stroke="#4A90D9" strokeWidth={0.8} />);
-    for (let k = 1; k < Math.floor((fw - 1.6) / 4); k++) el.push(<Line key={`ln${k}`} x1={x + (0.8 + k * 4) * s} y1={y + 1.5 * s} x2={x + (0.8 + k * 4) * s} y2={y + (fh - 1.5) * s} stroke="#fff" strokeWidth={0.6} strokeDasharray="3 3" />);
-  } else if (r.kind === 'garden' && fw >= 4 && fh >= 4) {
-    // A few trees along the lawn.
-    const n = Math.min(12, Math.max(1, Math.floor(Math.max(fw, fh) / 9))), rr = Math.min(2.2, Math.min(fw, fh) / 3);
-    for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; el.push(<Circle key={`tree${k}`} cx={x + (fw >= fh ? fw * t : fw / 2) * s} cy={y + (fw >= fh ? fh / 2 : fh * t) * s} r={rr * s} fill="#A8DDB0" stroke="#5FAE6B" strokeWidth={0.7} />); }
-  } else if (r.kind === 'parking') {
-    const vertical = fh >= fw, cw = Math.min(vertical ? fw - 1 : fh - 1, 6), cl = Math.min(vertical ? fh - 1 : fw - 1, 14.5);
-    if (cw >= 4.5 && cl >= 10) el.push(vertical ? rect('car', (fw - cw) / 2, (fh - cl) / 2, cw, cl, 1.2) : rect('car', (fw - cl) / 2, (fh - cw) / 2, cl, cw, 1.2), vertical ? rect('ws', (fw - cw) / 2 + 0.6, (fh - cl) / 2 + cl * 0.2, cw - 1.2, cl * 0.18, 0.3) : rect('ws', (fw - cl) / 2 + cl * 0.62, (fh - cw) / 2 + 0.6, cl * 0.18, cw - 1.2, 0.3));
-  }
-  return el;
+const MIN_ZOOM = 1, MAX_ZOOM = 5;
+
+// The floor as the 2D editor and the 3D view know it: the preview draws the same furniture, stairs, railings and trees, at the
+// same places and sizes. k: pixels per centimetre; the pieces are drawn in centimetres from the plot's corner.
+function piece(it: Pick<DocItem, 'cat' | 'x' | 'y' | 'rot' | 'w' | 'd'>, key: string, k: number) {
+  const line = 0.8 / k;
+  return <G key={key} transform={`translate(${it.x} ${it.y}) rotate(${it.rot})`}>{symbolOf(it).map((m, n) => {
+    const look = { fill: m.fill ?? 'none', stroke: m.stroke ?? FURN, strokeWidth: m.heavy ? line * 2 : line, strokeDasharray: m.dash ? `${2 / k} ${2 / k}` : undefined };
+    return m.t === 'rect' ? <Rect key={n} x={m.x} y={m.y} width={m.w} height={m.h} rx={m.r ?? 0} {...look} />
+      : m.t === 'oval' ? <Ellipse key={n} cx={m.x} cy={m.y} rx={m.rx} ry={m.ry} {...look} />
+      : m.t === 'line' ? <Line key={n} x1={m.x1} y1={m.y1} x2={m.x2} y2={m.y2} {...look} />
+      : <Polygon key={n} points={m.pts.map(q => q.join(',')).join(' ')} {...look} />;
+  })}</G>;
 }
-const Line_ = ({ k, x1, y1, x2, y2 }: { k: string; x1: number; y1: number; x2: number; y2: number }) => <Line key={k} x1={x1} y1={y1} x2={x2} y2={y2} stroke={FURN} strokeWidth={0.7} />;
+const Contents = memo(function Contents({ doc, level, k }: { doc: PlanDoc; level: number; k: number }) {
+  const f = doc.floors[level], line = 0.7 / k;
+  if (!f) return null;
+  const segs = floorWalls(f);
+  return <G>
+    {f.rooms.map(r => {
+      const sp = roomStairs(doc, level, r); if (!sp) return null;
+      const up = sp.up, a = up[up.length - 2], b = up[up.length - 1], ang = a && b ? Math.atan2(b.y - a.y, b.x - a.x) : 0, hd = 6 / k;
+      return <G key={r.id}>
+        {[...sp.steps, ...(sp.landing ? [sp.landing] : [])].map((q, n) => <Rect key={n} x={q.x} y={q.y} width={q.w} height={q.h} fill="none" stroke={FURN} strokeWidth={line} />)}
+        {!!a && !!b && <G><Polyline points={up.map(q => `${q.x},${q.y}`).join(' ')} fill="none" stroke={PAPER_INK} strokeWidth={1 / k} /><Polygon points={[[b.x, b.y], [b.x - hd * Math.cos(ang - 0.4), b.y - hd * Math.sin(ang - 0.4)], [b.x - hd * Math.cos(ang + 0.4), b.y - hd * Math.sin(ang + 0.4)]].map(q => q.join(',')).join(' ')} fill={PAPER_INK} /></G>}
+      </G>;
+    })}
+    {f.rooms.filter(r => r.kind === 'lift').map(r => { const b = bounds(r.pts), m = f.int; return <G key={r.id}><Line x1={b.x + m} y1={b.y + m} x2={b.x + b.w - m} y2={b.y + b.h - m} stroke={FURN} strokeWidth={line} /><Line x1={b.x + b.w - m} y1={b.y + m} x2={b.x + m} y2={b.y + b.h - m} stroke={FURN} strokeWidth={line} /></G>; })}
+    {f.rooms.flatMap(r => gardenTrees(f, r).map((q, n) => piece({ cat: 'tree', x: q.x, y: q.y, w: q.r * 2, d: q.r * 2, rot: 0 }, `${r.id}t${n}`, k)))}
+    {railings(doc, level, segs).map((q, n) => <G key={`rail${n}`}><Line x1={q.a.x} y1={q.a.y} x2={q.b.x} y2={q.b.y} stroke={PAPER_INK} strokeWidth={8} /><Line x1={q.a.x} y1={q.a.y} x2={q.b.x} y2={q.b.y} stroke="#fff" strokeWidth={4} /></G>)}
+    {[...f.items.filter(isFlat), ...f.items.filter(it => !isFlat(it))].map(it => piece(it, it.id, k))}
+  </G>;
+});
 
 // Compass-aligned drawing generated from the plan geometry: north is always up. Plot, margins, road, walls with thickness,
 // doors with their swing, windows, dimension chains, clear room sizes, compass and scale bar.
 // viewW/viewH is the space the drawing may use at 100% zoom; with viewH the whole plot fits both ways (full-screen), without it the plot fits the width.
-function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input: PlanInput; floor: Floor; viewW: number; viewH?: number; zoom: number }) {
+function Drawing({ plan, input, doc, floor, viewW, viewH, zoom }: { plan: Plan; input: PlanInput; doc: PlanDoc; floor: Floor; viewW: number; viewH?: number; zoom: number }) {
   const road = plan.roadSide, ink = colors.ink, muted = colors.muted, b = plan.shell || plan.build;
   const arch: ArchStyle = input.arch || 'contemporary', FILL = PALETTES[arch], wall = WALL_BY_STYLE[arch];
   const pad = 46, fit = Math.max(1, Math.min((viewW - pad * 2) / plan.plotE, viewH ? (viewH - pad * 2 - 18) / plan.plotN : Infinity)), scale = fit * zoom, drawW = pad * 2 + plan.plotE * scale;
@@ -120,17 +108,26 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
 
   const doorEl = (d: Door) => {
     const t = d.t * scale, w = d.width * scale, cx = sx(d.x), cy = sy(d.y), horizontal = d.wall === 'h';
+    const slides = drawn?.openings[floor.doors.findIndex(q => q.id === d.id)]?.style === 'sliding';
     const gap = horizontal ? { x: cx - w / 2, y: cy - t / 2, w, h: t } : { x: cx - t / 2, y: cy - w / 2, w: t, h: w };
+    const plain = <Rect x={gap.x} y={gap.y} width={gap.w} height={gap.h} fill="#fff" />;
+    // An open way through has no leaf; some doors slide (a lift, a small dressing room); the main door has two leaves.
+    if (d.open) return <G key={d.id}>{plain}</G>;
+    if (slides) return <G key={d.id}>{plain}<Line x1={horizontal ? gap.x : cx} y1={horizontal ? cy : gap.y} x2={horizontal ? gap.x + w : cx} y2={horizontal ? cy : gap.y + w} stroke={PAPER_INK} strokeWidth={1.1} /></G>;
+    if (d.entry) return <G key={d.id}>{plain}{[-1, 1].map(e => {
+      const hx = horizontal ? cx + e * w / 2 : cx, hy = horizontal ? cy : cy + e * w / 2, tx = hx + d.swing.x * w / 2, ty = hy + d.swing.y * w / 2, turn = (tx - hx) * (cy - hy) - (ty - hy) * (cx - hx) > 0 ? 1 : 0;
+      return <G key={e}><Line x1={hx} y1={hy} x2={tx} y2={ty} stroke={DOOR} strokeWidth={1.8} /><Path d={`M ${tx} ${ty} A ${w / 2} ${w / 2} 0 0 ${turn} ${cx} ${cy}`} stroke={DOOR} strokeWidth={0.7} fill="none" opacity={0.75} /></G>;
+    })}</G>;
     const sign = d.hinge === 'lo' ? -1 : 1;
     const hinge = horizontal ? { x: cx + sign * w / 2, y: cy } : { x: cx, y: cy + sign * w / 2 };
     const closed = horizontal ? { x: cx - sign * w / 2, y: cy } : { x: cx, y: cy - sign * w / 2 };
     const leaf = { x: hinge.x + d.swing.x * w, y: hinge.y + d.swing.y * w };
     const v1 = { x: leaf.x - hinge.x, y: leaf.y - hinge.y }, v2 = { x: closed.x - hinge.x, y: closed.y - hinge.y };
-    const sweep = v1.x * v2.y - v1.y * v2.x > 0 ? 1 : 0, colour = d.entry ? DOOR : PAPER_INK;
+    const sweep = v1.x * v2.y - v1.y * v2.x > 0 ? 1 : 0;
     return <G key={d.id}>
-      <Rect x={gap.x} y={gap.y} width={gap.w} height={gap.h} fill="#fff" />
-      <Line x1={hinge.x} y1={hinge.y} x2={leaf.x} y2={leaf.y} stroke={colour} strokeWidth={d.entry ? 1.8 : 1.1} />
-      <Path d={`M ${leaf.x} ${leaf.y} A ${w} ${w} 0 0 ${sweep} ${closed.x} ${closed.y}`} stroke={colour} strokeWidth={0.7} strokeDasharray={d.entry ? undefined : '2 2'} fill="none" opacity={0.75} />
+      {plain}
+      <Line x1={hinge.x} y1={hinge.y} x2={leaf.x} y2={leaf.y} stroke={PAPER_INK} strokeWidth={1.1} />
+      <Path d={`M ${leaf.x} ${leaf.y} A ${w} ${w} 0 0 ${sweep} ${closed.x} ${closed.y}`} stroke={PAPER_INK} strokeWidth={0.7} strokeDasharray="2 2" fill="none" opacity={0.75} />
     </G>;
   };
   const windowEl = (o: Opening) => {
@@ -141,6 +138,11 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
       : <G key={o.id}><Rect x={cx - t / 2} y={cy - w / 2} width={t} height={w} fill="#fff" stroke={PAPER_INK} strokeWidth={0.8} /><Line x1={cx} y1={cy - w / 2} x2={cx} y2={cy + w / 2} stroke="#4A90D9" strokeWidth={1.4} /></G>;
   };
 
+  // Doors and windows sit in the middle of their wall, as in the editor (the generator measures outer walls on their outside face).
+  const drawn = doc.floors[plan.floors.indexOf(floor)], onWall = <T extends { x: number; y: number }>(o: T, k: number): T => { const q = drawn?.openings[k]; return q ? { ...o, x: q.x / CM_PER_FT, y: q.y / CM_PER_FT } : o; };
+  const doors = floor.doors.map(onWall), glass = floor.windows.filter(o => o.type === 'window').map((o, k) => onWall(o, floor.doors.length + k)), vents = floor.windows.filter(o => o.type !== 'window');
+  const pieces = (drawn?.items ?? []).filter(it => !isFlat(it)).flatMap(itemBoxes).map(q => { const c = boxCorners(q), xs = c.map(p => sx(p.x / CM_PER_FT)), ys = c.map(p => sy(p.y / CM_PER_FT)); return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
+
   // Label placement: names and clear sizes sit in the middle of the clear room; rooms too small for any label get a number.
   const unlabeled: { n: number; room: Room }[] = [];
   const labels = floor.rooms.map(r => {
@@ -150,18 +152,18 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
     const showDim = !open && !!fit && !fit.rotate && textWidth(dimText, 8) <= w - 6 && h >= 36;
     let n = 0;
     if (!fit && !open) { n = unlabeled.length + 1; unlabeled.push({ n, room: r }); }
-    // Keep the label clear of the door swings that open into this room: try the centre and the room's corners, take the least overlap.
+    // Keep the label clear of the furniture and of the door swings that open into this room: try places from the middle outwards, take the least overlap.
     let lx = cx, ly = cy;
     if (fit && !open) {
       const tw = Math.max(textWidth(fit.text, fit.size), showDim ? textWidth(dimText, 8) : 0), th = showDim ? fit.size + 14 : fit.size + 2;
       const bw = fit.rotate ? th : tw, bh = fit.rotate ? tw : th, mx = Math.max(0, (w - bw) / 2), my = Math.max(0, (h - bh) / 2);
-      const boxes = floor.doors.filter(d => d.room === r.id).map(d => {
+      const boxes = doors.filter(d => d.room === r.id).map(d => {
         const dw = d.width * scale, dx = sx(d.x), dy = sy(d.y);
         return d.wall === 'h' ? { x0: dx - dw / 2 - 2, x1: dx + dw / 2 + 2, y0: Math.min(dy, dy + d.swing.y * dw) - 2, y1: Math.max(dy, dy + d.swing.y * dw) + 2 }
           : { x0: Math.min(dx, dx + d.swing.x * dw) - 2, x1: Math.max(dx, dx + d.swing.x * dw) + 2, y0: dy - dw / 2 - 2, y1: dy + dw / 2 + 2 };
-      });
+      }).concat(pieces.filter(q => q.x1 > x && q.x0 < x + w && q.y1 > y && q.y0 < y + h));
       let best = Infinity;
-      for (const [ox, oy] of [[0, 0], [0, -my], [0, my], [-mx, 0], [mx, 0], [-mx, -my], [mx, -my], [-mx, my], [mx, my]]) {
+      for (const [ox, oy] of LABEL_SPOTS.map(([u, v]) => [u * mx, v * my])) {
         const bx0 = cx + ox - bw / 2, bx1 = cx + ox + bw / 2, by0 = cy + oy - bh / 2, by1 = cy + oy + bh / 2;
         const hit = boxes.reduce((a, q) => a + Math.max(0, Math.min(bx1, q.x1) - Math.max(bx0, q.x0)) * Math.max(0, Math.min(by1, q.y1) - Math.max(by0, q.y0)), 0);
         if (hit < best - 0.5) { best = hit; lx = cx + ox; ly = cy + oy; }
@@ -194,10 +196,10 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
           {/* Walls: the building footprint is wall colour; each clear room is painted over it, so the gaps left are the real wall thickness. */}
           {labels.filter(({ r }) => r.outside).map(({ r, w, h, x, y }) => <Rect key={r.id} x={x} y={y} width={Math.max(0, w)} height={Math.max(0, h)} fill={FILL[r.kind]} />)}
           <Rect x={sx(b.x)} y={sy(b.y)} width={b.w * scale} height={b.h * scale} fill={wall} />
-          {labels.filter(({ r }) => !r.outside).map(({ r, w, h, x, y }) => <Rect key={r.id} x={x} y={y} width={Math.max(0, w)} height={Math.max(0, h)} fill={FILL[r.kind]} />)}
-          {labels.map(({ r, w, h, x, y }) => <G key={`f-${r.id}`} opacity={0.75}>{furniture(r, x, y, w, h, scale)}</G>)}
-          {floor.windows.map(windowEl)}
-          {floor.doors.map(doorEl)}
+          {labels.filter(({ r }) => !r.outside).map(({ r, w, h, x, y }) => <Rect key={r.id} x={x} y={y} width={Math.max(0, w)} height={Math.max(0, h)} fill={r.outdoor && /terrace|balcony|sit-out/i.test(r.name) ? PAVED : FILL[r.kind]} />)}
+          <G transform={`translate(${pad} ${pad}) scale(${scale / CM_PER_FT})`}><Contents doc={doc} level={plan.floors.indexOf(floor)} k={scale / CM_PER_FT} /></G>
+          {[...glass, ...vents].map(windowEl)}
+          {doors.map(doorEl)}
           {labels.map(({ r, cx, cy, fit, open, showDim, dimText, n, w, h }) => <G key={`l-${r.id}`}>
             {!!fit && !open && <SvgText x={cx} y={cy + (showDim ? -2 : fit.size * 0.35)} fontSize={fit.size} fontWeight="600" stroke="#fff" strokeWidth={3} strokeOpacity={0.85} fill="#fff" textAnchor="middle" transform={fit.rotate ? `rotate(-90 ${cx} ${cy})` : undefined}>{fit.text}</SvgText>}
             {!!fit && <SvgText x={cx} y={cy + (showDim ? -2 : fit.size * 0.35)} fontSize={fit.size} fontWeight="600" fill={PAPER_INK} textAnchor="middle" transform={fit.rotate ? `rotate(-90 ${cx} ${cy})` : undefined}>{open ? '' : fit.text}</SvgText>}
@@ -233,7 +235,7 @@ function Controls({ zoom, setZoom, onExpand }: { zoom: number; setZoom: (f: (z: 
 const Compass = () => <Svg width={44} height={44} viewBox="-22 -22 44 44" accessibilityLabel={t('Compass, north is up')}><Circle cx={0} cy={2} r={14} fill="#fff" stroke={PAPER_INK} strokeWidth={0.8} /><Path d="M0 -9 L4 4 L0 1 L-4 4 Z" fill={PAPER_INK} /><Path d="M0 13 L4 0 L0 3 L-4 0 Z" fill="#CFC6E8" /><SvgText x={0} y={-12} fontSize={8} fontWeight="700" fill={colors.ink} textAnchor="middle">N</SvgText></Svg>;
 
 // Full-screen viewer: the whole plot fits the screen at 100%; pinch with two fingers or use +/- to zoom, drag to pan in both directions.
-function FullScreen({ plan, input, startFloor, onClose }: { plan: Plan; input: PlanInput; startFloor: number; onClose: () => void }) {
+function FullScreen({ plan, input, doc, startFloor, onClose }: { plan: Plan; input: PlanInput; doc: PlanDoc; startFloor: number; onClose: () => void }) {
   const [zoom, setZoom] = useState(1), [fi, setFi] = useState(startFloor), [box, setBox] = useState({ w: 0, h: 0 }), [pinching, setPinching] = useState(false);
   const pinch = useRef<{ d: number; z: number } | null>(null);
   const dist = (t: readonly { pageX: number; pageY: number }[]) => Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
@@ -262,7 +264,7 @@ function FullScreen({ plan, input, startFloor, onClose }: { plan: Plan; input: P
       <View style={{ flex: 1 }} onLayout={e => setBox({ w: Math.floor(e.nativeEvent.layout.width), h: Math.floor(e.nativeEvent.layout.height) })} onTouchMove={onMove} onTouchEnd={end} onTouchCancel={end}>
         {box.w > 0 && <ScrollView scrollEnabled={!pinching} showsVerticalScrollIndicator={zoom > 1} contentContainerStyle={{ flexGrow: 1 }}>
           <ScrollView horizontal scrollEnabled={!pinching} showsHorizontalScrollIndicator={zoom > 1} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
-            <View style={{ minWidth: box.w, minHeight: box.h, justifyContent: 'center' }}><Drawing plan={plan} input={input} floor={floor} viewW={box.w} viewH={box.h - 40} zoom={zoom} /></View>
+            <View style={{ minWidth: box.w, minHeight: box.h, justifyContent: 'center' }}><Drawing plan={plan} input={input} doc={doc} floor={floor} viewW={box.w} viewH={box.h - 40} zoom={zoom} /></View>
           </ScrollView>
         </ScrollView>}
       </View>
@@ -272,6 +274,7 @@ function FullScreen({ plan, input, startFloor, onClose }: { plan: Plan; input: P
 
 // Inline plan card: compass, zoom controls, a full-screen button, and the drawing at the width of the card.
 export default function FloorPlan({ plan, input, floor }: { plan: Plan; input: PlanInput; floor: Floor }) {
+  const doc = useMemo(() => planToDoc(plan, input), [plan, input]);
   const [width, setWidth] = useState(0), [zoom, setZoom] = useState(1), [full, setFull] = useState(false);
   return <View style={{ gap: 8 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -280,9 +283,9 @@ export default function FloorPlan({ plan, input, floor }: { plan: Plan; input: P
       <Controls zoom={zoom} setZoom={setZoom} onExpand={() => setFull(true)} />
     </View>
     <View onLayout={e => setWidth(Math.floor(e.nativeEvent.layout.width))} style={{ width: '100%' }}>
-      {width > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={zoom > 1} scrollEnabled={zoom > 1} nestedScrollEnabled><Drawing plan={plan} input={input} floor={floor} viewW={width} zoom={zoom} /></ScrollView>}
+      {width > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={zoom > 1} scrollEnabled={zoom > 1} nestedScrollEnabled><Drawing plan={plan} input={input} doc={doc} floor={floor} viewW={width} zoom={zoom} /></ScrollView>}
     </View>
-    {full && <FullScreen plan={plan} input={input} startFloor={Math.max(0, plan.floors.indexOf(floor))} onClose={() => setFull(false)} />}
+    {full && <FullScreen plan={plan} input={input} doc={doc} startFloor={Math.max(0, plan.floors.indexOf(floor))} onClose={() => setFull(false)} />}
   </View>;
 }
 

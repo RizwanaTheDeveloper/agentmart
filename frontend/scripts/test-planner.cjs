@@ -84,7 +84,8 @@ test('wall thickness: every clear room is its cell minus half an internal wall, 
   for (const facing of FACINGS) for (const levels of [1, 2]) {
     const p = e.buildPlan({ ...e.defaultInput(), facing, levels }), b = p.build;
     for (const f of p.floors) for (const r of f.rooms) {
-      const edge = [r.x - b.x, b.x + b.w - (r.x + r.w), r.y - b.y, b.y + b.h - (r.y + r.h)].map(v => Math.abs(v) < 1e-6);
+      if (!e.isWalledRoom(r)) continue; // a balcony or car porch has no walls of its own
+      const side = e.sideContact(r, f.rooms), edge = [r.x - b.x, b.x + b.w - (r.x + r.w), r.y - b.y, b.y + b.h - (r.y + r.h)].map((v, k) => Math.abs(v) < 1e-6 || side['WENS'[k]] === 'outer'); // a wall to an open balcony is an outer wall
       const inset = [r.inner.x - r.x, r.x + r.w - (r.inner.x + r.inner.w), r.inner.y - r.y, r.y + r.h - (r.inner.y + r.inner.h)];
       inset.forEach((v, k) => near(v, edge[k] ? c.extWall : c.intWall / 2, 1e-6));
     }
@@ -575,9 +576,8 @@ test('starter furniture: rooms are furnished inside their clear area, and old de
       const has = (kind, item) => f.rooms.filter(r => r.kind === kind).every(r => { const b = m.bounds(r.pts); return f.items.some(it => it.cat === item && it.x > b.x && it.x < b.x + b.w && it.y > b.y && it.y < b.y + b.h); });
       assert.ok(has('bath', 'wc'), 'every bathroom has a WC');
       if (f.level === 0) { assert.ok(f.items.some(it => it.cat.startsWith('sofa')), 'the living room has a sofa'); assert.ok(f.items.some(it => it.cat === 'rug')); }
-      // Things against the south wall face into the room; the fridge backs onto whichever wall it stands against.
-      for (const it of f.items.filter(x => ['wardrobe', 'bookshelf'].includes(x.cat))) assert.equal(it.rot, 180, `${it.cat} faces into the room`);
-      for (const it of f.items.filter(x => x.cat === 'fridge')) assert.ok(backsOntoWall(m, f, it), 'the fridge backs onto a wall');
+      // Storage and the fridge back onto a wall and face into the room, whichever wall that is.
+      for (const it of f.items.filter(x => ['wardrobe', 'wardrobe-small', 'bookshelf', 'fridge'].includes(x.cat))) assert.ok(backsOntoWall(m, f, it), `${it.cat} backs onto a wall`);
     }
     // A design saved without furniture gets it back; a furnished one is left alone.
     const bare = structuredClone(doc); for (const f of bare.floors) f.items = [];
@@ -632,7 +632,7 @@ test('areas: carpet area is the clear rooms, built-up area is the footprint to t
   for (const i of briefInputs(e)) {
     const p = e.buildPlan(i), doc = c.planToDoc(p, i), f = doc.floors[0], a = m.floorAreas(f), pf = p.floors[0];
     const tag = `${i.width}x${i.depth} ${i.facing} ${i.bedrooms}BHK`, close = (got, want, what) => assert.ok(Math.abs(got - want) < 0.25, `${tag} ${what}: ${got.toFixed(2)} sq ft, expected ${want.toFixed(2)}`); // corners kept to 0.1 cm
-    close(a.indoor, pf.rooms.filter(r => !r.outdoor && !r.outside).reduce((n, r) => n + r.area, 0), 'carpet');
+    close(a.indoor, pf.rooms.filter(r => e.isWalledRoom(r)).reduce((n, r) => n + r.area, 0), 'carpet'); // the open car porch is not carpet area
     // Built-up: the building outline to the outside of the outer walls, less the open car porch (it has no walls of its own).
     // Only for layouts that fit: one that does not is drawn to show the problem, not to be measured.
     if (p.issues.some(x => x.level === 'error')) continue;
@@ -1152,7 +1152,7 @@ test('kitchen windows sit above the platform and its splash-back', async () => {
       const t = o.angle * Math.PI / 180, n = { x: -Math.sin(t), y: Math.cos(t) };
       const lit = f.rooms.filter(r => m.isWalled(r) && [1, -1].some(k => m.pointInPolygon({ x: o.x + n.x * k * 25, y: o.y + n.y * k * 25 }, r.pts)));
       if (lit.length === 1 && lit[0].kind === 'kitchen') { seen++; assert.equal(o.sill, c.KITCHEN_SILL); assert.ok(o.sill + o.height <= f.height - 30, 'below the lintel'); }
-      else if (!lit.some(r => r.kind === 'kitchen')) assert.equal(o.sill ?? 90, 90);
+      else if (!lit.some(r => r.kind === 'kitchen')) assert.equal(o.sill ?? 90, lit.length === 1 && (lit[0].kind === 'bath' || /^(Store|Pantry|Dress|Walk-in)/.test(lit[0].name)) ? 150 : 90, lit[0]?.name); // high windows keep a bathroom private and a store's walls free
     }
   }
   assert.ok(seen >= 8, `${seen} kitchen windows`);
