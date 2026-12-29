@@ -1,0 +1,215 @@
+/* Properties page toolbar: search, type and sort, more filters and the grid/list switch in one soft, rounded card.
+   Scoped to .prop-toolbar (studio.tsx) so no other page changes. Dark-theme rules sit at the end of this file;
+   this file is not part of scripts/generate-dark-theme.mjs, so every colour set here has a dark counterpart below. */
+
+.main-shell .prop-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  padding: 12px; margin-bottom: 10px; border-radius: 22px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .94), rgba(246, 238, 253, .94));
+  border: 1px solid rgba(101, 52, 220, .10);
+  box-shadow: 0 12px 30px -16px rgba(101, 52, 220, .38), inset 0 1px 0 rgba(255, 255, 255, .9);
+}
+
+/* Search: a pill with a gradient icon bubble and a clear button */
+.main-shell .prop-toolbar > .search-field {
+  flex: 1 1 100%; min-height: 50px; gap: 10px; padding: 0 7px; border-radius: 999px;
+  border: 1.5px solid transparent; background: #fff; color: #6534DC;
+  box-shadow: 0 3px 12px -5px rgba(101, 52, 220, .22);
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.main-shell .prop-toolbar > .search-field:hover { border-color: #E4D3F8; }
+.main-shell .prop-toolbar > .search-field:focus-within { border-color: #B28CF0; box-shadow: 0 0 0 4px rgba(101, 52, 220, .12), 0 3px 12px -5px rgba(101, 52, 220, .22); }
+.main-shell .prop-toolbar > .search-field > svg {
+  box-sizing: border-box; width: 36px; height: 36px; padding: 9px; border-radius: 50%;
+  background: linear-gradient(135deg, #7B4BEA, #C923C3); color: #fff;
+  box-shadow: 0 4px 10px -4px rgba(201, 35, 195, .55);
+}
+.main-shell .prop-toolbar > .search-field input { min-height: 46px; font-size: .92rem; color: #2E2945; }
+.main-shell .prop-toolbar > .search-field input::placeholder { color: #A99BC4; }
+.main-shell .prop-toolbar .search-clear {
+  flex: none; width: 30px; height: 30px; margin-right: 3px; border-radius: 50%;
+  display: grid; place-items: center; background: #F4EBFA; color: #6534DC;
+}
+.main-shell .prop-toolbar .search-clear:hover { background: #EADCF8; }
+
+/* Type and sort: soft lavender pills (PillSelect, pill-select.tsx) that open a styled menu */
+.main-shell .prop-toolbar > .pill-select { position: relative; flex: 1 1 0; min-width: 0; }
+.main-shell .pill-select-btn {
+  width: 100%; height: 42px; display: flex; align-items: center; gap: 6px;
+  padding: 0 12px 0 15px; border-radius: 999px; border: 1.5px solid #EFE4FA; background: #F8F2FE;
+  color: #4B2A9E; font-size: .8rem; font-weight: 600; text-align: left;
+  transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+.main-shell .pill-select-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.main-shell .pill-chev { color: #6534DC; transition: transform .2s ease; }
+.main-shell .pill-select-btn:hover { border-color: #D9C4F6; background: #F4EBFD; }
+.main-shell .pill-select.open .pill-select-btn { border-color: #B28CF0; background: #fff; box-shadow: 0 0 0 4px rgba(101, 52, 220, .12); }
+.main-shell .pill-select.open .pill-chev { transform: rotate(180deg); }
+
+/* The menu: a rounded card that pops below the pill */
+.main-shell .pill-menu {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; min-width: max(100%, 210px); max-width: calc(100vw - 32px);
+  display: flex; flex-direction: column; gap: 3px; padding: 7px; border-radius: 20px; max-height: 300px; overflow-y: auto; overscroll-behavior: contain;
+  background: rgba(255, 255, 255, .98); border: 1px solid rgba(101, 52, 220, .12);
+  box-shadow: 0 18px 40px -14px rgba(101, 52, 220, .45), 0 2px 6px rgba(46, 41, 69, .06);
+  transform-origin: top left; animation: pill-menu-in .16s ease-out;
+}
+@keyframes pill-menu-in { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
+.main-shell .pill-menu > button {
+  display: flex; align-items: center; gap: 11px; min-height: 46px; padding: 6px 12px 6px 7px; border-radius: 14px;
+  color: #2E2945; font-size: .9rem; font-weight: 500; text-align: left; background: transparent;
+  transition: background-color .15s ease;
+}
+.main-shell .pill-menu > button:hover { background: #F6EEFD; }
+.main-shell .pill-opt-icon {
+  flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+  background: #F1E8FC; color: #6534DC;
+}
+.main-shell .pill-opt-label { flex: 1; min-width: 0; }
+.main-shell .pill-menu > button.selected { background: linear-gradient(135deg, rgba(123, 75, 234, .12), rgba(201, 35, 195, .12)); color: #4B2A9E; font-weight: 700; }
+.main-shell .pill-menu > button.selected .pill-opt-icon { background: linear-gradient(135deg, #7B4BEA, #C923C3); color: #fff; box-shadow: 0 4px 10px -4px rgba(201, 35, 195, .55); }
+.main-shell .pill-opt-check { color: #C923C3; }
+
+/* More filters: a gradient circle with a pink count badge */
+.main-shell .prop-toolbar .filter-toggle {
+  flex: none; width: 42px; height: 42px; min-height: 42px; padding: 0; border-radius: 50%; border: 0;
+  background: linear-gradient(135deg, #7B4BEA, #C923C3); color: #fff;
+  box-shadow: 0 6px 14px -6px rgba(201, 35, 195, .6);
+  transition: transform .12s ease, box-shadow .18s ease;
+}
+.main-shell .prop-toolbar .filter-toggle:hover { box-shadow: 0 8px 18px -6px rgba(201, 35, 195, .7); }
+.main-shell .prop-toolbar .filter-toggle:active { transform: scale(.93); }
+.main-shell .prop-toolbar .filter-badge { top: -4px; right: -4px; background: #FF5FA2; color: #fff; border: 2px solid #fff; }
+
+/* Grid / list: a rounded segmented switch */
+.main-shell .prop-toolbar > .view-toggle {
+  flex: none; align-self: center; height: 42px; padding: 3px; gap: 2px; border: 0; border-radius: 999px;
+  background: #F3EAFD; overflow: visible;
+}
+.main-shell .prop-toolbar > .view-toggle > button {
+  width: 40px; min-width: 40px; height: 36px; border-radius: 999px; display: grid; place-items: center;
+  color: #8B79AA; background: transparent; transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.main-shell .prop-toolbar > .view-toggle > button.active { background: #fff; color: #6534DC; box-shadow: 0 2px 8px -2px rgba(101, 52, 220, .35); }
+
+/* Result count: a small pill with a gradient dot */
+.main-shell .prop-toolbar + .result-label { align-items: center; margin: 2px 4px 12px; }
+.main-shell .result-count {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px;
+  background: rgba(101, 52, 220, .08); color: #5124BC; font-size: .78rem; font-weight: 600;
+}
+.main-shell .result-count::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: linear-gradient(135deg, #7B4BEA, #C923C3); }
+.main-shell .result-count b { color: #C923C3; }
+
+@media (min-width: 761px) {
+  .main-shell .prop-toolbar > .search-field { flex: 1 1 320px; }
+  .main-shell .prop-toolbar > .pill-select { flex: 0 1 200px; }
+}
+
+/* ---- Dark theme ---- */
+html[data-theme="dark"] .main-shell .prop-toolbar {
+  background: linear-gradient(135deg, #251D2D, #2C2036); border-color: #3E2F4A;
+  box-shadow: 0 12px 30px -16px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+html[data-theme="dark"] .main-shell .prop-toolbar > .search-field { background: #1E1726; color: #D7C1F2; box-shadow: none; }
+html[data-theme="dark"] .main-shell .prop-toolbar > .search-field:hover { border-color: #46364F; }
+html[data-theme="dark"] .main-shell .prop-toolbar > .search-field:focus-within { border-color: #8E6BD6; box-shadow: 0 0 0 4px rgba(178, 140, 240, .16); }
+html[data-theme="dark"] .main-shell .prop-toolbar > .search-field input { color: #EEE6F7; }
+html[data-theme="dark"] .main-shell .prop-toolbar > .search-field input::placeholder { color: #8F7FA8; }
+html[data-theme="dark"] .main-shell .prop-toolbar .search-clear { background: #3A2B48; color: #D7C1F2; }
+html[data-theme="dark"] .main-shell .pill-select-btn { background: #2A2133; border-color: #46364F; color: #E2D2F7; }
+html[data-theme="dark"] .main-shell .pill-chev { color: #D7C1F2; }
+html[data-theme="dark"] .main-shell .pill-select-btn:hover { border-color: #5A4766; background: #31263B; }
+html[data-theme="dark"] .main-shell .pill-select.open .pill-select-btn { border-color: #8E6BD6; background: #31263B; box-shadow: 0 0 0 4px rgba(178, 140, 240, .16); }
+html[data-theme="dark"] .main-shell .pill-menu { background: rgba(37, 29, 45, .98); border-color: #46364F; box-shadow: 0 18px 40px -14px rgba(0, 0, 0, .7); }
+html[data-theme="dark"] .main-shell .pill-menu > button { color: #EEE6F7; }
+html[data-theme="dark"] .main-shell .pill-menu > button:hover { background: #31263B; }
+html[data-theme="dark"] .main-shell .pill-opt-icon { background: #3A2B48; color: #D7C1F2; }
+html[data-theme="dark"] .main-shell .pill-menu > button.selected { background: linear-gradient(135deg, rgba(123, 75, 234, .25), rgba(201, 35, 195, .22)); color: #fff; }
+html[data-theme="dark"] .main-shell .pill-opt-check { color: #F08BEA; }
+html[data-theme="dark"] .main-shell .prop-toolbar .filter-badge { border-color: #251D2D; }
+html[data-theme="dark"] .main-shell .prop-toolbar > .view-toggle { background: #1E1726; }
+html[data-theme="dark"] .main-shell .prop-toolbar > .view-toggle > button { color: #9C8BB5; }
+html[data-theme="dark"] .main-shell .prop-toolbar > .view-toggle > button.active { background: #3A2B48; color: #fff; box-shadow: none; }
+html[data-theme="dark"] .main-shell .result-count { background: rgba(215, 193, 242, .10); color: #D7C1F2; }
+html[data-theme="dark"] .main-shell .result-count b { color: #F08BEA; }
+
+/* ===== More filters panel (property-filters-panel.tsx) ===== */
+.main-shell .pill-select { position: relative; }
+.main-shell .filter-panel {
+  gap: 12px; margin: 4px 0 12px; padding: 14px; border-radius: 24px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .96), rgba(246, 238, 253, .96));
+  border: 1px solid rgba(101, 52, 220, .10);
+  box-shadow: 0 16px 36px -18px rgba(101, 52, 220, .4);
+  animation: pill-menu-in .18s ease-out;
+}
+.main-shell .filter-panel .fp-head { display: flex; align-items: center; gap: 11px; padding: 2px 2px 4px; }
+.main-shell .filter-panel .fp-head-icon {
+  flex: none; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center;
+  background: linear-gradient(135deg, #7B4BEA, #C923C3); color: #fff; box-shadow: 0 6px 14px -6px rgba(201, 35, 195, .6);
+}
+.main-shell .filter-panel .fp-head-text { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.main-shell .filter-panel .fp-head-text h3 { margin: 0; font-size: 1.05rem; font-weight: 800; color: #2E2945; }
+.main-shell .filter-panel .fp-head-text small { font-size: .75rem; color: #8B79AA; }
+.main-shell .filter-panel .fp-close { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: #F1E8FC; color: #6534DC; }
+.main-shell .filter-panel .fp-close:hover { background: #E7D9FA; }
+
+/* Each group: a white card with an icon bubble beside the title */
+.main-shell .filter-panel .fp-group { padding: 13px; border-radius: 18px; background: #fff; border: 1px solid #F1E8FA; box-shadow: 0 3px 12px -8px rgba(101, 52, 220, .25); }
+.main-shell .filter-panel .fp-group h4 { display: flex; align-items: center; gap: 9px; margin: 0 0 11px; font-size: .9rem; font-weight: 700; color: #2E2945; }
+.main-shell .filter-panel .fp-icon { flex: none; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: #F1E8FC; color: #6534DC; }
+.main-shell .filter-panel .fp-grid { gap: 10px; }
+.main-shell .filter-panel .fp-pair { grid-template-columns: 1fr 1fr; }
+.main-shell .filter-panel .fp-field { gap: 5px; font-size: .72rem; font-weight: 600; color: #8B79AA; }
+.main-shell .filter-panel .fp-field input {
+  min-height: 42px; padding: 0 15px; border-radius: 999px; border: 1.5px solid #EFE4FA; background: #F8F2FE;
+  color: #2E2945; font-size: .85rem; transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease;
+}
+.main-shell .filter-panel .fp-field input::placeholder { color: #A99BC4; }
+.main-shell .filter-panel .fp-field input:hover { border-color: #D9C4F6; }
+.main-shell .filter-panel .fp-field input:focus { outline: none; border-color: #B28CF0; background: #fff; box-shadow: 0 0 0 4px rgba(101, 52, 220, .12); }
+.main-shell .filter-panel .pill-select-btn { font-size: .85rem; }
+
+/* Chips: lavender pills; chosen ones turn gradient with a tick */
+.main-shell .filter-panel .fp-chips { gap: 7px; }
+.main-shell .filter-panel .fp-chips button {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 14px; border-radius: 999px;
+  border: 1.5px solid #EFE4FA; background: #F8F2FE; color: #5124BC; font-size: .8rem; font-weight: 600;
+  transition: transform .12s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.main-shell .filter-panel .fp-chips button:hover { border-color: #D9C4F6; background: #F3E9FD; }
+.main-shell .filter-panel .fp-chips button:active { transform: scale(.95); }
+.main-shell .filter-panel .fp-chips button.active { border-color: transparent; background: linear-gradient(135deg, #7B4BEA, #C923C3); color: #fff; box-shadow: 0 5px 12px -6px rgba(201, 35, 195, .6); }
+
+/* Buttons: soft reset and a gradient "Show results" pill, stuck to the bottom while scrolling */
+.main-shell .filter-panel .fp-actions {
+  gap: 10px; margin: 2px -14px -14px; padding: 12px 14px 14px; border-radius: 0 0 24px 24px;
+  background: linear-gradient(180deg, rgba(246, 238, 253, 0), rgba(246, 238, 253, .97) 30%);
+}
+.main-shell .filter-panel .fp-clear {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; border-radius: 999px;
+  border: 1.5px solid #E4D3F8; background: #fff; color: #5124BC; font-weight: 700;
+}
+.main-shell .filter-panel .fp-clear:hover { background: #F8F2FE; }
+.main-shell .filter-panel .fp-apply {
+  min-height: 48px; border-radius: 999px; background: linear-gradient(135deg, #7B4BEA, #C923C3); color: #fff; font-weight: 800;
+  box-shadow: 0 10px 22px -10px rgba(201, 35, 195, .75); transition: transform .12s ease, box-shadow .18s ease;
+}
+.main-shell .filter-panel .fp-apply:hover { box-shadow: 0 12px 26px -10px rgba(201, 35, 195, .85); }
+.main-shell .filter-panel .fp-apply:active, .main-shell .filter-panel .fp-clear:active { transform: scale(.97); }
+
+/* Dark theme */
+html[data-theme="dark"] .main-shell .filter-panel { background: linear-gradient(160deg, #251D2D, #2C2036); border-color: #3E2F4A; box-shadow: 0 16px 36px -18px rgba(0, 0, 0, .7); }
+html[data-theme="dark"] .main-shell .filter-panel .fp-head-text h3, html[data-theme="dark"] .main-shell .filter-panel .fp-group h4 { color: #F5EFFA; }
+html[data-theme="dark"] .main-shell .filter-panel .fp-head-text small, html[data-theme="dark"] .main-shell .filter-panel .fp-field { color: #BCACC8; }
+html[data-theme="dark"] .main-shell .filter-panel .fp-close, html[data-theme="dark"] .main-shell .filter-panel .fp-icon { background: #3A2B48; color: #D7C1F2; }
+html[data-theme="dark"] .main-shell .filter-panel .fp-group { background: #1E1726; border-color: #3A2B48; box-shadow: none; }
+html[data-theme="dark"] .main-shell .filter-panel .fp-field input { background: #2A2133; border-color: #46364F; color: #EEE6F7; }
+html[data-theme="dark"] .main-shell .filter-panel .fp-field input::placeholder { color: #8F7FA8; }
+html[data-theme="dark"] .main-shell .filter-panel .fp-field input:focus { border-color: #8E6BD6; background: #31263B; box-shadow: 0 0 0 4px rgba(178, 140, 240, .16); }
+html[data-theme="dark"] .main-shell .filter-panel .fp-chips button { background: #2A2133; border-color: #46364F; color: #D7C1F2; }
+html[data-theme="dark"] .main-shell .filter-panel .fp-chips button:hover { background: #31263B; border-color: #5A4766; }
+html[data-theme="dark"] .main-shell .filter-panel .fp-chips button.active { background: linear-gradient(135deg, #7445BA, #A83CA4); border-color: transparent; color: #fff; }
+html[data-theme="dark"] .main-shell .filter-panel .fp-actions { background: linear-gradient(180deg, rgba(44, 32, 54, 0), rgba(44, 32, 54, .97) 30%); }
+html[data-theme="dark"] .main-shell .filter-panel .fp-clear { background: #251D2D; border-color: #46364F; color: #F5EFFA; }
+html[data-theme="dark"] .main-shell .filter-panel .fp-apply { background: linear-gradient(135deg, #7445BA, #A83CA4); }
