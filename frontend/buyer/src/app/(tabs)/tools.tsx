@@ -10,9 +10,11 @@ import ToolsView from '../../buyer-tools/ToolsView';
 import { toolsDocument } from '../../buyer-tools/document';
 import { storageKey } from '../../buyer-tools/bridge';
 import { colors, themed } from '../../theme';
+import { useAppPrefs } from '../../app-preferences';
 import { t } from '../../i18n';
 
 export default function BuyerTools() {
+  useAppPrefs(); // Settings changes language in place, without this screen being rebuilt.
   const { view } = useLocalSearchParams<{ view?: string }>();
   const destination = view === 'map' || view === 'legal' || view === 'crda' ? view : 'home';
   const showCards = view !== 'map' && view !== 'legal' && view !== 'crda' && view !== 'more';

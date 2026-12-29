@@ -38,7 +38,7 @@ export default function BuyerProfile() {
     void beginRoleSwitch('SELLER', () => auth.switchRole('SELLER')).then(message => {
       if (!message) return;
       router.replace('/profile');
-      Alert.alert(t('Could not switch accounts'), message);
+      Alert.alert(t('Could not switch accounts'), t(message));
     });
   }
 

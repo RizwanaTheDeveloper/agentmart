@@ -18,7 +18,7 @@ function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
 }
 function fitText(ctx: CanvasRenderingContext2D, text: string, max: number) {
   if (ctx.measureText(text).width <= max) return text;
-  let t = text; while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+  let t = window.STUDIO_TR?.(text) ?? text; while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
   return `${t}…`;
 }
 

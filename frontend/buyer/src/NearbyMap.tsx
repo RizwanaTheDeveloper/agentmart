@@ -80,7 +80,7 @@ export default function NearbyMap({ latitude, longitude, radius, places, selecte
     return () => node.removeEventListener('wheel', onWheel);
   }, []);
   const home = view ? view.point(latitude, longitude) : { x: 0, y: 0 };
-  const zoomButton = (label: string, icon: 'add' | 'remove', delta: number, disabled: boolean, top: number) => <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={() => zoomTo(delta)} style={[st.zoom, { top }, disabled && { opacity: 0.4 }]}><Ionicons name={icon} size={22} color={colors.ink} /></Pressable>;
+  const zoomButton = (label: string, icon: 'add' | 'remove', delta: number, disabled: boolean, top: number) => <Pressable accessibilityRole="button" accessibilityLabel={t(label)} accessibilityState={{ disabled }} disabled={disabled} onPress={() => zoomTo(delta)} style={[st.zoom, { top }, disabled && { opacity: 0.4 }]}><Ionicons name={icon} size={22} color={colors.ink} /></Pressable>;
   const selected = places.find(place => place.id === selectedId) || null;
   const pins = places.slice(0, MAX_PINS);
   if (selected && !pins.includes(selected)) pins.push(selected);

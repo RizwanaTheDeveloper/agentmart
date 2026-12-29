@@ -15,9 +15,11 @@ const defaults: AppPrefs = { language: 'en', theme: 'light', distance: 'km', cur
 const allowed: { [K in keyof AppPrefs]: AppPrefs[K][] } = { language: ['en', 'te', 'hi', 'ta', 'kn', 'bn', 'ml', 'gu', 'mr', 'pa', 'or', 'as', 'ur', 'sa'], theme: ['light', 'dark', 'system'], distance: ['km', 'mi'], currency: currencies.map(item => item.code) };
 const storageKey = 'agentmart-app-preferences-v1';
 
-let current: AppPrefs = defaults, version = 0, loaded = false, returnTo = '';
+let current: AppPrefs = defaults, version = 0, redraw = 0, loaded = false, returnTo = '';
 const listeners = new Set<() => void>();
-const publish = () => { version++; listeners.forEach(listener => listener()); };
+const notify = () => { version++; listeners.forEach(listener => listener()); };
+// Rebuilds every screen (theme, currency, distance). A language change only calls notify(): see LanguageScope.tsx.
+const publish = () => { redraw++; notify(); };
 
 // The native app must follow the phone's own setting (not stay pinned to light) so that "System default" can read it, and so can
 // Seller Studio's web view, which reports the phone's scheme to its own "System default". The app's Light / Dark choice is applied by the palette.
@@ -53,6 +55,13 @@ Appearance.addChangeListener(() => { if (current.theme === 'system') { applyThem
 // Saves a preference and redraws the app. `from` is the screen to come back to after the redraw.
 export async function setAppPref<K extends keyof AppPrefs>(name: K, value: AppPrefs[K], from = '') {
   if (current[name] === value) return;
+  // The language shows at once, in place; it is saved afterwards. If saving fails it still applies until the app is closed.
+  if (name === 'language') {
+    current = { ...current, [name]: value };
+    notify();
+    await AsyncStorage.setItem(storageKey, JSON.stringify(current));
+    return;
+  }
   const previous = current;
   current = { ...current, [name]: value };
   try { await AsyncStorage.setItem(storageKey, JSON.stringify(current)); if (name === 'currency' && value !== 'INR') await withinSeconds(getRates()); }
@@ -66,5 +75,5 @@ export function takeReturnRoute() { const route = returnTo; returnTo = ''; retur
 export function useAppPrefs() {
   const [, bump] = useState(0);
   useEffect(() => { const listener = () => bump(value => value + 1); listeners.add(listener); return () => { listeners.delete(listener); }; }, []);
-  return { prefs: current, version };
+  return { prefs: current, version, redraw };
 }

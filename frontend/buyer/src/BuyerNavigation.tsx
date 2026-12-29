@@ -88,10 +88,10 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
     <View style={s.main}>
       {!desktop && <SafeAreaView edges={['left', 'right']} style={s.mobileBar}><Pressable accessibilityRole="button" accessibilityLabel={t('Open buyer navigation')} aria-expanded={open} onPress={() => setOpen(true)} style={s.menuButton}><Ionicons name="menu-outline" size={26} color={colors.green} /><Text style={s.menuText}>{t('Menu')}</Text></Pressable><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel={unread ? t('Notifications, {unread} new', { unread }) : t('Notifications')} onPress={() => router.navigate('/notifications')} style={s.iconButton}><Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.green} />{unread > 0 && <View style={s.bellBadge}><Text style={s.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text></View>}</Pressable><Pressable accessibilityRole="button" accessibilityLabel={t('Buyer profile')} onPress={() => router.navigate('/profile')} style={s.iconButton}><Ionicons name="person-circle-outline" size={29} color={colors.green} /></Pressable></SafeAreaView>}
       {/* Dock the assistant so the page and navigation remain usable during a conversation. */}
-      <AssistantChat hideButton={keyboardOpen || !['/discover', '/saved', '/planner'].includes(pathname)}>{children}</AssistantChat>
+      <AssistantChat minBottom={pathname === '/planner' ? 92 : undefined} hideButton={keyboardOpen || !['/discover', '/saved', '/planner'].includes(pathname)}>{children}</AssistantChat>
       {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{['/discover', '/saved', '/planner', '/enquiries', '/tools?view=home'].map(path => destinations.find(d => d.path === path)!).map(item => {
         const selected = item.path === activePath;
-        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={t('Quick {v0}', { v0: item.label })} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomHalo, selected && s.bottomHaloOn]}><View style={[s.bottomIcon, selected && s.bottomIconOn]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View></View><Text style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
+        return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={t('Quick {v0}', { v0: item.label })} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomHalo, selected && s.bottomHaloOn]}><View style={[s.bottomIcon, selected && s.bottomIconOn]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View></View><Text numberOfLines={1} style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
       })}</View></SafeAreaView>}
     </View>
     <Modal visible={!desktop && open} transparent animationType="fade" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
@@ -106,14 +106,14 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
 const s = themed(() => StyleSheet.create({
   bottomBar: { userSelect: 'none', borderTopLeftRadius: 25, borderTopRightRadius: 25, backgroundColor: colors.surface, borderTopWidth: 1, borderColor: colors.line },
   bottomItems: { flexDirection: 'row', paddingVertical: 5 },
-  bottomItem: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 0 },
+  bottomItem: { flex: 1, minWidth: 0, minHeight: 58, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', gap: 0 },
   // The selected tab: a small purple circle inside a pale ring. A solid colour is used because a gradient background ignores the rounded corners on some phones.
   bottomHalo: { padding: 2, borderRadius: 13, overflow: 'hidden' },
   bottomIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   // Seller-style selected tab: gradient circle, pale ring, lifted a little.
   bottomHaloOn: { backgroundColor: colors.soft, transform: [{ translateY: -1 }, { scale: 1.08 }], ...({ transitionProperty: 'transform', transitionDuration: '180ms' } as object) },
   bottomIconOn: { backgroundColor: colors.fill, backgroundImage: gradients.primary },
-  bottomLabel: { fontSize: 11, color: colors.muted },
+  bottomLabel: { fontSize: 11, color: colors.muted, maxWidth: '100%', textAlign: 'center' },
   layout: { flex: 1, flexDirection: 'row', backgroundColor: colors.background, backgroundImage: gradients.page },
   main: { flex: 1, minWidth: 0 },
   sidebar: { width: 260, backgroundColor: colors.fill, backgroundImage: gradients.primary, flexShrink: 0, height: '100%' },

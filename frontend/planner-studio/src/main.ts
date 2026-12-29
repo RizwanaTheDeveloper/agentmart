@@ -10,7 +10,7 @@ import type { CardInfo } from './three/share.ts';
 
 type Msg = { channel?: string; type?: string; doc?: unknown; mode?: string; code?: string; info?: CardInfo };
 type Viewer = ReturnType<NonNullable<Window['Studio3D']>['createViewer']>;
-declare global { interface Window { ReactNativeWebView?: { postMessage(s: string): void }; studioReceive?: (m: Msg) => void; STUDIO_CHANNEL?: string } }
+declare global { interface Window { ReactNativeWebView?: { postMessage(s: string): void }; studioReceive?: (m: Msg) => void; STUDIO_CHANNEL?: string; /* The app's translation of a text (buyer/src/planner/studio/document.ts). */ STUDIO_TR?: (s: string) => string } }
 
 const channel = window.STUDIO_CHANNEL || 'planner-studio';
 const send = (type: string, data: Record<string, unknown> = {}) => {

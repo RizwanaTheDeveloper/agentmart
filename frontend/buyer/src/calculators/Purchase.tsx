@@ -47,6 +47,6 @@ export default function Purchase({ price }: { price?: number }) {
 const st = themed(() => StyleSheet.create({
   sub: { fontSize: 13, fontWeight: '700', color: colors.ink },
   row: { gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line },
-  remove: { color: '#c0392b', fontWeight: '600', fontSize: 13 },
+  remove: { color: colors.danger, fontWeight: '600', fontSize: 13 },
   add: { color: colors.green, fontWeight: '700' },
 }));

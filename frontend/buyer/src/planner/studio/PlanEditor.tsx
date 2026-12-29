@@ -9,8 +9,8 @@ import StudioView from './StudioView';
 
 // Asks before throwing work away. Alert has no buttons on web, so the browser's own dialog is used there.
 export function confirmDiscard(title: string, message: string, onDiscard: () => void) {
-  if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${message}`)) onDiscard(); return; }
-  Alert.alert(title, message, [{ text: t('Keep editing'), style: 'cancel' }, { text: t('Discard'), style: 'destructive', onPress: onDiscard }]);
+  if (Platform.OS === 'web') { if (window.confirm(`${t(title)}\n\n${t(message)}`)) onDiscard(); return; }
+  Alert.alert(t(title), t(message), [{ text: t('Keep editing'), style: 'cancel' }, { text: t('Discard'), style: 'destructive', onPress: onDiscard }]);
 }
 
 // Full-screen 2D editor for a project's design. Done hands the edited document back; back asks before dropping changes.

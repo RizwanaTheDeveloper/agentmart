@@ -13,7 +13,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BuyerProvider, useBuyer } from '../state';
 import { colors, fonts, isDarkTheme, styles as s } from '../theme';
 import { loadAppPrefs, takeReturnRoute, useAppPrefs } from '../app-preferences';
+import { languageLayout } from '../LanguageScope';
 import WorkspaceSwitch from '../WorkspaceSwitch';
+import SystemBars from '../SystemBars';
 import { AuthProvider } from '../auth/AuthProvider';
 import { t } from '../i18n';
 import AnimatedSplash from '../AnimatedSplash';
@@ -32,9 +34,9 @@ export default function RootLayout() {
   const [waited, setWaited] = useState(false), [prefsReady, setPrefsReady] = useState(false);
   // Language, theme and distance preferences are read before the first screen is drawn.
   useEffect(() => { void loadAppPrefs().finally(() => setPrefsReady(true)); }, []);
-  // Changing one of them redraws every screen (the key below), then reopens the screen it was changed from.
-  const { version } = useAppPrefs();
-  useEffect(() => { const route = takeReturnRoute(); if (!route) return; const timer = setTimeout(() => router.replace(route as never), 0); return () => clearTimeout(timer); }, [version]);
+  // Changing the theme, currency or distance redraws every screen (the key below), then reopens the screen it was changed from.
+  const { redraw } = useAppPrefs();
+  useEffect(() => { const route = takeReturnRoute(); if (!route) return; const timer = setTimeout(() => router.replace(route as never), 0); return () => clearTimeout(timer); }, [redraw]);
   useEffect(() => { const timer = setTimeout(() => setWaited(true), 5000); return () => clearTimeout(timer); }, []);
   // Wake the hosted services when the app opens and when it comes back to the front (repeat calls within 4 minutes are skipped).
   useEffect(() => {
@@ -48,9 +50,9 @@ export default function RootLayout() {
   const splash = splashDone ? null : <AnimatedSplash ready={!loading} onDone={() => setSplashDone(true)} />;
 
   // The animation sits outside the app (and outside its theme-change key) so it keeps playing without restarting.
-  const app = loading ? null : <AuthProvider><BuyerProvider><View key={version} style={{ flex: 1, backgroundColor: colors.background }}><StatusBar style={isDarkTheme() ? 'light' : 'dark'} /><WorkspaceSwitch />
+  const app = loading ? null : <AuthProvider><BuyerProvider><View key={redraw} style={{ flex: 1, backgroundColor: colors.background }}><StatusBar style={isDarkTheme() ? 'light' : 'dark'} /><SystemBars /><WorkspaceSwitch />
     <ListingAlertsBridge />{/* Opening a page: a soft crossfade by default; detail pages such as the EC page slide in from the right. */}
-    <Stack screenOptions={{ animation: 'fade', animationDuration: 260, headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.green, headerTitleStyle: { fontFamily: fonts.heading }, contentStyle: { backgroundColor: colors.background } }}>
+    <Stack screenLayout={languageLayout} screenOptions={{ animation: 'fade', animationDuration: 260, headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.green, headerTitleStyle: { fontFamily: fonts.heading }, contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Screen name="index" options={{ headerShown: false, title: 'iSmart Realty' }} />
       <Stack.Screen name="seller" options={{ headerShown: false, title: 'iSmart Realty Seller' }} />
       <Stack.Screen name="account" options={{ headerShown: false, title: 'iSmart Realty account' }} />

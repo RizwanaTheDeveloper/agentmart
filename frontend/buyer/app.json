@@ -27,7 +27,13 @@
         }
       ],
       "expo-audio",
-      "expo-iap"
+      "expo-iap",
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false
+        }
+      ]
     ],
     "version": "1.1.0",
     "orientation": "default",

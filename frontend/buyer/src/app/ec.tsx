@@ -36,7 +36,7 @@ export default function EncumbranceCertificate() {
       <Text style={s.label}>{t('How to get it')}</Text>
       {steps.map((step, i) => <View key={i} style={s.step}><Text style={s.number}>{i + 1}</Text><Text style={s.stepText}>{t(step)}</Text></View>)}
       <Text style={s.label}>{t('Official websites')}</Text>
-      {sites.map(site => <Pressable key={site.url} accessibilityRole="link" accessibilityLabel={`${t(site.state)}: ${site.name}`} onPress={() => { if (canShowEcInApp) setSite(site); else void Linking.openURL(site.url); }} style={s.site}>
+      {sites.map(site => <Pressable key={site.url} accessibilityRole="link" accessibilityLabel={`${t(site.state)}: ${t(site.name)}`} onPress={() => { if (canShowEcInApp) setSite(site); else void Linking.openURL(site.url); }} style={s.site}>
         <View style={{ flex: 1 }}><Text style={s.siteState}>{t(site.state)}</Text><Text style={s.siteName}>{site.name}</Text></View>
         <Ionicons name={canShowEcInApp ? 'chevron-forward' : 'open-outline'} size={20} color="white" />
       </Pressable>)}

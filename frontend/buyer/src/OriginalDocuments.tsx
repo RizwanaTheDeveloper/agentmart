@@ -115,7 +115,7 @@ const s = themed(() => StyleSheet.create({
   buttonText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   doc: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line },
   docText: { flex: 1, color: colors.ink, fontSize: 14 },
-  error: { color: '#C0392B', fontSize: 13 },
+  error: { color: colors.danger, fontSize: 13 },
   viewer: { flex: 1, backgroundColor: '#0E0B16' },
   viewerBar: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingTop: 44, paddingBottom: 12 },
   viewerTitle: { flex: 1, color: '#fff', fontSize: 16, fontWeight: '600' },

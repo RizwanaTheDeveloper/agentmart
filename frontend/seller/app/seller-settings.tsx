@@ -9,6 +9,7 @@ import { sellerLegalUpdated, sellerTerms } from '../lib/seller-legal';
 import { freshAppToken } from '../lib/app-token';
 import { dateLocale, sellerLanguages, sellerDistances, sellerThemes, useActivitySeen, useSellerDistance, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
 import { currencies, symbolOf, useSellerCurrency } from '../lib/seller-currency';
+import { preloadTranslations } from '../lib/seller-i18n';
 import { EditableAvatar } from './profile-photo';
 
 type Icon = ComponentType<{ size?: number }>;
@@ -151,7 +152,7 @@ export default function SellerSettings(p: Props) {
     </Section>
 
     <Section t={t} title="App preferences">
-      <Row t={t} icon={Globe} label="Language" value={language.native} onClick={() => { setLangError(''); setSheet('language'); }} />
+      <Row t={t} icon={Globe} label="Language" value={language.native} onClick={() => { setLangError(''); preloadTranslations(); setSheet('language'); }} />
       <Row t={t} icon={Contrast} label="Theme" value={t(themeLabel)} onClick={() => { setThemeError(''); setSheet('theme'); }} />
       <Row t={t} icon={IndianRupee} label="Currency" value={currencyLabel} onClick={() => { setCurrencyError(''); setSheet('currency'); }} />
       <Row t={t} icon={Gauge} label="Distance unit" value={t(distanceLabel)} onClick={() => { setDistanceError(''); setSheet('distance'); }} />

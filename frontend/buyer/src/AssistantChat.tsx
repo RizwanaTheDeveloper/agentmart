@@ -50,7 +50,7 @@ function money(value: number) {
   return `₹${Math.round(value).toLocaleString('en-IN')}`;
 }
 
-export default function AssistantChat({ children, bottomOffset = 16, hideButton = false }: PropsWithChildren<{ bottomOffset?: number; hideButton?: boolean }>) {
+export default function AssistantChat({ children, bottomOffset = 16, minBottom, hideButton = false }: PropsWithChildren<{ bottomOffset?: number; /* Keeps the round button above a page's own bottom buttons, wherever it was dragged. */ minBottom?: number; hideButton?: boolean }>) {
   const [open, setOpen] = useState(false), [area, setArea] = useState({ width: 0, height: 0 });
   const [messages, setMessages] = useState<Message[]>(() => [{ id: 0, from: 'bot', text: t(welcome) }]);
   const [suggestions, setSuggestions] = useState(() => starters.map(x => t(x)));
@@ -227,7 +227,7 @@ export default function AssistantChat({ children, bottomOffset = 16, hideButton 
 
   return <View style={s.workspace}>
     <View style={s.content} onLayout={event => { const { width, height } = event.nativeEvent.layout; setArea({ width, height }); }}>{children}
-    {!open && !hideButton && <ChatButton area={area} bottomOffset={bottomOffset} onPress={() => setOpen(true)} />}
+    {!open && !hideButton && <ChatButton area={area} bottomOffset={bottomOffset} minBottom={minBottom} onPress={() => setOpen(true)} />}
     </View>
     <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
       {/* A Modal is its own window, so it needs its own keyboard provider. */}

@@ -254,7 +254,7 @@ function roomText(ctx: CanvasRenderingContext2D, st: Studio, f: DocFloor, r: Doc
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   lines.forEach(([font, text], k) => {
     ctx.font = font; ctx.fillStyle = k ? SOFT : INK;
-    let t = text; while (t.length > 3 && ctx.measureText(t).width > sw - 8) t = t.slice(0, -2) + '…';
+    let t = window.STUDIO_TR?.(text) ?? text; while (t.length > 3 && ctx.measureText(t).width > sw - 8) t = t.slice(0, -2) + '…';
     const y = c.y + (k - (lines.length - 1) / 2) * 15;
     // A soft halo keeps the text readable over furniture.
     ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.strokeText(t, c.x, y); ctx.fillText(t, c.x, y);

@@ -18,9 +18,9 @@ function keepSpot(spot: Spot) {
 const within = (value: number, space: number) => Math.round(Math.max(edge, Math.min(value, Math.max(edge, space - size - edge))));
 
 // The round chatbot button. A tap opens the chat; dragging moves it anywhere on the page, and it stays there next time.
-export default function ChatButton({ area, bottomOffset, onPress }: { area: { width: number; height: number }; bottomOffset: number; onPress: () => void }) {
+export default function ChatButton({ area, bottomOffset, minBottom = edge, onPress }: { area: { width: number; height: number }; bottomOffset: number; minBottom?: number; onPress: () => void }) {
   const [spot, setSpot] = useState<Spot>(() => savedSpot ?? { right: 16, bottom: bottomOffset }), [dragging, setDragging] = useState(false);
-  const shown = { right: area.width ? within(spot.right, area.width) : spot.right, bottom: area.height ? within(spot.bottom, area.height) : spot.bottom };
+  const shown = { right: area.width ? within(spot.right, area.width) : spot.right, bottom: Math.max(minBottom, area.height ? within(spot.bottom, area.height) : spot.bottom) };
   const now = useRef({ shown, area }), start = useRef(shown), moved = useRef(false);
   useEffect(() => { now.current = { shown, area }; });
   useEffect(() => {

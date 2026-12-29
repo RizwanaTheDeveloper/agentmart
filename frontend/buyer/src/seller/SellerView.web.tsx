@@ -7,7 +7,7 @@ import { openPropertyId, sellerPreviewAddress } from './config';
 import { styles as s } from './theme';
 import SellerUnavailable from './SellerUnavailable';
 
-export default function SellerWebView({ demo = false }: { demo?: boolean }) {
+export default function SellerWebView({ demo = false, onTheme }: { demo?: boolean; onTheme?: (dark: boolean) => void }) {
   const address = sellerPreviewAddress(demo);
   const auth = useAuth();
   const frame = useRef<HTMLIFrameElement>(null);
@@ -19,6 +19,7 @@ export default function SellerWebView({ demo = false }: { demo?: boolean }) {
     const send = () => { if (token) void authClient.freshToken().then(fresh => { if (fresh) frame.current?.contentWindow?.postMessage({ type: 'agentmart:token', token: fresh }, origin); }).catch(() => undefined); };
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow || event.origin !== origin) return;
+      if (event.data === 'agentmart:theme:dark' || event.data === 'agentmart:theme:light') onTheme?.(event.data === 'agentmart:theme:dark');
       if (event.data === 'agentmart:ready') send();
       // Signing out returns to the seller sign-in screen, not the buyer app.
       if (event.data === 'agentmart:switch-buyer') void auth.switchRole('BUYER').catch(() => undefined).finally(() => router.replace('/discover'));
@@ -30,7 +31,7 @@ export default function SellerWebView({ demo = false }: { demo?: boolean }) {
     send();
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
-  }, [token, address.url, auth]);
+  }, [token, address.url, auth, onTheme]);
   if (!address.url) return <SellerUnavailable />;
   return <View style={s.screen}><View style={s.content}><iframe ref={frame} key={address.url} title="iSmart Realty Seller Studio" src={address.url} allow="geolocation; clipboard-write; microphone" style={{ width: '100%', height: '100%', border: 0, display: 'block' }} /></View></View>;
 }

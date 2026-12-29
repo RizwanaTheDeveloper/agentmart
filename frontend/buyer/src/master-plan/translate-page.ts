@@ -30,12 +30,16 @@ export const pageTranslator = String.raw`(function(D){
   var patterns=keys.filter(function(k){return /\{\w+\}/.test(k)}).map(function(k){
     var names=[],source=k.split(/(\{\w+\})/).map(function(p){var m=/^\{(\w+)\}$/.exec(p);if(m){names.push(m[1]);return '(.+?)'}return p.replace(/[.*+?^$()|\[\]\\{}]/g,'\\$&')}).join('');
     return {re:new RegExp('^'+source+'$'),out:D[k],names:names}});
-  function tr(s){
+  var memo={},count=0;
+  function tr(s){var k='='+s;if(!(k in memo)){if(++count>3000){memo={};count=0}memo[k]=find(s)}return memo[k]}
+  window.STUDIO_TR=tr;
+  function find(s){
     var t=s.replace(/\s+/g,' ').trim();if(!t)return s;
     var r=Object.prototype.hasOwnProperty.call(D,t)?D[t]:undefined;
-    if(r===undefined)for(var i=0;i<patterns.length;i++){var m=patterns[i].re.exec(t);if(m){r=patterns[i].out;patterns[i].names.forEach(function(n,j){r=r.replace('{'+n+'}',m[j+1])});break}}
+    if(r===undefined)for(var i=0;i<patterns.length;i++){var m=patterns[i].re.exec(t);if(m){r=patterns[i].out;patterns[i].names.forEach(function(n,j){r=r.replace('{'+n+'}',function(){var w=m[j+1];return Object.prototype.hasOwnProperty.call(D,w)?D[w]:w})});break}}
     if(r!==undefined){var a=s.length-s.trimStart().length,b=s.trimEnd().length;return s.slice(0,a)+r+s.slice(b)}
     for(var p=0;p<prefixes.length;p++)if(s.indexOf(prefixes[p])===0)return D[prefixes[p]]+s.slice(prefixes[p].length);
+    if(s.indexOf(' · ')>0)return s.split(' · ').map(find).join(' · ');
     return s;
   }
   var attrs=['placeholder','aria-label','title','alt'];
@@ -46,5 +50,8 @@ export const pageTranslator = String.raw`(function(D){
     for(var c=root.firstChild;c;c=c.nextSibling)walk(c);
   }
   walk(document.body);
+  // Text drawn on a canvas (the plan editor's room names and hints).
+  var C=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;
+  if(C)['fillText','strokeText','measureText'].forEach(function(f){var o=C[f];C[f]=function(s){var a=[].slice.call(arguments);a[0]=tr(String(s));return o.apply(this,a)}});
   new MutationObserver(function(records){records.forEach(function(r){if(r.type==='childList')r.addedNodes.forEach(walk);else walk(r.target)})}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs});
 })`;

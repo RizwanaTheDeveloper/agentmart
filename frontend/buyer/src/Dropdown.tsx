@@ -51,7 +51,7 @@ export default function Dropdown({ title, options, value, onChange, inline, cust
             {needle && shown.length <= 1 ? <Text style={st.customPreview}>{t('No matches for “{query}”', { query: query.trim() })}</Text> : null}
             {custom && (editing
               ? <View style={st.customBox}>
-                  <TextInput autoFocus accessibilityLabel={t('Custom {title}', { title })} keyboardType="number-pad" placeholder={custom.placeholder} placeholderTextColor={colors.muted} value={text} onChangeText={next => setText(next.replace(/\D/g, ''))} onSubmitEditing={applyCustom} returnKeyType="done" style={st.customInput} />
+                  <TextInput autoFocus accessibilityLabel={t('Custom {title}', { title })} keyboardType="number-pad" placeholder={custom.placeholder && t(custom.placeholder)} placeholderTextColor={colors.muted} value={text} onChangeText={next => setText(next.replace(/\D/g, ''))} onSubmitEditing={applyCustom} returnKeyType="done" style={st.customInput} />
                   <Pressable accessibilityRole="button" accessibilityState={{ disabled: !amount }} disabled={!amount} onPress={applyCustom} style={[st.customApply, !amount && { opacity: 0.5 }]}><Text style={st.customApplyText}>{t('Apply')}</Text></Pressable>
                 </View>
               : <Pressable accessibilityRole="menuitem" onPress={() => setEditing(true)} style={st.option}>

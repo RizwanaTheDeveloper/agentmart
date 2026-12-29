@@ -31,7 +31,30 @@ function skipped(element: Element | null, text = true) {
   return false;
 }
 
+// React writes "5 of {total}" as several text nodes side by side. When the whole sentence is known it is shown in the first
+// of them and the others are left empty; each node still remembers its own English, so React's updates keep working.
+function translateSentence(node: Text, lang: string) {
+  const parent = node.parentNode;
+  if (!parent || parent.childNodes.length < 2) return false;
+  const nodes: Text[] = [];
+  for (const child of Array.from(parent.childNodes)) {
+    if (child.nodeType === Node.TEXT_NODE) nodes.push(child as Text);
+    else if (child.nodeType !== Node.COMMENT_NODE) return false;
+  }
+  if (nodes.length < 2) return false;
+  for (const item of nodes) if (textShown.get(item) !== (item.nodeValue ?? '')) textOriginal.set(item, item.nodeValue ?? '');
+  const hit = lang === 'en' ? null : translateText(nodes.map(item => textOriginal.get(item) ?? '').join(''), lang);
+  if (hit === null) return false;
+  nodes.forEach((item, index) => {
+    const next = index ? '' : hit;
+    if (item.nodeValue !== next) item.nodeValue = next;
+    textShown.set(item, next);
+  });
+  return true;
+}
+
 function translateNode(node: Text, lang: string) {
+  if (translateSentence(node, lang)) return;
   const current = node.nodeValue ?? '';
   // Text that differs from what we last showed was written by React (or never seen): it is the new English original.
   if (textShown.get(node) !== current) textOriginal.set(node, current);
@@ -80,6 +103,9 @@ export default function Appearance() {
     const root = document.documentElement;
     root.dataset.theme = dark ? 'dark' : 'light';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#19131F' : '#2E2945');
+    // Inside the iSmart Realty app, the strip under this page (behind the phone's buttons) takes the same theme.
+    const message = `agentmart:theme:${dark ? 'dark' : 'light'}`, app = (window as { ReactNativeWebView?: { postMessage: (text: string) => void } }).ReactNativeWebView;
+    if (app) app.postMessage(message); else if (window.parent !== window) window.parent.postMessage(message, '*');
   }, [dark]);
 
   useEffect(() => {

@@ -53,7 +53,7 @@ export function PurposeSwitch({ value, onChange }: { value: string; onChange: (n
 // A round, softly lifted icon button that sinks a little when pressed.
 // "active" tints it to show that what it opens is in use (for example, the search box is open).
 export function RoundButton({ icon, label, onPress, children, active }: { icon: IconName; label: string; onPress: () => void; children?: ReactNode; active?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={active === undefined ? undefined : { expanded: active }} {...{ title: label }} hitSlop={6} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityLabel={t(label)} accessibilityState={active === undefined ? undefined : { expanded: active }} {...{ title: label }} hitSlop={6} onPress={onPress}
     style={({ pressed }) => [st.round, active && st.roundActive, pressed && st.roundPressed]}>
     <Ionicons name={icon} size={19} color={colors.green} />
     {children}

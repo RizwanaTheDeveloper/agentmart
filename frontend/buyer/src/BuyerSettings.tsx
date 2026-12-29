@@ -14,6 +14,7 @@ import { legalUpdated, privacy, terms } from './legal';
 import { currencies } from './currency';
 import { languages, setAppPref, useAppPrefs, type AppPrefs } from './app-preferences';
 import { t } from './i18n';
+import { preloadTranslations } from './runtime-translate';
 import MobileNumberForm from './MobileNumberForm';
 import ChangePasswordForm from './ChangePasswordForm';
 import { ProfileAvatar } from './ProfileAvatar';
@@ -87,7 +88,7 @@ export default function BuyerSettings() {
   const confirmDelete = () => setConfirmDeleteOpen(true);
 
   const toggle = (name: keyof NotificationPrefs, label: string, caption: string, icon: IconName) => <Row icon={icon} label={label} caption={caption}
-    right={<Switch style={!noticeUserId || !notify.ready ? { opacity: 0.45 } : undefined} accessibilityLabel={label} value={notify.prefs[name]} disabled={!noticeUserId || !notify.ready} onValueChange={on => notify.set(name, on)} trackColor={{ true: colors.green, false: colors.line }} thumbColor="white" ios_backgroundColor={colors.line}
+    right={<Switch style={!noticeUserId || !notify.ready ? { opacity: 0.45 } : undefined} accessibilityLabel={t(label)} value={notify.prefs[name]} disabled={!noticeUserId || !notify.ready} onValueChange={on => notify.set(name, on)} trackColor={{ true: colors.green, false: colors.line }} thumbColor="white" ios_backgroundColor={colors.line}
       /* On the web the "on" knob has its own colour (teal by default), so it is set to white like on phones. */
       {...(Platform.OS === 'web' ? { activeThumbColor: 'white', activeTrackColor: colors.green } : {})} />} />;
 
@@ -132,7 +133,7 @@ export default function BuyerSettings() {
     </Section>
 
     <Section tight title="App preferences">
-      <Row icon="globe-outline" label="Language" value={chosen('language')} onPress={() => setPicker('language')} />
+      <Row icon="globe-outline" label="Language" value={chosen('language')} onPress={() => { preloadTranslations(languages.map(item => item.value)); setPicker('language'); }} />
       <Row icon="contrast-outline" label="Theme" value={t(chosen('theme'))} onPress={() => setPicker('theme')} />
       <Row icon="cash-outline" label="Currency" value={chosen('currency')} onPress={() => setPicker('currency')} />
       <Row icon="speedometer-outline" label="Distance unit" value={t(chosen('distance'))} onPress={() => setPicker('distance')} />
@@ -238,7 +239,7 @@ export default function BuyerSettings() {
           <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={selected ? colors.green : colors.muted} />
         </Pressable>;
       })}</View>
-      <Text style={st.meta}>{t('The app redraws to apply your choice.')}</Text>
+      {picker !== 'language' && <Text style={st.meta}>{t('The app redraws to apply your choice.')}</Text>}
     </Sheet>}
   </ScrollView>;
 }
@@ -246,7 +247,7 @@ export default function BuyerSettings() {
 
 function Section({ title, action, children, tight }: { tight?: boolean; title: string; action?: { label: string; onPress: () => void }; children: ReactNode }) {
   return <View style={{ gap: 8, marginTop: tight ? -10 : 0 }}>
-    <View style={st.sectionHead}><View style={st.sectionTitleRow}><View style={st.sectionDot} /><Text accessibilityRole="header" style={st.sectionTitle}>{t(title)}</Text></View>{action && <Pressable accessibilityRole="button" accessibilityLabel={`${action.label} ${title.toLowerCase()}`} onPress={action.onPress} hitSlop={8}><Text style={st.sectionAction}>{action.label}</Text></Pressable>}</View>
+    <View style={st.sectionHead}><View style={st.sectionTitleRow}><View style={st.sectionDot} /><Text accessibilityRole="header" style={st.sectionTitle}>{t(title)}</Text></View>{action && <Pressable accessibilityRole="button" accessibilityLabel={`${t(action.label)}: ${t(title)}`} onPress={action.onPress} hitSlop={8}><Text style={st.sectionAction}>{action.label}</Text></Pressable>}</View>
     <View style={st.card}>{withTones(children)}</View>
   </View>;
 }

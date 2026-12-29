@@ -1,5 +1,5 @@
 // Bundles the Planner Studio (planner-studio/src) for the buyer app's WebView:
-//   buyer/src/planner/studio/studio.json   = { js, css }  the 2D editor, loaded with the page
+//   buyer/src/planner/studio/studio.json   = { js, css, strings }  the 2D editor, loaded with the page, and the texts it shows
 //   buyer/src/planner/studio/studio3d.json = { js }       three.js, the 3D view, the CC0 models and the share picture, loaded when needed
 // Run after changing the studio: npm run build:studio (first time: npm --prefix planner-studio install, for three.js).
 // esbuild is taken from the seller app's dependencies, so the buyer app gains no new package.
@@ -44,6 +44,21 @@ const notice = `/*! three.js (c) 2010-2025 three.js authors, MIT License. Models
 const js3d = notice + await bundle('three/entry.ts');
 const outDir = join(root, 'buyer', 'src', 'planner', 'studio');
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, 'studio.json'), JSON.stringify({ js, css }));
+// The texts the editor can show, so the app can hand it their translations (buyer/src/planner/studio/document.ts).
+// Values inside a sentence become {v0}, {v1}. Room and furniture names come from the planner's own files.
+const ts = createRequire(join(root, 'package.json'))('typescript');
+const strings = new Set(['north', 'east', 'south', 'west']);
+const addText = text => { const s = text.replace(/\s+/g, ' ').trim(); if (/[A-Za-z]{2}/.test(s.replace(/\{v\d\}/g, '')) && (/^[A-Z{+]/.test(s) || / /.test(s)) && !/[<>=]|system-ui|px\b|https?:/.test(s)) strings.add(s); };
+const collect = file => {
+  const visit = node => {
+    if (ts.isImportDeclaration(node)) return;
+    if (ts.isStringLiteralLike(node)) addText(node.text);
+    else if (ts.isTemplateExpression(node)) addText(node.head.text + node.templateSpans.map((span, k) => `{v${k}}${span.literal.text}`).join(''));
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true));
+};
+for (const dir of [join(studio, 'src'), join(studio, 'src', 'three'), join(root, 'buyer', 'src', 'planner')]) for (const f of readdirSync(dir).filter(f => /\.ts$/.test(f) && !/\.d\.ts$/.test(f)).sort()) collect(join(dir, f));
+writeFileSync(join(outDir, 'studio.json'), JSON.stringify({ js, css, strings: [...strings] }));
 writeFileSync(join(outDir, 'studio3d.json'), JSON.stringify({ js: js3d }));
 console.log(`Planner Studio: 2D ${(js.length / 1024).toFixed(1)} KB + ${(css.length / 1024).toFixed(1)} KB styles; 3D ${(js3d.length / 1024).toFixed(0)} KB -> ${outDir}`);

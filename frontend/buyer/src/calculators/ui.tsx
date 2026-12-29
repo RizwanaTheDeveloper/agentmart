@@ -73,7 +73,7 @@ export const st = themed(() => StyleSheet.create({
   inputError: { borderColor: '#c0392b' },
   input: { flex: 1, minWidth: 0, fontSize: 17, fontWeight: '600', color: colors.ink, paddingVertical: 8 },
   suffix: { fontSize: 13, color: colors.muted, marginLeft: 8 },
-  error: { fontSize: 12, color: '#c0392b' },
+  error: { fontSize: 12, color: colors.danger },
   hint: { fontSize: 12, color: colors.muted },
   segment: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 10 },

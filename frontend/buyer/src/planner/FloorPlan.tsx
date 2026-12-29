@@ -17,6 +17,8 @@ const PALETTES: Record<ArchStyle, Record<Room['kind'], string>> = {
 };
 const SHORT: Record<string, string> = { 'Main bedroom': 'Master', 'Dining / lounge': 'Dining', 'Living room': 'Living', 'Family lounge': 'Lounge', 'Lounge / study': 'Lounge', 'Foyer / sit-out': 'Foyer', 'Foyer / living': 'Foyer', 'Foyer / family room': 'Foyer', 'Study / store': 'Study', 'Study / sit-out': 'Study', 'Family room': 'Family', 'Front balcony': 'Balcony', 'Linen store': 'Store', Bedroom: 'Bed' };
 const WALL = '#2E2945', DOOR = '#C923C3';
+// The rooms keep their light colours in the dark theme (it is a drawing on paper), so what is drawn on them stays dark too.
+const PAPER_INK = '#2E2945', PAPER_MUTED = '#5E5872', PAPER_DANGER = '#AA354D';
 const WALL_BY_STYLE: Record<ArchStyle, string> = { modern: '#2B3340', contemporary: WALL, traditional: '#6B4A33' };
 const textWidth = (text: string, size: number) => text.length * size * 0.56;
 const ft = (v: number) => `${Math.round(v * 10) / 10}`;
@@ -24,7 +26,7 @@ const feetInches = (v: number) => { const total = Math.round(v * 12), f = Math.f
 
 // Picks a label that fits inside a room of the given pixel size: full name, short name, rotated, then null (numbered instead).
 function fitLabel(name: string, w: number, h: number): { text: string; size: number; rotate: boolean } | null {
-  const pad = 6, candidates = [name, SHORT[name] || name.replace(/^Bedroom /, 'Bed ')];
+  const pad = 6, candidates = [t(name), t(SHORT[name] || name.replace(/^Bedroom /, 'Bed '))];
   for (const size of [10, 9, 8]) for (const text of candidates) if (textWidth(text, size) <= w - pad && size + 2 <= h) return { text, size, rotate: false };
   for (const size of [9, 8]) for (const text of candidates) if (textWidth(text, size) <= h - pad && size + 2 <= w) return { text, size, rotate: true };
   return null;
@@ -124,7 +126,7 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
     const closed = horizontal ? { x: cx - sign * w / 2, y: cy } : { x: cx, y: cy - sign * w / 2 };
     const leaf = { x: hinge.x + d.swing.x * w, y: hinge.y + d.swing.y * w };
     const v1 = { x: leaf.x - hinge.x, y: leaf.y - hinge.y }, v2 = { x: closed.x - hinge.x, y: closed.y - hinge.y };
-    const sweep = v1.x * v2.y - v1.y * v2.x > 0 ? 1 : 0, colour = d.entry ? DOOR : ink;
+    const sweep = v1.x * v2.y - v1.y * v2.x > 0 ? 1 : 0, colour = d.entry ? DOOR : PAPER_INK;
     return <G key={d.id}>
       <Rect x={gap.x} y={gap.y} width={gap.w} height={gap.h} fill="#fff" />
       <Line x1={hinge.x} y1={hinge.y} x2={leaf.x} y2={leaf.y} stroke={colour} strokeWidth={d.entry ? 1.8 : 1.1} />
@@ -132,11 +134,11 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
     </G>;
   };
   const windowEl = (o: Opening) => {
-    if (o.type === 'vent') { const x = sx(o.x), y = sy(o.y), s = 4; return <G key={o.id}><Rect x={x - s} y={y - s} width={s * 2} height={s * 2} fill="none" stroke={muted} strokeWidth={0.8} /><Line x1={x - s} y1={y - s} x2={x + s} y2={y + s} stroke={muted} strokeWidth={0.8} /><Line x1={x - s} y1={y + s} x2={x + s} y2={y - s} stroke={muted} strokeWidth={0.8} /></G>; }
+    if (o.type === 'vent') { const x = sx(o.x), y = sy(o.y), s = 4; return <G key={o.id}><Rect x={x - s} y={y - s} width={s * 2} height={s * 2} fill="none" stroke={PAPER_MUTED} strokeWidth={0.8} /><Line x1={x - s} y1={y - s} x2={x + s} y2={y + s} stroke={PAPER_MUTED} strokeWidth={0.8} /><Line x1={x - s} y1={y + s} x2={x + s} y2={y - s} stroke={PAPER_MUTED} strokeWidth={0.8} /></G>; }
     const t = o.t * scale, w = o.width * scale, cx = sx(o.x), cy = sy(o.y), horizontal = o.wall === 'h';
     return horizontal
-      ? <G key={o.id}><Rect x={cx - w / 2} y={cy - t / 2} width={w} height={t} fill="#fff" stroke={ink} strokeWidth={0.8} /><Line x1={cx - w / 2} y1={cy} x2={cx + w / 2} y2={cy} stroke="#4A90D9" strokeWidth={1.4} /></G>
-      : <G key={o.id}><Rect x={cx - t / 2} y={cy - w / 2} width={t} height={w} fill="#fff" stroke={ink} strokeWidth={0.8} /><Line x1={cx} y1={cy - w / 2} x2={cx} y2={cy + w / 2} stroke="#4A90D9" strokeWidth={1.4} /></G>;
+      ? <G key={o.id}><Rect x={cx - w / 2} y={cy - t / 2} width={w} height={t} fill="#fff" stroke={PAPER_INK} strokeWidth={0.8} /><Line x1={cx - w / 2} y1={cy} x2={cx + w / 2} y2={cy} stroke="#4A90D9" strokeWidth={1.4} /></G>
+      : <G key={o.id}><Rect x={cx - t / 2} y={cy - w / 2} width={t} height={w} fill="#fff" stroke={PAPER_INK} strokeWidth={0.8} /><Line x1={cx} y1={cy - w / 2} x2={cx} y2={cy + w / 2} stroke="#4A90D9" strokeWidth={1.4} /></G>;
   };
 
   // Label placement: names and clear sizes sit in the middle of the clear room; rooms too small for any label get a number.
@@ -170,7 +172,7 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
   });
   const barFt = plan.plotE >= 40 ? 10 : 5;
 
-  return <View>
+  return <View style={{ width: drawW }}>
     <View>
       <View>
         <Svg width={drawW} height={height} accessibilityLabel={t('Floor plan, {v0}, north up, road on the {v1} side', { v0: floor.label, v1: input.facing.toLowerCase() })}>
@@ -178,16 +180,16 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
           {plan.outline ? <G><Polygon points={poly(plan.outline)} fill="url(#plot)" stroke="#B9A4E6" strokeWidth={1.2} />{!!plan.buildOutline?.length && <Polygon points={poly(plan.buildOutline)} fill="none" stroke="#E0A3B8" strokeDasharray="5 4" />}</G>
             : <Rect x={pad} y={pad} width={plotW} height={plotH} fill="url(#plot)" stroke="#B9A4E6" strokeDasharray="5 4" />}
           <Rect x={roadRect.x} y={roadRect.y} width={roadRect.w} height={roadRect.h} rx={3} fill={colors.deep} />
-          <SvgText x={roadRect.x + roadRect.w / 2} y={roadRect.y + roadRect.h / 2 + 3} fontSize={9} fill="#fff" textAnchor="middle" transform={road === 'E' || road === 'W' ? `rotate(${road === 'E' ? 90 : -90} ${roadRect.x + roadRect.w / 2} ${roadRect.y + roadRect.h / 2})` : undefined}>{`ROAD · ${input.facing.toUpperCase()} FACING`}</SvgText>
+          <SvgText x={roadRect.x + roadRect.w / 2} y={roadRect.y + roadRect.h / 2 + 3} fontSize={9} fill="#fff" textAnchor="middle" transform={road === 'E' || road === 'W' ? `rotate(${road === 'E' ? 90 : -90} ${roadRect.x + roadRect.w / 2} ${roadRect.y + roadRect.h / 2})` : undefined}>{t('ROAD · {v0} FACING', { v0: input.facing }).toUpperCase()}</SvgText>
           {marks.map(s => {
             const v = plan.setbacks[s], horizontal = s === 'N' || s === 'S';
             const cx = horizontal ? sx(plan.plotE / 2) : s === 'W' ? pad + v * scale / 2 : pad + plotW - v * scale / 2;
             const cy = !horizontal ? sy(plan.plotN / 2) : s === 'N' ? pad + v * scale / 2 : pad + plotH - v * scale / 2;
-            return <SvgText key={s} x={cx} y={cy + 3} fontSize={8} fill={muted} textAnchor="middle" transform={horizontal ? undefined : `rotate(-90 ${cx} ${cy})`}>{margin(v)}</SvgText>;
+            return <SvgText key={s} x={cx} y={cy + 3} fontSize={8} fill={PAPER_MUTED} textAnchor="middle" transform={horizontal ? undefined : `rotate(-90 ${cx} ${cy})`}>{margin(v)}</SvgText>;
           })}
           {plan.parking && !floor.rooms.some(q => q.kind === 'parking') && <G>
-            <Rect x={sx(plan.parking.x)} y={sy(plan.parking.y)} width={plan.parking.w * scale} height={plan.parking.h * scale} fill={plan.parking.fits ? 'rgba(101,52,220,0.10)' : 'rgba(217,54,54,0.10)'} stroke={plan.parking.fits ? colors.deep : colors.danger} strokeDasharray="4 3" />
-            <SvgText x={sx(plan.parking.x + plan.parking.w / 2)} y={sy(plan.parking.y + plan.parking.h / 2) + 3} fontSize={8} fill={plan.parking.fits ? colors.deep : colors.danger} textAnchor="middle">{plan.parking.fits ? 'Car bay' : 'Car bay: too shallow'}</SvgText>
+            <Rect x={sx(plan.parking.x)} y={sy(plan.parking.y)} width={plan.parking.w * scale} height={plan.parking.h * scale} fill={plan.parking.fits ? 'rgba(101,52,220,0.10)' : 'rgba(217,54,54,0.10)'} stroke={plan.parking.fits ? PAPER_INK : PAPER_DANGER} strokeDasharray="4 3" />
+            <SvgText x={sx(plan.parking.x + plan.parking.w / 2)} y={sy(plan.parking.y + plan.parking.h / 2) + 3} fontSize={8} fill={plan.parking.fits ? PAPER_INK : PAPER_DANGER} textAnchor="middle">{t(plan.parking.fits ? 'Car bay' : 'Car bay: too shallow')}</SvgText>
           </G>}
           {/* Walls: the building footprint is wall colour; each clear room is painted over it, so the gaps left are the real wall thickness. */}
           {labels.filter(({ r }) => r.outside).map(({ r, w, h, x, y }) => <Rect key={r.id} x={x} y={y} width={Math.max(0, w)} height={Math.max(0, h)} fill={FILL[r.kind]} />)}
@@ -198,37 +200,37 @@ function Drawing({ plan, input, floor, viewW, viewH, zoom }: { plan: Plan; input
           {floor.doors.map(doorEl)}
           {labels.map(({ r, cx, cy, fit, open, showDim, dimText, n, w, h }) => <G key={`l-${r.id}`}>
             {!!fit && !open && <SvgText x={cx} y={cy + (showDim ? -2 : fit.size * 0.35)} fontSize={fit.size} fontWeight="600" stroke="#fff" strokeWidth={3} strokeOpacity={0.85} fill="#fff" textAnchor="middle" transform={fit.rotate ? `rotate(-90 ${cx} ${cy})` : undefined}>{fit.text}</SvgText>}
-            {!!fit && <SvgText x={cx} y={cy + (showDim ? -2 : fit.size * 0.35)} fontSize={fit.size} fontWeight="600" fill={ink} textAnchor="middle" transform={fit.rotate ? `rotate(-90 ${cx} ${cy})` : undefined}>{open ? '' : fit.text}</SvgText>}
-            {showDim && <SvgText x={cx} y={cy + 10} fontSize={8} fill={muted} textAnchor="middle">{dimText}</SvgText>}
-            {!!n && <G><Circle cx={cx} cy={cy} r={7} fill="#fff" stroke={ink} strokeWidth={0.8} /><SvgText x={cx} y={cy + 3} fontSize={8} fontWeight="700" fill={ink} textAnchor="middle">{n}</SvgText></G>}
+            {!!fit && <SvgText x={cx} y={cy + (showDim ? -2 : fit.size * 0.35)} fontSize={fit.size} fontWeight="600" fill={PAPER_INK} textAnchor="middle" transform={fit.rotate ? `rotate(-90 ${cx} ${cy})` : undefined}>{open ? '' : fit.text}</SvgText>}
+            {showDim && <SvgText x={cx} y={cy + 10} fontSize={8} fill={PAPER_MUTED} textAnchor="middle">{dimText}</SvgText>}
+            {!!n && <G><Circle cx={cx} cy={cy} r={7} fill="#fff" stroke={PAPER_INK} strokeWidth={0.8} /><SvgText x={cx} y={cy + 3} fontSize={8} fontWeight="700" fill={PAPER_INK} textAnchor="middle">{n}</SvgText></G>}
           </G>)}
           {/* Dimension chains: column widths, then overall building width; row heights, then overall building depth (centre-line sizes). */}
           {plan.cols.slice(0, -1).map((x, k) => dimH(x, plan.cols[k + 1], yChain(0), ft(plan.cols[k + 1] - x), `c${k}`))}
-          {dimH(b.x, b.x + b.w, yChain(1), `${feetInches(b.w)} overall`, 'cw', 9)}
+          {dimH(b.x, b.x + b.w, yChain(1), t('{v0} overall', { v0: feetInches(b.w) }), 'cw', 9)}
           {plan.rows.slice(0, -1).map((y, k) => dimV(y, plan.rows[k + 1], xChain(0), ft(plan.rows[k + 1] - y), `r${k}`))}
-          {dimV(b.y, b.y + b.h, xChain(1), `${feetInches(b.h)} overall`, 'rh', 9)}
-          <SvgText x={sx(plan.plotE / 2)} y={chainTop ? height - 6 : 14} fontSize={9} fill={muted} textAnchor="middle">{plan.outline ? `Plot: ${plotLabel(input)}` : `Plot ${ft(plan.plotE)} × ${ft(plan.plotN)} ft`}</SvgText>
+          {dimV(b.y, b.y + b.h, xChain(1), t('{v0} overall', { v0: feetInches(b.h) }), 'rh', 9)}
+          <SvgText x={sx(plan.plotE / 2)} y={chainTop ? height - 6 : 14} fontSize={9} fill={muted} textAnchor="middle">{t(plan.outline ? `Plot: ${plotLabel(input)}` : `Plot ${ft(plan.plotE)} × ${ft(plan.plotN)} ft`)}</SvgText>
           {/* Scale bar */}
           <G transform={`translate(${pad} ${height - 10})`}><Line x1={0} y1={0} x2={barFt * scale} y2={0} stroke={ink} strokeWidth={2} /><Line x1={0} y1={-3} x2={0} y2={3} stroke={ink} /><Line x1={barFt * scale} y1={-3} x2={barFt * scale} y2={3} stroke={ink} /><SvgText x={barFt * scale + 5} y={3} fontSize={8} fill={muted}>{`${barFt} ft`}</SvgText></G>
         </Svg>
       </View>
     </View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 }}>
-      {[['Door (swing shown)', DOOR], ['Window', '#4A90D9'], ['Wall', wall], ['Furniture (indicative)', FURN], ...(floor.rooms.some(r => r.outside) ? [['Garden / open', '#A8DDB0']] : [])].map(([label, c]) => <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 12, height: 5, borderRadius: 2, backgroundColor: c }} /><Text style={{ fontSize: 11, color: muted }}>{label}</Text></View>)}
+      {[['Door (swing shown)', DOOR], ['Window', '#4A90D9'], ['Wall', wall], ['Furniture (indicative)', FURN], ...(floor.rooms.some(r => r.outside) ? [['Garden / open', '#A8DDB0']] : [])].map(([label, c]) => <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 12, height: 5, borderRadius: 2, backgroundColor: c, borderWidth: 0.5, borderColor: colors.muted }} /><Text style={{ fontSize: 11, color: muted }}>{label}</Text></View>)}
     </View>
-    {unlabeled.length > 0 && <Text style={{ fontSize: 11, color: muted, marginTop: 4 }}>{unlabeled.map(u => `${u.n} = ${u.room.name}`).join(' · ')}</Text>}
+    {unlabeled.length > 0 && <Text style={{ fontSize: 11, color: muted, marginTop: 4 }}>{unlabeled.map(u => `${u.n} = ${t(u.room.name)}`).join(' · ')}</Text>}
   </View>;
 }
 
-const iconBtn = { width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' } as const;
+const iconBtn = () => ({ width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' } as const);
 
 function Controls({ zoom, setZoom, onExpand }: { zoom: number; setZoom: (f: (z: number) => number) => void; onExpand?: () => void }) {
   const btns: [React.ComponentProps<typeof Ionicons>['name'], () => void, string][] = [['remove', () => setZoom(z => Math.max(MIN_ZOOM, z - 0.5)), 'Zoom out'], ['scan-outline', () => setZoom(() => 1), 'Fit to screen'], ['add', () => setZoom(z => Math.min(MAX_ZOOM, z + 0.5)), 'Zoom in']];
   if (onExpand) btns.push(['expand-outline', onExpand, 'Open full screen']);
-  return <>{btns.map(([icon, onPress, label]) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={iconBtn}><Ionicons name={icon} size={18} color={colors.ink} /></Pressable>)}</>;
+  return <>{btns.map(([icon, onPress, label]) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={t(label)} onPress={onPress} style={iconBtn()}><Ionicons name={icon} size={18} color={colors.ink} /></Pressable>)}</>;
 }
 
-const Compass = () => <Svg width={44} height={44} viewBox="-22 -22 44 44" accessibilityLabel={t('Compass, north is up')}><Circle cx={0} cy={2} r={14} fill="#fff" stroke={colors.ink} strokeWidth={0.8} /><Path d="M0 -9 L4 4 L0 1 L-4 4 Z" fill={colors.ink} /><Path d="M0 13 L4 0 L0 3 L-4 0 Z" fill="#CFC6E8" /><SvgText x={0} y={-12} fontSize={8} fontWeight="700" fill={colors.ink} textAnchor="middle">N</SvgText></Svg>;
+const Compass = () => <Svg width={44} height={44} viewBox="-22 -22 44 44" accessibilityLabel={t('Compass, north is up')}><Circle cx={0} cy={2} r={14} fill="#fff" stroke={PAPER_INK} strokeWidth={0.8} /><Path d="M0 -9 L4 4 L0 1 L-4 4 Z" fill={PAPER_INK} /><Path d="M0 13 L4 0 L0 3 L-4 0 Z" fill="#CFC6E8" /><SvgText x={0} y={-12} fontSize={8} fontWeight="700" fill={colors.ink} textAnchor="middle">N</SvgText></Svg>;
 
 // Full-screen viewer: the whole plot fits the screen at 100%; pinch with two fingers or use +/- to zoom, drag to pan in both directions.
 function FullScreen({ plan, input, startFloor, onClose }: { plan: Plan; input: PlanInput; startFloor: number; onClose: () => void }) {
@@ -252,10 +254,10 @@ function FullScreen({ plan, input, startFloor, onClose }: { plan: Plan; input: P
           <Text style={{ fontSize: 11, color: colors.muted }} numberOfLines={1}>{`${Math.round(zoom * 100)}% · pinch or use +/− · drag to pan`}</Text>
         </View>
         <Controls zoom={zoom} setZoom={setZoom} />
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Close full screen')} onPress={onClose} style={[iconBtn, { backgroundColor: colors.deep, borderColor: colors.deep }]}><Ionicons name="close" size={20} color="#fff" /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Close full screen')} onPress={onClose} style={[iconBtn(), { backgroundColor: colors.fill, borderColor: colors.fill }]}><Ionicons name="close" size={20} color="#fff" /></Pressable>
       </View>
       {plan.floors.length > 1 && <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingVertical: 8 }}>
-        {plan.floors.map((f, k) => <Pressable key={f.label} accessibilityRole="button" accessibilityState={{ selected: k === fi }} onPress={() => { setFi(k); setZoom(1); }} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: k === fi ? colors.deep : colors.line, backgroundColor: k === fi ? colors.deep : colors.surface }}><Text style={{ fontSize: 12, fontWeight: '600', color: k === fi ? '#fff' : colors.ink }}>{f.label}</Text></Pressable>)}
+        {plan.floors.map((f, k) => <Pressable key={f.label} accessibilityRole="button" accessibilityState={{ selected: k === fi }} onPress={() => { setFi(k); setZoom(1); }} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: k === fi ? colors.fill : colors.line, backgroundColor: k === fi ? colors.fill : colors.surface }}><Text style={{ fontSize: 12, fontWeight: '600', color: k === fi ? '#fff' : colors.ink }}>{f.label}</Text></Pressable>)}
       </View>}
       <View style={{ flex: 1 }} onLayout={e => setBox({ w: Math.floor(e.nativeEvent.layout.width), h: Math.floor(e.nativeEvent.layout.height) })} onTouchMove={onMove} onTouchEnd={end} onTouchCancel={end}>
         {box.w > 0 && <ScrollView scrollEnabled={!pinching} showsVerticalScrollIndicator={zoom > 1} contentContainerStyle={{ flexGrow: 1 }}>

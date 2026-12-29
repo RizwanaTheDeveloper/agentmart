@@ -85,7 +85,7 @@ export default function Emi({ price }: { price?: number }) {
 const st = themed(() => StyleSheet.create({
   two: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   tenureUnits: { paddingTop: 26 },
-  err: { fontSize: 12, color: '#c0392b' },
+  err: { fontSize: 12, color: colors.danger },
   bar: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', marginTop: 4 },
   legend: { fontSize: 12, color: colors.muted },
   sub: { fontSize: 13, fontWeight: '700', color: colors.ink, marginTop: 6 },

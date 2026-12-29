@@ -18,6 +18,6 @@ export default function DetailGallery({p}:{p:Item}){
       {video&&<div className="detail-slide" aria-label={`Video, ${count} of ${count}`}><video src={videoSrc(video)} controls playsInline preload="metadata"/></div>}
     </div>
     {count>1&&<><span className="detail-count" aria-live="polite">{index+1} / {count}{video&&index===count-1?' · Video':''}</span>
-      <div className="detail-dots">{Array.from({length:count},(_,i)=><button key={i} type="button" className={i===index?'on':''} aria-label={`Show ${video&&i===count-1?'video':'photo '+(i+1)}`} onClick={()=>go(i)}/>)}</div></>}
+      <div className="detail-dots">{Array.from({length:count},(_,i)=><button key={i} type="button" className={i===index?'on':''} aria-label={video&&i===count-1?'Video':`Photo ${i+1}`} onClick={()=>go(i)}/>)}</div></>}
   </div>;
 }

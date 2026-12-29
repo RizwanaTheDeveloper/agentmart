@@ -56,5 +56,5 @@ const s = themed(() => StyleSheet.create({
   block: { gap: 4, paddingTop: 8, borderTopWidth: 1, borderColor: colors.soft }, sub: { fontSize: 13, fontWeight: '700', color: colors.ink },
   owner: { fontSize: 15, fontWeight: '700', color: colors.ink }, item: { fontSize: 13, lineHeight: 19, color: colors.muted },
   button: { minHeight: 46, borderRadius: 12, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }, buttonText: { color: 'white', fontWeight: '700', fontSize: 15 },
-  error: { fontSize: 14, color: '#B42318' }, link: { color: colors.green, fontWeight: '700', fontSize: 13 }, small: { fontSize: 11, lineHeight: 16, color: colors.muted },
+  error: { fontSize: 14, color: colors.danger }, link: { color: colors.green, fontWeight: '700', fontSize: 13 }, small: { fontSize: 11, lineHeight: 16, color: colors.muted },
 }));

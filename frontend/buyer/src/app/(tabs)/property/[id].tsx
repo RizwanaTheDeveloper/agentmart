@@ -56,7 +56,7 @@ export default function PropertyDetails() {
       router.push({ pathname: '/enquiries', params: { propertyId } });
     } catch (e) {
       if (e instanceof ApiError && e.status === 428) setChatAsk({ propertyId, message: e.message });
-      else Alert.alert(t('Enquiry'), (e as Error).message);
+      else Alert.alert(t('Enquiry'), t((e as Error).message));
     }
   };
 
@@ -196,7 +196,7 @@ export default function PropertyDetails() {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${saved ? 'Unsave' : 'Save'} ${p.title}`}
+            accessibilityLabel={`${t(saved ? 'Unsave' : 'Save')} ${p.title}`}
             accessibilityState={{
               selected: saved,
               disabled: !store.ready,
