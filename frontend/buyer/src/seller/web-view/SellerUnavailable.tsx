@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { AppText as Text } from '../AppText';
-import { styles as s } from './theme';
+import { AppText as Text } from '../../AppText';
+import { styles as s } from '../theme';
 
 export default function SellerUnavailable() {
   return <View style={s.screen}><View style={s.error}>

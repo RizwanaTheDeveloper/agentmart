@@ -58,7 +58,7 @@ export default function ChatButton({ area, bottomOffset, minBottom = edge, onPre
 }
 
 // A two-colour robot: the main colour is the page text on the button, the accent comes from the theme's pink.
-function RobotIcon() {
+export function RobotIcon() {
   const main = '#FFFFFF', accent = '#F5A3F0';
   return <Svg width={32} height={32} viewBox="0 0 24 24" fill="none">
     <Line x1="12" y1="2.5" x2="12" y2="6" stroke={main} strokeWidth="1.8" strokeLinecap="round" />

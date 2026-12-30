@@ -22,5 +22,17 @@ module.exports = async () => {
       },
     };
   };
+  // Seller Studio (seller/) has its own node_modules with another React version. When its screens are bundled
+  // into this app as a DOM component, React must come from this project only, or two copies are loaded.
+  // Seller Studio shares some constants and types with the backend, which sits outside this folder.
+  config.watchFolders = [...(config.watchFolders || []), require('path').join(__dirname, '../backend/src')];
+  const resolveRequest = config.resolver.resolveRequest;
+  config.resolver.resolveRequest = (context, moduleName, platform) => {
+    const next = resolveRequest || context.resolveRequest;
+    if (/^(react|react-dom)(\/|$)/.test(moduleName)) {
+      return next({ ...context, originModulePath: __filename }, moduleName, platform);
+    }
+    return next(context, moduleName, platform);
+  };
   return config;
 };

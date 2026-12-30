@@ -8,7 +8,7 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-search.ts', 'src/config/external-services.ts', 'src/lib/chatbot-ai.ts', 'src/lib/coins.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/court-case.ts', 'src/lib/ecourts.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/seller-activity.ts', 'src/lib/buyer-events.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-search.ts', 'src/config/external-services.ts', 'src/lib/chatbot-ai.ts', 'src/lib/coins.ts', 'src/lib/record-views.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/court-case.ts', 'src/lib/ecourts.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/seller-activity.ts', 'src/lib/buyer-events.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
 const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{seller:async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller")}:null,accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},court:{key:request.headers.get("x-test-court-off")?"":"test-court-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -81,7 +81,7 @@ function registerAnswer(request, url) {
   if (route === '/search' && q.get('q') === 'Rayapudi') return Response.json({ q: 'Rayapudi', villages: [
     { lgd: 111, name: 'Rayapudi', tehsil: 'Elsewhere', district: 'Krishna', state: 'Andhra Pradesh' },
     { lgd: 589123, name: 'Rayapudi', tehsil: 'Thullur', district: 'Guntur', state: 'Andhra Pradesh', pincode: '522237' }] });
-  if (route === '/plot/lookup') return Response.json({ resolved_village: { lgd: 589123, name: 'Rayapudi', tehsil: 'Thullur', district: guntur }, plot_no: q.get('plot'), deeds: [{ deed_type: 'sale', parties: ['PRIVATE BUYER'] }], charges: [] });
+  if (route === '/plot/lookup') return Response.json({ resolved_village: { lgd: 589123, name: 'Rayapudi', tehsil: 'Thullur', district: guntur }, plot_no: q.get('plot'), deeds: [{ deed_type: 'sale', parties: ['PRIVATE BUYER'] }], charges: [], court_cases: [{ case_no: 'OS 1/2020', status: 'Pending' }] });
   if (route === '/search' && q.get('q') === 'Tenali') return Response.json({ q: 'Tenali', districts: [], tehsils: [{ name: 'Tenali', district: 'Guntur', state: 'Andhra Pradesh' }], villages: [] });
   if (route === '/state/28/districts') return Response.json({ state: ap, count: 2, districts: [{ ...guntur, census2011: '548' }, { lgd: 510, name: 'Krishna' }] });
   if (route === '/search' && q.get('q') === 'Twinpur') return Response.json({ villages: [{ lgd: 71, name: 'Twinpur', tehsil: 'A', district: 'Guntur', state: 'Andhra Pradesh' }, { lgd: 72, name: 'Twinpur', tehsil: 'B', district: 'Krishna', state: 'Andhra Pradesh' }, { lgd: 73, name: 'Twinpur', tehsil: 'C', district: 'Agra', state: 'Uttar Pradesh' }] });
@@ -96,7 +96,7 @@ function registerAnswer(request, url) {
   if (route === '/rera/project' && q.get('state') === '29' && q.get('reg_no') === 'PRM/KA/RERA/1251/446/PR/171015/000419') return Response.json({ reg_no: q.get('reg_no'), name: 'Mysuru Heights', promoter: 'Test Promoter', district: { lgd: 545, name: 'Mysuru' } });
   if (route === '/rera/agents' && q.get('reg_no')?.startsWith('A0')) return Response.json({ agent: { reg_no: q.get('reg_no'), name: 'Test Realty', district: guntur, address: 'PRIVATE ADDRESS', valid_to: q.get('reg_no') === 'A0OLD1' ? '2020-01-01' : '2099-01-01', other: {} } });
   if (route === '/building-plans/lookup' && q.get('no') === 'B.P. No. 1/2016') return Response.json({ plans: [{ status: 'Building approval granted', building_type: null, document_kind: 'Building plan approval', owner: 'PRIVATE PERSON', address: 'PRIVATE ADDRESS', locality: 'Plot 19', approved_on: '2020-09-04' }] });
-  if (route === '/tax/lookup' && q.get('id') === '1046000001') return Response.json({ properties: [{ city: { name: 'Guntur' }, address: 'PRIVATE ADDRESS', usage: 'residential', assessee: 'PRIVATE PERSON', annual_tax: 13880, dues: null, as_of: '2026-11-06' }] });
+  if (route === '/tax/lookup' && q.get('id') === '1046000001') return Response.json({ note: 'The city\'s tax record, not proof of title.', properties: [{ city: { name: 'Guntur' }, address: 'PRIVATE ADDRESS', usage: 'residential', assessee: 'PRIVATE PERSON', annual_tax: 13880, dues: null, as_of: '2026-11-06' }] });
   if (route === '/cities') return Response.json({ cities: [{ code: '1', name: 'East Testpur', properties: 5 }, { code: '2', name: 'Greater Testpur', properties: 50 }] });
   if (route === '/city/2/societies') return Response.json({ societies: [{ slug: 'a', name: 'Test Residency', flats: 53 }] });
   if (route === '/search') return Response.json({ villages: [], districts: [] });
@@ -1275,6 +1275,62 @@ test('a government record view costs 10 coins, a kept answer is free, and the hi
   const refused = await call('register/rates?id=register-coins', { token });
   assert.equal(refused.status, 402);
   assert.equal(await balance(), 5, 'a refused view takes no coins');
+});
+
+test('each Before buying record costs a buyer 3 coins once, and opening it again is free', async () => {
+  const token = await directBuyer('record-views-buyer-one', 'record-views@example.test', 8);
+  const balance = async () => (await db.prepare("SELECT balance FROM buyer_coin_accounts WHERE user_id=?").bind('record-views-buyer-one').first()).balance;
+  const open = (view, plot, as = token) => call('register/tool?' + new URLSearchParams({ tool: 'village-plots', view, state: 'Andhra Pradesh', lgd_code: '589123', plot }), { token: as });
+
+  const first = await open('land-record', '123/2A');
+  assert.equal(first.status, 200);
+  assert.equal(await balance(), 5, 'the first view takes 3 coins, even when the answer is already kept');
+  assert.equal((await open('land-record', ' 123/2a ')).status, 200);
+  assert.equal(await balance(), 5, 'the same record again is free');
+  assert.equal((await open('land-record', '123/2B')).status, 200);
+  assert.equal(await balance(), 5, 'another number offered instead is not charged');
+  assert.equal((await open('court-cases', '123/2A')).status, 200);
+  assert.equal(await balance(), 2, 'another tile is another record');
+  const refused = await call('register/tool?' + new URLSearchParams({ tool: 'village-rates', view: 'land-rates', state: 'Andhra Pradesh', lgd_code: '589123' }), { token });
+  assert.equal(refused.status, 402);
+  assert.equal(await balance(), 2);
+  assert.equal((await open('land-record', '123/2A')).status, 200, 'a paid record still opens without enough coins');
+  const history = await call('coins/history', { token });
+  assert.deepEqual(history.data.entries.filter(e => e.reason === 'register-view').map(e => e.delta), [-3, -3]);
+});
+
+test('a RERA project or agent costs a buyer 5 coins once', async () => {
+  const token = await directBuyer('rera-views-buyer-id', 'rera-views@example.test', 12);
+  const balance = async () => (await db.prepare("SELECT balance FROM buyer_coin_accounts WHERE user_id=?").bind('rera-views-buyer-id').first()).balance;
+  const open = (tool, view, reg_no) => call('register/tool?' + new URLSearchParams({ tool, view, state: 'Andhra Pradesh', reg_no }), { token });
+  for (const [tool, view, reg] of [['rera-project', 'rera-project', 'P02200012345'], ['rera-agents', 'rera-agent', 'A06102600327']]) {
+    assert.equal((await open(tool, view, reg)).status, 200);
+    assert.equal((await open(tool, view, reg)).status, 200);
+  }
+  assert.equal(await balance(), 2, '5 coins each, and opening again is free');
+});
+
+test('property history takes 3 coins, and 3 more for each of its deeds and court cases', async () => {
+  const token = await directBuyer('history-buyer-id-x', 'history-sections@example.test', 11);
+  const balance = async () => (await db.prepare("SELECT balance FROM buyer_coin_accounts WHERE user_id=?").bind('history-buyer-id-x').first()).balance;
+  const history = extra => call('register/tool?' + new URLSearchParams({ tool: 'plot-lookup', view: 'property-history', state: 'Andhra Pradesh', village: 'Rayapudi', plot: '41', ...extra }), { token });
+  const first = await history({});
+  assert.equal(first.status, 200);
+  assert.equal(await balance(), 8);
+  assert.deepEqual(first.data.locked, [{ id: 'deeds', count: 1 }, { id: 'cases', count: 1 }]);
+  assert.ok(!first.data.data.deeds && !first.data.data.court_cases && 'charges' in first.data.data, 'unpaid sections are not sent');
+  const deeds = await history({ unlock: 'deeds' });
+  assert.equal(await balance(), 5);
+  assert.ok(deeds.data.data.deeds && !deeds.data.data.court_cases);
+  assert.equal((await history({ unlock: 'deeds' })).status, 200);
+  assert.equal(await balance(), 5, 'a section is paid once');
+  const all = await history({ unlock: 'cases' });
+  assert.equal(await balance(), 2);
+  assert.deepEqual(all.data.locked, []);
+  assert.ok((await history({})).data.data.court_cases, 'opening again shows what was paid for');
+  assert.equal(await balance(), 2);
+  const short = await call('register/tool?' + new URLSearchParams({ tool: 'tax', view: 'city-tax', state: 'Andhra Pradesh', id: '1046000001' }), { token });
+  assert.equal(short.status, 402, 'an answer with a note is still charged');
 });
 
 // A buyer made directly in the test database, with a signed-in session (no registration or login, so the account limits are not used).

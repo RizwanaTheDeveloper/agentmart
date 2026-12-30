@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { useAuth } from '../auth/AuthProvider';
-import { authClient } from '../auth/client';
+import { useAuth } from '../../auth/AuthProvider';
+import { authClient } from '../../auth/client';
 import { View } from 'react-native';
-import { openPropertyId, sellerPreviewAddress } from './config';
-import { styles as s } from './theme';
+import { openPropertyId, sellerPreviewAddress } from '../config';
+import { styles as s } from '../theme';
 import SellerUnavailable from './SellerUnavailable';
-import { showMessage } from '../dialogs';
-import { t } from '../i18n';
+import { showMessage } from '../../dialogs';
+import { t } from '../../i18n';
 
 export default function SellerWebView({ demo = false, onTheme }: { demo?: boolean; onTheme?: (dark: boolean) => void }) {
   const address = sellerPreviewAddress(demo);

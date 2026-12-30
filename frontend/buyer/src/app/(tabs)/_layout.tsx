@@ -26,6 +26,11 @@ export default function BuyerLayout() {
     <Stack.Screen name="enquiries" />
     {/* Notifications opens like a new page, sliding in from the right (from Profile, the bell or Settings). */}
     <Stack.Screen name="notifications" options={{ animation: 'ios_from_right' }} />
+    <Stack.Screen name="survey/[id]" options={{ animation: 'ios_from_right' }} />
+    <Stack.Screen name="map" />
+    <Stack.Screen name="crda" />
+    <Stack.Screen name="legal-notes" />
+    <Stack.Screen name="settings" />
     <Stack.Screen name="tools" />
     <Stack.Screen name="profile" />
     <Stack.Screen name="master-plan" />

@@ -30,7 +30,7 @@ export const registerLookup = (query: { kind: LookupKind; state: string; number:
 export type RegisterRestricted = { survey: string; village: string | null; entries: LegalRestriction[]; listed: number; fetchedAt?: string; source: string };
 export const registerRestricted = (propertyId: string) => buyerApi<RegisterRestricted>(`register/restricted?${id(propertyId)}`);
 // Any tool of shared/register-tools.ts. A place name with several matches comes back as choices; send the chosen one as <param>_code.
-export type RegisterToolAnswer = { tool: string; data?: unknown; choices?: { param: string; label: string; options: { value: string; label: string }[] }; fetchedAt?: string; source: string };
+export type RegisterToolAnswer = { tool: string; data?: unknown; choices?: { param: string; label: string; options: { value: string; label: string }[] }; fetchedAt?: string; source: string; locked?: { id: string; count: number }[] };
 export const registerToolRun = (toolId: string, query: Record<string, string>, token: string) =>
   buyerApi<RegisterToolAnswer>(`register/tool?${new URLSearchParams({ tool: toolId, ...Object.fromEntries(Object.entries(query).filter(([, v]) => v.trim()).map(([k, v]) => [k, v.trim()])) }).toString()}`, { token });
 // Whether a name matches an owner in this listing's land record. Only the verdict comes back, never the owners' names.

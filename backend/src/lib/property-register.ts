@@ -51,7 +51,7 @@ export async function iprCall(path: string, params: Record<string, string | numb
   if (!response.ok || !data || typeof data !== 'object' || Array.isArray(data)) {
     // The wallet, key or daily cap is the server owner's problem; the buyer only needs to know it is unavailable.
     if ([401, 402, 403, 429].includes(response.status)) console.error('India Property Register refused the call:', response.status, (data as Json | undefined)?.error);
-    throw Object.assign(new Error(response.status === 400 ? 'India Property Register could not read that request.' : 'Government records are unavailable right now. Try again later.'), { status: response.status === 400 ? 400 : 503 });
+    throw Object.assign(new Error(response.status === 400 ? 'India Property Register could not read that request.' : 'Government records are unavailable right now. Try again later.'), { status: response.status === 400 ? 400 : 503, candidates: (data as Json | undefined)?.candidates });
   }
   return data as Json;
 }

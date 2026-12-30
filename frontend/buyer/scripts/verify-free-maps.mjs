@@ -16,7 +16,7 @@ try {
     requests.push({ url: route.request().url(), headers: await route.request().allHeaders() });
     await route.fulfill(fail ? { status: 503, body: 'Unavailable' } : { status: 200, contentType: 'image/png', body: pixel, headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public,max-age=604800' } });
   });
-  await page.goto(`${base}/tools?view=map`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(`${base}/map`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   const f = page.frameLocator('iframe');
   const map = f.locator('#mainmap');
   await expect(map.locator('.mapstatus')).toHaveText('OpenStreetMap • zoom 13');

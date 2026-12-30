@@ -16,6 +16,7 @@ import { forgetPropertyViews, propertyViewStats, recordPropertyView } from "../l
 import { forgetBuyerActivity, recordSellerActivity, recordShortlistChange } from "../lib/seller-activity";
 import { legalCheck, legalMissing, readLayers, registerCache, restrictedFor } from "../lib/legal-check";
 import { recordLookup } from "../lib/record-lookup";
+import { buyRecord, historyView, keepRecord, ownsRecord, plotKey, recordCost, recordFound, recordKey, recordTile } from "../lib/record-views";
 import { ecourtsCase, ecourtsKey } from "../lib/ecourts";
 import { courtCnr } from "../../../frontend/shared/court-case";
 import { runTool, toolRedact } from "../lib/register-tools";
@@ -1386,26 +1387,57 @@ export function createBuyerHandler(
               ).results
             : [];
           const most = Number(process.env.REGISTER_TOOLS_DAILY_LIMIT || 300);
-          return json(
-            await runTool(
-              url.searchParams.get("tool") || "",
-              url.searchParams,
-              {
-                call: (route, params = {}, method = "GET") =>
-                  callPaid(route, params, method),
-                cached,
-                count: async () => {
-                  await limit(`register-tool:${person}`, 60, registerDay);
-                  await limit(
-                    "register-tool-all",
-                    Number.isInteger(most) && most >= 0 ? most : 300,
-                    registerDay,
-                  );
-                },
+          // A buyer's Legal page records are charged once each (lib/record-views.ts) instead of per lookup: a record
+          // already paid for opens free, and a kept answer someone else looked up is still charged.
+          const toolId = url.searchParams.get("tool") || "",
+            // A plot report's village map (outlines only) and its district, mandal and village lists are free.
+            browsing = (url.searchParams.get("view") === "plot-map" && toolId === "village-plots" &&
+              !url.searchParams.get("plot")?.trim() && !!url.searchParams.get("geometry")) ||
+              (url.searchParams.get("view") === "places" && ["districts", "tehsils", "tehsil-villages"].includes(toolId)),
+            tile = viewer && !browsing ? recordTile(toolId, url.searchParams.get("view")) : "",
+            key = tile ? recordKey(tile, url.searchParams) : "",
+            plotId = toolId === "plot" ? url.searchParams.get("ipr_id") || "" : "";
+          const owned = !!tile && ((await ownsRecord(database, viewer, key))
+            || (!!plotId && (await ownsRecord(database, viewer, plotKey(tile, plotId)))));
+          const cost = tile ? recordCost(tile) : 0;
+          const short = `Each record costs ${cost} coins. Top up in the Wallet to view this record.`;
+          // Checked before the lookup, so a paid call is not made for a buyer who cannot pay for it.
+          if (tile && !owned && (await coinBalance(database, viewer)) < cost) fail(short, 402);
+          const answer = await runTool(
+            toolId,
+            url.searchParams,
+            {
+              call: (route, params = {}, method = "GET") =>
+                tile || browsing ? iprCall(route, params, { ...register, method }) : callPaid(route, params, method),
+              cached,
+              count: async () => {
+                await limit(`register-tool:${person}`, 60, registerDay);
+                await limit(
+                  "register-tool-all",
+                  Number.isInteger(most) && most >= 0 ? most : 300,
+                  registerDay,
+                );
               },
-              { sellerAdmin: roles.some((r) => isAdmin(r.role)) },
-            ),
+            },
+            { sellerAdmin: roles.some((r) => isAdmin(r.role)) },
           );
+          const data = answer.data as { note?: unknown; matches?: unknown } | null | undefined;
+          // Nothing found, a list of places to choose from, and another survey number offered instead (see toolOnlyPlot) are
+          // not charged. Other answers carry explanatory notes of their own and are charged as usual.
+          const offered = toolId === "village-plots" && /has no land record of its own/.test(String(data?.note || ""));
+          if (tile && !owned && !answer.choices && !offered && recordFound(data)) {
+            if (!(await buyRecord(database, viewer, key, tile))) fail(short, 402);
+            // The full record of a plot found by this search is part of the same record.
+            if (toolId === "village-plots" && url.searchParams.get("plot")?.trim() && Array.isArray(data?.matches))
+              for (const match of data.matches as { ipr_id?: unknown }[])
+                if (typeof match?.ipr_id === "string") await keepRecord(database, viewer, plotKey(tile, match.ipr_id));
+          }
+          if (tile === "property-history" && data && typeof data === "object") {
+            const view = await historyView(database, viewer, key, data as Record<string, unknown>, url.searchParams.get("unlock") || "", !url.searchParams.get("view"));
+            if (view.short) fail(short, 402);
+            return json({ ...answer, data: view.data, locked: view.locked });
+          }
+          return json(answer);
         }
         if (path === "register/legal") {
           // The full legal check: each new one costs up to about ₹2.40.

@@ -5,7 +5,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { getAvailablePurchases, useIAP, type Purchase } from 'expo-iap';
 import { useEffect, useRef, type RefObject } from 'react';
 import type WebView from 'react-native-webview';
-import { ownedBy, purchaseOwner } from '../purchase-owner';
+import { ownedBy, purchaseOwner } from '../../purchase-owner';
 
 const BUY = 'agentmart:buy-coins:';
 const CREDITED = 'agentmart:coin-credited:';
@@ -14,10 +14,8 @@ const storeAvailable = Platform.OS === 'android' && !!requireOptionalNativeModul
 
 type Bridge = { handle: (message: string) => boolean };
 
-function useStoreSellerCoins(page: RefObject<WebView<object> | null>, accountId: string): Bridge {
+function useStoreSellerCoins(send: (detail: object) => void, accountId: string): Bridge {
   const pending = useRef(new Map<string, Purchase>());
-  // Sends a result to the Seller Studio page, which listens for the agentmart:coin-purchase event.
-  const send = (detail: object) => page.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('agentmart:coin-purchase',{detail:${JSON.stringify(detail)}}));true;`);
   const { connected, requestPurchase, finishTransaction } = useIAP({
     onPurchaseSuccess: purchase => {
       const purchaseToken = purchase.purchaseToken || '';
@@ -71,14 +69,20 @@ function useStoreSellerCoins(page: RefObject<WebView<object> | null>, accountId:
 }
 
 // Web, iOS, or an app without the store module: say so instead of starting a purchase.
-function useMissingSellerCoins(page: RefObject<WebView<object> | null>, _accountId: string): Bridge {
+function useMissingSellerCoins(send: (detail: object) => void, _accountId: string): Bridge {
   return {
     handle(message) {
       if (!message.startsWith(BUY)) return message === RESTORE || message.startsWith(CREDITED);
-      page.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('agentmart:coin-purchase',{detail:${JSON.stringify({ error: 'Coin packs are bought in the Android app for now.' })}}));true;`);
+      send({ error: 'Coin packs are bought in the Android app for now.' });
       return true;
     },
   };
 }
 
-export const useSellerCoins = storeAvailable ? useStoreSellerCoins : useMissingSellerCoins;
+// Results go to whoever asked: the web-free Wallet, or (below) the Seller Studio page.
+export const useSellerCoinResults = storeAvailable ? useStoreSellerCoins : useMissingSellerCoins;
+
+export function useSellerCoins(page: RefObject<WebView<object> | null>, accountId: string): Bridge {
+  // The page listens for the agentmart:coin-purchase event.
+  return useSellerCoinResults(detail => page.current?.injectJavaScript(`window.dispatchEvent(new CustomEvent('agentmart:coin-purchase',{detail:${JSON.stringify(detail)}}));true;`), accountId);
+}

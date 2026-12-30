@@ -10,12 +10,14 @@ import { AppText as Text } from './AppText';
 import Dropdown from './Dropdown';
 import { t } from './i18n';
 import { isDarkTheme } from './palette';
+import PlacePicker from './PlacePicker';
+import PlotReport, { type PlotRecord } from './PlotReport';
 import { registerEnabled, registerToolRun, type RegisterToolAnswer } from './register';
 import { useBuyerAuth } from './state';
 import { colors, gradients, themed } from './theme';
 
-// The property record services on the Legal page, as a grid of tiles in two tabs. Every tile is free for the buyer:
-// it opens an app screen, the free official EC site, or one of the government record tools (shared/register-tools.ts).
+// The property record services on the Legal page, as a grid of tiles in two tabs. Each record of the "Before buying" tab
+// costs the buyer 3 coins the first time, and a RERA project or agent 5; each is free after that (backend/src/lib/record-views.ts). A tile opens an app screen, the free official EC site, or one of the government record tools (shared/register-tools.ts).
 type Icon = keyof typeof Ionicons.glyphMap;
 type Tone = 'violet' | 'pink' | 'sky' | 'orange' | 'green';
 type Tile = { id: string; label: string; icon: Icon; tone: Tone; help: string } & ({ tool: string; fields?: string[]; need?: string[]; missing?: string; casesOnly?: boolean } | { href: Href });
@@ -23,6 +25,7 @@ type Tile = { id: string; label: string; icon: Icon; tone: Tone; help: string } 
 type ToolTile = Tile & { tool: string; fields?: string[]; need?: string[]; missing?: string; casesOnly?: boolean };
 const tabs: { name: string; tiles: Tile[] }[] = [
   { name: 'Before buying', tiles: [
+    { id: 'plot-report', label: 'Full plot report', icon: 'reader-outline', tone: 'violet', tool: 'plot-lookup', fields: ['state', 'village', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: 'Everything on one survey number: quick check, plot details, map, neighbouring plots, government rate, court cases, restrictions and deeds.' },
     { id: 'land-record', label: 'Land record', icon: 'document-text-outline', tone: 'violet', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'The government land record of a survey number: area, land type and khata. Owner names are not shown.' },
     { id: 'property-history', label: 'Property history', icon: 'time-outline', tone: 'green', tool: 'plot-lookup', fields: ['state', 'village', 'district', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: 'Deeds, loans, court cases and record changes of a survey number. This is not an official Encumbrance Certificate (EC).' },
     { id: 'court-cases', label: 'Court cases', icon: 'briefcase-outline', tone: 'sky', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], casesOnly: true, missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'Court cases linked to one survey number.' },
@@ -37,13 +40,16 @@ const tabs: { name: string; tiles: Tile[] }[] = [
   { name: 'Buying', tiles: [
     { id: 'saved', label: 'Saved properties', icon: 'heart-outline', tone: 'pink', href: '/saved', help: 'The properties you saved.' },
     { id: 'ec', label: 'Encumbrance certificate', icon: 'shield-checkmark-outline', tone: 'violet', href: '/ec', help: 'Search the EC free on the state registration website.' },
-    { id: 'map', label: 'Search with map', icon: 'location-outline', tone: 'sky', href: '/tools?view=map', help: 'Published properties on the map.' },
+    { id: 'map', label: 'Search with map', icon: 'location-outline', tone: 'sky', href: '/map', help: 'Published properties on the map.' },
     { id: 'rera-project', label: 'RERA project', icon: 'ribbon-outline', tone: 'green', tool: 'rera-project', missing: 'No RERA project with that number in this state. Check the number on the RERA certificate.', help: 'A project by its RERA number: status, units and cases against the builder.' },
     { id: 'rera-agent', label: 'RERA agent', icon: 'person-circle-outline', tone: 'orange', tool: 'rera-agents', fields: ['state', 'reg_no'], need: ['reg_no'], missing: 'No agent with that number in this state. Ask the agent for the RERA certificate.', help: 'Whether an agent is registered with RERA.' },
   ] },
 ];
 
 // A record tool tile by its id, for its own page (app/(tabs)/record/[id].tsx).
+// What a new record of a tile costs, shown on its page.
+const priceNote = (id: string) => id.startsWith('rera-') ? '5 coins for each new record. Records you have already opened are free.'
+  : tabs[0].tiles.some(x => x.id === id) ? '3 coins for each new record. Records you have already opened are free.' : '';
 const recordTile = (id: string) => tabs.flatMap(x => x.tiles).find((x): x is ToolTile => x.id === id && 'tool' in x);
 
 const tones = (): Record<Tone, { ink: string; tint: string }> => {
@@ -63,7 +69,7 @@ export default function RecordServices() {
   // Record tools need the server's government-records key; without it only the app's own screens are shown.
   const tiles = tabs[tab].tiles.filter(x => 'href' in x || enabled), look = tones();
   return <View style={s.card}>
-    <View style={s.head}><Text accessibilityRole="header" style={s.title}>{t('Property records')}</Text><View style={s.free}><Text style={s.freeText}>{t('All free')}</Text></View></View>
+    <View style={s.head}><Text accessibilityRole="header" style={s.title}>{t('Property records')}</Text><View style={s.free}><Text style={s.freeText}>{t(tab === 0 ? '3 coins per record' : '5 coins per RERA record')}</Text></View></View>
     <View style={s.tabs}>{tabs.map((x, i) => <Pressable key={x.name} accessibilityRole="tab" accessibilityState={{ selected: tab === i }} onPress={() => setTab(i)} style={[s.tab, tab === i && s.tabOn]}>
       <Text style={[s.tabText, tab === i && s.tabTextOn]}>{t(x.name)}</Text>
     </Pressable>)}</View>
@@ -90,10 +96,19 @@ function ToolPage({ tile }: { tile: ToolTile }) {
   const full = async (id: string) => {
     if (plot?.busy) return;
     setPlot({ busy: true });
-    try { setPlot({ busy: false, answer: await registerToolRun('plot', { ipr_id: id }, await auth.getToken()) }); }
+    try { setPlot({ busy: false, answer: await registerToolRun('plot', { ipr_id: id, view: tile.id }, await auth.getToken()) }); }
     catch (e) { setPlot({ busy: false, error: e instanceof Error ? e.message : t('Could not load this record. Try again later.') }); }
   };
-  const set = (name: string, value: string) => { setValues(v => Object.fromEntries(Object.entries({ ...v, [name]: value }).filter(([k]) => !k.endsWith('_code')))); setAnswer(null); };
+  // Opens one paid section of the property history (deeds, court cases or restricted land) without searching again.
+  const unlock = async (section: string) => {
+    if (busy) return;
+    setBusy(true); setError('');
+    try { setAnswer(await registerToolRun(tool.id, { ...values, view: tile.id, unlock: section }, await auth.getToken())); }
+    catch (e) { setError(e instanceof Error ? e.message : t('Could not load this record. Try again later.')); }
+    finally { setBusy(false); }
+  };
+  // The full report picks its village from lists, so typing the survey number keeps the village's code.
+  const set = (name: string, value: string) => { setValues(v => Object.fromEntries(Object.entries({ ...v, [name]: value }).filter(([k]) => !k.endsWith('_code') || (tile.id === 'plot-report' && name === 'plot')).filter(([k]) => !(tile.id === 'plot-report' && name === 'state' && k === 'village')))); setAnswer(null); };
   const run = async (extra: Record<string, string> = {}) => {
     if (busy) return;
     const missing = params.find(p => (p.required || tile.need?.includes(p.name)) && !(values[p.name] || '').trim());
@@ -103,11 +118,11 @@ function ToolPage({ tile }: { tile: ToolTile }) {
     const paged: Record<string, string> = tool.params.some(p => p.kind === 'page') ? { page: '1' } : {};
     setBusy(true); setError(''); setAnswer(null); setPlot(null); setValues(query);
     try {
-      const next = await registerToolRun(tool.id, { ...query, ...paged }, await auth.getToken());
+      const next = await registerToolRun(tool.id, { ...query, ...paged, view: tile.id }, await auth.getToken());
       setAnswer(next);
-      // The court-cases tile goes straight to the cases when the number names one plot.
+      // A plot search that names one plot goes straight to its record (or, on the court-cases tile, its cases).
       // The main survey number, offered when the asked one has no record, is not opened by itself.
-      const ids = tile.casesOnly && !next.choices && !(next.data as { note?: string } | null)?.note ? plotIds(next.data) : [];
+      const ids = tile.tool === 'village-plots' && !next.choices && !(next.data as { note?: string } | null)?.note ? plotIds(next.data) : [];
       if (ids.length === 1) void full(ids[0]);
     }
     catch (e) { setError(e instanceof Error ? e.message : t('Could not load this record. Try again later.')); }
@@ -130,12 +145,15 @@ function ToolPage({ tile }: { tile: ToolTile }) {
     <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" bottomOffset={90} contentContainerStyle={s.pageBody}>
       <View style={s.page}>
         <Text style={s.muted}>{t(tile.help)}</Text>
-        {params.map(field)}
+        {params.map(p => tile.id === 'plot-report' && p.name === 'village'
+          ? <PlacePicker key={values.state} state={values.state || ''} onChange={v => { setValues(old => ({ ...old, village: v?.name || '', village_code: v?.code || '' })); setAnswer(null); setError(''); }} />
+          : field(p))}
         {auth.signedIn
           ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run()} style={[s.button, busy && { opacity: 0.6 }]}><Ionicons name="search-outline" size={18} color="white" /><Text style={s.buttonText}>{busy ? t('Checking records…') : t('Look up')}</Text></Pressable>
           : <Pressable accessibilityRole="button" onPress={() => { router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }); }} style={s.button}><Text style={s.buttonText}>{t('Sign in as a buyer to look up records')}</Text></Pressable>}
+        {!!priceNote(tile.id) && <Text style={s.small}>{t(priceNote(tile.id))}</Text>}
         {busy && <ActivityIndicator color={colors.green} />}
-        {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+        {!!error && !answer?.locked && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {answer?.choices && <View style={s.result}>
           <Text style={s.resultTitle}>{t('Choose: {field}', { field: t(answer.choices.label) })}</Text>
           {answer.choices.options.length ? answer.choices.options.map(o => <Pressable key={o.value} accessibilityRole="button" onPress={() => void run({ [answer.choices!.param + '_code']: o.value })} style={s.choice}>
@@ -143,10 +161,14 @@ function ToolPage({ tile }: { tile: ToolTile }) {
           </Pressable>) : <Text style={s.muted}>{t('Nothing matched. Check the spelling, or try the official name from the documents.')}</Text>}
         </View>}
         {answer && !answer.choices && <View style={s.result}>
-          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : tile.tool === 'plot-lookup' ? <History data={answer.data} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
+          {/* A sub-division often has no record of its own: the main survey number is offered, and opens only when tapped. */}
+          {tile.id === 'plot-report' && empty(answer.data) && /\d\s*[/-]/.test(values.plot || '') && <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run({ plot: values.plot!.split(/[/-]/)[0]!.trim() })} style={s.more}>
+            <Ionicons name="search-outline" size={16} color={colors.green} /><Text style={s.link}>{t('Look up the main survey number {plot}', { plot: values.plot!.split(/[/-]/)[0]!.trim() })}</Text>
+          </Pressable>}
+          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : tile.id === 'plot-report' ? <PlotReport data={answer.data as PlotRecord} /> : tile.tool === 'plot-lookup' ? <History data={answer.data} locked={answer.locked} busy={busy} error={error} onUnlock={id => void unlock(id)} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' && !(plot && !plot.error && plotIds(answer.data).length === 1) ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
             {plot && <View style={s.result}>
               <Text style={s.resultTitle}>{t(tile.casesOnly ? 'Court cases' : 'Full land record')}{plotNumber(plot.answer?.data)}</Text>
-              {plot.busy ? <ActivityIndicator color={colors.green} /> : plot.error ? <Text accessibilityRole="alert" style={s.error}>{plot.error}</Text> : empty(plot.answer?.data) ? <Text style={s.muted}>{t('No record was found.')}</Text> : tile.casesOnly ? <PlotCases data={plot.answer!.data} /> : <Readout value={plot.answer!.data} depth={0} />}
+              {plot.busy ? <ActivityIndicator color={colors.green} /> : plot.error ? <Text accessibilityRole="alert" style={s.error}>{plot.error}</Text> : empty(plot.answer?.data) ? <Text style={s.muted}>{t('No record was found.')}</Text> : tile.casesOnly ? <PlotCases data={plot.answer!.data} /> : <PlotReport data={plot.answer!.data as PlotRecord} />}
             </View>}
           <Text style={s.small}>{answer.source}{answer.fetchedAt ? ` · ${answer.fetchedAt.slice(0, 10)}` : ''}</Text>
         </View>}
@@ -159,6 +181,8 @@ function ToolPage({ tile }: { tile: ToolTile }) {
 const hidden = /^(geometry|geojson|polygon|coordinates|bbox|centroid|_|raw|meta|api|slug|ipr_id|source_id|state_lgd|lgd|page|page_size|has_more|answer_part|docs|owner_url|id)$/i;
 const heading = (key: string) => { const words = key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').trim(); return words.charAt(0).toUpperCase() + words.slice(1); };
 const empty = (v: unknown): boolean => v == null || v === '' || (Array.isArray(v) && (!v.length || v.every(empty))) || (typeof v === 'object' && !Array.isArray(v) && Object.entries(v as object).every(([k, x]) => hidden.test(k) || empty(x)));
+// Links to the record provider's own website are left out: the records are read here in the app.
+const registerPage = (key: string, v: unknown) => typeof v === 'string' && (/^https?:\/\/(www\.)?indiapropertyregister\.com/i.test(v) || (/^(url|page|link)$/i.test(key) && v.startsWith('/')));
 const plain = (v: unknown) => typeof v === 'boolean' ? (v ? t('Yes') : t('No')) : typeof v === 'number' ? v.toLocaleString('en-IN') : String(v);
 
 // The plot ids of a plot search, to open the only one without another tap.
@@ -170,18 +194,27 @@ const plotIds = (data: unknown): string[] => {
 const plotNumber = (data: unknown) => { const n = (data as { plot_no?: unknown } | null | undefined)?.plot_no; return typeof n === 'string' && n ? ` · ${n}` : ''; };
 
 // The history of one plot: where it is, then each kind of record, saying so when none is listed. It is not an EC.
-function History({ data }: { data: unknown }) {
+function History({ data, locked, busy, error, onUnlock }: { data: unknown; locked?: { id: string; count: number }[]; busy: boolean; error: string; onUnlock: (id: string) => void }) {
   const record = (data || {}) as Record<string, unknown>;
   const village = (record.resolved_village || {}) as { name?: unknown; tehsil?: unknown; district?: { name?: unknown } };
   const place = [village.name, village.tehsil, village.district?.name].filter(x => typeof x === 'string' && x).join(', ');
-  const sections: [string, unknown][] = [['Deeds', record.deeds], ['Loans and mortgages', record.charges], ['Court cases', record.court_cases], ['Revenue court cases', record.revenue_court_cases], ['Land record changes', record.mutations], ['Restricted land', record.restricted_land]];
+  // The third value names the paid section a list belongs to.
+  const sections: [string, unknown, string?][] = [['Loans and mortgages', record.charges], ['Land record changes', record.mutations], ['Deeds', record.deeds, 'deeds'], ['Court cases', record.court_cases, 'cases'], ['Revenue court cases', record.revenue_court_cases, 'cases'], ['Restricted land', record.restricted_land, 'restricted']];
+  const paid: Record<string, string> = { deeds: 'Deeds', cases: 'Court cases', restricted: 'Restricted land' };
   return <View style={s.lines}>
     <Text style={s.error}>{t('This is not an official Encumbrance Certificate (EC). Records can be missing, so an empty section does not prove there is no loan or case. Get the EC before you buy.')}</Text>
     {!!place && <Text style={s.resultTitle}>{t('Village checked: {place}', { place })}</Text>}
     {Array.isArray(record.other_villages) && record.other_villages.length > 0 && <Text style={s.muted}>{t('Other villages share this name. If this is the wrong one, add the district and look up again.')}</Text>}
     <Readout depth={0} value={{ plot_no: record.plot_no, area_sqm: record.area_sqm, land_class: record.land_class }} />
-    {sections.map(([title, value]) => <HistorySection key={title} title={title} value={value} />)}
-    {typeof record.url === 'string' && <Readout depth={0} value={{ url: record.url }} />}
+    {sections.filter(([, , id]) => !locked?.some(x => x.id === id)).map(([title, value]) => <HistorySection key={title} title={title} value={value} />)}
+    {locked?.map(x => <View key={x.id} style={s.group}>
+      <Text style={s.groupTitle}>{t(paid[x.id])} ({x.count})</Text>
+      <Pressable accessibilityRole="button" disabled={busy} onPress={() => onUnlock(x.id)} style={[s.more, busy && { opacity: 0.6 }]}>
+        <Ionicons name="lock-closed-outline" size={16} color={colors.green} />
+        <Text style={s.link}>{t('View for 3 coins')}</Text>
+      </Pressable>
+    </View>)}
+    {!!locked?.length && !!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
   </View>;
 }
 
@@ -207,7 +240,7 @@ function PlotCases({ data }: { data: unknown }) {
   return <Readout depth={0} value={cases.map(({ court, status, case_no, cnr, filed_on, next_hearing, hearing_on }) => ({ court, status, case_no, cnr, filed_on, next_hearing: next_hearing || hearing_on }))} />;
 }
 
-function Readout({ value, depth, onPlot, plotLabel }: { value: unknown; depth: number; onPlot?: (id: string) => void; plotLabel?: string }) {
+export function Readout({ value, depth, onPlot, plotLabel }: { value: unknown; depth: number; onPlot?: (id: string) => void; plotLabel?: string }) {
   if (empty(value)) return null;
   if (Array.isArray(value)) {
     const shown = value.filter(x => !empty(x)).slice(0, 25);
@@ -218,10 +251,10 @@ function Readout({ value, depth, onPlot, plotLabel }: { value: unknown; depth: n
     </View>;
   }
   if (typeof value !== 'object') return <Text style={s.text}>{plain(value)}</Text>;
-  const record = value as Record<string, unknown>, entries = Object.entries(record).filter(([k, v]) => !hidden.test(k) && !empty(v));
+  const record = value as Record<string, unknown>, entries = Object.entries(record).filter(([k, v]) => !hidden.test(k) && !empty(v) && !registerPage(k, v));
   const plotId = onPlot && typeof record.ipr_id === 'string' ? record.ipr_id : '';
   return <View style={s.lines}>{entries.map(([k, v]) => {
-    if (typeof v === 'string' && /^https:\/\//.test(v)) return <Pressable key={k} accessibilityRole="link" onPress={() => void Linking.openURL(v)} style={s.lineRow}><Text style={s.link}>{/^(url|page|link)$/i.test(k) ? t('View on India Property Register') : heading(k)}</Text><Ionicons name="open-outline" size={13} color={colors.green} /></Pressable>;
+    if (typeof v === 'string' && /^https:\/\//.test(v)) return <Pressable key={k} accessibilityRole="link" onPress={() => void Linking.openURL(v)} style={s.lineRow}><Text style={s.link}>{heading(k)}</Text><Ionicons name="open-outline" size={13} color={colors.green} /></Pressable>;
     if (typeof v !== 'object') return <View key={k} style={s.lineRow}><Text style={s.key}>{heading(k)}</Text><Text style={s.value}>{plain(v)}</Text></View>;
     if (depth >= 3) return null;
     return <View key={k} style={s.group}><Text style={s.groupTitle}>{heading(k)}</Text><Readout value={v} depth={depth + 1} onPlot={onPlot} plotLabel={plotLabel} /></View>;

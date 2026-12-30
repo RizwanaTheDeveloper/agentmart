@@ -55,13 +55,15 @@ export default function RootLayout() {
     <Stack screenLayout={languageLayout} screenOptions={{ animation: 'fade', animationDuration: 260, headerStyle: { backgroundColor: colors.background }, headerTintColor: colors.green, headerTitleStyle: { fontFamily: fonts.heading }, contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Screen name="index" options={{ headerShown: false, title: 'iSmart Realty' }} />
       <Stack.Screen name="seller" options={{ headerShown: false, title: 'iSmart Realty Seller' }} />
+      <Stack.Screen name="studio" options={{ headerShown: false, title: 'iSmart Realty Seller' }} />
       <Stack.Screen name="account" options={{ headerShown: false, title: 'iSmart Realty account' }} />
       <Stack.Screen name="login" options={{ headerShown: false, title: 'iSmart Realty login' }} />
 
       <Stack.Screen name="oauthredirect" options={{ headerShown: false, animation: 'none' }} />
       <Stack.Screen name="ec" options={{ headerShown: false, title: 'Encumbrance Certificate', animation: 'ios_from_right' }} />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="coins" options={{ headerShown: false, title: 'Wallet' }} />
+      <Stack.Screen name="wallet" options={{ headerShown: false, title: 'Wallet' }} />
+      <Stack.Screen name="coins" options={{ headerShown: false }} />
     </Stack><Notice /></View></BuyerProvider></AuthProvider>;
   return <KeyboardProvider preload={false} statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge><View style={{ flex: 1, backgroundColor: colors.background }}>{app}{splash}</View></KeyboardProvider>;
 }
