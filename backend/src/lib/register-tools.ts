@@ -87,6 +87,8 @@ export async function runTool(toolId: string, query: URLSearchParams, tools: Too
       if (!/^[A-Za-z0-9_-]{1,40}$/.test(code)) toolFail(`Check: ${p.label}`);
       values[p.name] = code; continue;
     }
+    // The one-call plot lookup takes a typed village; one picked from its choices goes as the village's code.
+    if (p.name === 'village' && p.kind === 'text' && /^\d{1,12}$/.test(code)) { values.village = code; continue; }
     const v = toolCheck(p, query.get(p.name) || '');
     if (v === undefined) continue;
     if (['district', 'tehsil', 'village', 'city'].includes(p.kind)) {
@@ -158,6 +160,10 @@ async function toolFetch(tool: RegisterTool, values: Record<string, string>, { c
   if (/\{\w+\}/.test(path)) toolFail('Fill in every required field.');
   // A place code in the path already says where: those calls refuse a state ("Unknown parameter"), which is only used to find the code.
   if (path !== tool.path && !tool.path.includes('{state}')) delete params.state;
+  // A village's outlines are drawn as one map, so they are asked for whole: otherwise they come in parts, each a paid call.
+  if (tool.id === 'village-plots' && params.geometry && !params.plot) params.full = 'true';
+  // A mandal's villages fill one dropdown.
+  if (tool.id === 'tehsil-villages') params.full = 'true';
   const load = async () => {
     if (!tool.free) await count();
     const data = toolRedact(await call(path, params, tool.post ? 'POST' : 'GET'));
@@ -166,7 +172,23 @@ async function toolFetch(tool: RegisterTool, values: Record<string, string>, { c
   };
   if (!tool.days) return { tool: tool.id, data: await load(), fetchedAt: new Date().toISOString(), source: toolSource };
   const key = `tool:${tool.id}:${path}?${Object.keys(params).sort().map(k => `${k}=${params[k]}`).join('&')}`;
-  const found = await cached(key, tool.days * toolDay, () => load().catch((error: { status?: number }) => { if (error?.status === 404) return null; throw error; }));
+  let found;
+  try { found = await cached(key, tool.days * toolDay, () => load().catch((error: { status?: number }) => { if (error?.status === 404) return null; throw error; })); }
+  catch (error) {
+    // Several villages of the typed name hold the plot: the buyer picks one.
+    const options = legalList((error as { candidates?: unknown }).candidates).map(v => ({ value: String(v.lgd ?? ''), label: [v.name, v.tehsil, v.district].filter(Boolean).join(', ') })).filter(o => /^\d+$/.test(o.value));
+    if (!options.length) throw error;
+    return { tool: tool.id, choices: { param: 'village', label: 'Revenue village', options }, source: toolSource };
+  }
+  // A town's name can also be a small village elsewhere ("Nellore"), while the town's land is under longer names
+  // ("Nellore (M Corp. + Og)"). When nothing is found, those are offered.
+  if (tool.id === 'plot-lookup' && !found.data && params.village && !/^\d+$/.test(params.village)) {
+    const typed = params.village.toLowerCase(), state = Number(params.state);
+    const list = (await cached(`villages:${state}:${typed}`, 30 * toolDay, async () =>
+      iprVillages(await call('/search', { q: params.village, limit: 50 })).filter(v => (v.stateLgd ?? 0) === state || (v.state || '').toLowerCase() === iprStateNames[state]!.toLowerCase()))).data;
+    const similar = list.filter(v => v.name.toLowerCase().startsWith(typed + ' '));
+    if (similar.length) return { tool: tool.id, choices: { param: 'village', label: 'Revenue village', options: similar.map(v => ({ value: String(v.lgd), label: [v.name, v.tehsil, v.district].filter(Boolean).join(', ') })) }, source: toolSource };
+  }
   const data = tool.id === 'village-plots' && params.plot ? toolOnlyPlot(found.data, params.plot) : found.data;
   return { tool: tool.id, data, fetchedAt: found.fetchedAt, source: toolSource };
 }

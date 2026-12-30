@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import type { BuyerListing } from './data/listings';
 import { AppText as Text } from './AppText';
 import { registerEnabled, registerLand, type RegisterLand } from './register';
@@ -42,7 +42,6 @@ export default function LandRecord({ property: p }: { property: BuyerListing }) 
       </View>
       {list('Deeds', r.deeds)}{list('Mutations', r.mutations)}{list('Charges and mortgages', r.charges)}{list('Court cases', r.courtCases)}
       {!!r.note && <Text style={s.small}>{r.note}</Text>}
-      {!!r.url && <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(r.url!)}><Text style={s.link}>{t('View on India Property Register')}</Text></Pressable>}
       <Text style={s.small}>{answer!.source}{answer!.fetchedAt ? ` · ${answer!.fetchedAt.slice(0, 10)}` : ''}</Text>
       <Text style={s.small}>{t('This is a first check, not legal advice or proof of title. Records can be missing or out of date.')}</Text>
     </>}
@@ -56,5 +55,5 @@ const s = themed(() => StyleSheet.create({
   block: { gap: 4, paddingTop: 8, borderTopWidth: 1, borderColor: colors.soft }, sub: { fontSize: 13, fontWeight: '700', color: colors.ink },
   owner: { fontSize: 15, fontWeight: '700', color: colors.ink }, item: { fontSize: 13, lineHeight: 19, color: colors.muted },
   button: { minHeight: 46, borderRadius: 12, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }, buttonText: { color: 'white', fontWeight: '700', fontSize: 15 },
-  error: { fontSize: 14, color: colors.danger }, link: { color: colors.green, fontWeight: '700', fontSize: 13 }, small: { fontSize: 11, lineHeight: 16, color: colors.muted },
+  error: { fontSize: 14, color: colors.danger }, small: { fontSize: 11, lineHeight: 16, color: colors.muted },
 }));

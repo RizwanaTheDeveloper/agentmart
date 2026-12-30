@@ -1390,7 +1390,11 @@ export function createBuyerHandler(
           // A buyer's Legal page records are charged once each (lib/record-views.ts) instead of per lookup: a record
           // already paid for opens free, and a kept answer someone else looked up is still charged.
           const toolId = url.searchParams.get("tool") || "",
-            tile = viewer ? recordTile(toolId, url.searchParams.get("view")) : "",
+            // A plot report's village map (outlines only) and its district, mandal and village lists are free.
+            browsing = (url.searchParams.get("view") === "plot-map" && toolId === "village-plots" &&
+              !url.searchParams.get("plot")?.trim() && !!url.searchParams.get("geometry")) ||
+              (url.searchParams.get("view") === "places" && ["districts", "tehsils", "tehsil-villages"].includes(toolId)),
+            tile = viewer && !browsing ? recordTile(toolId, url.searchParams.get("view")) : "",
             key = tile ? recordKey(tile, url.searchParams) : "",
             plotId = toolId === "plot" ? url.searchParams.get("ipr_id") || "" : "";
           const owned = !!tile && ((await ownsRecord(database, viewer, key))
@@ -1404,7 +1408,7 @@ export function createBuyerHandler(
             url.searchParams,
             {
               call: (route, params = {}, method = "GET") =>
-                tile ? iprCall(route, params, { ...register, method }) : callPaid(route, params, method),
+                tile || browsing ? iprCall(route, params, { ...register, method }) : callPaid(route, params, method),
               cached,
               count: async () => {
                 await limit(`register-tool:${person}`, 60, registerDay);

@@ -117,7 +117,7 @@ const signIn = require('./buyer-sign-in.cjs');
     await page.screenshot({ path: path.join(outputs, 'mobile.png'), fullPage: true });
 
     // The standard Buyer map must perform the same point lookup as the planning map.
-    await signIn.openPage(page, '/tools?view=map');
+    await signIn.openPage(page, '/map');
     const standard=page.frameLocator('iframe[title="Buyer tools workspace"]');
     await expect(standard.locator('#mainmap')).toBeVisible({ timeout: 30000 });
     const ring=plot.features[0].geometry.coordinates[0],xs=ring.map(point=>point[0]),ys=ring.map(point=>point[1]);

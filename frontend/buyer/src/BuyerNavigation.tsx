@@ -1,7 +1,7 @@
 import { gradients } from './palette';
 import { BrandLockup } from './BrandLogo';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useGlobalSearchParams, usePathname } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useEffect, useState, type PropsWithChildren } from 'react';
 import { Image, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText as Text } from './AppText';
@@ -16,7 +16,7 @@ import AssistantChat from './AssistantChat';
 
 const destinations = [
   { path: '/discover', label: 'Discover', icon: 'search-outline' },
-  { path: '/tools?view=map', label: 'Map', icon: 'map-outline' },
+  { path: '/map', label: 'Map', icon: 'map-outline' },
   { path: '/legal', label: 'Legal', icon: 'shield-checkmark-outline' },
   { path: '/master-plan', label: 'CRDA master plan', icon: 'layers-outline' },
   { path: '/planner', label: 'Planner', icon: 'home-outline' },
@@ -25,15 +25,14 @@ const destinations = [
   { path: '/calculators', label: 'Calculator', icon: 'calculator-outline' },
   { path: '/notifications', label: 'Notifications', icon: 'notifications-outline' },
   { path: '/enquiries', label: 'Enquiries', icon: 'chatbubbles-outline' },
-  { path: '/coins', label: 'Wallet', icon: 'wallet-outline' },
-  { path: '/tools?view=home', label: 'Settings', icon: 'settings-outline' },
+  { path: '/wallet', label: 'Wallet', icon: 'wallet-outline' },
+  { path: '/settings', label: 'Settings', icon: 'settings-outline' },
   { path: '/profile', label: 'Profile', icon: 'person-circle-outline' },
 ] as const;
 
 export default function BuyerNavigation({ children }: PropsWithChildren) {
   const pathname = usePathname();
-  const { view } = useGlobalSearchParams<{ view?: string }>();
-  const activePath = pathname === '/tools' && view === 'legal' ? '/legal' : pathname === '/tools' ? `/tools?view=${['map', 'crda'].includes(view || '') ? view : 'home'}` : pathname;
+  const activePath = pathname === '/legal-notes' ? '/legal' : pathname;
   const { width, fontScale } = useWindowDimensions();
   const desktop = width / Math.max(fontScale, 1) >= 1000;
   const [open, setOpen] = useState(false);
@@ -89,7 +88,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
       {!desktop && <SafeAreaView edges={['left', 'right']} style={s.mobileBar}><Pressable accessibilityRole="button" accessibilityLabel={t('Open buyer navigation')} aria-expanded={open} onPress={() => setOpen(true)} style={s.menuButton}><Ionicons name="menu-outline" size={26} color={colors.green} /><Text style={s.menuText}>{t('Menu')}</Text></Pressable><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel={unread ? t('Notifications, {unread} new', { unread }) : t('Notifications')} onPress={() => router.navigate('/notifications')} style={s.iconButton}><Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.green} />{unread > 0 && <View style={s.bellBadge}><Text style={s.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text></View>}</Pressable><Pressable accessibilityRole="button" accessibilityLabel={t('Buyer profile')} onPress={() => router.navigate('/profile')} style={s.iconButton}><Ionicons name="person-circle-outline" size={29} color={colors.green} /></Pressable></SafeAreaView>}
       {/* Dock the assistant so the page and navigation remain usable during a conversation. */}
       <AssistantChat minBottom={pathname === '/planner' ? 92 : undefined} hideButton={keyboardOpen || !['/discover', '/saved', '/planner'].includes(pathname)}>{children}</AssistantChat>
-      {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{['/discover', '/saved', '/planner', '/enquiries', '/tools?view=home'].map(path => destinations.find(d => d.path === path)!).map(item => {
+      {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{['/discover', '/saved', '/planner', '/enquiries', '/settings'].map(path => destinations.find(d => d.path === path)!).map(item => {
         const selected = item.path === activePath;
         return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={t('Quick {v0}', { v0: item.label })} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomHalo, selected && s.bottomHaloOn]}><View style={[s.bottomIcon, selected && s.bottomIconOn]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View></View><Text numberOfLines={1} style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
       })}</View></SafeAreaView>}

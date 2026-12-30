@@ -8,6 +8,7 @@ import { COIN_COSTS, ensureCoins, refundCoins, spendCoins } from './coins';
 const recordTiles: Record<string, string[]> = {
   'land-record': ['village-plots', 'plot'],
   'property-history': ['plot-lookup'],
+  'plot-report': ['plot-lookup'],
   'court-cases': ['village-plots', 'plot'],
   'city-tax': ['tax'],
   'panchayat-tax': ['village-houses'],

@@ -143,7 +143,6 @@ export default function ResearchScreen({ tab, plots, origin, userId, theme, lang
         {legal?.report && <View style={s.result}>
           <Text style={[s.h3, ink]}>{[legal.report.survey && 'Survey no. ' + legal.report.survey, legal.report.village, legal.report.mandal, legal.report.district, legal.report.state].filter(Boolean).join(', ')}</Text>
           {legalSections(legal.report).map(item => section(item, item.key))}
-          {!!legal.report.url && <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(legal.report!.url!)} style={s.link}><Text style={[s.body, { color: c.violet }]}>{t('View on India Property Register')}</Text><Feather name="external-link" size={14} color={c.violet} /></Pressable>}
           <Text style={small}>{legalDisclaimer}</Text>
           <Text style={small}>{legal.report.source}{legal.report.fetchedAt ? ' · ' + legal.report.fetchedAt.slice(0, 10) : ''}</Text>
         </View>}

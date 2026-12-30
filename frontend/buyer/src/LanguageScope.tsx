@@ -14,6 +14,6 @@ function LanguageScope({ children }: { children: ReactNode }) {
 
 // Screens that follow the language by themselves: Settings keeps its place while the language changes, "(tabs)" scopes each
 // of its own pages, and Seller Studio is a web page with its own language setting.
-const selfUpdating = new Set(['tools', '(tabs)', 'seller']);
+const selfUpdating = new Set(['settings', '(tabs)', 'seller']);
 export const languageLayout = ({ route, children }: { route: { name: string }; children: ReactElement }) =>
   selfUpdating.has(route.name) ? children : <LanguageScope>{children}</LanguageScope>;

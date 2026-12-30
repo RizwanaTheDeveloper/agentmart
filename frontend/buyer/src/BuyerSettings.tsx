@@ -53,7 +53,7 @@ export default function BuyerSettings() {
     setPrefError('');
     if (value === prefs[name]) { setPicker(''); return; }
     setPicker('');
-    try { await setAppPref(name, value, '/tools?view=home'); }
+    try { await setAppPref(name, value, '/settings'); }
     catch { setPrefError(t('Could not save this setting on your device. Please try again.')); }
   }
 
@@ -128,7 +128,7 @@ export default function BuyerSettings() {
 
     <Section tight title="AI agent & enquiries">
       <Row icon="chatbubbles-outline" label="Enquiries" caption="Your enquiries and seller replies" onPress={() => router.navigate('/enquiries')} />
-      <Row icon="wallet-outline" label="Wallet" caption="Your balance and coin packs" onPress={() => router.navigate('/coins')} />
+      <Row icon="wallet-outline" label="Wallet" caption="Your balance and coin packs" onPress={() => router.navigate('/wallet')} />
     </Section>
 
     <Section tight title="App preferences">

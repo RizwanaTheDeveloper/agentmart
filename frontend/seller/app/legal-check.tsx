@@ -1,6 +1,6 @@
 'use client';
 import {useState} from 'react';
-import {CircleAlert,CircleCheck,ExternalLink,Info,ShieldCheck} from 'lucide-react';
+import {CircleAlert,CircleCheck,Info,ShieldCheck} from 'lucide-react';
 import {Field,formData} from './ui';
 import {courtCaseLines,courtCaseNote,courtCnr,type CourtCase} from '../../shared/court-case';
 import {legalDisclaimer,legalSections,type LegalAnswer,type LegalSection} from '../../shared/legal-report';
@@ -104,7 +104,6 @@ export default function LegalCheck(){
     {report&&<div style={{marginTop:16}} aria-live="polite">
       <h3>{[report.survey&&'Survey no. '+report.survey,report.village,report.mandal,report.district,report.state].filter(Boolean).join(', ')}</h3>
       {legalSections(report).map(x=><Section key={x.key} section={x}/>)}
-      {report.url&&<p><a href={report.url} target="_blank" rel="noreferrer">View on India Property Register <ExternalLink size={14}/></a></p>}
       <p className="muted"><small>{legalDisclaimer}</small></p>
       <p className="muted"><small>{report.source}{report.fetchedAt?' · '+report.fetchedAt.slice(0,10):''}</small></p>
     </div>}

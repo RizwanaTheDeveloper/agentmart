@@ -14,7 +14,7 @@ export default function Legal() {
     <Intro noEyebrow title={t('Legal')} subtitle={t('Check land records, taxes, court cases and approvals before you pay.')} />
     <RecordServices />
     <CourtCaseCard />
-    <Pressable accessibilityRole="button" onPress={() => router.navigate('/tools?view=legal')} style={[st.card, st.row]}>
+    <Pressable accessibilityRole="button" onPress={() => router.navigate('/legal-notes')} style={[st.card, st.row]}>
       <Ionicons name="library-outline" size={22} color={colors.green} /><Text style={st.linkText}>{t('Official record searches and legal notes')}</Text><Ionicons name="chevron-forward" size={18} color={colors.muted} />
     </Pressable>
   </Screen>;
