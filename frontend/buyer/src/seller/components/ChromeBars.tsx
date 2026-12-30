@@ -1,8 +1,9 @@
 // Seller Studio's top bar, bottom menu, side menu and Airaa button in React Native (seller/app/studio.tsx).
 // Each press names the control it stands for; the screen using these bars decides what that does.
 import { useEffect, useState } from 'react';
-import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { BrandLockup } from '../../BrandLogo';
 import AiraaButton from './AiraaButton';
 import LucideIcon from './LucideIcon';
 import type { Chrome } from '../lib/slot';
@@ -25,7 +26,7 @@ function Drawer({ drawer, theme, press }: { drawer: NonNullable<Chrome['drawer']
     <Animated.View style={[s.drawer, { backgroundImage: x.drawer, backgroundColor: '#6534DC', transform: [{ translateX: slide }] }]}>
       <View style={s.brandRow}>
         <Pressable accessibilityRole="button" onPress={() => press('.sidebar .brand')} style={s.brand}>
-          {!!drawer.logo && <Image source={{ uri: drawer.logo }} resizeMode="contain" accessibilityLabel="iSmart Realty" style={s.logo} />}
+          <BrandLockup width={184} />
         </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Close menu" onPress={() => press('.drawer-close')} style={s.close}><Feather name="x" size={26} color="#FFFFFF" /></Pressable>
       </View>
@@ -44,11 +45,14 @@ function Drawer({ drawer, theme, press }: { drawer: NonNullable<Chrome['drawer']
 export default function ChromeBars({ chrome, press }: Props) {
   const x = colours[chrome.theme];
   const { top, nav, drawer, assistant } = chrome;
+  // The logo fills the space between the menu button and the two icons. In the dark theme it sits on a white plate, so its own colours stay readable.
+  const { width } = useWindowDimensions(), logo = Math.min(200, width - 184), dark = chrome.theme === 'dark';
   return <>
     {top && <View style={[s.top, { height: top.height, backgroundColor: x.bar, borderColor: x.line }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Open navigation" onPress={() => press('.menu-btn')} style={s.menu}>
-        <Feather name="menu" size={26} color={x.tint} /><Text style={[s.menuText, { color: x.tint }]}>{top.label}</Text>
+        <Feather name="menu" size={26} color={x.tint} />
       </Pressable>
+      <View style={s.topLogo}><View style={dark && s.logoPlate}><BrandLockup width={dark ? logo - 8 : logo} /></View></View>
       <View style={s.actions}>
         <Pressable accessibilityRole="button" accessibilityLabel={top.bell} onPress={() => press('.topbar .notification')} style={s.action}>
           <Feather name="bell" size={25} color={x.tint} />{top.dot && <View style={[s.dot, { backgroundColor: x.dot, borderColor: x.dotLine }]} />}
@@ -71,8 +75,9 @@ export default function ChromeBars({ chrome, press }: Props) {
 
 const s = StyleSheet.create({
   top: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, borderBottomWidth: 1 },
-  menu: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
-  menuText: { fontFamily: font, fontSize: 14, fontWeight: '600' },
+  menu: { minHeight: 44, minWidth: 40, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
+  topLogo: { flex: 1, alignItems: 'flex-start', paddingLeft: 4 },
+  logoPlate: { backgroundColor: '#FFFFFF', borderRadius: 11, padding: 4 },
   actions: { flexDirection: 'row', gap: 8 },
   action: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   dot: { position: 'absolute', top: 5, right: 6, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
@@ -85,7 +90,6 @@ const s = StyleSheet.create({
   drawer: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 304, maxWidth: '85%', boxShadow: '8px 0 30px rgba(7,18,61,0.35)' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 18, paddingTop: 22, paddingBottom: 18, paddingLeft: 20, paddingRight: 14 },
   brand: { flex: 1, height: 48, justifyContent: 'center', alignItems: 'flex-start', backgroundColor: '#FFFFFF', borderRadius: 16, paddingHorizontal: 6 },
-  logo: { width: 196, maxWidth: '100%', height: 40 },
   close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   user: { height: 80, justifyContent: 'center', gap: 2, paddingHorizontal: 20, backgroundColor: 'rgba(255,255,255,0.14)' },
   userName: { fontFamily: font, fontSize: 19, fontWeight: '700', color: '#FFFFFF' },

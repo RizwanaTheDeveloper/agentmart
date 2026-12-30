@@ -68,7 +68,7 @@ export default function AnimatedSplash({ ready, onDone }: { ready: boolean; onDo
   }]}>
     <View style={s.stage}>
       <Animated.View style={[s.logo, { opacity: logoIn.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }), transform: [{ scale: logoScale }] }]}>
-        <BrandLockup width={340} />
+        <BrandLockup width={310} />
       </Animated.View>
     </View>
   </Animated.View>;

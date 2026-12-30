@@ -1,5 +1,5 @@
 import { gradients } from './palette';
-import { BrandLockup } from './BrandLogo';
+import { BrandLockup, PageLogo } from './BrandLogo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, usePathname } from 'expo-router';
 import { useEffect, useState, type PropsWithChildren } from 'react';
@@ -61,7 +61,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
     return <SafeAreaView edges={drawer ? ['top', 'left', 'bottom'] : ['left', 'bottom']} style={[s.sidebar, drawer && { width: Math.min(Math.round(width * 0.78), 340) }]}>
       <View style={s.profile}>
         <View style={s.profileTop}>
-          <View style={s.logoPlate}><BrandLockup width={170} /></View>
+          <View style={s.logoPlate}><BrandLockup width={184} /></View>
           {drawer && <Pressable accessibilityRole="button" accessibilityLabel={t('Close buyer navigation')} onPress={() => setOpen(false)} style={s.iconButton}><Ionicons name="close-outline" color="#FFFFFF" size={26} /></Pressable>}
         </View>
         {!!user?.name && <Text numberOfLines={1} style={s.profileName}>{user.name}</Text>}
@@ -85,7 +85,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
   return <View style={s.layout}>
     {desktop && navigation(false)}
     <View style={s.main}>
-      {!desktop && <SafeAreaView edges={['left', 'right']} style={s.mobileBar}><Pressable accessibilityRole="button" accessibilityLabel={t('Open buyer navigation')} aria-expanded={open} onPress={() => setOpen(true)} style={s.menuButton}><Ionicons name="menu-outline" size={26} color={colors.green} /><Text style={s.menuText}>{t('Menu')}</Text></Pressable><View style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel={unread ? t('Notifications, {unread} new', { unread }) : t('Notifications')} onPress={() => router.navigate('/notifications')} style={s.iconButton}><Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.green} />{unread > 0 && <View style={s.bellBadge}><Text style={s.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text></View>}</Pressable><Pressable accessibilityRole="button" accessibilityLabel={t('Buyer profile')} onPress={() => router.navigate('/profile')} style={s.iconButton}><Ionicons name="person-circle-outline" size={29} color={colors.green} /></Pressable></SafeAreaView>}
+      {!desktop && <SafeAreaView edges={['left', 'right']} style={s.mobileBar}><Pressable accessibilityRole="button" accessibilityLabel={t('Open buyer navigation')} aria-expanded={open} onPress={() => setOpen(true)} style={s.menuButton}><Ionicons name="menu-outline" size={26} color={colors.green} />{width >= 560 && <Text style={s.menuText}>{t('Menu')}</Text>}</Pressable><View style={{ flex: 1 }}><PageLogo width={Math.min(200, width - 184)} /></View><Pressable accessibilityRole="button" accessibilityLabel={unread ? t('Notifications, {unread} new', { unread }) : t('Notifications')} onPress={() => router.navigate('/notifications')} style={s.iconButton}><Ionicons name={unread ? 'notifications' : 'notifications-outline'} size={25} color={colors.green} />{unread > 0 && <View style={s.bellBadge}><Text style={s.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text></View>}</Pressable><Pressable accessibilityRole="button" accessibilityLabel={t('Buyer profile')} onPress={() => router.navigate('/profile')} style={s.iconButton}><Ionicons name="person-circle-outline" size={29} color={colors.green} /></Pressable></SafeAreaView>}
       {/* Dock the assistant so the page and navigation remain usable during a conversation. */}
       <AssistantChat minBottom={pathname === '/planner' ? 92 : undefined} hideButton={keyboardOpen || !['/discover', '/saved', '/planner'].includes(pathname)}>{children}</AssistantChat>
       {!desktop && !keyboardOpen && <SafeAreaView edges={['bottom', 'left', 'right']} style={s.bottomBar}><View style={s.bottomItems}>{['/discover', '/saved', '/planner', '/enquiries', '/settings'].map(path => destinations.find(d => d.path === path)!).map(item => {
@@ -118,7 +118,7 @@ const s = themed(() => StyleSheet.create({
   sidebar: { width: 260, backgroundColor: colors.fill, backgroundImage: gradients.primary, flexShrink: 0, height: '100%' },
   profile: { backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 18, gap: 4, marginBottom: 8 },
   profileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 },
-  logoPlate: { backgroundColor: '#FFFFFF', borderRadius: 18, paddingHorizontal: 6, overflow: 'hidden' },
+  logoPlate: { backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 6, paddingVertical: 6, overflow: 'hidden' },
   avatar: { width: 64, height: 64, borderRadius: 18, backgroundColor: '#E1F0FA', overflow: 'hidden' },
   profileName: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
   profileEmail: { color: 'rgba(255,255,255,0.82)', fontSize: 13 },
@@ -140,8 +140,8 @@ const s = themed(() => StyleSheet.create({
   bellBadgeText: { color: colors.deep, fontWeight: '700', fontSize: 12 },
   sidebarFooter: { padding: 12, flexDirection: 'row', gap: 10, alignItems: 'center' },
   footerText: { color: '#bac2cc', fontSize: 11, lineHeight: 16, flex: 1 },
-  mobileBar: { minHeight: 56, paddingHorizontal: 14, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  menuButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  mobileBar: { minHeight: 56, paddingHorizontal: 14, paddingVertical: 6, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  menuButton: { minHeight: 44, minWidth: 40, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   bellBadge: { position: 'absolute', top: 2, right: 0, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.peach, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   menuText: { color: colors.green, fontSize: 14, fontWeight: '600' },
   current: { color: colors.muted, fontSize: 14, flexShrink: 1 },

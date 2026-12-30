@@ -1,5 +1,5 @@
 import { gradients } from '../palette';
-import { BrandLockup } from '../BrandLogo';
+import { PageLogo } from '../BrandLogo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -123,7 +123,7 @@ export default function AuthScreen() {
     </View>}
     <View style={[s.formSide, { padding: wide ? 40 : 0 }]}>
     <View style={s.card}>
-      <View style={{ alignSelf: 'center' }}><BrandLockup width={260} /></View>
+      <View style={{ alignSelf: 'center', marginBottom: 12 }}><PageLogo width={270} /></View>
       <Text accessibilityRole="header" style={s.title}>{user ? t('Welcome back') : resetting ? t('Reset your password') : create ? t('Create your account') : t('Welcome home.')}</Text>
       {user ? <>
         <Text style={s.subtitle}>{user.name} · {user.email}</Text>
