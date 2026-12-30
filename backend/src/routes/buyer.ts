@@ -13,6 +13,7 @@ import {
   updateSavedSearch,
 } from "../lib/buyer-events";
 import { forgetPropertyViews, propertyViewStats, recordPropertyView } from "../lib/property-views";
+import { recordRows } from "../lib/record-cache";
 import { forgetBuyerActivity, recordSellerActivity, recordShortlistChange } from "../lib/seller-activity";
 import { legalCheck, legalMissing, readLayers, registerCache, restrictedFor } from "../lib/legal-check";
 import { recordLookup } from "../lib/record-lookup";
@@ -576,19 +577,16 @@ export function createBuyerHandler(
       }
       // Published, available listings, newest first: the current workspace listings plus the legacy table.
       async function publishedRows(max: number, withClosed = false) {
-        const rows = await database
-          .prepare(
-            `SELECT id,workspace_id,payload,updated FROM seller_records WHERE ${withClosed ? listedWhere : publicWhere} ORDER BY updated DESC,id LIMIT ?`,
-          )
-          .bind(max)
-          .all<PropertyRow>();
+        const current = recordRows<PropertyRow>(database, `WHERE ${withClosed ? listedWhere : publicWhere} ORDER BY updated DESC,id LIMIT ?`, [max]);
         // The supplied database also has the original published properties in public."Property".
         // Read them for Buyer discovery without copying or changing the legacy records.
         const pg = (database as any).pool as
           | { query: (sql: string) => Promise<{ rows: any[] }> }
           | undefined;
         let legacy: PropertyRow[] = [];
-        if (pg?.query) {
+        // The older table is read while the current listings are loading.
+        const readLegacy = async () => {
+          if (!pg?.query) return;
           // The legacy table's columns have changed over time (type → typeCode, bhk → bedrooms, village → locality).
           // Whole rows are read as JSON so a renamed column cannot break the query, and a failure here never hides
           // the workspace listings.
@@ -631,9 +629,10 @@ export function createBuyerHandler(
           } catch (error) {
             console.error("Legacy Property listings skipped:", error);
           }
-        }
+        };
+        const [rows] = await Promise.all([current, readLegacy()]);
         const byId = new Map<string, PropertyRow>();
-        for (const row of [...legacy, ...rows.results]) byId.set(row.id, row); // Current workspace listings win ID collisions.
+        for (const row of [...legacy, ...rows]) byId.set(row.id, row); // Current workspace listings win ID collisions.
         return [...byId.values()].sort(
           (a, b) =>
             (Date.parse(b.updated || "") || 0) -
@@ -884,7 +883,17 @@ export function createBuyerHandler(
         const payer = sellerUser ? await sellerWalletId(database, sellerUser.userId, sellerUser.email, sellerUser.fullName || sellerUser.displayName) : who;
         // Every reply costs the service money, so only signed-in people are answered, whichever role the request names.
         if (!payer) fail("Sign in to chat with Airaa.", 401);
-        await limit(`airaa:${payer}`, 60);
+        // The request limit, the number of replies used and the listings are read at the same time, so the person waits less.
+        const cityLoad = chatCityCache.until <= Date.now() ? chatListings() : undefined;
+        cityLoad?.catch(() => undefined);
+        const [, counted] = await Promise.all([
+          limit(`airaa:${payer}`, 60),
+          database
+            .prepare("SELECT COUNT(*) AS n FROM airaa_messages WHERE user_id=? AND answered=1")
+            .bind(payer)
+            .first<{ n: number }>()
+            .catch(() => null),
+        ]);
         const note = (reply: string, source: "ai" | "fallback", count: number) =>
           recordAiraa(database, { userId: payer, role, lang, message, reply, source, answered: source !== "fallback", listings: count });
         const keys = options.ai?.keys ?? botAiKeys();
@@ -899,11 +908,6 @@ export function createBuyerHandler(
         // when the buyer agrees. 428 means "ask first", 402 means not enough coins. A seller pays from the seller wallet.
         let airaaCharged = false;
         if (payer) {
-          const counted = await database
-            .prepare("SELECT COUNT(*) AS n FROM airaa_messages WHERE user_id=? AND answered=1")
-            .bind(payer)
-            .first<{ n: number }>()
-            .catch(() => null);
           if ((Number(counted?.n) || 0) >= COIN_COSTS.airaaFreeReplies) {
             const cost = COIN_COSTS.airaaReply;
             if (b.payWith !== true)
@@ -915,8 +919,8 @@ export function createBuyerHandler(
         }
         // The listings are loaded only for the cities (every 10 minutes) and for a property search.
         let loaded: Awaited<ReturnType<typeof chatListings>> | undefined;
-        if (chatCityCache.until <= Date.now()) {
-          loaded = await chatListings();
+        if (cityLoad) {
+          loaded = await cityLoad;
           chatCityCache = { until: Date.now() + 600000, cities: [...new Set(loaded.map((p) => p.city).filter(Boolean))] };
         }
         const cities = chatCityCache.cities;
@@ -982,12 +986,7 @@ export function createBuyerHandler(
         const propertyId = url.searchParams.get("id") || "";
         if (!/^[A-Za-z0-9_-]{1,100}$/.test(propertyId))
           fail("Property not found.", 404);
-        const row = await database
-          .prepare(
-            `SELECT id,workspace_id,payload FROM seller_records WHERE id=? AND ${listedWhere}`,
-          )
-          .bind(propertyId)
-          .first<PropertyRow>();
+        const [row] = await recordRows<PropertyRow>(database, `WHERE id=? AND ${listedWhere}`, [propertyId]);
         const payload = row ? JSON.parse(row.payload) : {};
         // ?i=N asks for the Nth photo of the listing (0 to 7); without it, the cover.
         const position = Number(url.searchParams.get("i"));

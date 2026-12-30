@@ -180,6 +180,7 @@ function Loaded({ data, origin, theme, language, perform }: Page) {
         <Locked theme={theme} label={t('Account type')} value={t(roleLabel(user.role))} />
         <Meta theme={theme}>{t('Your name and email come from the iSmart Realty account you signed in with. Your role is set by your workspace owner.')}</Meta>
         <Action label={t('Edit business information')} onPress={() => show('business')} />
+        {!data.demo && <Action label={t('Change password')} onPress={() => show('password')} />}
       </>}
       {sheet === 'business' && (isAdmin(user.role || '') && canWrite(user.role || '') ? <>
         <Field theme={theme} label={t('Business / workspace name')} autoCapitalize="words" maxLength={100} value={businessName} onChangeText={setBusinessName} />
