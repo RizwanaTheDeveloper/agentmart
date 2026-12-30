@@ -25,7 +25,7 @@ type Tile = { id: string; label: string; icon: Icon; tone: Tone; help: string } 
 type ToolTile = Tile & { tool: string; fields?: string[]; need?: string[]; missing?: string; casesOnly?: boolean };
 const tabs: { name: string; tiles: Tile[] }[] = [
   { name: 'Before buying', tiles: [
-    { id: 'plot-report', label: 'Full plot report', icon: 'reader-outline', tone: 'violet', tool: 'plot-lookup', fields: ['state', 'village', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: 'Everything on one survey number: quick check, plot details, map, neighbouring plots, government rate, court cases, restrictions and deeds.' },
+    { id: 'plot-report', label: 'Full plot report', icon: 'reader-outline', tone: 'violet', tool: 'plot-lookup', fields: ['state', 'village', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: 'Everything on one survey number: quick check, plot details, map, neighbouring plots, court cases, restrictions and deeds.' },
     { id: 'land-record', label: 'Land record', icon: 'document-text-outline', tone: 'violet', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'The government land record of a survey number: area, land type and khata. Owner names are not shown.' },
     { id: 'property-history', label: 'Property history', icon: 'time-outline', tone: 'green', tool: 'plot-lookup', fields: ['state', 'village', 'district', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: 'Deeds, loans, court cases and record changes of a survey number. This is not an official Encumbrance Certificate (EC).' },
     { id: 'court-cases', label: 'Court cases', icon: 'briefcase-outline', tone: 'sky', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], casesOnly: true, missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'Court cases linked to one survey number.' },
@@ -165,7 +165,7 @@ function ToolPage({ tile }: { tile: ToolTile }) {
           {tile.id === 'plot-report' && empty(answer.data) && /\d\s*[/-]/.test(values.plot || '') && <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run({ plot: values.plot!.split(/[/-]/)[0]!.trim() })} style={s.more}>
             <Ionicons name="search-outline" size={16} color={colors.green} /><Text style={s.link}>{t('Look up the main survey number {plot}', { plot: values.plot!.split(/[/-]/)[0]!.trim() })}</Text>
           </Pressable>}
-          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : tile.id === 'plot-report' ? <PlotReport data={answer.data as PlotRecord} /> : tile.tool === 'plot-lookup' ? <History data={answer.data} locked={answer.locked} busy={busy} error={error} onUnlock={id => void unlock(id)} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' && !(plot && !plot.error && plotIds(answer.data).length === 1) ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
+          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : tile.id === 'plot-report' ? null : tile.tool === 'plot-lookup' ? <History data={answer.data} locked={answer.locked} busy={busy} error={error} onUnlock={id => void unlock(id)} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' && !(plot && !plot.error && plotIds(answer.data).length === 1) ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
             {plot && <View style={s.result}>
               <Text style={s.resultTitle}>{t(tile.casesOnly ? 'Court cases' : 'Full land record')}{plotNumber(plot.answer?.data)}</Text>
               {plot.busy ? <ActivityIndicator color={colors.green} /> : plot.error ? <Text accessibilityRole="alert" style={s.error}>{plot.error}</Text> : empty(plot.answer?.data) ? <Text style={s.muted}>{t('No record was found.')}</Text> : tile.casesOnly ? <PlotCases data={plot.answer!.data} /> : <PlotReport data={plot.answer!.data as PlotRecord} />}
@@ -173,6 +173,8 @@ function ToolPage({ tile }: { tile: ToolTile }) {
           <Text style={s.small}>{answer.source}{answer.fetchedAt ? ` · ${answer.fetchedAt.slice(0, 10)}` : ''}</Text>
         </View>}
       </View>
+      {/* The full report has cards of its own, so it sits below the search form rather than inside it. */}
+      {tile.id === 'plot-report' && !!answer && !answer.choices && !empty(answer.data) && <View style={s.report}><PlotReport data={answer.data as PlotRecord} /></View>}
     </KeyboardAwareScrollView>
   </SafeAreaView>;
 }
@@ -292,6 +294,7 @@ const s = themed(() => StyleSheet.create({
   error: { fontSize: 14, color: colors.danger },
   muted: { fontSize: 14, lineHeight: 20, color: colors.muted },
   small: { fontSize: 11, lineHeight: 16, color: colors.muted },
+  report: { width: '100%', maxWidth: 960, alignSelf: 'center', marginTop: 16 },
   result: { gap: 10, paddingTop: 12, borderTopWidth: 1, borderColor: colors.line },
   resultTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, borderTopWidth: 1, borderColor: colors.line },

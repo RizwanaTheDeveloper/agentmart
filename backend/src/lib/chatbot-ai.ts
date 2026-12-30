@@ -77,7 +77,8 @@ export async function botAiAnswer(input: { message: string; role: BotRole; citie
     try {
       const response = await (options.fetcher || fetch)(service.url, {
         method: 'POST', headers: { Authorization: `Bearer ${service.key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: service.model, messages, reasoning_effort: 'low' }),
+        // The lightest thinking level: a short answer or a search filter needs no more, and it replies about twice as fast.
+        body: JSON.stringify({ model: service.model, messages, reasoning_effort: 'minimal' }),
       });
       if (!response.ok) { console.error(`Assistant AI: ${service.name} answered ${response.status}`); continue; }
       const body = (await response.json()) as { choices?: { message?: { content?: unknown } }[]; usage?: { total_tokens?: number } };

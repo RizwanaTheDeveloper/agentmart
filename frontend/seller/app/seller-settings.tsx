@@ -4,6 +4,7 @@ import {
   ArrowLeft, Bell, BellRing, Bookmark, Briefcase, Building2, ChevronRight, CircleHelp, Clock, Contrast, Eye, EyeOff, FileLock2, Gauge, Globe, IndianRupee, Info, KeyRound, Lock, LogOut, MessagesSquare, PackageCheck, Pencil, Smartphone, Trash2, UserCog, CircleCheck,
 } from 'lucide-react';
 import type { Item, WorkspaceData } from '../lib/model';
+import { clearWorkspaceCopy } from '../lib/workspace-cache';
 import { useBackLayer } from '../lib/back-stack';
 import { sellerLegalUpdated, sellerTerms } from '../lib/seller-legal';
 import { freshAppToken } from '../lib/app-token';
@@ -179,6 +180,7 @@ export default function SellerSettings(p: Props) {
       <Locked t={t} label="Account type" value={t(roleLabel(user.role))} />
       <p className="ss-meta">{t('Your name and email come from the iSmart Realty account you signed in with. Your role is set by your workspace owner.')}</p>
       <button type="button" className="ss-link" onClick={() => { setNameError(''); setSheet('business'); }}>{t('Edit business information')}<ChevronRight size={16} /></button>
+      {!data.demo && <button type="button" className="ss-link" onClick={() => setSheet('password')}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><KeyRound size={17} />{t('Change password')}</span><ChevronRight size={16} /></button>}
     </Page>}
 
     {sheet === 'business' && <Page t={t} title="Business information" onClose={() => setSheet('')}>
@@ -419,7 +421,7 @@ function DeleteAccount({ t, owner, onCancel, onDeleted }: { t: Props['t']; owner
       if (!response.ok) throw new Error(result.error || t('Could not delete your account.'));
       if (result.cleanup === false) window.alert(t('Your account is deleted, but some of your Seller Studio data could not be removed yet. Contact support so we can finish it.'));
       setPassword('');
-      try { localStorage.removeItem('seller-workspace-cache'); } catch { /* Nothing cached. */ }
+      clearWorkspaceCopy();
       onDeleted();
     } catch (cause) { setError((cause as Error).message || t('Could not delete your account.')); setBusy(false); }
   }
