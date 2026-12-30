@@ -11,7 +11,7 @@ const PLOTS = [[20, 30], [30, 40], [30, 50], [40, 60]];
 const errorsOf = list => list.filter(x => x.level === 'error');
 const says = list => list.map(x => `${x.code}: ${x.message}`).join(' | ');
 
-const home = (bedrooms, more = {}) => () => ({ bedrooms, bathrooms: bedrooms, pooja: bedrooms > 1, ...more });
+const home = (bedrooms, more = {}) => () => ({ bedrooms, bathrooms: bedrooms, ...more });
 const TYPES = {
   '1 BHK': [home(1), PLOTS], '2 BHK': [home(2), PLOTS], '3 BHK': [home(3), PLOTS], '4 BHK': [home(4), PLOTS], '3 BHK on two floors': [home(3, { parking: true, levels: 2 }), PLOTS],
   duplex: [e => e.presetInput('duplex', e.defaultInput()), [[30, 50], [40, 60], [45, 65]]], villa: [e => e.presetInput('villa', e.defaultInput()), [[40, 60], [50, 80]]],

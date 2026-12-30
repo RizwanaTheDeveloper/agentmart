@@ -7,7 +7,7 @@ const PLOTS = [[20, 30], [30, 40], [40, 60], [50, 80]], BHK = [1, 2, 3];
 const adj = (a, b) => { const t = 0.01; const v = (Math.abs(a.x + a.w - b.x) < t || Math.abs(b.x + b.w - a.x) < t) && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 2; const h = (Math.abs(a.y + a.h - b.y) < t || Math.abs(b.y + b.h - a.y) < t) && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 2; return v || h; };
 const summary = [];
 for (const facing of ['East', 'North']) for (const [w, d] of PLOTS) for (const b of BHK) {
-  const input = { ...e.defaultInput(), width: w, depth: d, facing, bedrooms: b, bathrooms: b, pooja: b > 1, parking: b === 3 };
+  const input = { ...e.defaultInput(), width: w, depth: d, facing, bedrooms: b, bathrooms: b, parking: b === 3 };
   const p = e.buildPlan(input), f = p.floors[0], flags = [];
   for (const r of f.rooms) {
     const W = Math.max(r.inner.w, r.inner.h), S = Math.min(r.inner.w, r.inner.h), ratio = W / Math.max(S, 0.1);
@@ -19,7 +19,6 @@ for (const facing of ['East', 'North']) for (const [w, d] of PLOTS) for (const b
   }
   const kit = f.rooms.find(r => r.kind === 'kitchen'), din = f.rooms.find(r => /dining/i.test(r.name));
   if (kit && din && !adj(kit, din)) flags.push('kitchen not next to dining');
-  const pooja = f.rooms.find(r => r.kind === 'pooja'); if (pooja && pooja.vz !== 'NE') flags.push(`pooja in ${pooja.vz}`);
   const master = f.rooms.find(r => r.name === 'Main bedroom'); if (master && master.vz !== 'SW') flags.push(`master in ${master.vz}`);
   // The document draws each wall centred on the room edge; the engine treats the boundary as the outer wall face.
   const doc = c.planToDoc(p, input), segs = m.floorWalls(doc.floors[0]), bx = m.ftToCm(p.build.x), by = m.ftToCm(p.build.y), bw = m.ftToCm(p.build.w), bh = m.ftToCm(p.build.h);

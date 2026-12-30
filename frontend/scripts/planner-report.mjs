@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHECKS, CHECK_TITLES, matrix, validateConfig } from './planner-validation.mjs';
 
-const rows = [], problems = [], started = Date.now(), VASTU = ['kitchen', 'master', 'pooja', 'bath', 'stairs', 'entrance', 'centre'], vastu = {};
+const rows = [], problems = [], started = Date.now(), VASTU = ['kitchen', 'master', 'bath', 'stairs', 'entrance', 'centre'], vastu = {};
 let fitted = 0, failed = 0;
 for (const cfg of matrix()) {
   const r = validateConfig(cfg.input);
@@ -21,7 +21,7 @@ for (const cfg of matrix()) {
 }
 const head = `| Plot (ft) | Home | Facing | Rooms fit | Plot sq ft | Buildable sq ft | ${CHECKS.map(k => CHECK_TITLES[k]).join(' | ')} |\n|${'---|'.repeat(6 + CHECKS.length)}`;
 const summary = `${rows.length} configurations: ${fitted} fit, ${rows.length - fitted} correctly refused with a reason, ${failed} with a failed check.`;
-const VTITLE = { kitchen: 'Kitchen SE', master: 'Main bedroom SW', pooja: 'Pooja NE', bath: 'Bathrooms W/NW', stairs: 'Stairs S/W', entrance: 'Entrance', centre: 'Centre free' };
+const VTITLE = { kitchen: 'Kitchen SE', master: 'Main bedroom SW', bath: 'Bathrooms W/NW', stairs: 'Stairs S/W', entrance: 'Entrance', centre: 'Centre free' };
 const vtable = `Vastu placement of the automatic house on the rectangular plots that fit, by road side: plans passing / needing review / failing each check.\n\n| Road side | Plans | ${VASTU.map(k => VTITLE[k]).join(' | ')} |\n|${'---|'.repeat(2 + VASTU.length)}\n${Object.entries(vastu).map(([f, t]) => `| ${f} | ${t.n} | ${VASTU.map(k => t[k] ? `${t[k].pass} / ${t[k].warn} / ${t[k].fail}` : '—').join(' | ')} |`).join('\n')}\n`;
 const text = `${summary}\n\n${head}\n${rows.join('\n')}\n${problems.length ? '\nFailed checks:\n' + problems.join('\n') + '\n' : ''}\n${vtable}`;
 console.log(text); console.log(`(${((Date.now() - started) / 1000).toFixed(0)} s)`);

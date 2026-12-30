@@ -147,12 +147,12 @@ test('bedroom and bathroom counts change the room list', async () => {
   }
 });
 
-test('the plan follows the requirements: style, bedrooms and pooja change the rooms, there is never a utility room, and the entry stays on the road side', async () => {
+test('the plan follows the requirements: style and bedrooms change the rooms, there is never a utility or pooja room, and the entry stays on the road side', async () => {
   const e = await load(), i = { ...e.defaultInput(), width: 40, depth: 60 };
   const area = (p, re) => p.floors[0].rooms.filter(r => re.test(r.name)).reduce((a, r) => a + r.area, 0);
   const open = e.buildPlan({ ...i, style: 'open' }), bal = e.buildPlan({ ...i, style: 'balanced' });
   assert.ok(area(open, /living/i) >= area(bal, /living/i));
-  assert.ok(!e.buildPlan({ ...i, pooja: false }).floors[0].rooms.some(r => r.kind === 'pooja'));
+  for (const x of [{}, { pooja: true }, { type: 'villa', levels: 2, pooja: true }]) { const p = e.buildPlan({ ...i, ...x }); assert.ok(!p.floors.some(f => f.rooms.some(r => r.kind === 'pooja')) && !p.checks.some(c => c.id === 'pooja')); }
   for (const levels of [1, 2]) assert.ok(!e.buildPlan({ ...i, levels, utility: true }).floors.some(f => f.rooms.some(r => /^(Utility|Linen)/.test(r.name)))); // the utility room was removed from the planner
   for (const facing of FACINGS) { const p = e.buildPlan({ ...i, facing }); assert.equal(p.entrance, p.checks ? p.entrance : null); assert.ok(p.floors[0].doors.some(d => d.entry)); }
 });
@@ -183,9 +183,9 @@ test('Vastu zones come from room coordinates, not room names', async () => {
 });
 
 test('Vastu checks report pass / warn / fail / not-applicable separately and follow the geometry', async () => {
-  const e = await load(), p = e.buildPlan({ ...e.defaultInput(), width: 40, depth: 60, pooja: false });
+  const e = await load(), p = e.buildPlan({ ...e.defaultInput(), width: 40, depth: 60 });
   const by = id => p.checks.find(c => c.id === id);
-  assert.equal(by('pooja').status, 'na'); assert.equal(by('stairs').status, 'na');
+  assert.equal(by('pooja'), undefined); assert.equal(by('stairs').status, 'na');
   assert.ok(p.checks.every(c => ['pass', 'warn', 'fail', 'na'].includes(c.status)));
   // Each result must agree with where the room really is.
   const k = p.floors[0].rooms.find(r => r.kind === 'kitchen');
@@ -199,9 +199,9 @@ test('Vastu checks report pass / warn / fail / not-applicable separately and fol
 });
 
 test('car parking becomes a car porch at the front: it is flagged, not dropped, when it does not fit', async () => {
-  // On the default 30 x 40 plot a 2 BHK with a car porch does not fit: the porch keeps a car's size, the rooms are not
+  // On a 25 x 40 plot a 2 BHK with a car porch does not fit: the porch keeps a car's size, the rooms are not
   // squeezed to make room, and the plan says why.
-  const e = await load(), small = e.buildPlan({ ...e.defaultInput(), parking: true });
+  const e = await load(), small = e.buildPlan({ ...e.defaultInput(), width: 25, depth: 40, parking: true });
   assert.ok(small.floors[0].rooms.some(r => r.kind === 'parking'), 'the porch is not dropped');
   assert.ok(small.issues.some(x => x.level === 'error' && x.message.length > 20));
   const big = e.buildPlan({ ...e.defaultInput(), parking: true, width: 40, depth: 60 });
@@ -589,7 +589,7 @@ test('starter furniture: rooms are furnished inside their clear area, and old de
 
 // ---- Stage 2: one wall convention for the generator, the 2D editor and the 3D view ----
 const BRIEF_PLOTS = [[20, 30], [30, 40], [40, 60], [50, 80]];
-const briefInputs = e => BRIEF_PLOTS.flatMap(([width, depth]) => [1, 2, 3].flatMap(b => FACINGS.map(facing => ({ ...e.defaultInput(), width, depth, facing, bedrooms: b, bathrooms: b, pooja: b > 1, parking: b === 3 }))));
+const briefInputs = e => BRIEF_PLOTS.flatMap(([width, depth]) => [1, 2, 3].flatMap(b => FACINGS.map(facing => ({ ...e.defaultInput(), width, depth, facing, bedrooms: b, bathrooms: b, parking: b === 3 }))));
 
 test('outer walls: their outside face lies on the buildable edge, never in the setback, on every brief plot and facing', async () => {
   const e = await load(), m = await loadModel(), c = await loadConvert();
@@ -684,8 +684,8 @@ test('fit check: says when the rooms cannot fit and why, and never refuses a pla
     // A lower bound: whenever the layout itself fits every room, the fit check agreed.
     if (!others.length) assert.deepEqual(capacity, [], `${i.width}x${i.depth} ${i.facing} ${i.bedrooms}BHK: refused a plan that fits`);
   }
-  // 3 bedrooms, 3 baths, pooja and a car porch cannot fit 16 x 23 ft inside the setbacks of a 20 x 30 plot.
-  const tight = e.buildPlan({ ...e.defaultInput(), width: 20, depth: 30, bedrooms: 3, bathrooms: 3, pooja: true, parking: true });
+  // 3 bedrooms, 3 baths and a car porch cannot fit 16 x 23 ft inside the setbacks of a 20 x 30 plot.
+  const tight = e.buildPlan({ ...e.defaultInput(), width: 20, depth: 30, bedrooms: 3, bathrooms: 3, parking: true });
   const msg = tight.issues.find(x => x.id === 'capacity-0');
   assert.ok(msg && msg.level === 'error', 'no fit-check error');
   assert.match(msg.message, /need at least \d+ sq ft on the ground floor .* buildable area is 368 sq ft \(16 × 23 ft inside the setbacks\)/);
@@ -743,7 +743,7 @@ test('suggested and offered smaller rooms never go below their preset minimums',
 
 // ---- Stage 4: the constraint-based house generator (layout.ts) ----
 const loadLayout = () => import('../buyer/src/planner/layout.ts');
-const BRIEF_FITS = { '20x30': [1], '30x40': [1, 2], '40x60': [1, 2, 3], '50x80': [1, 2, 3] }; // with the brief's pooja and 3 BHK car porch
+const BRIEF_FITS = { '20x30': [1], '30x40': [1, 2], '40x60': [1, 2, 3], '50x80': [1, 2, 3] }; // with the brief's 3 BHK car porch
 
 test('brief plots: the house fits where the rooms fit, and where they cannot it says why instead of squeezing them', async () => {
   const e = await load(), r = await loadRooms();
@@ -797,11 +797,11 @@ test('generator: arrangements follow the plot instead of one fixed plan, and the
 test('generator: an arrangement that does not fit is never squeezed: its rooms keep their minimum sizes or it is rejected', async () => {
   const L = await loadLayout(), r = await loadRooms();
   const cfg = { extWall: 0.75, intWall: 0.375, door: 3, bathDoor: 2.5, mainDoor: 3.5, bayW: 9, bayLen: 15 };
-  const cs = L.houseCandidates({ bedrooms: 3, bathrooms: 3, levels: 1, pooja: true, parking: true }, cfg, 26, 33, () => 'C', () => ({ good: true, bad: false }));
+  const cs = L.houseCandidates({ bedrooms: 3, bathrooms: 3, levels: 1, parking: true }, cfg, 26, 33, () => 'C', () => ({ good: true, bad: false }));
   assert.ok(cs.length > 50 && cs.every(c => !c.fits), 'a 3 BHK with a car porch does not fit a 30 x 40 plot');
   assert.ok(cs[0].problems.some(m => /cannot reach its smallest usable size|more width or depth/.test(m)));
   // Those that fit keep every room at its minimum, by the generator's own wall rule.
-  const ok = L.houseCandidates({ bedrooms: 2, bathrooms: 2, levels: 1, pooja: true, parking: false }, cfg, 26, 33, () => 'C', () => ({ good: true, bad: false })).filter(c => c.fits);
+  const ok = L.houseCandidates({ bedrooms: 2, bathrooms: 2, levels: 1, parking: false }, cfg, 26, 33, () => 'C', () => ({ good: true, bad: false })).filter(c => c.fits);
   assert.ok(ok.length >= 10);
   const e = await load();
   for (const c of ok.slice(0, 10)) for (const room of c.floors[0]) {
@@ -1191,4 +1191,20 @@ test('plot shapes: a corner cut and an L-shaped plot, each edge keeping the marg
       assert.ok(m.pointInPolygon(q, plan.outline), `${r.name} inside the plot`);
     assert.ok(/corner cut|notch/.test(e.plotLabel(i)));
   }
+});
+
+test('a project saved with a pooja room opens without one: the picked layout number is dropped, a room list loses only that room', async () => {
+  const e = await load(), house = e.normalizeInput({ ...e.defaultInput(), pooja: true, variant: 5 });
+  assert.ok(!('pooja' in house) && !('variant' in house));
+  assert.equal(e.normalizeInput({ ...e.defaultInput(), pooja: false, variant: 5 }).variant, 5, 'a home that never had one keeps its picked layout');
+  const villa = e.presetInput('villa', e.defaultInput()), list = e.programOf(villa), room = { ...list[0], id: 'pooja-1', name: 'Pooja', kind: 'pooja', entry: undefined };
+  const open = e.normalizeInput({ ...villa, pooja: true, variant: 1, program: [...list, room] });
+  assert.deepEqual(open.program.map(x => x.name), list.map(x => x.name)); assert.equal(open.variant, 1);
+});
+
+test('a design edited with a pooja room keeps it, and its furniture is still known', async () => {
+  const m = await loadModel(), c = await import('../buyer/src/planner/catalog.ts'), doc = m.emptyDoc('Old', 1000, 1000);
+  doc.floors[0].rooms.push({ id: 'r_old', name: 'Pooja', kind: 'pooja', pts: [{ x: 0, y: 0 }, { x: 150, y: 0 }, { x: 150, y: 150 }, { x: 0, y: 150 }], walls: true });
+  assert.ok(m.normalizeDoc(JSON.parse(JSON.stringify(doc))).floors[0].rooms.some(r => r.kind === 'pooja'));
+  assert.ok(c.CATALOG_BY_ID.has('pooja-unit') && c.CATALOG_BY_ID.get('pooja-unit').retired);
 });

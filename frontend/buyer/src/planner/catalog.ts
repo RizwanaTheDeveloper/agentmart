@@ -2,7 +2,7 @@
 // `shape` picks the top-view symbol drawn in 2D. `model`: the low-poly 3D model (Kenney Furniture/Nature Kit, CC0, in
 // frontend/planner-studio/models), stretched to the item's size; without one the 3D view draws a simple block.
 export type Shape = 'bed' | 'sofa' | 'chair' | 'table' | 'dining' | 'round' | 'wc' | 'basin' | 'shower' | 'tub' | 'counter' | 'stove' | 'fridge' | 'sink' | 'wardrobe' | 'desk' | 'shelf' | 'tv' | 'plant' | 'car' | 'pooja' | 'washer' | 'rug' | 'seats' | 'screen' | 'reception' | 'bay' | 'cubicle' | 'gym' | 'bench' | 'box';
-export type CatalogItem = { id: string; name: string; group: 'Bedroom' | 'Living' | 'Dining' | 'Kitchen' | 'Bathroom' | 'Office' | 'Business' | 'Outdoor'; shape: Shape; w: number; d: number; h: number; model?: string; color?: string }; // color: of the plain block drawn when there is no model
+export type CatalogItem = { id: string; name: string; group: 'Bedroom' | 'Living' | 'Dining' | 'Kitchen' | 'Bathroom' | 'Office' | 'Business' | 'Outdoor'; shape: Shape; w: number; d: number; h: number; model?: string; color?: string; retired?: boolean }; // color: of the plain block drawn when there is no model
 
 export const CATALOG: CatalogItem[] = [
   { id: 'bed-king', name: 'King bed', group: 'Bedroom', shape: 'bed', w: 183, d: 203, h: 50, model: 'bedDouble' },
@@ -20,7 +20,7 @@ export const CATALOG: CatalogItem[] = [
   { id: 'rug', name: 'Rug', group: 'Living', shape: 'rug', w: 200, d: 140, h: 1, color: '#D9C7F2' },
   { id: 'shoe-rack', name: 'Shoe rack', group: 'Living', shape: 'box', w: 90, d: 35, h: 50, model: 'sideTableDrawers' },
   { id: 'plant', name: 'Plant', group: 'Living', shape: 'plant', w: 45, d: 45, h: 100, model: 'pottedPlant' },
-  { id: 'pooja-unit', name: 'Pooja unit', group: 'Living', shape: 'pooja', w: 90, d: 45, h: 150, model: 'bookcaseClosed' },
+  { id: 'pooja-unit', name: 'Pooja unit', group: 'Living', shape: 'pooja', w: 90, d: 45, h: 150, model: 'bookcaseClosed', retired: true }, // no longer offered; still drawn in designs that have one
   { id: 'dining-4', name: 'Dining table (4)', group: 'Dining', shape: 'dining', w: 120, d: 80, h: 75, model: 'table' },
   { id: 'dining-6', name: 'Dining table (6)', group: 'Dining', shape: 'dining', w: 180, d: 90, h: 75, model: 'tableCloth' },
   { id: 'round-table', name: 'Round table', group: 'Dining', shape: 'round', w: 100, d: 100, h: 75, model: 'tableRound' },

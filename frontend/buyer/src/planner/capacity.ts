@@ -13,7 +13,7 @@ export type Capacity = { ok: boolean; floors: FloorNeed[]; problems: string[] };
 
 // The rooms the automatic house layout must have on each floor (optional extras it may add, like a foyer, study or
 // lounge, are left out so the check never refuses a plot that could work).
-export function requiredRooms(i: Pick<PlanInput, 'bedrooms' | 'bathrooms' | 'levels' | 'pooja' | 'parking'>): { name: string; key: PresetKey }[][] {
+export function requiredRooms(i: Pick<PlanInput, 'bedrooms' | 'bathrooms' | 'levels' | 'parking'>): { name: string; key: PresetKey }[][] {
   const beds = Math.min(4, Math.max(1, Math.round(i.bedrooms))), baths = Math.min(4, Math.max(1, Math.round(i.bathrooms))), levels = Math.max(1, Math.round(i.levels));
   const floors: { name: string; key: PresetKey }[][] = [];
   for (let level = 0; level < levels; level++) {
@@ -21,7 +21,6 @@ export function requiredRooms(i: Pick<PlanInput, 'bedrooms' | 'bathrooms' | 'lev
     if (level === 0) list.push({ name: 'Living room', key: 'living' }, { name: 'Kitchen', key: 'kitchen' });
     for (let b = 0; b < beds; b++) list.push(b === 0 ? { name: 'Main bedroom', key: 'master' } : { name: `Bedroom ${b + 1}`, key: 'children' });
     for (let b = 0; b < baths; b++) list.push({ name: `Bath ${b + 1}`, key: b < beds ? 'attachedBath' : 'commonBath' });
-    if (level === 0 && i.pooja) list.push({ name: 'Pooja', key: 'pooja' });
     if (levels > 1) list.push({ name: 'Stairs', key: 'stairs' });
     if (level === 0 && i.parking) list.push({ name: 'Car porch', key: 'parking' });
     floors.push(list);

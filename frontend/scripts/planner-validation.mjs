@@ -23,13 +23,13 @@ export const CHECK_TITLES = { plot: 'Plot area', buildable: 'Buildable area', si
 export function matrix() {
   const out = [], base = e.defaultInput();
   for (const [width, depth] of BRIEF_PLOTS) for (const bhk of [1, 2, 3]) for (const facing of FACINGS)
-    out.push({ plot: `${width} × ${depth}`, bhk, levels: 1, facing, input: { ...base, width, depth, facing, bedrooms: bhk, bathrooms: bhk, pooja: bhk > 1, parking: bhk === 3, levels: 1 } });
+    out.push({ plot: `${width} × ${depth}`, bhk, levels: 1, facing, input: { ...base, width, depth, facing, bedrooms: bhk, bathrooms: bhk, parking: bhk === 3, levels: 1 } });
   for (const [width, depth] of [[40, 60], [50, 80]]) for (const facing of FACINGS)
-    out.push({ plot: `${width} × ${depth}`, bhk: 3, levels: 2, facing, input: { ...base, width, depth, facing, bedrooms: 3, bathrooms: 3, pooja: true, parking: true, levels: 2 } });
+    out.push({ plot: `${width} × ${depth}`, bhk: 3, levels: 2, facing, input: { ...base, width, depth, facing, bedrooms: 3, bathrooms: 3, parking: true, levels: 2 } });
   for (const p of IRREGULAR) for (const facing of ['North', 'East'])
-    out.push({ plot: p.label, bhk: 2, levels: 1, facing, irregular: true, input: { ...base, width: p.width, depth: p.shape.depth ?? Math.max(p.shape.left, p.shape.right), shape: p.shape, facing, bedrooms: 2, bathrooms: 2, pooja: true, parking: false, levels: 1 } });
+    out.push({ plot: p.label, bhk: 2, levels: 1, facing, irregular: true, input: { ...base, width: p.width, depth: p.shape.depth ?? Math.max(p.shape.left, p.shape.right), shape: p.shape, facing, bedrooms: 2, bathrooms: 2, parking: false, levels: 1 } });
   // Room-list homes (the person's own rooms and sizes): the villa and duplex quick starts and a custom 3 BHK.
-  for (const [key, width, depth, home, extra] of [['villa', 35, 65, 'Villa G+1 (room list)', {}], ['duplex', 45, 65, 'Duplex G+1 (room list)', {}], ['custom', 40, 60, '3 BHK + porch (own room list)', { bedrooms: 3, bathrooms: 3, pooja: true, parking: true }]])
+  for (const [key, width, depth, home, extra] of [['villa', 35, 65, 'Villa G+1 (room list)', {}], ['duplex', 45, 65, 'Duplex G+1 (room list)', {}], ['custom', 40, 60, '3 BHK + porch (own room list)', { bedrooms: 3, bathrooms: 3, parking: true }]])
     for (const facing of FACINGS) { const input = { ...e.presetInput(key, base), ...extra, width, depth, facing }; out.push({ plot: `${width} × ${depth}`, bhk: input.bedrooms, levels: input.levels, facing, custom: true, home, input }); }
   return out;
 }

@@ -28,7 +28,7 @@ export type PlanInput = {
   facing: Facing;
   front: number; rear: number; left: number; right: number; // setbacks in feet
   levels: number; bedrooms: number; bathrooms: number; // levels: 1 to 3 for the Vastu house layout, up to the building type's limit otherwise
-  parking: boolean; pooja: boolean; utility: boolean; style: Style;
+  parking: boolean; utility: boolean; style: Style;
   quality: Quality; rate: number; land: number; external: number; interiors: number; contingency: number; budget: number;
   plotId?: string; checklist?: string[]; // keys of the "before you build" steps already done
   type?: BuildingType; arch?: ArchStyle; // what is being built and its look (modern / present-day / old)
@@ -63,7 +63,7 @@ export function programFit(i: PlanInput) {
 export const defaultInput = (): PlanInput => ({
   name: 'My family home', city: '', unit: 'ft', width: 30, depth: 40, facing: 'East',
   front: 4, rear: 3, left: 2, right: 2, levels: 1, bedrooms: 2, bathrooms: 2,
-  parking: false, pooja: true, utility: false, style: 'balanced',
+  parking: false, utility: false, style: 'balanced',
   quality: 'standard', rate: QUALITY_RATES.standard, land: 0, external: 150000, interiors: 0, contingency: 8, budget: 3000000,
   type: 'house', arch: 'contemporary', customSizes: false,
 });
@@ -79,6 +79,12 @@ export function normalizeInput(raw: Partial<PlanInput> | null | undefined): Plan
   const maxLevels = isProgram(out) ? BUILDING_TYPES[out.type].maxLevels : 3;
   if (!Number.isInteger(out.levels) || out.levels < 1 || out.levels > maxLevels) out.levels = Number.isFinite(out.levels) ? Math.min(maxLevels, Math.max(1, Math.round(out.levels))) : 1;
   out.utility = false; // the planner no longer offers a utility room; old saves that asked for one open without it
+  // The planner no longer offers a pooja room either. The arrangement picked for a home that had one is a number in a list that
+  // no longer exists, so such a home goes back to the automatic layout; a room list only loses the room itself.
+  const old = out as PlanInput & { pooja?: unknown };
+  if (old.pooja && !isProgram(out)) delete out.variant;
+  delete old.pooja;
+  if (out.program) out.program = out.program.filter(s => s.kind !== 'pooja');
   for (const k of ['balcony', 'utilityRoom', 'terraceStairs', 'duplex'] as const) if (k in out) { if (typeof out[k] === 'boolean') continue; delete out[k]; }
   if ('vastu' in out && typeof out.vastu !== 'boolean') delete out.vastu;
   if ('variant' in out && !(Number.isInteger(out.variant) && out.variant! >= 0 && out.variant! < 100000)) delete out.variant;
@@ -261,7 +267,7 @@ function entranceZone(road: Side, t: number): Zone {
   return horizontal ? (road === 'N' ? (['NW', 'N', 'NE'] as Zone[]) : (['SW', 'S', 'SE'] as Zone[]))[third] : (road === 'E' ? (['NE', 'E', 'SE'] as Zone[]) : (['NW', 'W', 'SW'] as Zone[]))[third];
 }
 const layoutConfig = (cfg: PlanConfig): LayoutConfig => ({ extWall: cfg.extWall, intWall: cfg.intWall, door: cfg.door, bathDoor: cfg.bathDoor, mainDoor: cfg.mainDoor, bayW: cfg.bayW, bayLen: cfg.bayLen });
-const layoutInputOf = (i: PlanInput): LayoutInput => ({ bedrooms: i.bedrooms, bathrooms: i.bathrooms, levels: i.levels, pooja: i.pooja, parking: i.parking, utility: !!i.utilityRoom, balcony: i.balcony, terraceStairs: i.terraceStairs, vastu: i.vastu, openPlan: i.style === 'open' });
+const layoutInputOf = (i: PlanInput): LayoutInput => ({ bedrooms: i.bedrooms, bathrooms: i.bathrooms, levels: i.levels, parking: i.parking, utility: !!i.utilityRoom, balcony: i.balcony, terraceStairs: i.terraceStairs, vastu: i.vastu, openPlan: i.style === 'open' });
 // Every arrangement of the automatic house for this plot, best first (layout.ts), with Vastu answered in compass terms.
 export function candidatesFor(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): HouseCandidate[] {
   const { road, W, D, pt, toWorld } = localFrame(i), horizontal = road === 'N' || road === 'S';
@@ -445,7 +451,9 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
 
   // ---- Windows and ventilation on external walls ----
   for (const f of floors) for (const r of f.rooms) {
-    if ((r.kind === 'open' && !/^Passage/.test(r.name)) || r.kind === 'parking' || r.outside || r.kind === 'garden' || r.kind === 'pool' || r.kind === 'lift' || r.outdoor || r.name.startsWith('Balcony')) continue;
+    // A lobby gets a small window when it reaches an outer wall, and needs none when it does not.
+    const lobbyOutside = r.name === 'Lobby' && Object.values(sideContact(r, f.rooms)).includes('outer');
+    if ((r.kind === 'open' && !/^Passage/.test(r.name) && !lobbyOutside) || r.kind === 'parking' || r.outside || r.kind === 'garden' || r.kind === 'pool' || r.kind === 'lift' || r.outdoor || r.name.startsWith('Balcony')) continue;
     if (/^(Auditorium|Screen|Balcony seating|Projection|Home theatre)/.test(r.name)) continue; // dark rooms
     const e = sideContact(r, f.rooms), small = r.kind === 'bath' || r.kind === 'pooja' || r.kind === 'stairs' || r.kind === 'open' || /^(Utility|Linen|Store|Dress|Pantry|Shop store|Office store|Walk-in)/.test(r.name);
     const want = (r.kind === 'kitchen' ? cfg.kitchenWindow : small ? cfg.smallWindow : cfg.window) * (small ? 1 : glass);
@@ -497,8 +505,6 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
   { const k = rateRooms(kitchens, ['SE'], ['NW']); checks.push({ id: 'kitchen', title: 'Kitchen in southeast', tag: 'SE', status: kitchens.length ? k.status : program ? 'na' : 'fail', detail: kitchens.length ? `${k.where}.${k.status === 'warn' ? ' North-west is a traditional alternative.' : ''}` : program ? 'This building has no kitchen.' : 'No kitchen placed.' }); }
   const masters = all.filter(x => x.r.name === 'Main bedroom');
   { const m = rateRooms(masters, ['SW'], ['S', 'W']); checks.push({ id: 'master', title: 'Main bedroom in southwest', tag: 'SW', status: masters.length ? m.status : program ? 'na' : 'fail', detail: masters.length ? m.where + '.' : program ? 'This building has no main bedroom.' : 'No main bedroom placed.' }); }
-  const poojas = all.filter(x => x.r.kind === 'pooja');
-  checks.push((program ? poojas.length : i.pooja) ? (() => { const p = rateRooms(poojas, ['NE'], ['N', 'E']); return { id: 'pooja', title: 'Pooja corner in northeast', tag: 'NE', status: poojas.length ? p.status : 'fail', detail: poojas.length ? p.where + '.' : 'The pooja room could not be placed.' } as Check; })() : { id: 'pooja', title: 'Pooja corner in northeast', tag: 'Not applicable', status: 'na', detail: 'No pooja corner was requested.' });
   const bathrooms = all.filter(x => x.r.kind === 'bath'), bz = rateRooms(bathrooms, ['W', 'NW'], ['N', 'S', 'E']);
   const badBath = bathrooms.filter(x => ['NE', 'C', 'SW'].includes(x.r.vz));
   checks.push({ id: 'bath', title: 'Bathrooms in west / northwest', tag: 'W / NW', status: !bathrooms.length ? 'na' : badBath.length ? 'fail' : bz.status, detail: `${bathrooms.length} bathroom${bathrooms.length === 1 ? '' : 's'}: ${[...new Set(bathrooms.map(x => x.r.vz))].join(', ')}.${badBath.length ? ' Bathrooms must stay out of north-east, centre and south-west.' : ''}` });
@@ -537,14 +543,13 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
 function setbacksOf(i: PlanInput) { return setbackSides(i.facing, i); }
 
 // Builds every variant and keeps the one with the fewest problems and the best Vastu result (the first wins a tie).
-// The main Vastu rules (kitchen, main bedroom, pooja, entrance) weigh half as much again as the others, as in layout.ts.
-const MAIN_CHECKS = new Set(['kitchen', 'master', 'pooja', 'entrance']);
+// The main Vastu rules (kitchen, main bedroom, entrance) weigh half as much again as the others, as in layout.ts.
+const MAIN_CHECKS = new Set(['kitchen', 'master', 'entrance']);
 const planScore = (p: Plan) => p.issues.filter(x => x.level === 'error').length * 100 + p.issues.filter(x => x.level === 'warn').length * 2 + p.checks.reduce((n, c) => n + (c.status === 'fail' ? 6 : c.status === 'warn' ? 2 : 0) * (MAIN_CHECKS.has(c.id) ? 1.5 : 1), 0);
 export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
   const program = isProgram(i);
   i = { ...i, utility: false, levels: Math.max(1, Math.min(program ? BUILDING_TYPES[i.type || 'house'].maxLevels : 3, Math.round(i.levels) || 1)) }; // no utility room (or upstairs linen store) in the 2D design
   let best: Plan | null = null, bestScore = Infinity;
-  // With a pooja room the kitchen stays at the back, so the pooja room beside it never lands at the entrance.
   // Room-programme layouts only use the mirror and order choices.
   // A variant the person picked is used as it is; otherwise every allowed one is tried.
   let chosen: HouseCandidate | null = null;
@@ -577,8 +582,7 @@ export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
   return plan;
 }
 
-// Arrangements tried for a plan (indexes into VARIANTS). With a pooja room the kitchen stays at the back, so the pooja room
-// beside it never lands at the entrance. Room-list layouts only use the mirror and order choices.
+// Arrangements tried for a plan (indexes into VARIANTS). Room-list layouts only use the mirror and order choices.
 // For the automatic house: the best arrangements from layout.ts that fit, by their ids (built in full and compared).
 const HOUSE_OPTIONS = 8;
 function allowedVariants(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG) {
@@ -612,12 +616,12 @@ export function planVariants(i: PlanInput, max = 4, cfg: PlanConfig = PLAN_CONFI
 // ---- Presets: quick starts that fill the planner for a common home; the plot is the smallest that fits, found by search ----
 export type PresetKey = '1bhk' | '2bhk' | '3bhk' | '4bhk' | 'villa' | 'duplex' | 'custom';
 export const PRESETS: { key: PresetKey; label: string; sub: string; input: Partial<PlanInput> }[] = [
-  { key: '1bhk', label: '1 BHK', sub: 'Compact home', input: { type: 'house', customSizes: false, bedrooms: 1, bathrooms: 1, levels: 1, parking: false, pooja: false, style: 'balanced' } },
-  { key: '2bhk', label: '2 BHK', sub: 'Small family', input: { type: 'house', customSizes: false, bedrooms: 2, bathrooms: 2, levels: 1, parking: false, pooja: true, style: 'balanced' } },
-  { key: '3bhk', label: '3 BHK', sub: 'With car porch', input: { type: 'house', customSizes: false, bedrooms: 3, bathrooms: 3, levels: 1, parking: true, pooja: true, style: 'balanced' } },
-  { key: '4bhk', label: '4 BHK', sub: 'Large family', input: { type: 'house', customSizes: false, bedrooms: 4, bathrooms: 4, levels: 1, parking: true, pooja: true, style: 'balanced' } },
-  { key: 'villa', label: 'Villa', sub: 'G+1, lawn and pool', input: { type: 'villa', customSizes: true, bedrooms: 4, bathrooms: 4, levels: 2, parking: true, pooja: true } },
-  { key: 'duplex', label: 'Duplex', sub: 'Bedrooms upstairs', input: { type: 'house', customSizes: true, duplex: true, balcony: true, bedrooms: 3, bathrooms: 3, levels: 2, parking: true, pooja: true } },
+  { key: '1bhk', label: '1 BHK', sub: 'Compact home', input: { type: 'house', customSizes: false, bedrooms: 1, bathrooms: 1, levels: 1, parking: false, style: 'balanced' } },
+  { key: '2bhk', label: '2 BHK', sub: 'Small family', input: { type: 'house', customSizes: false, bedrooms: 2, bathrooms: 2, levels: 1, parking: false, style: 'balanced' } },
+  { key: '3bhk', label: '3 BHK', sub: 'With car porch', input: { type: 'house', customSizes: false, bedrooms: 3, bathrooms: 3, levels: 1, parking: true, style: 'balanced' } },
+  { key: '4bhk', label: '4 BHK', sub: 'Large family', input: { type: 'house', customSizes: false, bedrooms: 4, bathrooms: 4, levels: 1, parking: true, style: 'balanced' } },
+  { key: 'villa', label: 'Villa', sub: 'G+1, lawn and pool', input: { type: 'villa', customSizes: true, bedrooms: 4, bathrooms: 4, levels: 2, parking: true } },
+  { key: 'duplex', label: 'Duplex', sub: 'Bedrooms upstairs', input: { type: 'house', customSizes: true, duplex: true, balcony: true, bedrooms: 3, bathrooms: 3, levels: 2, parking: true } },
   { key: 'custom', label: 'Custom', sub: 'Your own rooms and sizes', input: { type: 'house', customSizes: true } },
 ];
 // The smallest plot (in 5 ft steps, frontage : depth near 3 : 4, never deeper than twice the frontage) on which this plan fits.
@@ -645,7 +649,7 @@ export const presetInput = (key: PresetKey, from: PlanInput): PlanInput => {
 // Every room meets its National Building Code minimum (rooms.ts), with a door, light and air (layout.ts).
 // The planner tests check that each still fits and is still the smallest.
 export const PRESET_PLOTS: Partial<Record<PresetKey, { width: number; depth: number }>> = {
-  '1bhk': { width: 20, depth: 30 }, '2bhk': { width: 30, depth: 30 }, '3bhk': { width: 35, depth: 45 }, '4bhk': { width: 40, depth: 45 }, villa: { width: 35, depth: 65 }, duplex: { width: 35, depth: 50 },
+  '1bhk': { width: 20, depth: 30 }, '2bhk': { width: 25, depth: 35 }, '3bhk': { width: 30, depth: 50 }, '4bhk': { width: 40, depth: 45 }, villa: { width: 35, depth: 65 }, duplex: { width: 35, depth: 50 },
 };
 
 // ---- Layouts that fit: when the person's rooms do not fit, several alternatives that do, each built and checked ----

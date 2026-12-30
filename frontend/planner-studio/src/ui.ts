@@ -90,7 +90,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
   // ---- Furniture palette ----
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   palette.append(...CATALOG_GROUPS.map(group => h('section', {}, h('h4', {}, group), h('div', { class: 'grid' },
-    ...CATALOG.filter(c => c.group === group).map(c => {
+    ...CATALOG.filter(c => c.group === group && !c.retired).map(c => {
       const cv = h('canvas', { width: 44 * dpr, height: 44 * dpr }); cv.style.width = cv.style.height = '44px'; itemPreview(cv, c.id, dpr);
       return h('button', { class: 'piece', 'data-cat': c.id, title: c.name, onclick: () => { st.itemCat = c.id; refreshTools(); toast(`Tap on the plan to place: ${c.name}`); } }, cv, h('span', {}, c.name));
     })))));
@@ -168,7 +168,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
     const b = bounds(r.pts), clear = roomClear(floor(st), r), c = clear.rect, rect = isRect(r.pts) && c;
     return [h('h3', {}, 'Room'),
       text('Name', r.name, v => change(() => { r.name = v; })),
-      select('Type', r.kind, KINDS, v => change(() => { r.kind = v as RoomKind; if (v === 'garden' || v === 'pool') { r.outdoor = true; r.walls = false; } })),
+      select('Type', r.kind, r.kind === 'pooja' ? KINDS : KINDS.filter(([k]) => k !== 'pooja'), v => change(() => { r.kind = v as RoomKind; if (v === 'garden' || v === 'pool') { r.outdoor = true; r.walls = false; } })),
       rect ? h('div', { class: 'row two' }, length('Width (E–W)', c.w, v => change(() => setRoomSize(floor(st), r.id, v + b.w - c.w, b.h)), 30), length('Length (N–S)', c.h, v => change(() => setRoomSize(floor(st), r.id, b.w, v + b.h - c.h)), 30)) : null,
       readout('Area', formatArea(clear.area, unit())),
       check('Walls around it', r.walls !== false && !r.outdoor, v => change(() => { r.walls = v; if (v) r.outdoor = false; })),

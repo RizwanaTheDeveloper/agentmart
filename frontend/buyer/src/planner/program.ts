@@ -49,7 +49,6 @@ export const ROOM_CATALOG: Omit<Space, 'id' | 'count'>[] = [
   { name: 'Family lounge', kind: 'living', w: 12, l: 13, zone: 'side', level: 'upper' },
   { name: 'Study', kind: 'room', w: 10, l: 10, zone: 'side', level: 'any' },
   { name: 'Guest room', kind: 'bed', w: 11, l: 12, zone: 'side', level: 'any' },
-  { name: 'Pooja', kind: 'pooja', w: 5, l: 5, zone: 'side', level: 'ground' },
   { name: 'Store', kind: 'room', w: 6, l: 8, zone: 'back', level: 'ground' },
   { name: 'Balcony', kind: 'room', w: 10, l: 5, zone: 'front', level: 'upper' },
   { name: 'Gym', kind: 'room', w: 14, l: 16, zone: 'side', level: 'any' },
@@ -89,7 +88,6 @@ export function suggestProgram(i: PlanInput, bw: number, bd: number): Space[] {
       if (modern) add('Open kitchen & dining', 'kitchen', s(big ? 16 : 12), s(big ? 20 : 15), 'back');
       else { add(big ? 'Formal dining' : 'Dining', 'living', s(big ? 14 : 10), s(big ? 16 : 11)); add('Kitchen', 'kitchen', s(big ? 14 : 9), s(big ? 14 : 10), 'back'); }
       if (big) add('Pantry', 'room', 8, 10, 'back');
-      if (i.pooja) add('Pooja', 'pooja', 5, 5);
       // Duplex: the family's bedrooms upstairs, a guest bedroom with its bath downstairs.
       const duplex = multi && !!i.duplex && beds > 1, bedLevel: SpaceLevel = duplex ? 'upper' : 'any';
       if (duplex) { add('Guest bedroom', 'bed', s(11), s(12), 'side', 'ground'); add('Bath', 'bath', 5.5, 8, 'side', 'ground'); }
@@ -221,7 +219,7 @@ const isCore = (x: Inst) => x.kind === 'stairs' || x.kind === 'lift';
 const isGuest = (x: Inst) => x.kind === 'bed' && /^Guest room/.test(x.name);
 const isBath = (x: Inst) => x.kind === 'bath' && !/^Toilets/.test(x.name);
 const isStrip = (x: Inst) => /^(Balcony|Sit-out)$/.test(x.name);
-const isSmall = (x: Inst) => isBath(x) || x.kind === 'pooja' || (x.kind === 'room' && area(x) <= 90 && /^(Store|Utility|Pantry|Laundry|Linen|Walk-in|Dress)/i.test(x.name));
+const isSmall = (x: Inst) => isBath(x) || (x.kind === 'room' && area(x) <= 90 && /^(Store|Utility|Pantry|Laundry|Linen|Walk-in|Dress)/i.test(x.name));
 
 // The small room that opens from `host` and fills a band beside a room that needs the corridor.
 function filler(host: Inst, have: Inst[]): Inst {
@@ -266,9 +264,9 @@ function groupRooms(list: Inst[], S: number, how: Grouping, theatre: boolean): G
     if (spare) parts.push({ ...spare, common: true }); else if (!walk) parts.push(filler(bed, parts));
     add(bed, parts);
   }
-  // Kitchen: the wash area on the outer wall, the pooja room or a store beside it.
+  // Kitchen: the wash area on the outer wall, a store beside it.
   if (kitchen) {
-    const u = pick(x => /^Utility/.test(x.name)) ?? pick(x => /^Pantry/.test(x.name)), p = pick(x => x.kind === 'pooja') ?? pick(x => /^Store/.test(x.name));
+    const u = pick(x => /^Utility/.test(x.name)) ?? pick(x => /^Pantry/.test(x.name)), p = pick(x => /^Store/.test(x.name));
     if (u || p) { const parts: Inst[] = [u ? { ...u, attach: kitchen.name } : filler(kitchen, [])]; parts.push(p ?? filler(kitchen, parts)); add(kitchen, parts); }
   }
   // A walk-in wardrobe opens from the main bedroom even where the floor's only bath stays open to everyone.
@@ -276,7 +274,7 @@ function groupRooms(list: Inst[], S: number, how: Grouping, theatre: boolean): G
   if (main && robe) add(main, [{ ...robe, attach: main.name }, ...[pick(x => /^Bath/.test(x.name))].map(b => b ? { ...b, common: true } : filler(main, [robe]))]);
   // Every other small room takes the corridor end of a band beside a room that can use the space behind it.
   for (const x of small) {
-    const rank = (h: Inst) => count(h) * 10 + (h.kind === 'bed' ? (x.kind === 'pooja' ? 3 : 0) : h.kind === 'unit' ? 0 : h.kind === 'living' ? (x.kind === 'bath' ? 4 : 0) : h.kind === 'kitchen' ? (x.kind === 'bath' ? 6 : 1) : 5) + (h.zone === x.zone ? 0 : 1);
+    const rank = (h: Inst) => count(h) * 10 + (h.kind === 'bed' ? 0 : h.kind === 'unit' ? 0 : h.kind === 'living' ? (x.kind === 'bath' ? 4 : 0) : h.kind === 'kitchen' ? (x.kind === 'bath' ? 6 : 1) : 5) + (h.zone === x.zone ? 0 : 1);
     const h = big.filter(q => count(q) < 2 && !isGuest(q) && q.kind !== 'garden' && q.kind !== 'hall' && !q.pass).sort((a, b) => rank(a) - rank(b) || b.order - a.order)[0];
     if (h) add(h, [filler(h, []), isBath(x) ? { ...x, common: true } : x]); else group(x);
   }
