@@ -7,6 +7,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { registerTool, type ToolParam } from '../../shared/register-tools';
 import { indianStates } from '../../shared/states';
 import { AppText as Text } from './AppText';
+import CaseStatusButtons from './CaseStatusButtons';
+import CourtCaseCard from './CourtCaseCard';
+import CourtSearchCard from './CourtSearchCard';
 import Dropdown from './Dropdown';
 import FieldLabel from './FieldLabel';
 import { t } from './i18n';
@@ -21,14 +24,15 @@ import { colors, gradients, themed } from './theme';
 // costs the buyer 3 coins the first time, and a RERA project or agent 5; each is free after that (backend/src/lib/record-views.ts). A tile opens an app screen, the free official EC site, or one of the government record tools (shared/register-tools.ts).
 type Icon = keyof typeof Ionicons.glyphMap;
 type Tone = 'violet' | 'pink' | 'sky' | 'orange' | 'green';
-type Tile = { id: string; label: string; icon: Icon; tone: Tone; help: string } & ({ tool: string; fields?: string[]; need?: string[]; missing?: string; casesOnly?: boolean } | { href: Href });
+type Tile = { id: string; label: string; icon: Icon; tone: Tone; help: string } & ({ tool: string; fields?: string[]; need?: string[]; missing?: string } | { href: Href });
 // fields: the tool's parameters shown, in order; need: those that must be filled in here; missing: what to say when nothing is found.
-type ToolTile = Tile & { tool: string; fields?: string[]; need?: string[]; missing?: string; casesOnly?: boolean };
+type ToolTile = Tile & { tool: string; fields?: string[]; need?: string[]; missing?: string };
 const tabs: { name: string; tiles: Tile[] }[] = [
   { name: 'Before buying', tiles: [
     { id: 'plot-report', label: 'Land record', icon: 'document-text-outline', tone: 'violet', tool: 'plot-lookup', fields: ['state', 'village', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: '' },
-    { id: 'property-history', label: 'Property history', icon: 'time-outline', tone: 'green', tool: 'plot-lookup', fields: ['state', 'village', 'district', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: 'Deeds, loans, court cases and record changes of a survey number. This is not an official Encumbrance Certificate (EC).' },
-    { id: 'court-cases', label: 'Court cases', icon: 'briefcase-outline', tone: 'sky', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], casesOnly: true, missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'Court cases linked to one survey number.' },
+    { id: 'property-history', label: 'Property history', icon: 'time-outline', tone: 'green', tool: 'plot-lookup', fields: ['state', 'village', 'district', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: 'Deeds, loans and record changes of a survey number. This is not an official Encumbrance Certificate (EC).' },
+    // Opens the court case search by CNR number (CourtCaseCard) instead of a property register search.
+    { id: 'court-cases', label: 'Court cases', icon: 'briefcase-outline', tone: 'sky', tool: 'village-plots', help: '' },
     { id: 'city-tax', label: 'City property tax', icon: 'receipt-outline', tone: 'orange', tool: 'tax', fields: ['id', 'state', 'city'], missing: 'No property with that tax number. Only the towns India Property Register holds are covered: check the number on the latest tax receipt, and add the town.', help: 'Yearly property tax and unpaid dues by the tax number (PTIN or assessment number).' },
     { id: 'panchayat-tax', label: 'Panchayat house tax', icon: 'home-outline', tone: 'pink', tool: 'village-houses', fields: ['state', 'lgd'], missing: 'No gram panchayat house register is held for this village.', help: 'The gram panchayat house-tax register of a village: door numbers, types and tax.' },
     { id: 'disputed-land', label: 'Disputed land', icon: 'hammer-outline', tone: 'violet', tool: 'village-cases', fields: ['state', 'lgd'], missing: 'No revenue-court cases are listed for this village.', help: 'Revenue-court cases listed for a village, pending first.' },
@@ -119,7 +123,7 @@ function ToolPage({ tile }: { tile: ToolTile }) {
     try {
       const next = await registerToolRun(tool.id, { ...query, ...paged, view: tile.id }, await auth.getToken());
       setAnswer(next);
-      // A plot search that names one plot goes straight to its record (or, on the court-cases tile, its cases).
+      // A plot search that names one plot goes straight to its record.
       // The main survey number, offered when the asked one has no record, is not opened by itself.
       const ids = tile.tool === 'village-plots' && !next.choices && !(next.data as { note?: string } | null)?.note ? plotIds(next.data) : [];
       if (ids.length === 1) void full(ids[0]);
@@ -143,7 +147,7 @@ function ToolPage({ tile }: { tile: ToolTile }) {
     </View>
     {/* Scrolls the box being typed in above the keyboard; the gap leaves room for the Look up button too. */}
     <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" bottomOffset={90} contentContainerStyle={s.pageBody}>
-      <View style={s.page}>
+      {tile.id === 'court-cases' ? <CourtSearchCard /> : <View style={s.page}>
         {!!tile.help && <Text style={s.muted}>{t(tile.help)}</Text>}
         {params.map(p => tile.id === 'plot-report' && p.name === 'village'
           ? <PlacePicker key={values.state} state={values.state || ''} onChange={v => { setValues(old => ({ ...old, village: v?.name || '', village_code: v?.code || '' })); setAnswer(null); setError(''); }} />
@@ -165,13 +169,16 @@ function ToolPage({ tile }: { tile: ToolTile }) {
           {tile.id === 'plot-report' && empty(answer.data) && /\d\s*[/-]/.test(values.plot || '') && <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run({ plot: values.plot!.split(/[/-]/)[0]!.trim() })} style={s.more}>
             <Ionicons name="search-outline" size={16} color={colors.green} /><Text style={s.link}>{t('Look up the main survey number {plot}', { plot: values.plot!.split(/[/-]/)[0]!.trim() })}</Text>
           </Pressable>}
-          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : tile.id === 'plot-report' ? null : tile.id === 'rera-agent' ? <RecordTable data={answer.data} /> : tile.tool === 'plot-lookup' ? <History data={answer.data} locked={answer.locked} busy={busy} error={error} onUnlock={id => void unlock(id)} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' && !(plot && !plot.error && plotIds(answer.data).length === 1) ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
+          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : tile.id === 'plot-report' ? null : tile.id === 'rera-agent' ? <RecordTable data={answer.data} /> : tile.tool === 'plot-lookup' ? <History data={answer.data} locked={answer.locked} busy={busy} error={error} onUnlock={id => void unlock(id)} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' && !(plot && !plot.error && plotIds(answer.data).length === 1) ? id => void full(id) : undefined} />}
+          {tile.id === 'disputed-land' && <CaseStatusButtons cases={((answer.data as { cases?: unknown[] } | null)?.cases) || []} />}
             {plot && <View style={s.result}>
-              <Text style={s.resultTitle}>{t(tile.casesOnly ? 'Court cases' : 'Full land record')}{plotNumber(plot.answer?.data)}</Text>
-              {plot.busy ? <ActivityIndicator color={colors.green} /> : plot.error ? <Text accessibilityRole="alert" style={s.error}>{plot.error}</Text> : empty(plot.answer?.data) ? <Text style={s.muted}>{t('No record was found.')}</Text> : tile.casesOnly ? <PlotCases data={plot.answer!.data} /> : <PlotReport data={plot.answer!.data as PlotRecord} />}
+              <Text style={s.resultTitle}>{t('Full land record')}{plotNumber(plot.answer?.data)}</Text>
+              {plot.busy ? <ActivityIndicator color={colors.green} /> : plot.error ? <Text accessibilityRole="alert" style={s.error}>{plot.error}</Text> : empty(plot.answer?.data) ? <Text style={s.muted}>{t('No record was found.')}</Text> : <PlotReport data={plot.answer!.data as PlotRecord} />}
             </View>}
         </View>}
-      </View>
+      </View>}
+      {/* Disputed land: any case can also be looked up on eCourts by its CNR number. */}
+      {tile.id === 'disputed-land' && <View style={{ marginTop: 16 }}><CourtCaseCard /></View>}
       {/* The full report has cards of its own, so it sits below the search form rather than inside it. */}
       {tile.id === 'plot-report' && !!answer && !answer.choices && !empty(answer.data) && <View style={s.report}><PlotReport data={answer.data as PlotRecord} /></View>}
     </KeyboardAwareScrollView>
@@ -200,22 +207,24 @@ function History({ data, locked, busy, error, onUnlock }: { data: unknown; locke
   const village = (record.resolved_village || {}) as { name?: unknown; tehsil?: unknown; district?: { name?: unknown } };
   const place = [village.name, village.tehsil, village.district?.name].filter(x => typeof x === 'string' && x).join(', ');
   // The third value names the paid section a list belongs to.
-  const sections: [string, unknown, string?][] = [['Loans and mortgages', record.charges], ['Land record changes', record.mutations], ['Deeds', record.deeds, 'deeds'], ['Court cases', record.court_cases, 'cases'], ['Revenue court cases', record.revenue_court_cases, 'cases'], ['Restricted land', record.restricted_land, 'restricted']];
-  const paid: Record<string, string> = { deeds: 'Deeds', cases: 'Court cases', restricted: 'Restricted land' };
+  const sections: [string, unknown, string?][] = [['Loans and mortgages', record.charges], ['Land record changes', record.mutations], ['Deeds', record.deeds, 'deeds'], ['Restricted land', record.restricted_land, 'restricted']];
+  const paid: Record<string, string> = { deeds: 'Deeds', restricted: 'Restricted land' };
+  // Court cases are not shown here: the Court cases tile looks them up by CNR number.
+  const offers = (locked || []).filter(x => x.id !== 'cases');
   return <View style={s.lines}>
     <Text style={s.error}>{t('This is not an official Encumbrance Certificate (EC). Records can be missing, so an empty section does not prove there is no loan or case. Get the EC before you buy.')}</Text>
     {!!place && <Text style={s.resultTitle}>{t('Village checked: {place}', { place })}</Text>}
     {Array.isArray(record.other_villages) && record.other_villages.length > 0 && <Text style={s.muted}>{t('Other villages share this name. If this is the wrong one, add the district and look up again.')}</Text>}
     <Readout depth={0} value={{ plot_no: record.plot_no, area_sqm: record.area_sqm, land_class: record.land_class }} />
     {sections.filter(([, , id]) => !locked?.some(x => x.id === id)).map(([title, value]) => <HistorySection key={title} title={title} value={value} />)}
-    {locked?.map(x => <View key={x.id} style={s.group}>
+    {offers.map(x => <View key={x.id} style={s.group}>
       <Text style={s.groupTitle}>{t(paid[x.id])} ({x.count})</Text>
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => onUnlock(x.id)} style={[s.more, busy && { opacity: 0.6 }]}>
         <Ionicons name="lock-closed-outline" size={16} color={colors.green} />
         <Text style={s.link}>{t('View for 3 coins')}</Text>
       </Pressable>
     </View>)}
-    {!!locked?.length && !!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+    {!!offers.length && !!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
   </View>;
 }
 
@@ -231,14 +240,6 @@ function HistorySection({ title, value }: { title: string; value: unknown }) {
       <Text style={s.link}>{all ? t('Show less') : t('Show all {count}', { count: list.length })}</Text>
     </Pressable>}
   </View>;
-}
-
-// Only the court cases of a plot record. Case titles are left out, since they name the parties.
-function PlotCases({ data }: { data: unknown }) {
-  const record = (data || {}) as { court_cases?: unknown; revenue_court_cases?: unknown; court_cases_status?: { checking?: boolean } };
-  const cases = [record.court_cases, record.revenue_court_cases].flatMap(x => Array.isArray(x) ? x as Record<string, unknown>[] : []);
-  if (!cases.length) return <Text style={s.muted}>{t(record.court_cases_status?.checking ? 'Court cases for this village are still being checked. Try again tomorrow.' : 'No court case is linked to this plot in this service.')}</Text>;
-  return <Readout depth={0} value={cases.map(({ court, status, case_no, cnr, filed_on, next_hearing, hearing_on }) => ({ court, status, case_no, cnr, filed_on, next_hearing: next_hearing || hearing_on }))} />;
 }
 
 // One record as a two-column table: the detail on the left, its value on the right. A place (only a name) is one

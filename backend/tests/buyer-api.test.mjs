@@ -120,6 +120,10 @@ const court = { calls: [] };
 function courtAnswer(request, url) {
   if (request.headers.get('authorization') !== 'Bearer test-court-key') return Response.json({ error: { code: 'INVALID_TOKEN' } }, { status: 401 });
   court.calls.push(url.pathname);
+  if (url.pathname === '/api/partner/v2/search') {
+    court.query = Object.fromEntries(url.searchParams);
+    return Response.json({ data: { totalHits: 12, results: [{ cnr: 'APGN010001232024', courtCode: 'APGN01', caseType: 'OS', caseStatus: 'PENDING', filingDate: '2024-02-01', petitioners: ['PRIVATE PERSON'], respondents: ['PRIVATE PERSON'], judges: ['PRIVATE PERSON'] }] } });
+  }
   if (url.pathname !== '/api/partner/case/APGN010001232024') return Response.json({ error: { code: 'CASE_NOT_FOUND' } }, { status: 404 });
   return Response.json({ data: { courtCaseData: { cnr: 'APGN010001232024', courtName: 'Civil Court, Guntur', district: 'Guntur', state: 'Andhra Pradesh', caseTypeRaw: 'O.S.', caseStatus: 'PENDING', filingDate: '2024-02-01', nextHearingDate: '2027-01-04T00:00:00', purpose: 'Evidence',
     petitioners: ['PRIVATE PERSON'], respondents: ['PRIVATE PERSON'], judges: ['PRIVATE PERSON'], petitionerAdvocates: ['PRIVATE PERSON'],
@@ -1240,6 +1244,27 @@ test('court case by CNR: signed-in people only, no names, a repeat is free and n
   assert.equal((await look('APGN010001232024')).status, 200, 'a kept answer still opens');
 });
 
+
+test('court case search: by party, advocate, judge, act or text, without names', async () => {
+  // Signed in as a seller: the suite has used up its sign-ins by this point.
+  const search = (query, options = { headers: { 'x-test-seller': 'owner-one' } }) => call('court/search?' + new URLSearchParams(query), options);
+  assert.equal((await search({ by: 'party', words: 'Example Company' }, {})).status, 401);
+  assert.equal((await search({ by: 'owner', words: 'Example Company' })).status, 400);
+  assert.equal((await search({ by: 'party', words: 'ab' })).status, 400);
+  for (const [by, field] of [['party', 'litigants'], ['advocate', 'advocates'], ['judge', 'judges'], ['act', 'actsAndSections'], ['text', 'query']]) {
+    const found = await search({ by, words: 'Example Words', state: 'AP' });
+    assert.equal(found.status, 200);
+    assert.deepEqual(court.query, { [field]: 'Example Words', pageSize: '10', stateCodes: 'AP' });
+    assert.equal(found.data.total, 12);
+    assert.equal(found.data.cases[0].cnr, 'APGN010001232024');
+    assert.doesNotMatch(JSON.stringify(found.data), /PRIVATE/);
+  }
+  const before = court.calls.length;
+  assert.equal((await search({ by: 'text', words: 'example words', state: 'AP' })).status, 200);
+  assert.equal(court.calls.length, before, 'a repeat is free');
+  const kept = (await db.prepare("SELECT * FROM seller_records WHERE kind='register' AND payload LIKE '%APGN01%'").all()).results;
+  assert.doesNotMatch(JSON.stringify(kept), /Example Words/i);
+});
 
 test('a plot search shows only the survey number asked for, or its sub-divisions', async () => {
   const found = await call('register/tool?' + new URLSearchParams({ tool: 'village-plots', state: 'Andhra Pradesh', lgd_code: '589123', plot: '123/2A' }), { headers: { 'x-test-seller': 'owner-one' } });

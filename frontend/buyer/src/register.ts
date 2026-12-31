@@ -1,6 +1,6 @@
 // Government records from India Property Register, through the iSmart Realty server (which holds the API key and keeps
 // each answer, since every lookup is paid). The features show only when the server has a key.
-import type { CourtCase } from '../../shared/court-case';
+import type { CourtCase, CourtSearch, CourtSearchKind } from '../../shared/court-case';
 import type { LegalAnswer, LegalRestriction } from '../../shared/legal-report';
 import type { LookupAnswer, LookupKind } from '../../shared/record-lookup';
 import { buyerApi } from './api';
@@ -19,6 +19,7 @@ export function registerEnabled() {
 }
 // A court case by CNR number (eCourtsIndia), which has its own server key.
 export const courtCaseEnabled = () => buyerApi<{ enabled: boolean }>('court/status').then(r => r.enabled === true).catch(() => false);
+export const courtCaseSearch = (by: CourtSearchKind, words: string, state: string, token: string) => buyerApi<CourtSearch>(`court/search?${new URLSearchParams({ by, words, state }).toString()}`, { token });
 export const courtCaseLookup = (cnr: string, token: string) => buyerApi<CourtCase>(`court/case?cnr=${encodeURIComponent(cnr)}`, { token });
 const id = (propertyId: string) => `id=${encodeURIComponent(propertyId)}`;
 export const registerRera = (propertyId: string) => buyerApi<RegisterRera>(`register/rera?${id(propertyId)}`);

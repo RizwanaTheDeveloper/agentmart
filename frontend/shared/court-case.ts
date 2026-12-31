@@ -6,6 +6,18 @@ export type CourtCase = {
   hearings: { date: string; purpose?: string }[]; orders: number; fetchedAt?: string; source: string;
 };
 
+// What cases can be searched by. Names are never part of the answer.
+export const courtSearchKinds = [
+  { value: 'party', label: 'Party name', example: 'Name of a person or company' },
+  { value: 'advocate', label: 'Advocate', example: 'Name of the advocate' },
+  { value: 'judge', label: 'Judge', example: 'Name of the judge' },
+  { value: 'act', label: 'Act or section', example: 'Transfer of Property Act' },
+  { value: 'text', label: 'General text', example: 'Words to look for' },
+] as const;
+export type CourtSearchKind = typeof courtSearchKinds[number]['value'];
+export type CourtMatch = { cnr: string; court?: string; type?: string; status?: string; filed?: string; nextHearing?: string };
+export type CourtSearch = { total: number; cases: CourtMatch[]; fetchedAt?: string };
+
 // A CNR is 4 letters and 12 digits, often printed with spaces or hyphens. Anything else gives ''.
 export const courtCnr = (value: string) => {
   const cnr = value.toUpperCase().replace(/[\s-]/g, '');
