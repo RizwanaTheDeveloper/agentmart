@@ -140,8 +140,6 @@ export default function PlotReport({ data }: { data: PlotRecord }) {
       {allotted.length > 5 && <Pressable accessibilityRole="button" onPress={() => setAllAllotted(!allAllotted)}><Text style={s.link}>{allAllotted ? t('Show less') : t('Show all {count}', { count: allotted.length })}</Text></Pressable>}
     </Section>}
 
-    {!!data.note && <Text style={s.small}>{data.note}</Text>}
-    <Text style={s.small}>India Property Register (indiapropertyregister.com)</Text>
   </View>;
 }
 
