@@ -205,11 +205,10 @@ function airaaState(panel: Element) {
   };
 }
 
-// The rest of what every screen is drawn with: the seller's records and choices.
-function shared(cache: string) {
+// The rest of what every screen is drawn with: the seller's choices.
+function shared() {
   const rates = stored('currency-rates-v1');
   return {
-    data: JSON.parse(cache),
     theme: document.documentElement.dataset.theme === 'dark' ? 'dark' as const : 'light' as const,
     language: stored('seller-language') || 'en',
     currency: stored('seller-currency') || 'INR',
@@ -217,12 +216,16 @@ function shared(cache: string) {
   };
 }
 
+// The page has its records: it is neither loading nor showing its sign-in form.
+const opened = () => { const page = document.querySelector('.workspace-page'); return !!page && !page.querySelector(':scope > .loading, :scope > .signin-page'); };
+
 function read(): ModuleSlot | null {
+  if (!opened()) return null;
   // Airaa covers the whole screen, over whichever page opened it.
-  const panel = document.querySelector('.sa-panel'), saved = stored('seller-workspace-cache');
-  if (panel && saved && !document.querySelector('dialog[open]')) return {
+  const panel = document.querySelector('.sa-panel');
+  if (panel && !document.querySelector('dialog[open]')) return {
     page: 'airaa', airaa: airaaState(panel), area: { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight }, assistant: null,
-    tab: 0, map: null, settings: null, wallet: null, chat: null, chats: null, list: null, newViews: [], toast: '', photo: '', photoError: '', ...shared(saved),
+    tab: 0, map: null, settings: null, wallet: null, chat: null, chats: null, list: null, newViews: [], toast: '', photo: '', photoError: '', ...shared(),
   };
   const profile = document.querySelector('.profile-page');
   // Research: Legal search and Investment scenarios have native screens; Plot references stays the web page.
@@ -232,8 +235,7 @@ function read(): ModuleSlot | null {
   const wallet = document.querySelector('.seller-wallet');
   const settings = document.querySelector('.ss-page') ? null : document.querySelector('.ss-settings');
   const main = chat?.closest('main') || wallet?.closest('main') || settings?.closest('main') || document.querySelector('.property-map')?.closest('main') || document.querySelector('.chat-filters')?.closest('main') || document.querySelector('main.reports-page, main.documents-page') || profile?.closest('main') || document.querySelector('.sc-tiles')?.closest('main') || document.querySelector('main.overview-page .metrics')?.closest('main') || document.querySelector('.property-status-selector')?.closest('main') || (tab > 0 ? research!.closest('main') : null);
-  const cache = stored('seller-workspace-cache');
-  if (!main || !cache) return null;
+  if (!main) return null;
   const header = document.querySelector('.app-header')?.getBoundingClientRect();
   const nav = document.querySelector('.mobile-nav')?.getBoundingClientRect();
   const top = chat ? 0 : header?.bottom ?? 0;
@@ -263,7 +265,7 @@ function read(): ModuleSlot | null {
     photoError: profile?.querySelector('.avatar-edit .error')?.textContent || '',
     area: { x: 0, y: top, width: window.innerWidth, height: bottom - top },
     assistant: assistant ? box(assistant) : null,
-    ...shared(cache),
+    ...shared(),
   };
 }
 
@@ -309,7 +311,8 @@ export function reportSlot(send: (message: string) => void) {
     let screen: ModuleSlot | null = null, bars: Chrome | null = null;
     try { screen = read(); } catch { /* keep the web page */ }
     try { bars = chrome(); } catch { /* keep the web bars */ }
-    const next = JSON.stringify({ screen, chrome: bars });
+    const page = document.querySelector('.workspace-page');
+    const next = JSON.stringify({ screen, chrome: bars, loading: !page || !!page.querySelector(':scope > .loading'), signIn: !!page?.querySelector(':scope > .signin-page'), language: stored('seller-language') || 'en', currency: stored('seller-currency') || 'INR' });
     if (next !== last) { last = next; send(MODULE_PREFIX + next); }
   };
   const timer = setInterval(check, 250);

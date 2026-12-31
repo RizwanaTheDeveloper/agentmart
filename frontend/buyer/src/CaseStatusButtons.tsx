@@ -11,7 +11,7 @@ import { colors, themed } from './theme';
 
 // The listed cases that carry a CNR number, each with its latest status from eCourts, loaded as soon as the list
 // shows. Each new lookup uses paid credit and counts towards the daily limit. Nothing shows when no case has one.
-// `onTap` waits for a tap on a case before loading it, for long lists such as search results and disputed land.
+// `onTap` waits for a tap on a case before loading it, for long lists such as search results and the cases of a plot.
 export default function CaseStatusButtons({ cases, onTap }: { cases: unknown[]; onTap?: boolean }) {
   const [enabled, setEnabled] = useState(false);
   const numbers = [...new Set(cases.map(x => courtCnr(String((x as { cnr?: unknown } | null)?.cnr || ''))).filter((x): x is string => !!x))];

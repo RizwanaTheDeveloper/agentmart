@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, BackHandler, Linking, LogBox, Platform, ToastAndroid, View } from 'react-native';
+import { BackHandler, Linking, LogBox, Platform, ToastAndroid, View } from 'react-native';
 import type WebView from 'react-native-webview';
 import { fetch as nativeFetch } from 'expo/fetch';
 import { router } from 'expo-router';
@@ -7,6 +7,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MODULE_PREFIX, type View as PageView } from '../lib/slot';
 import ChromeBars from '../components/ChromeBars';
+import SellerStart from '../components/SellerStart';
+import { listed, tapsRecord } from '../lib/start-copy';
+import { keepLook, keepReply, startData, useFullData, useStartView } from '../lib/start-view';
 import AiraaScreen from '../screens/AiraaScreen';
 import CalculatorScreen from '../screens/CalculatorScreen';
 import DocumentsScreen from '../screens/DocumentsScreen';
@@ -68,7 +71,25 @@ function SellerDomScreen({ onTheme }: Props) {
   // The token is kept with its account, so one seller's token is never used for the next.
   const [fresh, setFresh] = useState({ accountId: '', token: '' });
   const token = fresh.accountId === accountId ? fresh.token : '';
-  const [{ screen: slot, chrome }, setView] = useState<PageView>({ screen: null, chrome: null });
+  const [{ screen, chrome, loading, signIn }, setView] = useState<PageView>({ screen: null, chrome: null, loading: true, signIn: false, language: 'en', currency: 'INR' });
+  // Until the page is ready, the seller's last Overview is shown over it. A tap made meanwhile is carried out once it is.
+  const start = useStartView(accountId);
+  // The page can open from its own saved copy before the server answers. Overview can be drawn from what is kept here;
+  // the other pages stay web pages until the records arrive.
+  const records = useFullData(accountId), data = records ?? (screen?.page === 'overview' ? start?.data : null);
+  const slot = screen && data ? { ...screen, data } : null;
+  // While the server is still changing the role, and just after, the page's sign-in form only means it asked too early:
+  // it tries again below. Later the form is shown, with its error and Retry button.
+  const [settled, setSettled] = useState(switching !== 'SELLER');
+  useEffect(() => {
+    if (settled || switching) return;
+    const timer = setTimeout(() => setSettled(true), 2000);
+    return () => clearTimeout(timer);
+  }, [settled, switching]);
+  const ready = !loading && (!signIn || settled);
+  const [tap, setTap] = useState<{ selector: string; index: number; list: string } | null>(null);
+  const startTheme = start?.chrome?.theme;
+  useEffect(() => { if (startTheme) onTheme?.(startTheme === 'dark'); }, [startTheme, onTheme]);
   // Tokens last 15 minutes: each renewal is handed to the open page, which keeps unsaved work.
   useEffect(() => {
     if (!stored) return;
@@ -79,18 +100,22 @@ function SellerDomScreen({ onTheme }: Props) {
 
   // The same handlers as the WebView screen, pointed at the DOM component.
   const dom = useRef<SellerDomHandle>(null);
-  const page = useRef({ injectJavaScript: (script: string) => dom.current?.run(script) });
+  // The handle exists before the page does: `run` is missing until the page has started and registered it.
+  const page = useRef({ injectJavaScript: (script: string) => { dom.current?.run?.(script); } });
+  // The page's first report comes after that, so from then on it takes commands.
+  const [heard, setHeard] = useState(false);
   const coins = useSellerCoins(page as unknown as { current: WebView<object> }, accountId);
   const { voiceMessage, speakMessage } = useSellerAudio(page);
 
-  // The page may have tried to sign in just before the server finished changing the role: retry when it has.
+  // The page may have tried to sign in just before the server finished changing the role: retry when it has,
+  // and once the page is there to be told (the role can change before the page has started).
   const wasSwitching = useRef(false);
   useEffect(() => {
     if (switching === 'SELLER') { wasSwitching.current = true; return; }
-    if (!wasSwitching.current) return;
+    if (!wasSwitching.current || !heard) return;
     wasSwitching.current = false;
     page.current.injectJavaScript(`window.dispatchEvent(new Event('agentmart:token'));if(window.__am_retry)window.__am_retry();`);
-  }, [switching]);
+  }, [switching, heard]);
 
   // The back gesture first asks the page to close a dialog or return to Overview.
   const backTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -120,11 +145,19 @@ function SellerDomScreen({ onTheme }: Props) {
     const url = new URL(path, origin);
     if (url.origin !== origin) throw Error('Blocked request outside Seller Studio.');
     const reply = await nativeFetch(url.toString(), { method, headers, body: body ? fromBase64(body) : undefined, credentials: 'include' });
-    return { status: reply.status, headers: { 'content-type': reply.headers.get('content-type') || '' }, body: toBase64(new Uint8Array(await reply.arrayBuffer())) };
-  }, [origin]);
+    const bytes = new Uint8Array(await reply.arrayBuffer());
+    if (method === 'GET' && reply.ok && url.pathname === '/api/workspace') keepReply(new TextDecoder().decode(bytes), accountId);
+    return { status: reply.status, headers: { 'content-type': reply.headers.get('content-type') || '' }, body: toBase64(bytes) };
+  }, [origin, accountId]);
 
   const onSellerMessage = async (message: string) => {
-    if (message.startsWith(MODULE_PREFIX)) { setView(JSON.parse(message.slice(MODULE_PREFIX.length))); return; }
+    if (message.startsWith(MODULE_PREFIX)) {
+      const view = JSON.parse(message.slice(MODULE_PREFIX.length)) as PageView;
+      setView(view); setHeard(true);
+      // Overview's bars, as they are with nothing open over them, are what the next switch starts with.
+      if (accountId && !view.loading && !view.signIn && view.chrome?.top && view.chrome.nav?.items[0]?.active && !view.chrome.drawer) keepLook({ chrome: view.chrome, language: view.language, currency: view.currency }, accountId);
+      return;
+    }
     if (message.startsWith('agentmart:theme:')) { onTheme?.(message === 'agentmart:theme:dark'); return; }
     if (coins.handle(message) || voiceMessage(message) || speakMessage(message)) return;
     if (message === 'agentmart:back' || message === 'agentmart:back-handled') {
@@ -149,12 +182,18 @@ function SellerDomScreen({ onTheme }: Props) {
   // Native screens use Seller Studio's own controls for the actions, so those behave as before.
   const press = (selector: string) => page.current.injectJavaScript(`document.querySelector(${JSON.stringify(selector)})?.click()`);
   const pressAt = (selector: string, index = 0) => page.current.injectJavaScript(`document.querySelectorAll(${JSON.stringify(selector)})[${Number(index)}]?.click()`);
+  // Carries out the tap made on the instant Overview, unless the list it was made on has changed since.
+  useEffect(() => {
+    if (!ready || !tap) return;
+    if (!signIn && (!tapsRecord(tap.selector) || tap.list === listed(startData(accountId)))) page.current.injectJavaScript(`document.querySelectorAll(${JSON.stringify(tap.selector)})[${tap.index}]?.click()`);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTap(null);
+  }, [ready, tap, signIn, accountId]);
   const run = useCallback((script: string) => { page.current.injectJavaScript(script); }, []);
   const setPhoto = (dataUrl: string, holder = '.profile-photo') => page.current.injectJavaScript(`fetch(${JSON.stringify(dataUrl)}).then(function(r){return r.blob()}).then(function(b){var i=document.querySelector(${JSON.stringify(holder + ' input[type=file]')});if(!i)return;var d=new DataTransfer();d.items.add(new File([b],'photo.jpg',{type:'image/jpeg'}));i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))})`);
 
   if (!origin) return <SellerUnavailable />;
-  if (account && !token) return <View style={[s.screen, s.loading]}><ActivityIndicator color="#273749" size="large" />{!!auth.connectionError && <Text accessibilityRole="alert" style={s.text}>Check your internet connection. We will keep trying.</Text>}</View>;
-  return <View style={[s.screen, { paddingTop: insets.top, backgroundColor: colors.fill }]}><StatusBar style="light" /><View style={s.content}><SellerDomApp ref={dom} token={token} origin={origin} voice speak={speakAvailable()} request={request} onSellerMessage={onSellerMessage} openLink={openLink} dom={{ style: { flex: 1 } }} />
+  return <View style={[s.screen, { paddingTop: insets.top, backgroundColor: colors.fill }]}><StatusBar style="light" /><View style={s.content}>{(!account || !!token) && <SellerDomApp ref={dom} token={token} origin={origin} voice speak={speakAvailable()} request={request} onSellerMessage={onSellerMessage} openLink={openLink} dom={{ style: { flex: 1 } }} />}
     {slot && <>
       <View style={{ position: 'absolute', left: slot.area.x, top: slot.area.y, width: slot.area.width, height: slot.area.height }}>{slot.page === 'airaa' && slot.airaa
         ? <AiraaScreen airaa={slot.airaa} theme={slot.theme} run={run} />
@@ -184,5 +223,7 @@ function SellerDomScreen({ onTheme }: Props) {
       {!!slot.toast && <View pointerEvents="none" style={{ position: 'absolute', left: 20, right: 20, top: slot.area.y + slot.area.height - 60, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', backgroundColor: '#6534DC', fontSize: 14, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 9, overflow: 'hidden' }}>{slot.toast}</Text></View>}
     </>}
     {chrome && <ChromeBars chrome={chrome} press={pressAt} />}
+    {!!account && !ready && <SellerStart start={start} origin={origin} busy={!!tap} press={(selector, index = 0) => setTap({ selector, index, list: listed(start?.data ?? null) })} />}
+    {!!account && !token && !!auth.connectionError && <Text accessibilityRole="alert" style={{ position: 'absolute', left: 20, right: 20, bottom: 96, textAlign: 'center', color: '#FFFFFF', backgroundColor: '#6534DC', fontSize: 14, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 9, overflow: 'hidden' }}>{t('Check your internet connection. We will keep trying.')}</Text>}
   </View></View>;
 }

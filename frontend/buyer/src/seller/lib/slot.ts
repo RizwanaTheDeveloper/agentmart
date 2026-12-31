@@ -52,7 +52,9 @@ export type Chrome = {
   drawer: { logo: string; name: string; email: string; items: { label: string; icon: string; active: boolean; counts: string[] }[] } | null;
   assistant: Box | null;
 };
-export type View = { screen: ModuleSlot | null; chrome: Chrome | null };
+// `loading` is true until the page has its records or its sign-in form (`signIn`, with any error) to show. The language and currency are the seller's own choices.
+export type View = { screen: ModuleSlot | null; chrome: Chrome | null; loading: boolean; signIn: boolean; language: string; currency: string };
+// The seller's records are not in here: the app has them from the server replies it passes to the page.
 export type ModuleSlot = {
   page: 'reports' | 'profile' | 'documents' | 'research' | 'calculator' | 'overview' | 'properties' | 'chats' | 'chat' | 'map' | 'wallet' | 'settings' | 'airaa';
   airaa: Airaa | null;
@@ -69,7 +71,6 @@ export type ModuleSlot = {
   photoError: string;
   area: Box;
   assistant: Box | null;
-  data: WorkspaceData;
   theme: 'light' | 'dark';
   language: string;
   currency: string;

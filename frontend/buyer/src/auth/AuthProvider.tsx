@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
+import { prepareStart } from '../seller/lib/start-view';
 import { authClient, AuthError, type AccountSession, type AccountUser } from './client';
 
 type AuthStore = {
@@ -49,6 +50,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const subscription = AppState.addEventListener('change', state => { if (state === 'active' && failures) renew(); });
     return () => { clearTimeout(timer); subscription.remove(); };
   }, [session, failures]);
+
+  // The seller's last Overview is read ready for a switch, and removed from the phone once nobody is signed in.
+  const accountId = session?.user.id || '';
+  useEffect(() => { if (!restoring) void prepareStart(accountId); }, [restoring, accountId]);
 
   async function refresh() {
     try { setSession(await authClient.me()); setConnectionError(''); }
