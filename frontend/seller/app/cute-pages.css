@@ -572,3 +572,16 @@ html[data-theme="dark"] .seller-wallet.seller-wallet {
 .seller-wallet.seller-wallet .sw-history small { font-size: .75rem; color: var(--sw-muted); }
 .seller-wallet.seller-wallet .sw-history b { padding: 5px 12px; border-radius: 999px; font-size: .9375rem; font-weight: 700; background: var(--sw-danger-soft); color: var(--sw-danger); }
 .seller-wallet.seller-wallet .sw-history .added b { background: var(--sw-emerald-soft); color: var(--sw-emerald); }
+
+/* Narrow phones: a button that does not fit beside the page title moves below it instead of cutting the title. */
+.overview-page .page-heading, .properties-page .page-heading, .reports-page .page-heading, .documents-page .page-heading { flex-wrap: wrap; row-gap: 8px; }
+.overview-page .page-heading > :first-child, .properties-page .page-heading > :first-child, .reports-page .page-heading > :first-child, .documents-page .page-heading > :first-child { min-width: min-content; }
+.overview-page .page-heading > :last-child:not(:first-child), .properties-page .page-heading > :last-child:not(:first-child), .reports-page .page-heading > :last-child:not(:first-child), .documents-page .page-heading > :last-child:not(:first-child) { margin-left: auto; }
+
+/* A long location ends in "…" rather than being sliced off (a flex line cannot show the ellipsis). */
+.property-grid .location { display: block; }
+.property-grid .location svg { vertical-align: -2px; margin-right: 4px; }
+
+/* Settings rows: the value gives up room before the label does, so the two never overlap. */
+.ss-row-body:has(+ .ss-value) { min-width: min-content; }
+.ss-row-body + .ss-value { min-width: 0; }

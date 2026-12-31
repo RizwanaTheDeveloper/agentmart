@@ -213,3 +213,9 @@ html[data-theme="dark"] .main-shell .filter-panel .fp-chips button.active { back
 html[data-theme="dark"] .main-shell .filter-panel .fp-actions { background: linear-gradient(180deg, rgba(44, 32, 54, 0), rgba(44, 32, 54, .97) 30%); }
 html[data-theme="dark"] .main-shell .filter-panel .fp-clear { background: #251D2D; border-color: #46364F; color: #F5EFFA; }
 html[data-theme="dark"] .main-shell .filter-panel .fp-apply { background: linear-gradient(135deg, #7445BA, #A83CA4); }
+
+/* Phones: type and sort share their own row so their names stay readable; filters and the grid/list switch drop below. */
+@media (max-width: 440px) {
+  .main-shell .prop-toolbar > .pill-select { flex: 1 1 42%; }
+  .main-shell .prop-toolbar > .view-toggle { margin-left: auto; }
+}

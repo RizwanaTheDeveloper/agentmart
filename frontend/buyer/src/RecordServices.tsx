@@ -8,6 +8,7 @@ import { registerTool, type ToolParam } from '../../shared/register-tools';
 import { indianStates } from '../../shared/states';
 import { AppText as Text } from './AppText';
 import Dropdown from './Dropdown';
+import FieldLabel from './FieldLabel';
 import { t } from './i18n';
 import { isDarkTheme } from './palette';
 import PlacePicker from './PlacePicker';
@@ -25,8 +26,7 @@ type Tile = { id: string; label: string; icon: Icon; tone: Tone; help: string } 
 type ToolTile = Tile & { tool: string; fields?: string[]; need?: string[]; missing?: string; casesOnly?: boolean };
 const tabs: { name: string; tiles: Tile[] }[] = [
   { name: 'Before buying', tiles: [
-    { id: 'plot-report', label: 'Full plot report', icon: 'reader-outline', tone: 'violet', tool: 'plot-lookup', fields: ['state', 'village', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: 'Everything on one survey number: quick check, plot details, map, neighbouring plots, court cases, restrictions and deeds.' },
-    { id: 'land-record', label: 'Land record', icon: 'document-text-outline', tone: 'violet', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'The government land record of a survey number: area, land type and khata. Owner names are not shown.' },
+    { id: 'plot-report', label: 'Land record', icon: 'document-text-outline', tone: 'violet', tool: 'plot-lookup', fields: ['state', 'village', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: '' },
     { id: 'property-history', label: 'Property history', icon: 'time-outline', tone: 'green', tool: 'plot-lookup', fields: ['state', 'village', 'district', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: 'Deeds, loans, court cases and record changes of a survey number. This is not an official Encumbrance Certificate (EC).' },
     { id: 'court-cases', label: 'Court cases', icon: 'briefcase-outline', tone: 'sky', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], casesOnly: true, missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'Court cases linked to one survey number.' },
     { id: 'city-tax', label: 'City property tax', icon: 'receipt-outline', tone: 'orange', tool: 'tax', fields: ['id', 'state', 'city'], missing: 'No property with that tax number. Only the towns India Property Register holds are covered: check the number on the latest tax receipt, and add the town.', help: 'Yearly property tax and unpaid dues by the tax number (PTIN or assessment number).' },
@@ -35,7 +35,6 @@ const tabs: { name: string; tiles: Tile[] }[] = [
     { id: 'restricted-land', label: 'Restricted land', icon: 'warning-outline', tone: 'orange', tool: 'village-layers', fields: ['state', 'lgd'], missing: 'No restricted land or planning records are held for this village.', help: 'Restricted and notified land, land acquisition and master plan land use of a village.' },
     { id: 'deeds', label: 'Deeds and mortgages', icon: 'documents-outline', tone: 'sky', tool: 'deed-lookup', fields: ['state', 'office', 'no', 'year'], need: ['office', 'no', 'year'], missing: 'No deed with that number. Check the office, document number and year on the deed. Some offices are not covered yet.', help: 'A registered deed by office, document number and year: dates, amounts, property and any loan on it.' },
     { id: 'land-rates', label: 'Land rates', icon: 'cash-outline', tone: 'green', tool: 'village-rates', fields: ['state', 'lgd'], missing: 'No government land rates are held for this village.', help: 'Government land rates (guideline value) of a village.' },
-    { id: 'building-plan', label: 'Building plan', icon: 'business-outline', tone: 'pink', tool: 'building-lookup', fields: ['no', 'state'], missing: 'No building plan with that number. Check the number on the approval letter. Many towns are not covered.', help: 'Whether a building plan was approved, by its permit or file number.' },
   ] },
   { name: 'Buying', tiles: [
     { id: 'saved', label: 'Saved properties', icon: 'heart-outline', tone: 'pink', href: '/saved', help: 'The properties you saved.' },
@@ -73,7 +72,7 @@ export default function RecordServices() {
     <View style={s.tabs}>{tabs.map((x, i) => <Pressable key={x.name} accessibilityRole="tab" accessibilityState={{ selected: tab === i }} onPress={() => setTab(i)} style={[s.tab, tab === i && s.tabOn]}>
       <Text style={[s.tabText, tab === i && s.tabTextOn]}>{t(x.name)}</Text>
     </Pressable>)}</View>
-    <View style={s.grid}>{tiles.map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityHint={t(x.help)} onPress={() => router.push('href' in x ? x.href : { pathname: '/record/[id]', params: { id: x.id } })} style={({ pressed }) => [s.tile, pressed && s.pressed]}>
+    <View style={s.grid}>{tiles.map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityHint={x.help ? t(x.help) : undefined} onPress={() => router.push('href' in x ? x.href : { pathname: '/record/[id]', params: { id: x.id } })} style={({ pressed }) => [s.tile, pressed && s.pressed]}>
       <View style={[s.icon, { backgroundColor: look[x.tone].tint }]}><Ionicons name={x.icon} size={26} color={look[x.tone].ink} /></View>
       <Text style={s.tileText}>{t(x.label)}</Text>
     </Pressable>)}</View>
@@ -129,29 +128,30 @@ function ToolPage({ tile }: { tile: ToolTile }) {
     finally { setBusy(false); }
   };
   const field = (p: ToolParam) => p.kind === 'state'
-    ? <Dropdown key={p.name} compact title={t(p.label)} searchable options={indianStates.map(name => ({ label: t(name), value: name }))} value={values[p.name] || ''} onChange={v => set(p.name, v)} />
-    : <View key={p.name} style={s.field}><Text style={s.label}>{t(p.label)}{p.required || tile.need?.includes(p.name) || /optional/i.test(p.label) ? '' : ` (${t('optional')})`}</Text>
+    ? <View key={p.name} style={s.field}><FieldLabel icon="map-outline" text={t(p.label)} /><Dropdown compact soft hideLabel title={t(p.label)} searchable options={indianStates.map(name => ({ label: t(name), value: name }))} value={values[p.name] || ''} onChange={v => set(p.name, v)} /></View>
+    : <View key={p.name} style={s.field}><FieldLabel icon={p.name === 'plot' ? 'grid-outline' : 'create-outline'} text={`${t(p.label)}${p.required || tile.need?.includes(p.name) || /optional/i.test(p.label) ? '' : ` (${t('optional')})`}`} />
       <TextInput accessibilityLabel={t(p.label)} value={values[p.name] || ''} onChangeText={v => set(p.name, v)} onSubmitEditing={() => void run()} placeholder={p.example} placeholderTextColor={colors.muted}
         autoCorrect={false} keyboardType={['number', 'year', 'pincode'].includes(p.kind) ? 'number-pad' : 'default'} returnKeyType="search" style={s.input} /></View>;
   const look = tones()[tile.tone];
   const back = () => (router.canGoBack() ? router.back() : router.replace('/legal'));
   return <SafeAreaView style={s.screen} edges={['left', 'right']}>
     <View style={s.pageHead}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={back} style={s.close}><Ionicons name="arrow-back" size={20} color={colors.green} /></Pressable>
-      <View style={[s.iconSmall, { backgroundColor: look.tint }]}><Ionicons name={tile.icon} size={22} color={look.ink} /></View>
+      <View style={s.bubble} />
+      <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={back} style={s.close}><Ionicons name="arrow-back" size={20} color="#FFFFFF" /></Pressable>
       <Text accessibilityRole="header" style={s.sheetTitle}>{t(tile.label)}</Text>
+      <View style={[s.iconSmall, { backgroundColor: look.tint }]}><Ionicons name={tile.icon} size={24} color={look.ink} /></View>
     </View>
     {/* Scrolls the box being typed in above the keyboard; the gap leaves room for the Look up button too. */}
     <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" bottomOffset={90} contentContainerStyle={s.pageBody}>
       <View style={s.page}>
-        <Text style={s.muted}>{t(tile.help)}</Text>
+        {!!tile.help && <Text style={s.muted}>{t(tile.help)}</Text>}
         {params.map(p => tile.id === 'plot-report' && p.name === 'village'
           ? <PlacePicker key={values.state} state={values.state || ''} onChange={v => { setValues(old => ({ ...old, village: v?.name || '', village_code: v?.code || '' })); setAnswer(null); setError(''); }} />
           : field(p))}
         {auth.signedIn
           ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run()} style={[s.button, busy && { opacity: 0.6 }]}><Ionicons name="search-outline" size={18} color="white" /><Text style={s.buttonText}>{busy ? t('Checking records…') : t('Look up')}</Text></Pressable>
           : <Pressable accessibilityRole="button" onPress={() => { router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }); }} style={s.button}><Text style={s.buttonText}>{t('Sign in as a buyer to look up records')}</Text></Pressable>}
-        {!!priceNote(tile.id) && <Text style={s.small}>{t(priceNote(tile.id))}</Text>}
+        {!!priceNote(tile.id) && <View style={s.price}><View style={s.coin}><Ionicons name="wallet-outline" size={16} color="#FFFFFF" /></View><Text style={s.priceText}>{t(priceNote(tile.id))}</Text></View>}
         {busy && <ActivityIndicator color={colors.green} />}
         {!!error && !answer?.locked && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {answer?.choices && <View style={s.result}>
@@ -165,12 +165,11 @@ function ToolPage({ tile }: { tile: ToolTile }) {
           {tile.id === 'plot-report' && empty(answer.data) && /\d\s*[/-]/.test(values.plot || '') && <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run({ plot: values.plot!.split(/[/-]/)[0]!.trim() })} style={s.more}>
             <Ionicons name="search-outline" size={16} color={colors.green} /><Text style={s.link}>{t('Look up the main survey number {plot}', { plot: values.plot!.split(/[/-]/)[0]!.trim() })}</Text>
           </Pressable>}
-          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : tile.id === 'plot-report' ? null : tile.tool === 'plot-lookup' ? <History data={answer.data} locked={answer.locked} busy={busy} error={error} onUnlock={id => void unlock(id)} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' && !(plot && !plot.error && plotIds(answer.data).length === 1) ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
+          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : tile.id === 'plot-report' ? null : tile.id === 'rera-agent' ? <RecordTable data={answer.data} /> : tile.tool === 'plot-lookup' ? <History data={answer.data} locked={answer.locked} busy={busy} error={error} onUnlock={id => void unlock(id)} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' && !(plot && !plot.error && plotIds(answer.data).length === 1) ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
             {plot && <View style={s.result}>
               <Text style={s.resultTitle}>{t(tile.casesOnly ? 'Court cases' : 'Full land record')}{plotNumber(plot.answer?.data)}</Text>
               {plot.busy ? <ActivityIndicator color={colors.green} /> : plot.error ? <Text accessibilityRole="alert" style={s.error}>{plot.error}</Text> : empty(plot.answer?.data) ? <Text style={s.muted}>{t('No record was found.')}</Text> : tile.casesOnly ? <PlotCases data={plot.answer!.data} /> : <PlotReport data={plot.answer!.data as PlotRecord} />}
             </View>}
-          <Text style={s.small}>{answer.source}{answer.fetchedAt ? ` · ${answer.fetchedAt.slice(0, 10)}` : ''}</Text>
         </View>}
       </View>
       {/* The full report has cards of its own, so it sits below the search form rather than inside it. */}
@@ -242,6 +241,49 @@ function PlotCases({ data }: { data: unknown }) {
   return <Readout depth={0} value={cases.map(({ court, status, case_no, cnr, filed_on, next_hearing, hearing_on }) => ({ court, status, case_no, cnr, filed_on, next_hearing: next_hearing || hearing_on }))} />;
 }
 
+// One record as a two-column table: the detail on the left, its value on the right. A place (only a name) is one
+// line; any other group inside the record, such as the agent, adds each of its details as its own line.
+function tableRows(record: Record<string, unknown>, depth = 0): [string, string][] {
+  return Object.entries(record).flatMap(([k, v]): [string, string][] => {
+    if (hidden.test(k) || empty(v) || registerPage(k, v) || (typeof v === 'string' && /^https:\/\//.test(v))) return [];
+    if (typeof v !== 'object') return [[heading(k), String(plain(v))]];
+    if (Array.isArray(v)) return v.every(x => typeof x !== 'object') ? [[heading(k), v.map(plain).join(', ')]] : [];
+    const group = v as Record<string, unknown>, shown = Object.keys(group).filter(x => !hidden.test(x) && !empty(group[x]) && !registerPage(x, group[x]));
+    if (shown.length === 1 && shown[0] === 'name') return [[heading(k), String(group.name)]];
+    return depth < 2 ? tableRows(group, depth + 1) : [];
+  });
+}
+
+// The icon beside each detail of the table.
+const rowIcons: Record<string, Icon> = { State: 'map-outline', District: 'business-outline', Mandal: 'navigate-outline', Locality: 'home-outline', Address: 'location-outline', 'Valid to': 'calendar-outline', 'Approved on': 'checkmark-circle-outline', 'Submitted on': 'paper-plane-outline' };
+
+// A registered agent: who they are and whether the registration is still valid, then the other details as a table.
+function RecordTable({ data }: { data: unknown }) {
+  const rows = tableRows((data || {}) as Record<string, unknown>), value = (key: string) => rows.find(([k]) => k === key)?.[1] || '';
+  const name = value('Name'), number = value('Reg no'), until = value('Valid to'), note = value('Note');
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const valid = /^\d{4}-\d{2}-\d{2}/.test(until) ? until.slice(0, 10) >= today : null, dark = isDarkTheme();
+  const rest = rows.filter(([k]) => !['Name', 'Reg no', 'Kind', 'Note'].includes(k));
+  return <View style={s.profile}>
+    <View style={s.who}>
+      <View style={s.avatar}><Text style={s.initial}>{(name || number).trim().slice(0, 1).toUpperCase()}</Text></View>
+      <View style={{ flex: 1, gap: 4 }}>
+        {!!name && <Text style={s.whoName}>{name}</Text>}
+        <Text style={s.whoNumber}>{number}</Text>
+        {valid !== null && <View style={[s.badge, { backgroundColor: valid ? (dark ? '#1F3A32' : '#DDF4EA') : colors.dangerSoft }]}>
+          <Ionicons name={valid ? 'shield-checkmark' : 'alert-circle'} size={14} color={valid ? colors.emerald : colors.danger} />
+          <Text style={[s.badgeText, { color: valid ? colors.emerald : colors.danger }]}>{t(valid ? 'Valid' : 'Expired')}</Text>
+        </View>}
+      </View>
+    </View>
+    <View style={s.table}>{rest.map(([key, text], i) => <View key={`${key}${i}`} style={[s.tableRow, i > 0 && s.tableLine]}>
+      <View style={s.tableKey}><Ionicons name={rowIcons[key] || 'ellipse-outline'} size={15} color={colors.green} /><Text style={s.tableKeyText}>{key}</Text></View>
+      <Text style={s.tableValue}>{text}</Text>
+    </View>)}</View>
+    {!!note && <Text style={s.small}>{note}</Text>}
+  </View>;
+}
+
 export function Readout({ value, depth, onPlot, plotLabel }: { value: unknown; depth: number; onPlot?: (id: string) => void; plotLabel?: string }) {
   if (empty(value)) return null;
   if (Array.isArray(value)) {
@@ -280,16 +322,19 @@ const s = themed(() => StyleSheet.create({
   freeText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
   tileText: { fontSize: 13, lineHeight: 17, fontWeight: '600', color: colors.ink, textAlign: 'center' },
   screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
-  pageHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
+  pageHead: { flexDirection: 'row', alignItems: 'center', gap: 12, width: '92%', maxWidth: 608, alignSelf: 'center', marginTop: 12, padding: 14, borderRadius: 26, overflow: 'hidden', backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 16px 30px -18px rgba(101,52,220,0.9)' },
+  bubble: { position: 'absolute', right: -24, top: -44, width: 130, height: 130, borderRadius: 65, backgroundColor: 'rgba(255,255,255,0.14)' },
   pageBody: { width: '100%', maxWidth: 640, alignSelf: 'center', padding: 16, paddingBottom: 40 },
-  page: { gap: 12, backgroundColor: colors.surface, borderRadius: 24, borderWidth: 1, borderColor: colors.line, padding: 18, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
-  iconSmall: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  sheetTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: colors.ink },
-  close: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
-  field: { gap: 4 },
-  label: { fontSize: 12, fontWeight: '700', color: colors.muted },
-  input: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 14, fontSize: 16, color: colors.ink },
-  button: { flexDirection: 'row', gap: 8, minHeight: 50, borderRadius: 999, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  page: { gap: 16, backgroundColor: colors.surface, borderRadius: 28, borderWidth: 1, borderColor: colors.line, padding: 18, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)' },
+  iconSmall: { width: 48, height: 48, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  sheetTitle: { flex: 1, fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
+  close: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
+  field: { gap: 6 },
+  price: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 18, backgroundColor: colors.paleGold },
+  coin: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E39A2D' },
+  priceText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '600', color: colors.ink },
+  input: { minHeight: 46, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.soft, paddingHorizontal: 16, fontSize: 16, color: colors.ink },
+  button: { flexDirection: 'row', gap: 8, minHeight: 54, marginTop: 4, borderRadius: 999, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   buttonText: { color: 'white', fontWeight: '700', fontSize: 15, textAlign: 'center' },
   error: { fontSize: 14, color: colors.danger },
   muted: { fontSize: 14, lineHeight: 20, color: colors.muted },
@@ -300,6 +345,20 @@ const s = themed(() => StyleSheet.create({
   choice: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, borderTopWidth: 1, borderColor: colors.line },
   choiceText: { flex: 1, fontSize: 15, color: colors.ink },
   list: { gap: 8 },
+  profile: { gap: 12 },
+  who: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: 22, backgroundColor: colors.soft, backgroundImage: gradients.soft },
+  avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: '#FFFFFF', backgroundColor: colors.fill, backgroundImage: gradients.primary },
+  initial: { fontSize: 22, fontWeight: '800', color: '#FFFFFF' },
+  whoName: { fontSize: 16, lineHeight: 21, fontWeight: '800', color: colors.ink },
+  whoNumber: { fontSize: 12, fontWeight: '700', color: colors.muted },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  badgeText: { fontSize: 12, fontWeight: '800' },
+  table: { borderRadius: 20, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  tableRow: { flexDirection: 'row', alignItems: 'stretch' },
+  tableLine: { borderTopWidth: 1, borderColor: colors.line },
+  tableKey: { width: '42%', flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 10, paddingVertical: 12, backgroundColor: colors.sage },
+  tableKeyText: { flex: 1, fontSize: 12, fontWeight: '700', color: colors.muted },
+  tableValue: { flex: 1, paddingHorizontal: 12, paddingVertical: 11, fontSize: 13, fontWeight: '700', color: colors.ink },
   entry: { borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sage, padding: 12 },
   lines: { gap: 6 },
   lineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
