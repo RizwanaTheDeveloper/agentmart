@@ -14,6 +14,8 @@ import FieldLabel from './FieldLabel';
 import { t } from './i18n';
 import { isDarkTheme } from './palette';
 import PlacePicker from './PlacePicker';
+import RecordCards from './RecordCards';
+import { restrictionName } from '../../shared/legal-report';
 import PlotReport, { type PlotRecord } from './PlotReport';
 import { registerEnabled, registerToolRun, type RegisterToolAnswer } from './register';
 import { useBuyerAuth } from './state';
@@ -185,7 +187,7 @@ function ToolPage({ tile }: { tile: ToolTile }) {
           {tile.id === 'plot-report' && empty(answer.data) && /\d\s*[/-]/.test(values.plot || '') && <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run({ plot: values.plot!.split(/[/-]/)[0]!.trim() })} style={s.more}>
             <Ionicons name="search-outline" size={16} color={colors.green} /><Text style={s.link}>{t('Look up the main survey number {plot}', { plot: values.plot!.split(/[/-]/)[0]!.trim() })}</Text>
           </Pressable>}
-          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : tile.id === 'plot-report' ? null : tile.id === 'rera-agent' ? <RecordTable data={answer.data} /> : tile.tool === 'plot-lookup' ? <History data={answer.data} locked={answer.locked} busy={busy} error={error} onUnlock={id => void unlock(id)} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' && !(plot && !plot.error && plotIds(answer.data).length === 1) ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
+          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : tile.id === 'plot-report' ? null : tile.id === 'rera-agent' ? <RecordTable data={answer.data} /> : tile.tool === 'plot-lookup' ? <History data={answer.data} placed={!!(values.district || values.village_code)} locked={answer.locked} busy={busy} error={error} onUnlock={id => void unlock(id)} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' && !(plot && !plot.error && plotIds(answer.data).length === 1) ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
             {plot && <View style={s.result}>
               <Text style={s.resultTitle}>{t(tile.casesOnly ? 'Court cases' : 'Full land record')}{tile.casesOnly ? '' : plotNumber(plot.answer?.data)}</Text>
               {plot.busy ? <ActivityIndicator color={colors.green} /> : plot.error ? <Text accessibilityRole="alert" style={s.error}>{plot.error}</Text> : empty(plot.answer?.data) ? <Text style={s.muted}>{t('No record was found.')}</Text> : tile.casesOnly ? <PlotCases data={plot.answer!.data} /> : <PlotReport data={plot.answer!.data as PlotRecord} />}
@@ -217,7 +219,8 @@ const plotIds = (data: unknown): string[] => {
 const plotNumber = (data: unknown) => { const n = (data as { plot_no?: unknown } | null | undefined)?.plot_no; return typeof n === 'string' && n ? ` · ${n}` : ''; };
 
 // The history of one plot: where it is, then each kind of record that is listed. It is not an EC.
-function History({ data, locked, busy, error, onUnlock }: { data: unknown; locked?: { id: string; count: number }[]; busy: boolean; error: string; onUnlock: (id: string) => void }) {
+// `placed`: the buyer gave the district or picked the village, so other villages of the same name need no warning.
+function History({ data, placed, locked, busy, error, onUnlock }: { data: unknown; placed: boolean; locked?: { id: string; count: number }[]; busy: boolean; error: string; onUnlock: (id: string) => void }) {
   const record = (data || {}) as Record<string, unknown>;
   const village = (record.resolved_village || {}) as { name?: unknown; tehsil?: unknown; district?: { name?: unknown } };
   const place = [village.name, village.tehsil, village.district?.name].filter(x => typeof x === 'string' && x).join(', ');
@@ -228,7 +231,7 @@ function History({ data, locked, busy, error, onUnlock }: { data: unknown; locke
   const offers = (locked || []).filter(x => x.id !== 'cases');
   return <View style={s.lines}>
     {!!place && <Text style={s.resultTitle}>{t('Village checked: {place}', { place })}</Text>}
-    {Array.isArray(record.other_villages) && record.other_villages.length > 0 && <Text style={s.muted}>{t('Other villages share this name. If this is the wrong one, add the district and look up again.')}</Text>}
+    {!placed && Array.isArray(record.other_villages) && record.other_villages.length > 0 && <Text style={s.muted}>{t('Other villages share this name. If this is the wrong one, add the district and look up again.')}</Text>}
     <Readout depth={0} value={{ plot_no: record.plot_no, area_sqm: record.area_sqm, land_class: record.land_class }} />
     {sections.filter(([, , id]) => !locked?.some(x => x.id === id)).map(([title, value]) => <HistorySection key={title} title={title} value={value} />)}
     {offers.map(x => <View key={x.id} style={s.group}>
@@ -242,15 +245,25 @@ function History({ data, locked, busy, error, onUnlock }: { data: unknown; locke
   </View>;
 }
 
+// A history entry for a card (RecordCards.tsx), which leaves out the register's internal details. What a buyer must still see goes
+// in a note: the entry's own remark, and how it was matched when it is not an exact match for this plot.
+function historyCard(entry: Record<string, unknown>): Record<string, unknown> {
+  const text = (v: unknown) => typeof v === 'string' ? v.trim() : '', match = text(entry.match);
+  const note = [text(entry.note), text(entry.detail), match && match !== 'exact' ? text(entry.match_basis) || heading(match) : ''].filter(Boolean).join('. ');
+  return { ...entry, ...(text(entry.kind) ? { kind: restrictionName(text(entry.kind)) } : {}), ...(note ? { note } : {}) };
+}
+
 // One kind of record: the first few entries, and a button for the rest, so a busy plot stays readable on a phone.
 function HistorySection({ title, value }: { title: string; value: unknown }) {
   const [all, setAll] = useState(false);
   const list = Array.isArray(value) ? value.filter(x => !empty(x)) : null;
   if (empty(value)) return null;
+  // Cards show single values only, so an entry with groups or lists inside keeps the full layout.
+  const cards = list?.length && list.every(x => typeof x === 'object' && !Array.isArray(x) && Object.entries(x as object).every(([k, v]) => hidden.test(k) || empty(v) || typeof v !== 'object')) ? list as Record<string, unknown>[] : null;
   return <View style={s.group}>
     <Text style={s.groupTitle}>{t(title)}{list?.length ? ` (${list.length})` : ''}</Text>
-    <Readout value={list && !all ? list.slice(0, 3) : value} depth={1} />
-    {!!list && list.length > 3 && <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll(!all)} style={s.more}>
+    {cards ? <RecordCards list={cards.map(historyCard)} /> : <Readout value={list && !all ? list.slice(0, 3) : value} depth={1} />}
+    {!cards && !!list && list.length > 3 && <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll(!all)} style={s.more}>
       <Ionicons name={all ? 'chevron-up' : 'chevron-down'} size={16} color={colors.green} />
       <Text style={s.link}>{all ? t('Show less') : t('Show all {count}', { count: list.length })}</Text>
     </Pressable>}
@@ -262,7 +275,7 @@ function PlotCases({ data }: { data: unknown }) {
   const record = (data || {}) as { court_cases?: unknown; revenue_court_cases?: unknown; court_cases_status?: { checking?: boolean } };
   const cases = [record.court_cases, record.revenue_court_cases].flatMap(x => Array.isArray(x) ? x as Record<string, unknown>[] : []);
   if (!cases.length) return <Text style={s.muted}>{t(record.court_cases_status?.checking ? 'Court cases for this village are still being checked. Try again tomorrow.' : 'No court case is linked to this plot in this service.')}</Text>;
-  return <View style={s.lines}><Readout depth={0} value={cases.map(({ court, status, case_no, cnr, filed_on, next_hearing, hearing_on }) => ({ court, status, case_no, cnr, filed_on, next_hearing: next_hearing || hearing_on }))} /><CaseStatusButtons cases={cases} /></View>;
+  return <View style={s.lines}><Readout depth={0} value={cases.map(({ court, status, case_no, cnr, filed_on, next_hearing, hearing_on }) => ({ court, status, case_no, cnr, filed_on, next_hearing: next_hearing || hearing_on }))} /><CaseStatusButtons onTap cases={cases} /></View>;
 }
 
 // One record as a two-column table: the detail on the left, its value on the right. A place (only a name) is one

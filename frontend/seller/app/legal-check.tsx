@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import {CircleAlert,CircleCheck,Info,ShieldCheck} from 'lucide-react';
 import {Field,formData} from './ui';
-import {courtCaseLines,courtCaseNote,courtCnr,type CourtCase} from '../../shared/court-case';
+import {courtCaseLines,courtCaseNote,courtCnr,courtHasNames,courtNameNote,type CourtCase} from '../../shared/court-case';
 import {legalDisclaimer,legalSections,type LegalAnswer,type LegalSection} from '../../shared/legal-report';
 import {lookupKinds,lookupSection,type LookupAnswer,type LookupKind,type LookupSection} from '../../shared/record-lookup';
 import {indianStates} from '../../shared/states';
@@ -71,7 +71,9 @@ export function CourtCaseStatus(){
     {error&&<p className="error" role="alert">{error}</p>}
     {found&&<div style={{marginTop:16}} aria-live="polite">
       <ul>{courtCaseLines(found).map(([label,value])=><li key={label}><strong>{label}:</strong> {value}</li>)}</ul>
-      {found.hearings.length>0&&<><h3>Hearing history</h3><ul>{found.hearings.map((x,i)=><li key={i}>{[x.date,x.purpose].filter(Boolean).join(' · ')}</li>)}</ul></>}
+      {courtHasNames(found)&&<p className="muted"><small>{courtNameNote}</small></p>}
+      {!!found.orderList?.length&&<><h3>Orders</h3><ul>{found.orderList.map((x,i)=><li key={i}>{x.date&&<>{x.date} · </>}<span>{x.type}</span></li>)}</ul></>}
+      {found.hearings.length>0&&<><h3>Hearing history</h3><ul>{found.hearings.map((x,i)=><li key={i}>{[x.date,x.purpose,x.note].filter(Boolean).join(' · ')}</li>)}</ul></>}
       <p className="muted"><small>{courtCaseNote}</small></p>
       <p className="muted"><small>{found.source}{found.fetchedAt?' · '+found.fetchedAt.slice(0,10):''}</small></p>
     </div>}

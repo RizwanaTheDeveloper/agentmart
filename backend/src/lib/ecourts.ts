@@ -1,7 +1,7 @@
 // Court case status by CNR number, and case search, from eCourtsIndia (ecourtsindia.com, a private service, not the government eCourts site).
 // Each successful call is paid for (about ₹1.50 + GST), so answers are kept for a day and the key stays on the server.
 // Set ECOURTSINDIA_API_KEY on the server to turn it on.
-// Names of parties, advocates and judges are never returned or stored.
+// Cases and search results carry people's names (the two sides, their advocates and the judge), so kept answers are removed after their day (buyer.ts).
 import type { CourtCase, CourtSearch, CourtSearchKind } from '../../../frontend/shared/court-case';
 import type { IprFetch } from './property-register';
 import { legalList, legalObject, legalText } from './legal-check';
@@ -14,14 +14,45 @@ const ecourtsError = (message: string, status: number) => Object.assign(new Erro
 const ecourtsDate = (value: unknown) => legalText(value)?.slice(0, 10);
 const ecourtsWords = (value: unknown) => { const s = legalText(value)?.replace(/_/g, ' ').toLowerCase(); return s && s.charAt(0).toUpperCase() + s.slice(1); };
 
+const ecourtsNames = (value: unknown) => (Array.isArray(value) ? value : []).map(x => legalText(x)).filter((x): x is string => !!x).slice(0, 20);
+// The acts can be a long line, or only be listed one by one.
+const ecourtsActs = (c: Record<string, unknown>) => ((typeof c.actsAndSections === 'string' ? c.actsAndSections.trim() : ecourtsNames(c.actsAndSections).join('; '))
+  || [...new Set(legalList(c.provisions).map(x => [legalText(x.act), legalText(x.unit), legalText(x.number)].filter(Boolean).join(' ')).filter(Boolean))].join('; ')).slice(0, 500) || undefined;
+
+// "Criminal Law/Other Criminal Matters", or a list of such paths.
+const ecourtsCategory = (c: Record<string, unknown>) => legalText(c.caseCategoryFacetPath, Array.isArray(c.caseCategoryFacetPath) ? c.caseCategoryFacetPath[0] : undefined)?.replace(/\//g, ' / ');
+// Their answers explain short codes such as APGN01 or RFA in words, for most codes.
+const ecourtsLookup = (lookup: unknown, field: string, code: unknown) => legalText(legalObject(legalObject(lookup)[field])[String(code)], code);
+
 export function readCourtCase(data: unknown, cnr: string): Omit<CourtCase, 'fetchedAt'> {
-  const c = legalObject(legalObject(legalObject(data).data).courtCaseData);
+  const d = legalObject(legalObject(data).data), c = legalObject(d.courtCaseData), lookup = legalObject(d.descriptions).enumLookup;
   if (!Object.keys(c).length) throw ecourtsError('Court case lookup gave an unreadable answer. Try again later.', 502);
-  const hearings = legalList(c.historyOfCaseHearings)
+  // What was recorded on each day, shown once with the hearing of that day.
+  const notes = new Map<string, string>();
+  for (const x of legalList(c.businessOnDateEntries)) {
+    const date = ecourtsDate(x.date), note = typeof x.business === 'string' ? x.business.replace(/\s+/g, ' ').trim().slice(0, 400) : '';
+    if (date && /[\p{L}\p{N}]/u.test(note)) notes.set(date, note);
+  }
+  const noteOf = (date: string) => { const note = notes.get(date); notes.delete(date); return note; };
+  const rows = legalList(c.historyOfCaseHearings);
+  const hearings: CourtCase['hearings'] = rows
     .map(x => ({ date: ecourtsDate(x.hearingDate) || ecourtsDate(x.businessOnDate) || '', purpose: legalText(x.purposeOfListing) }))
-    .filter(x => x.date).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20);
+    .filter(x => x.date).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60)
+    .map(x => { const note = noteOf(x.date); return note ? { ...x, note } : x; });
+  const judges = ecourtsNames(c.judges), lastJudge = [...rows].reverse().map(x => legalText(x.judge)).find(Boolean), fir = legalObject(c.firDetails);
+  const orderList = [
+    ...legalList(c.judgmentOrders).map(x => ({ date: ecourtsDate(x.orderDate), type: ecourtsWords(x.orderType) || 'Judgment' })),
+    ...legalList(c.interimOrders).map(x => ({ date: ecourtsDate(x.orderDate), type: 'Interim order' })),
+  ].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 60);
   return {
-    cnr, court: legalText(c.courtName), district: legalText(c.district), state: legalText(c.state), type: legalText(c.caseTypeRaw, c.caseType),
+    petitioners: ecourtsNames(c.petitioners), respondents: ecourtsNames(c.respondents), acts: ecourtsActs(c), orderList,
+    petitionerAdvocates: ecourtsNames(c.petitionerAdvocates), respondentAdvocates: ecourtsNames(c.respondentAdvocates), judges: judges.length ? judges : lastJudge ? [lastJudge] : [],
+    courtNo: legalText(c.courtNo), category: ecourtsCategory(c), contested: ecourtsWords(c.contestedStatus), lastHearing: ecourtsDate(c.lastHearingDate),
+    fir: [[legalText(fir.caseNumber), legalText(fir.year)].filter(Boolean).join('/'), legalText(fir.policeStation)].filter(Boolean).join(', ') || undefined,
+    days: Number(c.caseDurationDays) > 0 ? String(c.caseDurationDays) : undefined, applications: Number(c.iaCount) > 0 ? String(c.iaCount) : undefined,
+    linked: [...new Set([...ecourtsNames(c.linkCases), ...[...legalList(c.linkCases), ...legalList(c.taggedMatters)].map(x => legalText(x.caseNumber, x.cnr)).filter((x): x is string => !!x)])].slice(0, 20),
+    caseNumber: legalText(c.caseNumber), filingNumber: legalText(c.filingNumber), registrationNumber: legalText(c.registrationNumber), firstHearing: ecourtsDate(c.firstHearingDate),
+    cnr, court: legalText(c.courtName), district: legalText(c.district), state: legalText(c.state), type: legalText(c.caseTypeRaw) || ecourtsLookup(lookup, 'caseType', c.caseType ?? ''),
     status: ecourtsWords(c.caseStatus), outcome: ecourtsWords(c.disposalType), purpose: legalText(c.purpose),
     filed: ecourtsDate(c.filingDate), registered: ecourtsDate(c.registrationDate), nextHearing: ecourtsDate(c.nextHearingDate), decided: ecourtsDate(c.decisionDate),
     hearings, orders: legalList(c.judgmentOrders).length + legalList(c.interimOrders).length, source: 'eCourtsIndia (ecourtsindia.com)',
@@ -31,10 +62,14 @@ export function readCourtCase(data: unknown, cnr: string): Omit<CourtCase, 'fetc
 export function readCourtSearch(data: unknown): Omit<CourtSearch, 'fetchedAt'> {
   const d = legalObject(legalObject(data).data);
   if (!Array.isArray(d.results)) throw ecourtsError('Court case search gave an unreadable answer. Try again later.', 502);
+  const lookup = legalObject(d.enumDescriptions).enumLookup;
   // Tribunal numbers have another shape than a CNR: they are listed, but only a CNR can be opened.
   const cases = legalList(d.results).map(c => ({
-    cnr: legalText(c.cnr) || '', court: legalText(c.courtCode), type: legalText(c.caseType),
+    cnr: legalText(c.cnr) || '', court: ecourtsLookup(lookup, 'courtCode', c.courtCode ?? ''), type: ecourtsLookup(lookup, 'caseType', c.caseType ?? ''),
     status: ecourtsWords(c.caseStatus), filed: ecourtsDate(c.filingDate), nextHearing: ecourtsDate(c.nextHearingDate),
+    petitioners: ecourtsNames(c.petitioners), respondents: ecourtsNames(c.respondents), petitionerAdvocates: ecourtsNames(c.petitionerAdvocates), respondentAdvocates: ecourtsNames(c.respondentAdvocates),
+    judges: ecourtsNames(c.judges), acts: ecourtsActs(c), category: legalText(c.caseCategory) ? ecourtsWords(c.caseCategory) : ecourtsCategory(c),
+    registrationNumber: legalText(c.registrationNumber), registered: ecourtsDate(c.registrationDate), decided: ecourtsDate(c.decisionDate),
   })).filter(c => c.cnr);
   return { total: Number(d.totalHits) || cases.length, cases };
 }

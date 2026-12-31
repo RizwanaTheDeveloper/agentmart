@@ -122,12 +122,16 @@ function courtAnswer(request, url) {
   court.calls.push(url.pathname);
   if (url.pathname === '/api/partner/v2/search') {
     court.query = Object.fromEntries(url.searchParams);
-    return Response.json({ data: { totalHits: 12, results: [{ cnr: 'APGN010001232024', courtCode: 'APGN01', caseType: 'OS', caseStatus: 'PENDING', filingDate: '2024-02-01', petitioners: ['PRIVATE PERSON'], respondents: ['PRIVATE PERSON'], judges: ['PRIVATE PERSON'] }] } });
+    return Response.json({ data: { totalHits: 12, results: [{ cnr: 'APGN010001232024', courtCode: 'APGN01', caseType: 'OS', caseStatus: 'PENDING', filingDate: '2024-02-01', petitioners: ['Asha Example'], respondents: ['Example Estates'], judges: ['Judge Example'], petitionerAdvocates: ['Adv. Example'], actsAndSections: ['Transfer of Property Act - Section 54'], caseCategory: 'LAND MATTERS' }],
+      enumDescriptions: { enumLookup: { caseType: { OS: 'Original Suit' }, courtCode: { APGN01: 'District Court, Guntur' } } } } });
   }
-  if (url.pathname !== '/api/partner/case/APGN010001232024') return Response.json({ error: { code: 'CASE_NOT_FOUND' } }, { status: 404 });
+  if (!['APGN010001232024', court.found].includes(url.pathname.split('/').pop())) return Response.json({ error: { code: 'CASE_NOT_FOUND' } }, { status: 404 });
   return Response.json({ data: { courtCaseData: { cnr: 'APGN010001232024', courtName: 'Civil Court, Guntur', district: 'Guntur', state: 'Andhra Pradesh', caseTypeRaw: 'O.S.', caseStatus: 'PENDING', filingDate: '2024-02-01', nextHearingDate: '2027-01-04T00:00:00', purpose: 'Evidence',
-    petitioners: ['PRIVATE PERSON'], respondents: ['PRIVATE PERSON'], judges: ['PRIVATE PERSON'], petitionerAdvocates: ['PRIVATE PERSON'],
-    historyOfCaseHearings: [{ judge: 'PRIVATE PERSON', hearingDate: '2024-03-01', purposeOfListing: 'Appearance' }, { hearingDate: '2026-11-02', purposeOfListing: 'Evidence' }], interimOrders: [{ orderDate: '2024-03-01', description: 'PRIVATE PERSON' }] } } });
+    petitioners: ['Asha Example', ' '], respondents: ['Example Estates'], caseNumber: '202400001232024', filingNumber: '145/2024', registrationNumber: '123/2024', actsAndSections: 'Transfer of Property Act | Section 54', firstHearingDate: '2024-03-01',
+    judgmentOrders: [{ orderDate: '2026-11-02', orderType: 'FINAL_ORDER', orderUrl: 'x.pdf' }], judges: [], petitionerAdvocates: ['Adv. Example'], courtNo: 2, contestedStatus: 'UNCONTESTED', caseCategoryFacetPath: 'Civil/Land', caseDurationDays: 929, iaCount: 0, lastHearingDate: '2026-11-02',
+    firDetails: { caseNumber: '273', policeStation: 'Thullur', year: '2018' }, linkCases: [], taggedMatters: [{ type: 'Case Number', caseNumber: 'IA/5/2024' }],
+    businessOnDateEntries: [{ date: '2024-03-01', business: '--' }, { date: '2026-11-02', business: 'Heard.\n Put up  on date fixed' }],
+    historyOfCaseHearings: [{ judge: 'Judge Example', hearingDate: '2024-03-01', purposeOfListing: 'Appearance' }, { hearingDate: '2026-11-02', purposeOfListing: 'Evidence' }], interimOrders: [{ orderDate: '2024-03-01', description: 'COPY OF ORDER' }] } } });
 }
 const startHarness = () => createHarness(persist + '/test.sqlite', script, outbound);
 let mf, db, account, second;
@@ -1224,7 +1228,7 @@ test('saved searches alert on new matches, price drops alert whoever saved the p
   assert.deepEqual((await call('saved-searches', { token: hunter.token })).data.searches, []);
 });
 
-test('court case by CNR: signed-in people only, no names, a repeat is free and new lookups are limited', async () => {
+test('court case by CNR: signed-in people only, all its details, a repeat is free and new lookups are limited', async () => {
   const buyer = (await call('auth/register', { method: 'POST', body: { name: 'Court Buyer', email: 'court@example.test', password: 'a-long-test-password-321' } })).data.token;
   const look = (cnr, options = { token: buyer }) => call('court/case?' + new URLSearchParams({ cnr }), options);
   assert.deepEqual((await call('court/status')).data, { enabled: true });
@@ -1234,20 +1238,34 @@ test('court case by CNR: signed-in people only, no names, a repeat is free and n
   assert.equal((await look('123')).status, 400);
   const found = await look('apgn01-000123-2024');
   assert.equal(found.status, 200);
-  assert.deepEqual([found.data.status, found.data.court, found.data.nextHearing, found.data.orders], ['Pending', 'Civil Court, Guntur', '2027-01-04', 1]);
-  assert.deepEqual(found.data.hearings, [{ date: '2026-11-02', purpose: 'Evidence' }, { date: '2024-03-01', purpose: 'Appearance' }]);
+  assert.deepEqual([found.data.status, found.data.court, found.data.nextHearing, found.data.orders], ['Pending', 'Civil Court, Guntur', '2027-01-04', 2]);
+  assert.deepEqual([found.data.petitioners, found.data.respondents], [['Asha Example'], ['Example Estates']]);
+  assert.deepEqual([found.data.caseNumber, found.data.filingNumber, found.data.registrationNumber, found.data.acts, found.data.firstHearing],
+    ['202400001232024', '145/2024', '123/2024', 'Transfer of Property Act | Section 54', '2024-03-01']);
+  assert.deepEqual(found.data.orderList, [{ date: '2026-11-02', type: 'Final order' }, { date: '2024-03-01', type: 'Interim order' }]);
+  assert.deepEqual(found.data.hearings, [{ date: '2026-11-02', purpose: 'Evidence', note: 'Heard. Put up on date fixed' }, { date: '2024-03-01', purpose: 'Appearance' }]);
+  assert.deepEqual([found.data.judges, found.data.petitionerAdvocates, found.data.respondentAdvocates, found.data.linked], [['Judge Example'], ['Adv. Example'], [], ['IA/5/2024']]);
+  assert.deepEqual([found.data.courtNo, found.data.contested, found.data.category, found.data.days, found.data.applications, found.data.lastHearing, found.data.fir],
+    ['2', 'Uncontested', 'Civil / Land', '929', undefined, '2026-11-02', '273/2018, Thullur']);
   const kept = (await db.prepare("SELECT payload FROM seller_records WHERE kind='register' AND payload LIKE '%court-case%'").all()).results;
   assert.equal(kept.length, 1);
-  assert.doesNotMatch(JSON.stringify([found.data, kept]), /PRIVATE/);
   assert.equal((await look('APGN010001232024', { headers: { 'x-test-seller': 'owner-one' } })).status, 200, 'a signed-in seller can check too');
   assert.equal(court.calls.length, 1, 'a repeat is free');
-  for (let i = 0; i < 9; i++) assert.equal((await look('APGN0100000' + i + '2024')).status, 404);
+  // A kept case past its day is removed by the next new lookup.
+  await db.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES('ipr_old_case','register-cache','register',?,1,?,?)")
+    .bind(JSON.stringify({ key: 'court-case:v3:APGN010009992020', fetchedAt: '2020-01-01T00:00:00.000Z', data: {} }), '2020-01-01T00:00:00.000Z', '2020-01-01T00:00:00.000Z').run();
+  court.found = 'APGN010001242024';
+  assert.equal((await look('APGN010001242024')).status, 200);
+  assert.equal(await db.prepare("SELECT id FROM seller_records WHERE id='ipr_old_case'").first(), null);
+  assert.equal((await look('APGN010001232024')).status, 200);
+  assert.equal(court.calls.length, 2, 'a case kept today stays');
+  for (let i = 0; i < 8; i++) assert.equal((await look('APGN0100000' + i + '2024')).status, 404);
   assert.equal((await look('APGN010000992024')).status, 429, '10 new lookups a day');
   assert.equal((await look('APGN010001232024')).status, 200, 'a kept answer still opens');
 });
 
 
-test('court case search: by party, advocate, judge, act or text, without names', async () => {
+test('court case search: by party, advocate, judge, act or text, with the details of each case', async () => {
   // Signed in as a seller: the suite has used up its sign-ins by this point.
   const search = (query, options = { headers: { 'x-test-seller': 'owner-one' } }) => call('court/search?' + new URLSearchParams(query), options);
   assert.equal((await search({ by: 'party', words: 'Example Company' }, {})).status, 401);
@@ -1259,7 +1277,9 @@ test('court case search: by party, advocate, judge, act or text, without names',
     assert.deepEqual(court.query, { [field]: 'Example Words', pageSize: '10', stateCodes: 'AP' });
     assert.equal(found.data.total, 12);
     assert.equal(found.data.cases[0].cnr, 'APGN010001232024');
-    assert.doesNotMatch(JSON.stringify(found.data), /PRIVATE/);
+    const [c] = found.data.cases;
+    assert.deepEqual([c.court, c.type, c.petitioners, c.respondents, c.judges, c.petitionerAdvocates, c.acts, c.category],
+      ['District Court, Guntur', 'Original Suit', ['Asha Example'], ['Example Estates'], ['Judge Example'], ['Adv. Example'], 'Transfer of Property Act - Section 54', 'Land matters']);
   }
   const before = court.calls.length;
   assert.equal((await search({ by: 'text', words: 'example words', state: 'AP' })).status, 200);

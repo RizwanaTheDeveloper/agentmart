@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { courtCnr, courtSearchKinds, type CourtSearch, type CourtSearchKind } from '../../shared/court-case';
+import { courtCnr, courtMatchLines, courtMatchTitle, courtSearchKinds, type CourtSearch, type CourtSearchKind } from '../../shared/court-case';
 import { AppText as Text } from './AppText';
 import CaseStatusButtons from './CaseStatusButtons';
 import Dropdown from './Dropdown';
@@ -12,8 +12,7 @@ import { useBuyerAuth } from './state';
 import { colors, gradients, themed } from './theme';
 
 // Court cases from one box (eCourtsIndia): one case by its CNR number, or the cases of a party, advocate, judge, act
-// or general text. Names are not shown in the results, and a match can be another person with the same name. Shown
-// only when the server has a court-data key.
+// or general text. A match can be another person with the same name. Shown only when the server has a court-data key.
 const kinds = [{ value: 'cnr', label: 'CNR number', example: 'APGN010001232024' }, ...courtSearchKinds] as const;
 export default function CourtSearchCard() {
   const auth = useBuyerAuth();
@@ -54,9 +53,10 @@ export default function CourtSearchCard() {
       <Text style={s.muted}>{found.cases.length ? t('Showing {shown} of {count}.', { shown: found.cases.length, count: found.total }) : t('No case was found.')}</Text>
       {!!found.cases.length && by !== 'act' && <Text style={s.muted}>{t('A match can be another person with the same name. Check the case before relying on it.')}</Text>}
       {found.cases.map(c => <View key={c.cnr} style={s.match}>
+        {!!courtMatchTitle(c) && <Text style={s.matchTitle}>{courtMatchTitle(c)}</Text>}
         <Text style={s.matchTitle}>{[c.type, c.status].filter(Boolean).join(' · ')}</Text>
-        <Text style={s.muted}>{[c.court, c.filed && `${t('Filed on')} ${c.filed}`, c.nextHearing && `${t('Next hearing')} ${c.nextHearing}`].filter(Boolean).join(' · ')}</Text>
-        <CaseStatusButtons cases={[c]} />
+        {courtMatchLines(c).map(([label, value]) => <Text key={label} style={s.muted}>{t(label)}: {value}</Text>)}
+        <CaseStatusButtons onTap cases={[c]} />
       </View>)}
     </>}
   </View>;

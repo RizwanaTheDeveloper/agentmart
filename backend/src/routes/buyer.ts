@@ -1173,6 +1173,12 @@ export function createBuyerHandler(
         const person = seller
           ? `seller:${seller.userId}`
           : `buyer:${(await session()).user.id}`;
+        // Answers carry people's names, so kept ones past their day are removed with each new lookup.
+        const clearOld = () =>
+          database
+            .prepare("DELETE FROM seller_records WHERE kind='register' AND workspace_id='register-cache' AND (payload LIKE '{\"key\":\"court-case:%' OR payload LIKE '{\"key\":\"court-search:%') AND updated<?")
+            .bind(new Date(now - 86400000).toISOString())
+            .run();
         if (path === "court/search") {
           const by = courtSearchKinds.find((x) => x.value === url.searchParams.get("by"))?.value;
           const words = (url.searchParams.get("words") || "").trim().replace(/\s+/g, " ");
@@ -1184,13 +1190,15 @@ export function createBuyerHandler(
           const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${by}:${state}:${words.toLowerCase()}`));
           const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
           const found = await registerCache(database, now)(
-            `court-search:${hash}`,
+            `court-search:v2:${hash}`,
             86400000,
             async () => {
               await limit(`court-search:${person}`, 10, 86400000);
               const most = Number(process.env.COURT_CASE_DAILY_LIMIT || 30);
               await limit("court-case-all", Number.isInteger(most) && most >= 0 ? most : 30, 86400000);
-              return ecourtsSearch(by!, words, state, { key, fetcher: options.court?.fetcher });
+              const found = await ecourtsSearch(by!, words, state, { key, fetcher: options.court?.fetcher });
+              await clearOld();
+              return found;
             },
           );
           return json({ ...found.data, fetchedAt: found.fetchedAt });
@@ -1199,7 +1207,7 @@ export function createBuyerHandler(
         if (!cnr)
           fail("Enter the 16-character CNR number, such as APGN010001232024.");
         const result = await registerCache(database, now)(
-          `court-case:${cnr}`,
+          `court-case:v3:${cnr}`,
           86400000,
           async () => {
             await limit(`court-case:${person}`, 10, 86400000);
@@ -1209,7 +1217,9 @@ export function createBuyerHandler(
               Number.isInteger(most) && most >= 0 ? most : 30,
               86400000,
             );
-            return ecourtsCase(cnr, { key, fetcher: options.court?.fetcher });
+            const found = await ecourtsCase(cnr, { key, fetcher: options.court?.fetcher });
+            await clearOld();
+            return found;
           },
         );
         return json({ ...result.data, fetchedAt: result.fetchedAt });

@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { fetch as nativeFetch } from 'expo/fetch';
-import { courtCaseLines, courtCaseNote, courtCnr, type CourtCase } from '../../../../shared/court-case';
+import { courtCaseLines, courtCaseNote, courtCnr, courtHasNames, courtNameNote, type CourtCase } from '../../../../shared/court-case';
 import { legalDisclaimer, legalSections, type LegalAnswer, type LegalSection } from '../../../../shared/legal-report';
 import { lookupKinds, lookupSection, type LookupAnswer, type LookupKind, type LookupSection } from '../../../../shared/record-lookup';
 import { indianStates } from '../../../../shared/states';
@@ -156,7 +156,9 @@ export default function ResearchScreen({ tab, plots, origin, userId, theme, lang
         {error('case')}
         {found && <View style={s.result}>
           {courtCaseLines(found).map(([label, value]) => <Text key={label} style={[s.body, ink]}>• <Text style={s.strong}>{label}:</Text> {value}</Text>)}
-          {found.hearings.length > 0 && <><Text style={[s.h3, ink]}>{t('Hearing history')}</Text>{found.hearings.map((h, i) => <Text key={i} style={[s.body, ink]}>• {[h.date, h.purpose].filter(Boolean).join(' · ')}</Text>)}</>}
+          {courtHasNames(found) && <Text style={small}>{t(courtNameNote)}</Text>}
+          {!!found.orderList?.length && <><Text style={[s.h3, ink]}>{t('Orders')}</Text>{found.orderList.map((x, i) => <Text key={i} style={[s.body, ink]}>• {[x.date, t(x.type)].filter(Boolean).join(' · ')}</Text>)}</>}
+          {found.hearings.length > 0 && <><Text style={[s.h3, ink]}>{t('Hearing history')}</Text>{found.hearings.map((h, i) => <Text key={i} style={[s.body, ink]}>• {[h.date, h.purpose, h.note].filter(Boolean).join(' · ')}</Text>)}</>}
           <Text style={small}>{courtCaseNote}</Text>
           <Text style={small}>{found.source}{found.fetchedAt ? ' · ' + found.fetchedAt.slice(0, 10) : ''}</Text>
         </View>}
