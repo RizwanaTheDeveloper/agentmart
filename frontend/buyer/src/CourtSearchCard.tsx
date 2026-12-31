@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { courtCnr, courtSearchKinds, type CourtSearch, type CourtSearchKind } from '../../shared/court-case';
 import { AppText as Text } from './AppText';
 import CaseStatusButtons from './CaseStatusButtons';
@@ -25,6 +25,7 @@ export default function CourtSearchCard() {
   const clear = () => { setFound(null); setError(''); setCnr(''); };
   const run = async () => {
     if (busy) return;
+    Keyboard.dismiss();
     if (by === 'cnr') {
       // The case below loads by itself.
       const number = courtCnr(words);

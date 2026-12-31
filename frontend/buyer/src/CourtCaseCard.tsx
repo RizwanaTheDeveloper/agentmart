@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { courtCaseLines, courtCnr, type CourtCase } from '../../shared/court-case';
 import { AppText as Text } from './AppText';
 import { t } from './i18n';
@@ -18,6 +18,7 @@ export default function CourtCaseCard() {
   if (!enabled) return null;
   const run = async () => {
     if (busy) return;
+    Keyboard.dismiss();
     const number = courtCnr(cnr);
     if (!number) { setError(t('Enter the 16-character CNR number, such as APGN010001232024.')); return; }
     setBusy(true); setError(''); setFound(null);
