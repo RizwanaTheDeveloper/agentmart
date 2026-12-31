@@ -2727,4 +2727,8 @@ export const mr: Record<string, string> = {
   "Arterial/Major Arterial Road": "मुख्य/प्रमुख धमनी रस्ता",
   "Sub Arterial Road": "उप-धमनी रस्ता",
   "{count} saved": "{count} जतन केले",
+  "Today": "आज",
+  "Yesterday": "काल",
+  "Earlier": "याआधी",
+  "You are all caught up": "तुम्ही सर्व पाहिले आहे",
 };

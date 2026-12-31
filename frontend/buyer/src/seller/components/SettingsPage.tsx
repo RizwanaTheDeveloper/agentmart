@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { font, palettes } from '../lib/theme';
 
 export type Theme = 'light' | 'dark';
@@ -70,11 +70,6 @@ export function Action({ label, disabled, danger, onPress }: { label: string; di
     style={[s.action, { backgroundColor: danger ? '#B3261E' : '#6534DC', backgroundImage: danger ? undefined : 'linear-gradient(105deg, #6534DC, #C923C3)' }, disabled && { opacity: 0.5 }]}><Text style={s.actionText}>{label}</Text></Pressable>;
 }
 
-export function Empty({ theme, title, text }: { theme: Theme; title: string; text: string }) {
-  const c = palettes[theme];
-  return <Card theme={theme}><View style={s.empty}><Ionicons name="notifications-outline" size={26} color={c.muted} /><Text style={[s.rowText, { color: c.ink, fontWeight: '700' }]}>{title}</Text><Text style={[s.meta, { color: c.muted, textAlign: 'center' }]}>{text}</Text></View></Card>;
-}
-
 const s = StyleSheet.create({
   page: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8, minHeight: 56 },
@@ -97,5 +92,4 @@ const s = StyleSheet.create({
   lockedText: { flex: 1, fontFamily: font, fontSize: 15, fontWeight: '600' },
   action: { minHeight: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   actionText: { fontFamily: font, fontSize: 16, fontWeight: '600', color: '#FFFFFF' },
-  empty: { alignItems: 'center', gap: 8, paddingVertical: 32, paddingHorizontal: 20 },
 });

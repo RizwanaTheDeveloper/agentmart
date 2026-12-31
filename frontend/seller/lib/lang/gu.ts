@@ -1468,6 +1468,7 @@ export const gu: Record<string, string> = {
   "Enter the 6-digit code from the SMS.": "SMS માંથી 6 અંકનો કોડ દાખલ કરો.",
   "Today": "આજે",
   "Yesterday": "ગઈકાલે",
+  "Earlier": "આ પહેલાં",
   "Read by the buyer": "ખરીદદારે વાંચ્યું",
   "None": "કોઈ નહીં",
   "Original document access": "મૂળ દસ્તાવેજ ઍક્સેસ",

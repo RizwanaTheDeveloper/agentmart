@@ -778,6 +778,8 @@ test('new published listings notify only matching history/preferences, once, wit
   for (const id of ['alert-wrong-city', 'alert-wrong-type', 'alert-rental']) await seller(id);
   assert.equal((await inbox(viewer)).length, 1, 'history must match city, type and sale/rental purpose');
   assert.equal((await call('listing-alerts')).status, 401);
+  const joined = (await call('listing-alerts', { token: viewer.token })).data.joined;
+  assert.equal(joined, (await db.prepare('SELECT created FROM buyer_users WHERE id=?').bind(viewer.user.id).first()).created, 'the welcome notification is dated when the buyer joined');
   const job = await db.prepare("SELECT * FROM buyer_push_jobs WHERE token='ExpoPushToken[test-device]'").first();
   assert.ok(job && !job.done, 'phone delivery is durably queued');
   const drain = async () => mf.dispatchFetch('http://localhost:5173/_test/push');

@@ -1957,7 +1957,10 @@ export function createBuyerHandler(
             created: string;
           }>();
         const events = await eventAlertsFor(database, user.id).catch(() => []);
+        const account = await database.prepare("SELECT created FROM buyer_users WHERE id=?").bind(user.id).first<{ created: string }>();
         return json({
+          // When the buyer joined: the date of the app's welcome notification.
+          joined: account?.created || "",
           alerts: [...events, ...alerts.results.map((a) => ({
             id: a.id,
             // "promotions": a new listing sent to everyone with Promotional notifications on; "listings": one matching the buyer's interests.

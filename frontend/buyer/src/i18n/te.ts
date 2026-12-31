@@ -2760,4 +2760,8 @@ export const te: Record<string, string> = {
   "Arterial/Major Arterial Road": "ప్రధాన రహదారి / ప్రధాన ముఖ్య రహదారి",
   "Sub Arterial Road": "ఉప ప్రధాన రహదారి",
   "{count} saved": "{count} సేవ్ చేసినవి",
+  "Today": "ఈరోజు",
+  "Yesterday": "నిన్న",
+  "Earlier": "అంతకు ముందు",
+  "You are all caught up": "అన్నీ చూసేశారు",
 };

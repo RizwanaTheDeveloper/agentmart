@@ -1468,6 +1468,7 @@ export const kn: Record<string, string> = {
   "Enter the 6-digit code from the SMS.": "SMS ನಲ್ಲಿರುವ 6 ಅಂಕಿಯ ಕೋಡ್ ನಮೂದಿಸಿ.",
   "Today": "ಇಂದು",
   "Yesterday": "ನಿನ್ನೆ",
+  "Earlier": "ಇದಕ್ಕೂ ಮೊದಲು",
   "Read by the buyer": "ಖರೀದಿದಾರರು ಓದಿದ್ದಾರೆ",
   "None": "ಯಾವುದೂ ಇಲ್ಲ",
   "Original document access": "ಮೂಲ ದಾಖಲೆ ಪ್ರವೇಶ",

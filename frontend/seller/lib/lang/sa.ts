@@ -1468,6 +1468,7 @@ export const sa: Record<string, string> = {
   "Enter the 6-digit code from the SMS.": "SMS-तः 6-अङ्कीयं सङ्केतं लिखतु।",
   "Today": "अद्य",
   "Yesterday": "ह्यः",
+  "Earlier": "इतः पूर्वम्",
   "Read by the buyer": "क्रेत्रा पठितम्",
   "None": "किमपि नास्ति",
   "Original document access": "मूल-दस्तावेज-प्रवेशः",

@@ -2726,4 +2726,8 @@ export const pa: Record<string, string> = {
   "Arterial/Major Arterial Road": "ਮੁੱਖ / ਵੱਡੀ ਮੁੱਖ ਸੜਕ",
   "Sub Arterial Road": "ਉਪ-ਮੁੱਖ ਸੜਕ",
   "{count} saved": "{count} ਸੰਭਾਲੇ ਗਏ",
+  "Today": "ਅੱਜ",
+  "Yesterday": "ਕੱਲ੍ਹ",
+  "Earlier": "ਇਸ ਤੋਂ ਪਹਿਲਾਂ",
+  "You are all caught up": "ਤੁਸੀਂ ਸਭ ਕੁਝ ਦੇਖ ਚੁੱਕੇ ਹੋ",
 };

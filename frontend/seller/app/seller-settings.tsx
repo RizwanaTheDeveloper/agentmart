@@ -11,6 +11,7 @@ import { freshAppToken } from '../lib/app-token';
 import { dateLocale, sellerLanguages, sellerDistances, sellerThemes, useActivitySeen, useSellerDistance, useSellerTheme, type SellerPrefs } from '../lib/seller-preferences';
 import { currencies, symbolOf, useSellerCurrency } from '../lib/seller-currency';
 import { preloadTranslations } from '../lib/seller-i18n';
+import { groupByDay, noticeTime } from '../../shared/notice-days';
 import { EditableAvatar } from './profile-photo';
 
 type Icon = ComponentType<{ size?: number }>;
@@ -40,7 +41,6 @@ const version = process.env.NEXT_PUBLIC_SELLER_VERSION || '';
 // The last bell request already answered, kept across visits to Settings so coming back later does not reopen the notifications.
 let handledNoticeAsk = 0;
 const roleLabel = (role: string) => role ? role.slice(0, 1).toUpperCase() + role.slice(1) : 'Seller';
-const shortDate = (iso?: string) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }) : ''; };
 
 // Seller FAQs: each answer describes what Seller Studio does today.
 const faqs = [
@@ -74,6 +74,13 @@ export default function SellerSettings(p: Props) {
     ...p.due.map(e => ({ id: 'due:' + e.id, kind: 'due' as const, e, title: `Follow-up due with ${e.name || 'a buyer'}`, at: e.nextAt as string })),
     ...activity.map(a => ({ id: a.id, kind: a.kind, propertyId: a.propertyId, title: a.kind === 'save' ? 'A buyer saved your property' : 'A buyer opened your property', at: a.at })),
   ].sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
+  // What was already seen when the page opened, so new rows stay marked as new while it is open.
+  const [seenBefore, setSeenBefore] = useState<string | null>(null);
+  if (sheet === 'notifications' && seenBefore === null) setSeenBefore(activitySeen);
+  if (sheet !== 'notifications' && seenBefore !== null) setSeenBefore(null);
+  const [now] = useState(() => Date.now());
+  const isFresh = (n: Notice) => (n.kind === 'view' || n.kind === 'save') && n.at > (seenBefore ?? activitySeen);
+  const shownNotices = notices.slice(0, 50), freshCount = shownNotices.filter(isFresh).length;
   // Opening the notifications page marks the buyer activity in it as seen.
   useEffect(() => { if (sheet === 'notifications' && activity[0]) markActivitySeen(activity[0].at); }, [sheet, activity[0]?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   // The bell opens this page straight at the notifications.
@@ -209,11 +216,19 @@ export default function SellerSettings(p: Props) {
     </Page>}
 
     {sheet === 'notifications' && <Page t={t} title="Notifications" className="ss-page-notifications" onClose={() => setSheet('')}>
-      {notices.length ? <div className="ss-card">{notices.slice(0, 50).map(n => <button type="button" key={n.id} className={'ss-row ss-press ss-kind-' + n.kind + ((n.kind === 'view' || n.kind === 'save') && n.at > activitySeen ? ' ss-fresh' : '')} onClick={() => { setSheet(''); if (n.e) p.onOpenEnquiry(n.e); else if (n.propertyId) p.onOpenProperty(n.propertyId); }}>
-        <span className="ss-row-icon">{n.kind === 'due' ? <Clock size={19} /> : n.kind === 'save' ? <Bookmark size={19} /> : n.kind === 'view' ? <Eye size={19} /> : <MessagesSquare size={19} />}</span>
-        <span className="ss-row-body"><b>{t(n.title)}</b><small>{[p.propertyTitle(String(n.e?.propertyId || n.propertyId || '')) || t(n.e ? 'Property enquiry' : 'Property'), shortDate(n.at)].filter(Boolean).join(' · ')}</small></span>
-        <ChevronRight size={18} className="ss-chevron" />
-      </button>)}</div> : <div className="ss-card ss-empty"><Bell size={26} /><strong>{t('You are all caught up')}</strong><p>{t('New buyer enquiries, follow-ups that are due, and buyers opening or saving your properties will appear here.')}</p></div>}
+      <div className="nt-hero"><span className="nt-bell" aria-hidden="true"><BellRing size={26} /></span><strong>{freshCount ? `${freshCount} ${t('New')}` : t(notices.length ? 'Notifications' : 'You are all caught up')}</strong></div>
+      {!notices.length && <p className="nt-none">{t('New buyer enquiries, follow-ups that are due, and buyers opening or saving your properties will appear here.')}</p>}
+      {groupByDay(shownNotices, now).map(group => <section key={group.day} className="nt-group"><h3>{t(group.day)}</h3>
+        {group.items.map(n => { const time = noticeTime(n.at, now, dateLocale()); return <button type="button" key={n.id} className={'nt-item ss-press nt-' + n.kind + (isFresh(n) ? ' nt-fresh' : '')} onClick={() => { setSheet(''); if (n.e) p.onOpenEnquiry(n.e); else if (n.propertyId) p.onOpenProperty(n.propertyId); }}>
+          <span className="nt-icon" aria-hidden="true">{n.kind === 'due' ? <Clock size={22} /> : n.kind === 'save' ? <Bookmark size={22} /> : n.kind === 'view' ? <Eye size={22} /> : <MessagesSquare size={22} />}</span>
+          <span className="nt-body">
+            <span className="nt-title"><b>{t(n.title)}</b>{isFresh(n) && <em>{t('NEW')}</em>}</span>
+            <span className="nt-about">{p.propertyTitle(String(n.e?.propertyId || n.propertyId || '')) || t(n.e ? 'Property enquiry' : 'Property')}</span>
+            {time && <small><Clock size={13} aria-hidden="true" />{time}</small>}
+          </span>
+          <ChevronRight size={18} className="ss-chevron" />
+        </button>; })}
+      </section>)}
     </Page>}
 
     {sheet === 'language' && <Page t={t} title="Language" onClose={() => setSheet('')}>

@@ -2728,4 +2728,8 @@ export const ta: Record<string, string> = {
   "Arterial/Major Arterial Road": "முதன்மை/பிரதான முதன்மை சாலை",
   "Sub Arterial Road": "துணை முதன்மை சாலை",
   "{count} saved": "{count} சேமிக்கப்பட்டவை",
+  "Today": "இன்று",
+  "Yesterday": "நேற்று",
+  "Earlier": "இதற்கு முன்",
+  "You are all caught up": "எல்லாவற்றையும் பார்த்துவிட்டீர்கள்",
 };

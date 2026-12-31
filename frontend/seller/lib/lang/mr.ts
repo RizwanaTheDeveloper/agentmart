@@ -1468,6 +1468,7 @@ export const mr: Record<string, string> = {
   "Enter the 6-digit code from the SMS.": "SMS मधील 6 अंकी कोड टाका.",
   "Today": "आज",
   "Yesterday": "काल",
+  "Earlier": "याआधी",
   "Read by the buyer": "खरेदीदाराने वाचले",
   "None": "काहीही नाही",
   "Original document access": "मूळ कागदपत्र प्रवेश",

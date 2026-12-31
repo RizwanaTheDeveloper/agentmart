@@ -1468,6 +1468,7 @@ export const or: Record<string, string> = {
   "Enter the 6-digit code from the SMS.": "SMS ରୁ ୬ ଅଙ୍କର କୋଡ୍ ଦିଅନ୍ତୁ।",
   "Today": "ଆଜି",
   "Yesterday": "ଗତକାଲି",
+  "Earlier": "ଏହା ପୂର୍ବରୁ",
   "Read by the buyer": "କ୍ରେତା ପଢ଼ିଛନ୍ତି",
   "None": "କିଛି ନାହିଁ",
   "Original document access": "ମୂଳ ଦଲିଲ ପ୍ରବେଶାଧିକାର",

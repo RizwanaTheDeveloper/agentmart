@@ -2726,4 +2726,8 @@ export const ur: Record<string, string> = {
   "Arterial/Major Arterial Road": "مرکزی/بڑی شاہراہ",
   "Sub Arterial Road": "ذیلی شاہراہ",
   "{count} saved": "{count} محفوظ",
+  "Today": "آج",
+  "Yesterday": "کل",
+  "Earlier": "اس سے پہلے",
+  "You are all caught up": "آپ سب کچھ دیکھ چکے ہیں",
 };

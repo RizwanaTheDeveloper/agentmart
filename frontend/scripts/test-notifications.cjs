@@ -59,3 +59,20 @@ test('seller: Studio shows the bell dot, pop-ups and save counts for buyer activ
   assert.match(studio, /new Notification\('Seller Studio'/, 'device alerts when Seller Studio is in the background');
   assert.match(read('seller/app/ui.tsx'), /stats\.saves===1\?'save':'saves'/);
 });
+
+test('buyer: the welcome message carries the joining date, never a fixed one', () => {
+  const notices = read('buyer/src/notifications.ts');
+  assert.match(notices, /id: 'welcome'[^}]*at: joined/);
+  assert.doesNotMatch(notices, /at: '\d{4}-/);
+  assert.match(read('buyer/src/state.tsx'), /setJoined\(alerts\.joined/);
+});
+
+test('notices are grouped by calendar day, and one without a date shows no time', async () => {
+  const { groupByDay, noticeDay, noticeTime } = await import('../shared/notice-days.ts');
+  const now = new Date(2026, 0, 1, 0, 30).getTime(), at = (...date) => new Date(...date).toISOString();
+  assert.equal(noticeDay(at(2026, 0, 1, 0, 1), now), 'Today');
+  assert.equal(noticeDay(at(2025, 11, 31, 23, 59), now), 'Yesterday');
+  assert.equal(noticeDay(at(2025, 11, 30, 23, 59), now), 'Earlier');
+  assert.equal(noticeTime('', now, 'en-IN'), '');
+  assert.deepEqual(groupByDay([{ at: at(2026, 0, 1, 0, 1) }, { at: '' }], now).map(g => g.day), ['Today', 'Earlier']);
+});

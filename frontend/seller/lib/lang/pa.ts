@@ -1468,6 +1468,7 @@ export const pa: Record<string, string> = {
   "Enter the 6-digit code from the SMS.": "SMS ਤੋਂ 6 ਅੰਕਾਂ ਦਾ ਕੋਡ ਦਰਜ ਕਰੋ।",
   "Today": "ਅੱਜ",
   "Yesterday": "ਕੱਲ੍ਹ",
+  "Earlier": "ਇਸ ਤੋਂ ਪਹਿਲਾਂ",
   "Read by the buyer": "ਖਰੀਦਦਾਰ ਨੇ ਪੜ੍ਹ ਲਿਆ",
   "None": "ਕੋਈ ਨਹੀਂ",
   "Original document access": "ਅਸਲ ਦਸਤਾਵੇਜ਼ ਤੱਕ ਪਹੁੰਚ",

@@ -2729,4 +2729,8 @@ export const kn: Record<string, string> = {
   "Arterial/Major Arterial Road": "ಮುಖ್ಯ/ಪ್ರಮುಖ ಮುಖ್ಯ ರಸ್ತೆ",
   "Sub Arterial Road": "ಉಪ ಮುಖ್ಯ ರಸ್ತೆ",
   "{count} saved": "{count} ಉಳಿಸಲಾಗಿದೆ",
+  "Today": "ಇಂದು",
+  "Yesterday": "ನಿನ್ನೆ",
+  "Earlier": "ಇದಕ್ಕೂ ಮೊದಲು",
+  "You are all caught up": "ಎಲ್ಲವೂ ನೋಡಿ ಮುಗಿದಿದೆ",
 };

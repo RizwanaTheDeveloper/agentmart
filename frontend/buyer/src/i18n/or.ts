@@ -2729,4 +2729,8 @@ export const or: Record<string, string> = {
   "Arterial/Major Arterial Road": "ମୁଖ୍ୟ/ପ୍ରମୁଖ ମୁଖ୍ୟ ରାସ୍ତା",
   "Sub Arterial Road": "ଉପ ମୁଖ୍ୟ ରାସ୍ତା",
   "{count} saved": "{count}ଟି ସଞ୍ଚିତ",
+  "Today": "ଆଜି",
+  "Yesterday": "ଗତକାଲି",
+  "Earlier": "ଏହା ପୂର୍ବରୁ",
+  "You are all caught up": "ଆପଣ ସବୁକିଛି ଦେଖି ସାରିଛନ୍ତି",
 };

@@ -2729,4 +2729,8 @@ export const bn: Record<string, string> = {
   "Arterial/Major Arterial Road": "প্রধান/মুখ্য ধমনী সড়ক",
   "Sub Arterial Road": "উপ-প্রধান সড়ক",
   "{count} saved": "{count}টি সংরক্ষিত",
+  "Today": "আজ",
+  "Yesterday": "গতকাল",
+  "Earlier": "এর আগে",
+  "You are all caught up": "আপনি সব দেখে ফেলেছেন",
 };

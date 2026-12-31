@@ -1468,6 +1468,7 @@ export const ml: Record<string, string> = {
   "Enter the 6-digit code from the SMS.": "SMS-ലെ 6 അക്ക കോഡ് നൽകുക.",
   "Today": "ഇന്ന്",
   "Yesterday": "ഇന്നലെ",
+  "Earlier": "ഇതിനു മുമ്പ്",
   "Read by the buyer": "വാങ്ങുന്നയാൾ വായിച്ചു",
   "None": "ഒന്നുമില്ല",
   "Original document access": "ഒറിജിനൽ രേഖ ആക്സസ്",

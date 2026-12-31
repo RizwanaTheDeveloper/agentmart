@@ -2728,4 +2728,8 @@ export const sa: Record<string, string> = {
   "Arterial/Major Arterial Road": "मुख्यमार्गः / महामार्गः",
   "Sub Arterial Road": "उपमुख्यमार्गः",
   "{count} saved": "{count} रक्षितानि",
+  "Today": "अद्य",
+  "Yesterday": "ह्यः",
+  "Earlier": "इतः पूर्वम्",
+  "You are all caught up": "भवतः सर्वं समाप्तम्",
 };

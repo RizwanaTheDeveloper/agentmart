@@ -2729,4 +2729,8 @@ export const gu: Record<string, string> = {
   "Arterial/Major Arterial Road": "મુખ્ય/મોટો ધોરી માર્ગ",
   "Sub Arterial Road": "પેટા ધોરી માર્ગ",
   "{count} saved": "{count} સાચવેલ",
+  "Today": "આજે",
+  "Yesterday": "ગઈકાલે",
+  "Earlier": "આ પહેલાં",
+  "You are all caught up": "તમે બધું જોઈ લીધું છે",
 };

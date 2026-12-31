@@ -2729,4 +2729,8 @@ export const ml: Record<string, string> = {
   "Arterial/Major Arterial Road": "പ്രധാന റോഡ് / പ്രധാന ധമനി റോഡ്",
   "Sub Arterial Road": "ഉപ പ്രധാന റോഡ്",
   "{count} saved": "{count} സംരക്ഷിച്ചു",
+  "Today": "ഇന്ന്",
+  "Yesterday": "ഇന്നലെ",
+  "Earlier": "ഇതിനു മുമ്പ്",
+  "You are all caught up": "എല്ലാം കണ്ടുകഴിഞ്ഞു",
 };

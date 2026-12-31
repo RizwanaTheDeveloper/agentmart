@@ -1468,6 +1468,7 @@ export const as_: Record<string, string> = {
   "Enter the 6-digit code from the SMS.": "SMS ৰ ৬ অংকৰ ক'ডটো দিয়ক।",
   "Today": "আজি",
   "Yesterday": "কালি",
+  "Earlier": "ইয়াৰ আগতে",
   "Read by the buyer": "ক্ৰেতাই পঢ়িছে",
   "None": "নাই",
   "Original document access": "মূল নথিৰ প্ৰৱেশাধিকাৰ",

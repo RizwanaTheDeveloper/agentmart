@@ -1468,6 +1468,7 @@ export const ta: Record<string, string> = {
   "Enter the 6-digit code from the SMS.": "SMS-இல் உள்ள 6 இலக்க குறியீட்டை உள்ளிடவும்.",
   "Today": "இன்று",
   "Yesterday": "நேற்று",
+  "Earlier": "இதற்கு முன்",
   "Read by the buyer": "வாங்குபவர் படித்தார்",
   "None": "எதுவுமில்லை",
   "Original document access": "அசல் ஆவண அணுகல்",

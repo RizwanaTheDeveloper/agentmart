@@ -14,7 +14,7 @@ type Data = { saved: string[]; compared: string[]; drafts: Draft[] };
 type RemoteState = Data & { version: number };
 type Store = Data & {
   ready: boolean; notice: string; dismiss: () => void; save: (id: string) => void; compare: (id: string) => void;  listings: BuyerListing[]; live: boolean; loading: boolean; connectionError: string; session: BuyerSession | null;
-  listingAlerts: ListingAlert[]; enquiries: BuyerEnquiry[]; refresh: () => Promise<void>; refreshEnquiries: () => Promise<void>; browse: (live: boolean) => void;
+  listingAlerts: ListingAlert[]; joined: string; enquiries: BuyerEnquiry[]; refresh: () => Promise<void>; refreshEnquiries: () => Promise<void>; browse: (live: boolean) => void;
   authenticate: (create: boolean, name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>; sendEnquiry: (propertyId: string, message: string, requestId: string) => Promise<string>;
   ensureSession: () => Promise<BuyerSession | null>; deleteAccount: (removeAccount: () => Promise<void>) => Promise<void>;
@@ -37,6 +37,8 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false), [connectionError, setConnectionError] = useState('');
   const [enquiries, setEnquiries] = useState<BuyerEnquiry[]>([]), [hydrated, setHydrated] = useState(false);
   const [listingAlerts, setListingAlerts] = useState<ListingAlert[]>([]);
+  // When this buyer joined, from the server. Empty until it is known.
+  const [joined, setJoined] = useState('');
   const dataRef = useRef(data), version = useRef(0), generation = useRef(0);
   const queue = useRef(Promise.resolve()), demoData = useRef<Data>(initial()), pending = useRef(0);
   const apply = useCallback((next: Data) => { dataRef.current = next; setData(next); }, []);
@@ -121,7 +123,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     let active = true;
     void Promise.resolve().then(() => {
       if (!active) return;
-      apply(initial()); setEnquiries([]); setListingAlerts([]); setCatalogue([]);
+      apply(initial()); setEnquiries([]); setListingAlerts([]); setJoined(''); setCatalogue([]);
       void refresh();
     });
     return () => { active = false; invalidate(); };
@@ -228,9 +230,9 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
     try {
       const [result, alerts] = await Promise.all([
         buyerApi<{ enquiries: BuyerEnquiry[] }>('enquiries', { token: session.token }).catch(() => null),
-        buyerApi<{ alerts: ListingAlert[] }>('listing-alerts', { token: session.token }).catch(() => null),
+        buyerApi<{ alerts: ListingAlert[]; joined?: string }>('listing-alerts', { token: session.token }).catch(() => null),
       ]);
-      if (current === generation.current && alerts) setListingAlerts(alerts.alerts);
+      if (current === generation.current && alerts) { setListingAlerts(alerts.alerts); setJoined(alerts.joined || ''); }
       if (current === generation.current && result) setEnquiries(result.enquiries);
     } catch { /* Keep what is shown; the next check tries again. */ }
   }, [session, live]);
@@ -248,7 +250,7 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
   }, [hydrated, live]);
   function browse(_next: boolean) { /* The sample catalogue was removed: the Buyer app only shows seller-published listings. */ }
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 7000); return () => clearTimeout(timer); }, [notice]);
-  return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, listingAlerts, enquiries, refresh, refreshEnquiries, browse, authenticate, signOut, sendEnquiry, ensureSession, deleteAccount,
+  return <Context.Provider value={{ ...data, ready, notice, dismiss: () => setNotice(''), session, live, listings: catalogue, loading, connectionError, listingAlerts, joined, enquiries, refresh, refreshEnquiries, browse, authenticate, signOut, sendEnquiry, ensureSession, deleteAccount,
     save: id => change(old => ({ ...old, saved: old.saved.includes(id) ? old.saved.filter(x => x !== id) : [...old.saved, id] })),
     compare: id => change(old => { if (!old.compared.includes(id) && old.compared.length >= 3) throw Error('Compare up to three properties. Remove one first.'); return { ...old, compared: old.compared.includes(id) ? old.compared.filter(x => x !== id) : [...old.compared, id] }; }),  }}>{children}</Context.Provider>;
 }
