@@ -18,8 +18,8 @@ import { forgetBuyerActivity, recordSellerActivity, recordShortlistChange } from
 import { legalCheck, legalMissing, readLayers, registerCache, restrictedFor } from "../lib/legal-check";
 import { recordLookup } from "../lib/record-lookup";
 import { buyRecord, historyView, keepRecord, ownsRecord, plotKey, recordCost, recordFound, recordKey, recordTile } from "../lib/record-views";
-import { ecourtsCase, ecourtsKey } from "../lib/ecourts";
-import { courtCnr } from "../../../frontend/shared/court-case";
+import { ecourtsCase, ecourtsKey, ecourtsSearch } from "../lib/ecourts";
+import { courtCnr, courtSearchKinds } from "../../../frontend/shared/court-case";
 import { runTool, toolRedact } from "../lib/register-tools";
 import { isAdmin } from "../lib/access";
 import { GEMINI_FLASH_LITE_GENERATE_URL } from "../config/external-services";
@@ -1165,7 +1165,7 @@ export function createBuyerHandler(
         // ones count against the limits: 10 a day per person, and COURT_CASE_DAILY_LIMIT (default 30) for everyone.
         const key = options.court?.key ?? ecourtsKey();
         if (path === "court/status") return json({ enabled: !!key });
-        if (path !== "court/case") fail("Not found.", 404);
+        if (!["court/case", "court/search"].includes(path)) fail("Not found.", 404);
         if (!key) fail("Court case lookup is not set up on this server.", 503);
         const seller = req.headers.get("authorization")
           ? null
@@ -1173,6 +1173,28 @@ export function createBuyerHandler(
         const person = seller
           ? `seller:${seller.userId}`
           : `buyer:${(await session()).user.id}`;
+        if (path === "court/search") {
+          const by = courtSearchKinds.find((x) => x.value === url.searchParams.get("by"))?.value;
+          const words = (url.searchParams.get("words") || "").trim().replace(/\s+/g, " ");
+          const state = url.searchParams.get("state") || "";
+          if (!by) fail("Choose what to search by.");
+          if (words.length < 3 || words.length > 80) fail("Enter 3 to 80 letters to search for.");
+          if (state && !/^[A-Z]{2}$/.test(state)) fail("Unknown state.");
+          // The kept answer is filed under a hash, so the searched words are not stored.
+          const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${by}:${state}:${words.toLowerCase()}`));
+          const hash = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+          const found = await registerCache(database, now)(
+            `court-search:${hash}`,
+            86400000,
+            async () => {
+              await limit(`court-search:${person}`, 10, 86400000);
+              const most = Number(process.env.COURT_CASE_DAILY_LIMIT || 30);
+              await limit("court-case-all", Number.isInteger(most) && most >= 0 ? most : 30, 86400000);
+              return ecourtsSearch(by!, words, state, { key, fetcher: options.court?.fetcher });
+            },
+          );
+          return json({ ...found.data, fetchedAt: found.fetchedAt });
+        }
         const cnr = courtCnr(url.searchParams.get("cnr") || "");
         if (!cnr)
           fail("Enter the 16-character CNR number, such as APGN010001232024.");

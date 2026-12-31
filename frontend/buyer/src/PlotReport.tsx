@@ -26,7 +26,7 @@ const day = (value?: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(valu
 const restriction = (kind = '') => kind === 'prohibited_22a' ? 'Prohibited from registration (s.22A)' : kind.replace(/_/g, ' ');
 // The other kinds of record, each shown when the register holds some.
 const sections: [string, string, string?][] = [
-  ['Charges and encumbrances', 'charges', 'None listed in this service.'], ['Court cases', 'court_cases', 'None listed in this service.'], ['Revenue court cases', 'revenue_court_cases'],
+  ['Charges and encumbrances', 'charges', 'None listed in this service.'], 
   ['Deeds', 'deeds'], ['Land record changes', 'mutations'], ['Land records', 'land_records'], ['Planning', 'planning'], ['Plans and maps', 'plans'], ['Documents', 'documents'],
   ['Notices', 'notices'], ['Building permissions', 'building_permissions'], ['RERA projects', 'rera_projects'], ['Buildings', 'buildings'], ['Property tax', 'property_tax'], ['Land acquisition in the village', 'acquisition_in_village'],
 ];
@@ -45,7 +45,7 @@ const tone = (name: Tone) => {
 };
 const sectionLooks: Record<string, [Icon, Tone]> = {
   'The plot': ['document-text', 'sky'], 'Plot map': ['map', 'green'], 'Neighbouring plots': ['grid', 'pink'],
-  'Court cases': ['briefcase', 'orange'], 'Charges and encumbrances': ['wallet', 'orange'], 'Allotted plots on this survey number': ['home', 'pink'],
+  'Charges and encumbrances': ['wallet', 'orange'], 'Allotted plots on this survey number': ['home', 'pink'],
 };
 // What a quick-check tile shows for each of the provider's verdicts.
 const checkLooks: Record<string, [Icon, Tone]> = { ok: ['checkmark', 'green'], bad: ['close', 'red'], warn: ['alert', 'orange'], wait: ['time', 'orange'] };
@@ -71,7 +71,7 @@ export default function PlotReport({ data }: { data: PlotRecord }) {
   const area = data.area_sqm ? `${number(data.area_sqm)} sq m (${(data.area_sqm / 4046.86).toFixed(2)} acres)` : '';
   const restricted = [...new Set((data.restricted_land || []).map(x => restriction(x.kind)))];
   const allotted = (Array.isArray(data.authority_allotments) ? data.authority_allotments : []) as Record<string, unknown>[];
-  const checks: Check[] = [...(data.quick_check?.checks || []).filter(c => c.label !== 'Value at government rate'), ...(around.length ? [{ tone: 'info', label: 'Neighbouring plots', value: `${around.length}` }] : [])];
+  const checks: Check[] = [...(data.quick_check?.checks || []).filter(c => c.label !== 'Value at government rate' && !/court/i.test(c.label || '')), ...(around.length ? [{ tone: 'info', label: 'Neighbouring plots', value: `${around.length}` }] : [])];
   return <View style={s.report}>
     <View style={s.hero}>
       <View style={s.bubbleBig} /><View style={s.bubbleSmall} />

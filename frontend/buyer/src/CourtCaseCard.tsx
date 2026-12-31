@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { courtCaseLines, courtCaseNote, courtCnr, type CourtCase } from '../../shared/court-case';
+import { courtCaseLines, courtCnr, type CourtCase } from '../../shared/court-case';
 import { AppText as Text } from './AppText';
 import { t } from './i18n';
 import { courtCaseEnabled, courtCaseLookup } from './register';
@@ -39,8 +39,6 @@ export default function CourtCaseCard() {
       {courtCaseLines(found).map(([label, value]) => <View key={label} style={s.line}><Text style={s.key}>{t(label)}</Text><Text style={s.value}>{value}</Text></View>)}
       {found.hearings.length > 0 && <Text style={s.group}>{t('Hearing history')}</Text>}
       {found.hearings.map((x, i) => <View key={i} style={s.line}><Text style={s.key}>{x.date}</Text><Text style={s.value}>{x.purpose || '—'}</Text></View>)}
-      <Text style={s.small}>{t(courtCaseNote)}</Text>
-      <Text style={s.small}>{found.source}{found.fetchedAt ? ` · ${found.fetchedAt.slice(0, 10)}` : ''}</Text>
     </View>}
   </View>;
 }
@@ -58,5 +56,4 @@ const s = themed(() => StyleSheet.create({
   key: { width: '40%', fontSize: 13, lineHeight: 18, color: colors.muted },
   value: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '600', color: colors.ink },
   group: { fontSize: 13, fontWeight: '800', color: colors.green, marginTop: 6 },
-  small: { fontSize: 11, lineHeight: 16, color: colors.muted },
 }));
