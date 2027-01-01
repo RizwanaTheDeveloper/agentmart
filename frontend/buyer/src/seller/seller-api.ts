@@ -9,7 +9,7 @@ export class SellerApiError extends Error {
 export async function sellerApi<T>(path: string, options: { token: string; method?: string; body?: unknown }): Promise<T> {
   const base = process.env.EXPO_PUBLIC_API_URL || sellerAddress().url;
   if (!base) throw new SellerApiError('Seller Studio is not configured for this build.', 0);
-  const url = new URL(`/api/${path}`, base).toString();
+  const url = `${base.replace(/\/+$/, '')}/api/${path}`;
   const hasBody = options.body !== undefined;
   let response: Response;
   try {
