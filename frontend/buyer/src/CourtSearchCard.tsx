@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 import { courtCnr, courtMatchLines, courtMatchTitle, courtSearchKinds, type CourtSearch, type CourtSearchKind } from '../../shared/court-case';
 import { AppText as Text } from './AppText';
 import CaseStatusButtons from './CaseStatusButtons';
@@ -14,7 +14,8 @@ import { colors, gradients, themed } from './theme';
 // Court cases from one box (eCourtsIndia): one case by its CNR number, or the cases of a party, advocate, judge, act
 // or general text. A match can be another person with the same name. Shown only when the server has a court-data key.
 const kinds = [{ value: 'cnr', label: 'CNR number', example: 'APGN010001232024' }, ...courtSearchKinds] as const;
-export default function CourtSearchCard() {
+// buttonColor: the colour band of the page the card sits on, so its button matches the page.
+export default function CourtSearchCard({ buttonColor }: { buttonColor?: ViewStyle }) {
   const auth = useRecordsClient();
   const [enabled, setEnabled] = useState(false), [by, setBy] = useState<CourtSearchKind | 'cnr'>('cnr'), [cnr, setCnr] = useState(''), [words, setWords] = useState(''), [state, setState] = useState('AP');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [found, setFound] = useState<CourtSearch | null>(null);
@@ -44,8 +45,8 @@ export default function CourtSearchCard() {
     {by !== 'cnr' && <Dropdown compact soft hideLabel title={t('State')} options={[{ label: t('Andhra Pradesh'), value: 'AP' }, { label: t('All states'), value: '' }]} value={state} onChange={v => { setState(v); clear(); }} />}
     <TextInput accessibilityLabel={t(example)} value={words} onChangeText={v => { setWords(v); clear(); }} onSubmitEditing={() => void run()} placeholder={t(example)} placeholderTextColor={colors.muted}
       autoCorrect={false} autoCapitalize={by === 'cnr' ? 'characters' : 'sentences'} returnKeyType="search" style={s.input} />
-    {!auth.signedIn ? <Pressable accessibilityRole="button" onPress={() => router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } })} style={s.button}><Text style={s.buttonText}>{t('Sign in as a buyer to look up records')}</Text></Pressable>
-    : <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run()} style={[s.button, busy && { opacity: 0.6 }]}><Ionicons name="search-outline" size={18} color="white" /><Text style={s.buttonText}>{busy ? t('Checking records…') : t('Search')}</Text></Pressable>}
+    {!auth.signedIn ? <Pressable accessibilityRole="button" onPress={() => router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } })} style={[s.button, buttonColor]}><Text style={s.buttonText}>{t('Sign in as a buyer to look up records')}</Text></Pressable>
+    : <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run()} style={[s.button, buttonColor, busy && { opacity: 0.6 }]}><Ionicons name="search-outline" size={18} color="white" /><Text style={s.buttonText}>{busy ? t('Checking records…') : t('Search')}</Text></Pressable>}
     {!!cnr && <CaseStatusButtons key={cnr} cases={[{ cnr }]} />}
     {busy && <ActivityIndicator color={colors.green} />}
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}

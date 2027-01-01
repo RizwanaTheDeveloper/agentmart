@@ -15,6 +15,7 @@ import { t } from './i18n';
 import { isDarkTheme } from './palette';
 import PlacePicker from './PlacePicker';
 import RecordCards from './RecordCards';
+import { band, bands, recordTones, type Tone } from './record-tones';
 import { restrictionName } from '../../shared/legal-report';
 import PlotReport, { type PlotRecord } from './PlotReport';
 import { useRecordsClient } from './records-client';
@@ -24,7 +25,6 @@ import { colors, gradients, themed } from './theme';
 // The property record services on the Legal page, as a grid of tiles in two tabs. Each record of the "Before buying" tab
 // costs the buyer 3 coins the first time, and a RERA project or agent 5; each is free after that (backend/src/lib/record-views.ts). A tile opens an app screen, the free official EC site, or one of the government record tools (shared/register-tools.ts).
 type Icon = keyof typeof Ionicons.glyphMap;
-type Tone = 'violet' | 'pink' | 'sky' | 'orange' | 'green';
 type Tile = { id: string; label: string; icon: Icon; tone: Tone; help: string } & ({ tool: string; fields?: string[]; need?: string[]; missing?: string; casesOnly?: boolean } | { href: Href });
 // fields: the tool's parameters shown, in order; need: those that must be filled in here; missing: what to say when nothing is found.
 type ToolTile = Tile & { tool: string; fields?: string[]; need?: string[]; missing?: string; casesOnly?: boolean };
@@ -55,22 +55,7 @@ const tabs: { name: string; tiles: Tile[] }[] = [
 const price = (id: string) => id.startsWith('rera-') ? '5 coins' : tabs[0].tiles.some(x => x.id === id) ? '3 coins' : '';
 const recordTile = (id: string) => tabs.flatMap(x => x.tiles).find((x): x is ToolTile => x.id === id && 'tool' in x);
 
-const tones = (): Record<Tone, { ink: string; tint: string }> => {
-  const dark = isDarkTheme();
-  return {
-    violet: { ink: dark ? '#CDB5FA' : '#6534DC', tint: dark ? '#37264B' : '#F1EBFE' },
-    pink: { ink: dark ? '#F0A6E2' : '#C923C3', tint: dark ? '#45263F' : '#FDEAF6' },
-    sky: { ink: dark ? '#9CC8F5' : '#3B8FE8', tint: dark ? '#22324A' : '#E6F1FD' },
-    orange: { ink: dark ? '#F3BE85' : '#D8731F', tint: dark ? '#43301F' : '#FFF1E0' },
-    green: { ink: dark ? '#7CCDB2' : '#187D68', tint: dark ? '#1F3A32' : '#E3F6EE' },
-  };
-};
-
-// The colour band at the top of each record page, in the colour of its tile. Dark enough for white text.
-const bands: Record<Tone, [string, string]> = {
-  violet: ['#7B4BEA', '#5326C4'], pink: ['#C93BB4', '#8E238C'], sky: ['#2F7FD8', '#1F55A8'], orange: ['#C96A12', '#9C4608'], green: ['#1A8A70', '#0F5A49'],
-};
-const band = (tone: Tone) => ({ backgroundColor: bands[tone][0], backgroundImage: `linear-gradient(135deg, ${bands[tone][0]}, ${bands[tone][1]})` });
+const tones = () => recordTones(isDarkTheme());
 
 // Seller Studio shows the same two tabs, named for selling.
 const sellerTabs = ['Before selling', 'After selling'];
@@ -164,7 +149,7 @@ function ToolPage({ tile }: { tile: ToolTile }) {
     </View>
     {/* Scrolls the box being typed in above the keyboard; the gap leaves room for the Look up button too. */}
     <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" bottomOffset={90} contentContainerStyle={s.pageBody}>
-      {tile.id === 'court-cases' && <View style={{ marginBottom: 16 }}><CourtSearchCard /></View>}
+      {tile.id === 'court-cases' && <View style={{ marginBottom: 16 }}><CourtSearchCard buttonColor={band(tile.tone)} /></View>}
       <View style={s.page}>
         <View style={s.sectionHead}><View style={[s.sectionIcon, { backgroundColor: look.tint }]}><Ionicons name="create-outline" size={16} color={look.ink} /></View><Text style={s.sectionTitle}>{t('Enter the details')}</Text></View>
         {params.map(p => p.name !== picks ? field(p) : <View key={p.name} style={{ gap: 16 }}>

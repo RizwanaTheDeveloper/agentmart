@@ -63,6 +63,10 @@ async function freePort() {
     for (const label of ['Acquisition costs (%)', 'Annual holding cost (INR)', 'Inflation assumption (%)', 'Downside rate (%)', 'Moderate rate (%)', 'Higher-growth rate (%)']) await expect(page.getByLabel(label, { exact: true })).toBeVisible();
     await page.getByLabel('Acquisition costs (%)', { exact: true }).fill('8');
     await page.getByLabel('Inflation assumption (%)', { exact: true }).fill('5');
+    // The comparison waits for a price and the button.
+    await expect(page.getByRole('button', { name: 'Compare the scenarios', exact: true })).toHaveCount(0);
+    await page.getByLabel('Purchase price (INR)', { exact: true }).fill('5000000');
+    await page.getByRole('button', { name: 'Compare the scenarios', exact: true }).click();
     await expect(page.getByText("Net sale proceeds in today's money", { exact: true })).toHaveCount(3);
     await page.screenshot({ path: path.join(outputs, 'seller-scenarios.png'), fullPage: true });
     await page.setViewportSize({ width: 393, height: 852 });

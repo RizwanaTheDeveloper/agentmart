@@ -52,8 +52,6 @@ export const styles = themed(() => StyleSheet.create({
   empty: { backgroundColor: colors.surface, borderRadius: 24, padding: 24, borderWidth: 1, borderColor: colors.line, alignItems: 'center', gap: 14 },
   panel: { padding: 16, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, borderRadius: 24, gap: 12, ...lift },
   message: { minHeight: 120, fontFamily: fonts.regular, borderWidth: 1, borderColor: colors.line, borderRadius: 24, padding: 14, fontSize: 16, lineHeight: 23, color: colors.ink, backgroundColor: colors.surface, textAlignVertical: 'top' },
-  compareColumn: { width: 255, borderWidth: 1, borderColor: colors.line, borderRadius: 12, backgroundColor: colors.surface, overflow: 'hidden' },
-  comparisonValue: { borderTopWidth: 1, borderColor: colors.line, padding: 15, minHeight: 82, gap: 6 },
   toast: { position: 'absolute', left: 16, right: 16, bottom: 18, borderRadius: 12, backgroundColor: colors.deep, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   toastText: { flex: 1, color: 'white', lineHeight: 21, fontSize: 14 },
 }));

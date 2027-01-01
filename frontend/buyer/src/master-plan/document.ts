@@ -1,6 +1,6 @@
 import { mapImageUrl, planningLayers } from './api';
 import { APCRDA_GIS_ORIGIN, LEAFLET_CSS_SRI, LEAFLET_CSS_URL, LEAFLET_JS_SRI, LEAFLET_JS_URL, OSM_TILE_ORIGIN, OSM_TILE_TEMPLATE, UNPKG_ORIGIN } from '../constants';
-import { colors } from '../palette';
+import { colors, gradients, isDarkTheme } from '../palette';
 import { webTypography } from '../buyer-tools/web-theme';
 import { darkStyles } from '../buyer-tools/dark-css';
 import { pageTranslator } from './translate-page';
@@ -14,19 +14,85 @@ export function masterPlanDocument(channel: string, center?: { lat: number; lon:
   return darkStyles(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' ${UNPKG_ORIGIN}; style-src 'unsafe-inline' ${UNPKG_ORIGIN}; font-src data:; img-src data: blob: ${APCRDA_GIS_ORIGIN} ${OSM_TILE_ORIGIN} ${UNPKG_ORIGIN}; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="${LEAFLET_CSS_URL}" integrity="${LEAFLET_CSS_SRI}" crossorigin="anonymous">
-  <style>*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:system-ui,sans-serif;color:${colors.ink};background:${colors.background}}body{display:flex;flex-direction:column}button,input{font:inherit;min-height:44px;border:1px solid ${colors.line};border-radius:8px;padding:10px}button{cursor:pointer;background:${colors.fill};color:white}button:disabled{opacity:.5}button:focus-visible,input:focus-visible{outline:3px solid ${colors.emerald};outline-offset:2px}.search{display:flex;gap:8px;padding:12px;background:white}.search input{flex:1;min-width:0}.body{display:flex;flex:1;min-height:0}aside{width:250px;overflow:auto;padding:16px;background:white;border-right:1px solid ${colors.line}}#map{flex:1;min-width:0;min-height:300px}h2{font-size:17px;margin:0 0 12px}h3{font-size:15px;margin:16px 0 8px}.layer{display:flex;gap:8px;align-items:center;font-size:14px;min-height:44px}.layer input{min-height:auto;width:18px;height:18px;accent-color:${colors.green}}.note,#status{font-size:12px;line-height:1.6;color:${colors.muted}}#status{padding:0 12px 10px;background:white}.error{color:${colors.danger}!important}.record{padding:12px 0;border-top:1px solid ${colors.line}}.record dl{display:grid;grid-template-columns:1fr 1fr;gap:7px;font-size:12px;margin:8px 0}.record dt{color:${colors.muted}}.record dd{margin:0;overflow-wrap:anywhere}.opacity{display:flex;align-items:center;gap:8px;font-size:13px;margin:10px 0}.opacity input{flex:1;min-height:auto;padding:0;accent-color:${colors.green}}.plotlabel{background:#fff;border:1px solid #d95722;border-radius:6px;color:${colors.ink};font-weight:700;font-size:12px;padding:2px 6px;box-shadow:none}.legend{display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0}.legend img{max-width:36px;max-height:28px}#retry{margin-top:8px}#reset{background:white;color:${colors.ink}}.leaflet-container{font:inherit}.empty{font-size:13px;color:${colors.muted}}@media(max-width:700px){body{overflow-y:auto;-webkit-overflow-scrolling:touch}.body{flex-direction:column;flex:none;min-height:auto}#map{order:-1;flex:none;height:58vh;min-height:320px}aside{width:100%;max-height:none;overflow:visible;border-right:0;border-top:1px solid ${colors.line}}.search{flex-wrap:wrap}.search input{flex-basis:65%}#reset{flex:1}}.leaflet-popup-content p{margin:6px 0;line-height:1.4}.leaflet-popup-content strong{display:block;font-size:14px;line-height:1.4}.leaflet-popup-content small{display:block;margin-top:8px}
-${webTypography}
-
-.search,aside,#status,#reset,.plotlabel{background:${colors.surface}}
-/* The status line keeps one line of room even when empty, so "Loading..." appearing after each map move no longer pushes the map and page down and up. */
-#status{min-height:29px}html,body{overscroll-behavior:none}
+  <style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;color:${colors.ink};overscroll-behavior:none}
 /* Pinching zooms only the map, never the page (the page zooming at the same time made the map shake). */
 html,body{touch-action:pan-x pan-y}#map{touch-action:none}
-button,input{border-color:${colors.line}}
+html{background-color:${colors.background};background-image:${gradients.page};background-attachment:fixed}
+body{display:flex;flex-direction:column}
+button,input{font:inherit;min-height:44px}
+button{cursor:pointer;border:0;border-radius:999px;padding:10px 20px;font-size:15px;font-weight:700;color:white;background-color:${colors.fill};background-image:${gradients.primary};transition:transform .1s ease}
+button:active{transform:scale(.97)}button:disabled{opacity:.55}
+button:focus-visible,input:focus-visible{outline:3px solid ${colors.green};outline-offset:2px}
+${webTypography}
+
+/* Search: one pill holding the icon, the box and the button. */
+.search{flex:none;padding:14px 16px}
+.searchbox{display:flex;align-items:center;gap:8px;max-width:640px;padding:5px 5px 5px 16px;border:1px solid ${colors.line};border-radius:999px;background:${colors.surface};box-shadow:0 12px 28px -16px rgba(101,52,220,.5)}
+.searchbox:focus-within{border-color:${colors.green}}
+.searchbox svg{flex:none;color:${colors.green}}
+.searchbox input{flex:1;min-width:0;border:0;padding:8px 0;font-size:16px;color:${colors.ink};background:transparent;outline:none;text-overflow:ellipsis}
+.searchbox input::placeholder{color:${colors.muted}}
+.searchbox button{flex:none;white-space:nowrap}
+
+.body{display:flex;flex:1;min-height:0;gap:16px;padding:0 16px 16px}
+.mapwrap{position:relative;flex:1;min-width:0;min-height:300px;overflow:hidden;isolation:isolate;border:1px solid ${colors.line};border-radius:26px;box-shadow:0 18px 36px -20px rgba(101,52,220,.55)}
+#map{width:100%;height:100%}
+/* The status floats over the map, so "Loading..." appearing after each move no longer pushes the page down and up. */
+#status{position:absolute;z-index:1001;left:50%;bottom:34px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:8px 16px;border-radius:999px;font-size:12px;line-height:1.5;font-weight:600;text-align:center;color:${colors.ink};background:${colors.surface};box-shadow:0 8px 20px -8px rgba(40,20,90,.45);pointer-events:none}
+#status:empty{opacity:0}
+#status.error{border-radius:16px}.error{color:${colors.danger}!important}
+#reset{position:absolute;z-index:1001;right:12px;top:12px;display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:15px;color:${colors.green};background:${colors.surface};box-shadow:0 8px 20px -8px rgba(40,20,90,.45)}
+
+aside{width:310px;overflow:auto;display:grid;gap:14px;align-content:start}
+.card{min-width:0;padding:16px;border:1px solid ${colors.line};border-radius:24px;background:${colors.surface};box-shadow:0 14px 34px -24px rgba(101,52,220,.5)}
+h2{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px;line-height:1.35;font-weight:800;color:${colors.ink}}
+h2 span{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:12px;color:${colors.green};background:${colors.soft}}
+
+/* Each layer is a row with a switch at its end. */
+.layer{display:flex;flex-direction:row-reverse;align-items:center;gap:12px;min-height:48px;font-size:14px;font-weight:600;cursor:pointer}
+.layer span{flex:1;min-width:0}.layer+.layer{border-top:1px solid ${colors.line}}
+.layer input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:44px;height:26px;min-height:0;margin:0;padding:0;border:0;border-radius:999px;background-color:${isDarkTheme() ? '#5D4A69' : colors.peach};cursor:pointer;transition:background-color .15s ease}
+.layer input::after{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background-image:linear-gradient(#fff,#fff);box-shadow:0 2px 5px rgba(40,20,90,.35);transition:transform .15s ease}
+.layer input:checked{background-color:${colors.fill};background-image:${gradients.primary}}
+.layer input:checked::after{transform:translateX(18px)}
+.opacity{display:flex;align-items:center;gap:10px;margin:8px 0 12px;padding:8px 14px;border-radius:16px;font-size:13px;font-weight:600;background:${colors.soft}}
+.opacity input{flex:1;min-width:0;min-height:28px;margin:0;padding:0;background:transparent;accent-color:${colors.fill}}
+#opacityValue{min-width:38px;text-align:right;color:${colors.green};font-weight:800}
+#retry{width:100%;color:${colors.green};background-color:${colors.soft};background-image:${gradients.soft}}
+
+.note,.empty,#results>p,#legend p{margin:6px 0 0;font-size:13px;line-height:1.55;color:${colors.muted}}
+.record{margin-top:10px;padding:14px;border-radius:18px;background:${colors.soft}}
+.record strong{font-size:14px;color:${colors.green}}
+.record dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;margin:10px 0 0;font-size:13px;line-height:1.4}
+.record dt{color:${colors.muted}}.record dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+#legend>div+div{margin-top:12px;padding-top:12px;border-top:1px solid ${colors.line}}#legend strong{font-size:13px}
+.legend{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:12.5px;line-height:1.4}.legend img{max-width:36px;max-height:28px;border-radius:6px}
+.plotlabel{padding:3px 9px;border:1px solid #d95722;border-radius:999px;font-size:12px;font-weight:700;color:${colors.ink};background:${colors.surface};box-shadow:none}
+
+/* Leaflet's own controls and popups, in the app's look. */
+.leaflet-container{font:inherit}
+.leaflet-touch .leaflet-bar,.leaflet-bar{overflow:hidden;border:0;border-radius:15px;box-shadow:0 8px 20px -8px rgba(40,20,90,.45)}
+.leaflet-touch .leaflet-bar a,.leaflet-bar a{width:42px;height:42px;line-height:42px;font-size:21px;color:${colors.green};background-color:${colors.surface};border-color:${colors.line}}
+.leaflet-left .leaflet-control{margin-left:12px}.leaflet-top .leaflet-control{margin-top:12px}
+/* The credit line can fill the whole width on a phone: the scale sits above it. */
+.leaflet-control-attribution{font-size:10px;line-height:1.5;padding:1px 8px}
+.leaflet-bottom.leaflet-left{bottom:16px}.leaflet-control-scale-line{font-size:10px;border-radius:0 0 4px 4px}
+.leaflet-popup-content-wrapper{border-radius:18px;color:${colors.ink};background:${colors.surface};box-shadow:0 14px 30px -12px rgba(40,20,90,.5)}
+.leaflet-popup-content{margin:14px 16px;font-size:13px}.leaflet-popup-content p{margin:6px 0;line-height:1.4}
+.leaflet-popup-content strong{display:block;padding-right:12px;font-size:14px;line-height:1.4;color:${colors.green}}
+.leaflet-popup-content small{display:block;margin-top:8px;color:${colors.muted}}
+
+@media(max-width:700px){body{overflow-y:auto;-webkit-overflow-scrolling:touch}.search{padding:12px 14px}.body{flex-direction:column;flex:none;min-height:auto;gap:14px;padding:0 14px 20px}.mapwrap{order:-1;flex:none;height:58vh;min-height:320px}aside{width:100%;overflow:visible}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 </style></head><body>
-  <form class="search" id="search"><input id="code" aria-label="CRDA plot code" placeholder="Enter exact CRDA plot code" maxlength="80" required><button id="find" type="submit">Find plot</button><button id="reset" type="button">Reset map</button></form>
-  <div id="status" role="status" aria-live="polite">Loading master plan map...</div>
-  <div class="body"><aside><h2>Master plan layers</h2><div id="layers"></div><label class="opacity">Overlay<input id="opacity" type="range" min="10" max="100" value="45" aria-label="Overlay opacity"><span id="opacityValue">45%</span></label><button id="retry" type="button">Refresh layers</button><h3>Selected plot / location</h3><div id="results" aria-live="polite"><p class="empty">Search a plot code or click the map to inspect the selected layers.</p></div><h3>Source legend</h3><div id="legend"></div></aside><div id="map" aria-label="CRDA master plan map"></div></div>
+  <form class="search" id="search"><div class="searchbox"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="code" aria-label="CRDA plot code" placeholder="Enter exact CRDA plot code" maxlength="80" required><button id="find" type="submit">Find plot</button></div></form>
+  <div class="body"><aside>
+    <section class="card"><h2><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg></span>Master plan layers</h2><div id="layers"></div><label class="opacity">Overlay<input id="opacity" type="range" min="10" max="100" value="45" aria-label="Overlay opacity"><span id="opacityValue">45%</span></label><button id="retry" type="button">Refresh layers</button></section>
+    <section class="card"><h2><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.5 7-11.5a7 7 0 0 0-14 0C5 14.500 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg></span>Selected plot / location</h2><div id="results" aria-live="polite"><p class="empty">Search a plot code or click the map to inspect the selected layers.</p></div></section>
+    <section class="card"><h2><span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg></span>Source legend</h2><div id="legend"></div></section>
+  </aside><div class="mapwrap"><div id="map" aria-label="CRDA master plan map"></div><button id="reset" type="button" aria-label="Reset map" title="Reset map"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.700"/><path d="M3 4v5h5"/></svg></button><div id="status" role="status" aria-live="polite">Loading master plan map...</div></div></div>
   <script>
   const channel=${literal(channel)},layers=${literal(layers)},pending=new Map();let sequence=0;
   const send=(type,data)=>{const message={channel,type,data};if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(message));else parent.postMessage(message,'*')};

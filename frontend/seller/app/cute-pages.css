@@ -180,6 +180,131 @@ html[data-theme="dark"] .workspace-page.cute-page .sc-result { background: linea
 .workspace-page.cute-page .research-selector { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; overflow: visible; }
 .workspace-page.cute-page .research-selector .segmented-selector-option { min-height: 32px; padding: 5px 8px; gap: 6px; font-size: .78rem; justify-content: center; text-align: center; white-space: normal; line-height: 1.2; }
 
+/* Plot references: a violet card to find a plot, a pink one to import a file, then the saved plots. */
+.workspace-page.cute-page .plot-tools { gap: 16px; }
+.workspace-page.cute-page .plot-card {
+  --tone: var(--ov-violet); --tint: #F1EBFE; position: relative; overflow: hidden; padding: 20px;
+  border-radius: 28px; border: 1px solid var(--ov-line); box-shadow: var(--ov-shadow);
+  background: linear-gradient(170deg, var(--tint) 0, var(--ov-card) 130px);
+}
+.workspace-page.cute-page .plot-card.pink { --tone: var(--ov-pink); --tint: #FDEAF6; display: flex; flex-direction: column; }
+/* A soft bubble in the corner, like the Overview tiles. */
+.workspace-page.cute-page .plot-card::after {
+  content: ''; position: absolute; right: -36px; top: -44px; width: 124px; height: 124px; border-radius: 50%;
+  background: var(--tone); opacity: 0.07; pointer-events: none;
+}
+.workspace-page.cute-page .plot-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.workspace-page.cute-page .plot-card-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.1rem; line-height: 1.3; font-weight: 800; color: var(--ov-ink); }
+.workspace-page.cute-page .plot-icon {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 15px;
+  background: var(--ov-card); color: var(--tone); box-shadow: 0 8px 18px -10px var(--tone);
+}
+.workspace-page.cute-page .plot-card-head .badge { position: relative; z-index: 1; border: 0; border-radius: 999px; padding: 5px 11px; background: var(--ov-card); color: var(--tone); font-weight: 700; }
+.workspace-page.cute-page .plot-card > p.muted { margin: 0 0 16px; font-size: .875rem; line-height: 1.55; color: var(--ov-soft); }
+.workspace-page.cute-page .plot-mode { min-width: 0; margin: 0 0 14px; padding: 0; border: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.workspace-page.cute-page .plot-mode legend { padding: 0; margin-bottom: 7px; }
+.workspace-page.cute-page .plot-mode legend, .workspace-page.cute-page .plot-card .field > span { font-size: .8125rem; font-weight: 700; color: var(--ov-ink); }
+.workspace-page.cute-page .plot-mode label { position: relative; display: flex; cursor: pointer; }
+.workspace-page.cute-page .plot-mode input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.workspace-page.cute-page .plot-mode span {
+  flex: 1; display: grid; place-items: center; min-height: 44px; padding: 6px 10px; border-radius: 16px; text-align: center; line-height: 1.25;
+  border: 1.5px solid var(--ov-line); background: var(--ov-card); color: var(--ov-soft); font-size: .84rem; font-weight: 600;
+}
+.workspace-page.cute-page .plot-mode input:checked + span { border-color: var(--ov-violet); background: #F1EBFE; color: var(--ov-violet); font-weight: 700; }
+.workspace-page.cute-page .plot-mode input:focus-visible + span { outline: 2px solid var(--ov-violet); outline-offset: 2px; }
+.workspace-page.cute-page .plot-card .field { margin: 0; }
+.workspace-page.cute-page .plot-card .field input { min-height: 50px; padding: 10px 16px; border-radius: 16px; border: 1.5px solid var(--ov-line); }
+.workspace-page.cute-page .plot-card .field input:focus { outline: none; border-color: var(--ov-violet); box-shadow: 0 0 0 4px rgba(101, 52, 220, 0.12); }
+.workspace-page.cute-page .plot-card .btn { width: 100%; min-height: 50px; margin: 16px 0 0; justify-content: center; border-radius: 999px; font-size: .92rem; font-weight: 700; }
+.workspace-page.cute-page .plot-card form .btn { box-shadow: 0 14px 26px -14px rgba(214, 58, 189, 0.8); }
+.workspace-page.cute-page .plot-card .upload {
+  flex: 1; justify-content: center; margin: 0; padding: 24px 16px; gap: 6px; border-radius: 22px;
+  border: 2px dashed #E9BFE0; background: linear-gradient(135deg, #FAF6FF, #FFF2FA); color: var(--ov-soft);
+}
+.workspace-page.cute-page .plot-card .upload:hover { border-color: var(--ov-pink); }
+.workspace-page.cute-page .plot-card .upload:focus-within { outline: 2px solid var(--ov-pink); outline-offset: 2px; }
+.workspace-page.cute-page .plot-card .upload > svg {
+  box-sizing: border-box; width: 52px; height: 52px; padding: 14px; margin-bottom: 6px; border-radius: 18px; color: #FFFFFF;
+  background: linear-gradient(135deg, var(--fill-violet), var(--fill-pink)); box-shadow: 0 12px 22px -12px rgba(214, 58, 189, 0.8);
+}
+.workspace-page.cute-page .plot-card .upload strong { font-size: .95rem; font-weight: 700; color: var(--ov-ink); }
+.workspace-page.cute-page .plot-results { margin-top: 16px; border-radius: 28px; border: 1px solid var(--ov-line); box-shadow: var(--ov-shadow); }
+.workspace-page.cute-page .plot-results .btn { min-height: 40px; padding: 6px 12px; border-radius: 999px; background: #F1EBFE; color: var(--ov-violet); font-weight: 700; }
+html[data-theme="dark"] .workspace-page.cute-page .plot-results .btn { background: hsl(265 35% 22%); color: #C9B5FF; }
+/* On a phone the whole row fits, with its Save button. */
+@media (max-width: 760px) {
+  .workspace-page.cute-page .plot-results table { width: 100%; min-width: 0; }
+  .workspace-page.cute-page .plot-results :is(th, td) { padding: 12px 6px; white-space: normal; overflow-wrap: anywhere; }
+  .workspace-page.cute-page .plot-results th { font-size: .68rem; letter-spacing: 0; overflow-wrap: normal; }
+  .workspace-page.cute-page .plot-results :is(th, td):first-child { padding-left: 14px; }
+  .workspace-page.cute-page .plot-results :is(th, td):last-child { padding-right: 14px; text-align: right; }
+  .workspace-page.cute-page .plot-results .btn { font-size: .75rem; }
+}
+.workspace-page.cute-page .plot-desk { margin: 26px 0 14px; }
+.workspace-page.cute-page .plot-desk p { margin: 5px 0 0; font-size: .8125rem; line-height: 1.5; color: var(--ov-soft); }
+.workspace-page.cute-page .plot-saved { border-radius: 24px; border: 1px solid var(--ov-line); box-shadow: var(--ov-shadow); }
+.workspace-page.cute-page .plot-saved .badge { border: 0; border-radius: 999px; padding: 4px 11px; background: #F1EBFE; color: var(--ov-violet); font-weight: 700; }
+.workspace-page.cute-page .plot-saved h3 { margin: 12px 0 4px; font-size: 1.1rem; font-weight: 800; color: var(--ov-ink); }
+.workspace-page.cute-page .plot-saved .btn { width: 100%; margin-top: 14px; justify-content: center; border-radius: 999px; }
+html[data-theme="dark"] .workspace-page.cute-page .plot-card { --tint: hsl(265 35% 20%); }
+html[data-theme="dark"] .workspace-page.cute-page .plot-card.pink { --tint: hsl(318 35% 19%); }
+html[data-theme="dark"] .workspace-page.cute-page .plot-icon,
+html[data-theme="dark"] .workspace-page.cute-page .plot-card-head .badge { background: hsl(280 18% 22%); }
+html[data-theme="dark"] .workspace-page.cute-page .plot-mode input:checked + span,
+html[data-theme="dark"] .workspace-page.cute-page .plot-saved .badge { background: hsl(265 35% 22%); color: #C9B5FF; }
+html[data-theme="dark"] body .workspace-page.cute-page .plot-card .upload { border-color: #5B4670; background: linear-gradient(135deg, hsl(265 30% 18%), hsl(318 25% 17%)); }
+
+/* Investment scenarios: the same look as the app's own screen (buyer/src/seller/screens/ResearchScreen.tsx). */
+.workspace-page.cute-page .scn { --tone: #6534DC; --tint: #F1EBFE; --gain: #187D68; --loss: #B3261E; gap: 16px; align-items: start; margin-top: 16px; }
+.workspace-page.cute-page .scn .violet { --tone: #6534DC; --tint: #F1EBFE; }
+.workspace-page.cute-page .scn .pink { --tone: #C923C3; --tint: #FDEAF6; }
+.workspace-page.cute-page .scn .sky { --tone: #3B8FE8; --tint: #E6F1FD; }
+.workspace-page.cute-page .scn .orange { --tone: #D8731F; --tint: #FFF1E0; }
+.workspace-page.cute-page .scn-results { display: grid; gap: 16px; min-width: 0; }
+.workspace-page.cute-page .scn-card { margin: 0; padding: 18px; border-radius: 24px; border: 1px solid var(--ov-line); box-shadow: var(--ov-shadow); }
+.workspace-page.cute-page .scn-head { display: flex; align-items: center; gap: 12px; }
+.workspace-page.cute-page .scn-head > span { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 15px; background: var(--tint); color: var(--tone); }
+.workspace-page.cute-page .scn-head :is(h2, h3) { flex: 1; min-width: 0; margin: 0; font-size: 1.125rem; line-height: 1.35; font-weight: 800; color: var(--ov-ink); }
+.workspace-page.cute-page .scn-head h3 { font-size: 1rem; }
+.workspace-page.cute-page .scn-fields { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px 10px; margin-top: 16px; }
+.workspace-page.cute-page .scn-fields .field { grid-column: span 3; display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
+.workspace-page.cute-page .scn-fields .field.wide { grid-column: 1 / -1; }
+.workspace-page.cute-page .scn-fields .field.rate { grid-column: span 2; }
+.workspace-page.cute-page .scn-fields .field > span { flex: 1; font-size: .8125rem; line-height: 1.3; font-weight: 600; color: var(--ov-soft); }
+.workspace-page.cute-page .scn-fields .field.rate > span { color: var(--tone); }
+.workspace-page.cute-page .scn-fields .field input { width: 100%; min-width: 0; min-height: 50px; padding: 10px 15px; border-radius: 18px; border: 1.5px solid var(--ov-line); background: var(--tint); color: var(--ov-ink); font-size: 1rem; font-weight: 600; }
+.workspace-page.cute-page .scn-fields .field.wide input { min-height: 58px; font-size: 1.375rem; font-weight: 800; }
+.workspace-page.cute-page .scn-fields .field input:focus { outline: none; border-color: var(--tone); box-shadow: 0 0 0 4px rgba(101, 52, 220, 0.12); }
+.workspace-page.cute-page .scn-fields .field input[aria-invalid="true"] { border-color: #D64545; }
+.workspace-page.cute-page .scn-card > .btn { width: 100%; min-height: 50px; margin-top: 16px; justify-content: center; border-radius: 999px; font-size: .9375rem; font-weight: 700; }
+.workspace-page.cute-page .scn-results { scroll-margin-top: 84px; }
+.workspace-page.cute-page .scn-bars { display: grid; gap: 12px; margin-top: 14px; }
+.workspace-page.cute-page .scn-bars p { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--ov-soft); }
+.workspace-page.cute-page .scn-bars > div { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: .875rem; color: var(--ov-ink); }
+.workspace-page.cute-page .scn-bars span { font-weight: 600; }
+.workspace-page.cute-page .scn-bars b { font-weight: 800; }
+.workspace-page.cute-page .scn-bars i { grid-column: 1 / -1; display: block; height: 12px; border-radius: 4px; overflow: hidden; background: var(--tint); }
+.workspace-page.cute-page .scn-bars u { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--tone); transition: width .2s ease; }
+.workspace-page.cute-page .scn-card .footnote { margin: 14px 0 0; }
+.workspace-page.cute-page .scn-net { display: grid; gap: 4px; margin: 14px 0 4px; padding: 14px 16px; border-radius: 20px; background: var(--tint); }
+.workspace-page.cute-page .scn-net > span { font-size: .8125rem; font-weight: 600; color: var(--ov-soft); }
+.workspace-page.cute-page .scn-net b { display: flex; align-items: center; gap: 8px; font-size: 1.625rem; line-height: 1.25; font-weight: 800; color: var(--gain); }
+.workspace-page.cute-page .scn-net b.loss { color: var(--loss); }
+.workspace-page.cute-page .scn-net svg { flex: none; }
+.workspace-page.cute-page .scn-net em { min-width: 0; font-style: normal; overflow-wrap: anywhere; }
+.workspace-page.cute-page .scn-card .fact { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 0; padding: 12px 0; border: 0; border-top: 1px solid var(--ov-line); font-size: .875rem; }
+.workspace-page.cute-page .scn-net + .fact { border-top: 0; }
+.workspace-page.cute-page .scn-card .fact span { color: var(--ov-soft); }
+.workspace-page.cute-page .scn-card .fact b { font-weight: 700; color: var(--ov-ink); text-align: right; }
+html[data-theme="dark"] .workspace-page.cute-page .scn { --tone: #CDB5FA; --tint: #37264B; --gain: #7CCDB2; --loss: #F2A0A8; }
+html[data-theme="dark"] .workspace-page.cute-page .scn .violet { --tone: #CDB5FA; --tint: #37264B; }
+html[data-theme="dark"] .workspace-page.cute-page .scn .pink { --tone: #F0A6E2; --tint: #45263F; }
+html[data-theme="dark"] .workspace-page.cute-page .scn .sky { --tone: #9CC8F5; --tint: #22324A; }
+html[data-theme="dark"] .workspace-page.cute-page .scn .orange { --tone: #F3BE85; --tint: #43301F; }
+html[data-theme="dark"] .workspace-page.cute-page .scn-bars .orange u { background: #D67A22; }
+html[data-theme="dark"] .workspace-page.cute-page .scn-bars .sky u { background: #4A9BEC; }
+html[data-theme="dark"] .workspace-page.cute-page .scn-bars .violet u { background: #7F52E6; }
+
 /* ---- Properties: soft status pills, rounder property cards with pastel fact chips ---- */
 .workspace-page.cute-page .segmented-selector-option { border-radius: 999px; border: 1px solid var(--ov-line); background: #FFFFFF; box-shadow: 0 8px 18px -14px rgba(101, 52, 220, 0.6); }
 .workspace-page.cute-page .segmented-selector-option.active { background: linear-gradient(120deg, var(--fill-violet), var(--fill-pink)); border-color: transparent; }

@@ -1,5 +1,5 @@
 'use client';
-// Research > Legal search: the same property records as the buyer's Legal tab, as tiles in two tabs, and court cases.
+// Research > Legal search: the same property records as the buyer's Legal tab, as tiles in two tabs.
 // It follows buyer/src/RecordServices.tsx, PlacePicker.tsx, CourtSearchCard.tsx and CaseStatusButtons.tsx: keep them alike.
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {ArrowLeft,Award,Banknote,BriefcaseBusiness,CircleUserRound,Clock,ExternalLink,FileText,Files,Hammer,House,ReceiptText,Search,ShieldCheck,TriangleAlert,type LucideIcon} from 'lucide-react';
@@ -59,33 +59,7 @@ export default function LegalSearch(){
           :<button key={x.id} type="button" className="legal-tile" title={x.help} onClick={()=>setOpen(x)}>{inside}</button>;
       })}</div>
     </section>
-    <CourtCaseCard/>
   </div>;
-}
-
-// A court case by its CNR number (eCourtsIndia).
-function CourtCaseCard(){
-  const enabled=useEnabled('court/status');
-  const [cnr,setCnr]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[found,setFound]=useState<CourtCase|null>(null);
-  if(!enabled)return null;
-  async function check(event:FormEvent){
-    event.preventDefault();
-    const number=courtCnr(cnr);
-    setFound(null);
-    if(!number){setError('Enter the 16-character CNR number, such as APGN010001232024.');return}
-    setBusy(true);setError('');
-    try{setFound(await load<CourtCase>('court/case',{cnr:number}))}catch(e){setError(message(e))}finally{setBusy(false)}
-  }
-  return <section className="legal-card">
-    <h2>Court case status</h2>
-    <p className="legal-muted">Enter the CNR number printed on the case papers to see its status and hearing dates.</p>
-    <form onSubmit={check}>
-      <input aria-label="CNR number" value={cnr} onChange={e=>{setCnr(e.target.value);setFound(null);setError('')}} placeholder="APGN010001232024" maxLength={24} autoCapitalize="characters"/>
-      <button className="legal-button" disabled={busy}><Search size={18} aria-hidden="true"/>{busy?'Checking records…':'Look up'}</button>
-    </form>
-    {error&&<p className="legal-error" role="alert">{error}</p>}
-    {found&&<CaseDetails found={found}/>}
-  </section>;
 }
 
 function CaseDetails({found}:{found:CourtCase}){
