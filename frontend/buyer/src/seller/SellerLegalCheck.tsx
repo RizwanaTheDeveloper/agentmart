@@ -15,7 +15,7 @@ import { courtCaseLines, courtCaseNote, courtCnr, type CourtCase } from '../../.
 import { legalDisclaimer, legalSections, type LegalAnswer, type LegalSection, type LegalText } from '../../../shared/legal-report';
 import { lookupKinds, lookupSection, type LookupAnswer, type LookupKind, type LookupSection } from '../../../shared/record-lookup';
 import { indianStates } from '../../../shared/states';
-import { sellerApi } from './seller-api';
+import { sellerApi } from '../api';
 
 type Tone = LegalSection['tone'];
 const toneIcon: Record<Tone, 'alert-circle' | 'checkmark-circle' | 'information-circle'> = { warn: 'alert-circle', clear: 'checkmark-circle', info: 'information-circle' };

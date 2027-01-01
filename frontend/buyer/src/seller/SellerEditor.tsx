@@ -6,8 +6,6 @@ import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../AppText';
 import { CalculatorScreen } from '../calculators/CalculatorScreen';
-import { Segment } from '../calculators/ui';
-import { Primary } from '../components';
 import { colors, styles as s } from '../theme';
 import type { Perform, SellerRecord, SellerWorkspace } from './workspace';
 import { BasicStep } from './editor/BasicStep';
@@ -16,7 +14,7 @@ import { buildDraft } from './editor/draft';
 import { es } from './editor/styles';
 import { LocationStep } from './editor/LocationStep';
 import { MediaStep } from './editor/MediaStep';
-import { Notice } from './editor/fields';
+import { FooterButton, Notice, StepBar } from './editor/fields';
 import { useEditorForm } from './editor/useEditorForm';
 import { usePhotoAdder } from './editor/usePhotoAdder';
 import { firstProblem } from './editor/validate';
@@ -55,19 +53,19 @@ export default function SellerEditor({ property, workspace, perform, onClose }: 
   }
 
   return <View style={s.screen}>
-    <SafeAreaView edges={['top']}>
+    <SafeAreaView edges={['top']} style={es.banner}>
       <View style={es.header}>
         <View style={es.flex}>
-          <Text style={es.kicker}>SELLER STUDIO</Text>
-          <Text accessibilityRole="header" style={es.title}>{property ? 'Edit property' : 'Let’s list your property'}</Text>
+          <Text style={es.bannerKicker}>SELLER STUDIO</Text>
+          <Text accessibilityRole="header" style={es.bannerTitle}>{property ? 'Edit property' : 'Let’s list your property'}</Text>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={es.close}>
-          <Ionicons name="close" size={22} color={colors.ink} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={es.bannerClose}>
+          <Ionicons name="close" size={22} color="#FFFFFF" />
         </Pressable>
       </View>
     </SafeAreaView>
     <View style={es.tabs}>
-      <Segment options={TAB_OPTIONS} value={tab} onChange={setTab} />
+      <StepBar options={TAB_OPTIONS} value={tab} onChange={setTab} />
     </View>
 
     <CalculatorScreen>
@@ -85,15 +83,11 @@ export default function SellerEditor({ property, workspace, perform, onClose }: 
       )}
       {!!error && <Notice text={error} alert />}
       <View style={es.footer}>
-        {index > 0 && (
-          <Pressable accessibilityRole="button" onPress={() => setTab(TAB_ORDER[index - 1])} style={es.back}>
-            <Text style={es.backText}>Back</Text>
-          </Pressable>
-        )}
+        {index > 0 && <FooterButton label="Back" onPress={() => setTab(TAB_ORDER[index - 1])} />}
         <View style={es.flex}>
           {last
-            ? <Primary label={saving ? 'Saving…' : 'Save private listing'} disabled={saving} onPress={() => void save()} />
-            : <Primary label="Continue" onPress={() => setTab(TAB_ORDER[index + 1])} />}
+            ? <FooterButton primary icon="cloud-upload-outline" label={saving ? 'Saving…' : 'Save private listing'} disabled={saving} onPress={() => void save()} />
+            : <FooterButton primary label="Continue" onPress={() => setTab(TAB_ORDER[index + 1])} />}
         </View>
       </View>
     </CalculatorScreen>

@@ -5,9 +5,12 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText as Text } from '../AppText';
 import { CalculatorScreen } from '../calculators/CalculatorScreen';
-import { Actions, Field, Results, Segment, UnitChips, read, st, type ResultRow } from '../calculators/ui';
+import { Actions, Field, Results, UnitChips, read, st, type ResultRow } from '../calculators/ui';
 import Dropdown from '../Dropdown';
-import { colors } from '../theme';
+import { colors, isDarkTheme } from '../theme';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Pills } from './studio/common';
+import type { IconName } from './studio/model';
 import {
   areaUnits, computeAppreciation, computeCommission, computeFutureValue, computeProfit, computeSelling, convertArea,
   formatInr, formatNumber, formatPercent, totalFromRate, type AreaUnitId, type SellingCharge,
@@ -28,6 +31,11 @@ const unitSingular: Record<AreaUnitId, string> = { sqft: 'sq. ft', sqyd: 'sq. ya
 const pair = { flexDirection: 'row' as const, gap: 10 };
 const half = { flex: 1 };
 const addCost = { alignSelf: 'flex-start' as const };
+// The web's tool cards: an icon in a white bubble on a soft tint, one tint per tool.
+const toolIcons: Record<Tool, IconName> = {
+  price: 'pricetag-outline', area: 'resize-outline', selling: 'cash-outline', profit: 'trending-up-outline', commission: 'people-outline', appreciation: 'analytics-outline',
+};
+const toolTints = ['#F1EBFE', '#FDEAF6', '#E6F1FD', '#EAF7EE', '#FFF3E0', '#F3E8FF'];
 
 function PriceTool() {
   const blank = { type: propertyTypes[0], area: '', unit: 'sqyd' as AreaUnitId, rate: '' };
@@ -184,7 +192,7 @@ function AppreciationTool() {
   }
   const past = out?.past && !('error' in out.past) ? out.past : null, future = out?.future && !('error' in out.future) ? out.future : null;
   return <>
-    <Segment options={[{ value: 'past', label: 'Past appreciation' }, { value: 'future', label: 'Future value' }]} value={f.mode} onChange={mode => set({ mode })} />
+    <Pills label="Appreciation mode" options={[{ value: 'past', label: 'Past appreciation' }, { value: 'future', label: 'Future value' }]} value={f.mode} onChange={mode => set({ mode })} />
     {f.mode === 'past'
       ? <View style={pair}><View style={half}><Field label="Purchase price" suffix="INR" value={f.cost} onChangeText={cost => set({ cost })} error={errors.cost} /></View><View style={half}><Field label="Current value" suffix="INR" value={f.value} onChangeText={value => set({ value })} error={errors.value} /></View></View>
       : <View style={pair}><View style={half}><Field label="Current value" suffix="INR" value={f.value} onChangeText={value => set({ value })} error={errors.value} /></View><View style={half}><Field label="Growth rate you assume" suffix="% a year" value={f.rate} onChangeText={rate => set({ rate })} error={errors.rate} /></View></View>}
@@ -203,8 +211,20 @@ export default function SellerCalculators() {
   const [tool, setTool] = useState<Tool>('price');
   const open = tools.find(t => t.id === tool)!;
   return <CalculatorScreen>
-    <Text style={{ color: colors.ink, fontSize: 24 }}>Seller Calculator</Text>
-    <Segment options={tools.map(t => ({ value: t.id, label: t.label }))} value={tool} onChange={setTool} />
+    <Text style={{ color: colors.green, fontSize: 28, fontWeight: '800' }}>Seller Calculator</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }} accessibilityRole="tablist">
+      {tools.map((item, index) => {
+        const on = item.id === tool;
+        return <Pressable key={item.id} accessibilityRole="tab" accessibilityLabel={item.label} accessibilityState={{ selected: on }} onPress={() => setTool(item.id)}
+          style={{ width: '48.5%', minHeight: 92, borderRadius: 20, padding: 12, gap: 8, borderWidth: on ? 2 : 1, borderColor: on ? colors.green : colors.line,
+            backgroundColor: isDarkTheme() ? colors.surface : toolTints[index % toolTints.length] }}>
+          <View style={{ width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: isDarkTheme() ? colors.soft : '#FFFFFF' }}>
+            <Ionicons name={toolIcons[item.id]} size={18} color={colors.green} />
+          </View>
+          <Text style={{ color: colors.ink, fontSize: 14, fontWeight: '700' }}>{item.label}</Text>
+        </Pressable>;
+      })}
+    </View>
     <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>{open.blurb}</Text>
     {tool === 'price' && <PriceTool />}
     {tool === 'area' && <AreaTool />}

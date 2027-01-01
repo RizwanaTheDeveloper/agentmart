@@ -23,7 +23,7 @@ export type StudioPage = 'Overview' | 'Properties' | 'Map' | 'Chats' | 'Document
 export const pages: { id: StudioPage; label: string; icon: IconName }[] = [
   { id: 'Overview', label: 'Overview', icon: 'grid-outline' },
   { id: 'Properties', label: 'Properties', icon: 'business-outline' },
-  { id: 'Map', label: 'Map', icon: 'map-outline' },
+  { id: 'Map', label: 'Map', icon: 'location-outline' },
   { id: 'Chats', label: 'Chats', icon: 'chatbubbles-outline' },
   { id: 'Documents', label: 'Documents', icon: 'documents-outline' },
   { id: 'Research', label: 'Research', icon: 'search-outline' },

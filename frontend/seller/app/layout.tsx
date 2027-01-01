@@ -12,6 +12,7 @@ import "./calculators.css";
 import "./seller-ad.css";
 import "./cute-pages.css"; // the soft pastel look of Overview, Documents, Research, Calculator and Reports; last, so it wins
 import Appearance from "./appearance";
+import BasePath from "./base-path";
 
 // Applies the saved theme and language before the first paint, so a dark-theme seller never sees a white flash
 // (see lib/seller-preferences.ts for the stored values).
@@ -38,7 +39,7 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="antialiased"><Appearance />{children}</body>
+      <body className="antialiased"><BasePath /><Appearance />{children}</body>
     </html>
   );
 }

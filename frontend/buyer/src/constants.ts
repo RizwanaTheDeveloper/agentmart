@@ -18,7 +18,8 @@ export const ARCGIS_STREET_TILE_TEMPLATE = 'https://server.arcgisonline.com/ArcG
 // APCRDA public GIS services.
 export const APCRDA_GIS_ORIGIN = 'https://gis.apcrda.org';
 export const APCRDA_GIS_SERVICES = `${APCRDA_GIS_ORIGIN}/server/rest/services/`;
-export const CRDA_PLOT_QUERY_URL = `${APCRDA_GIS_SERVICES}LSP19Aug2026/MapServer/0/query`;
+// APCRDA retired LSP19Aug2026; the open plot layer is APCRDAGIS/LPS_Plot.
+export const CRDA_PLOT_QUERY_URL = `${APCRDA_GIS_SERVICES}APCRDAGIS/LPS_Plot/MapServer/0/query`;
 export const DEVELOPMENT_QUERY_URL = `${APCRDA_GIS_SERVICES}LPS_Portal/MapServer/13/query`;
 
 // Nearby places (Overpass API).

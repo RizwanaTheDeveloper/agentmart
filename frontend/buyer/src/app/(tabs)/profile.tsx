@@ -24,7 +24,7 @@ export default function BuyerProfile() {
       await auth.signOut();
       await buyer.signOut();
       buyer.browse(false);
-      router.replace({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }); // straight to the sign-in screen
+      router.replace({ pathname: '/login', params: { workspace: 'buyer' } }); // straight to the sign-in screen
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   }

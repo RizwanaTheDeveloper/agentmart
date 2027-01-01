@@ -7,13 +7,13 @@ import { File } from 'expo-file-system';
 import { AppText as Text } from '../AppText';
 import { authClient } from '../auth/client';
 import { CalculatorScreen } from '../calculators/CalculatorScreen';
-import { Actions, Field, Results, Segment } from '../calculators/ui';
-import { Primary } from '../components';
+import { Actions, Field, Results } from '../calculators/ui';
+import { Button, Pills } from './studio/common';
 import { colors } from '../theme';
 import { calculateScenarios } from '../../../shared/investment';
 import { formatInr } from '../../../shared/calculators-math';
 import { parseCsv } from '../../../shared/csv';
-import { sellerApi } from './seller-api';
+import { sellerApi } from '../api';
 import { LegalChecks } from './SellerLegalCheck';
 
 type Found = { code: string; village: string; district: string; mandal: string; survey: string; area: number; lat: number | null; lon: number | null; source: string };
@@ -123,16 +123,16 @@ export default function SellerResearch() {
   } catch (cause) { scenarioError = (cause as Error).message; }
 
   return <CalculatorScreen>
-    <Text style={{ color: colors.ink, fontSize: 24 }}>A little research</Text>
-    <Segment options={[{ value: 'plots', label: 'Plot references' }, { value: 'legal', label: 'Legal search' }, { value: 'investment', label: 'Investment scenarios' }]} value={tab} onChange={setTab} />
+    <Text style={{ color: colors.green, fontSize: 28, fontWeight: '800' }}>A little research.</Text>
+    <Pills label="Research sections" value={tab} onChange={setTab} options={[{ value: 'plots', label: 'Plot references' }, { value: 'legal', label: 'Legal search' }, { value: 'investment', label: 'Investment scenarios' }]} />
 
     {tab === 'plots' && <>
       <Text style={{ color: colors.ink, fontSize: 18 }}>Find a CRDA plot</Text>
       <Text style={{ color: colors.muted, fontSize: 14 }}>Search APCRDA GIS by plot code or village. Availability depends on the upstream service.</Text>
-      <Segment options={[{ value: 'code', label: 'Exact plot code' }, { value: 'village', label: 'Village' }]} value={mode} onChange={setMode} />
+      <Pills label="Search by" value={mode} onChange={setMode} options={[{ value: 'code', label: 'Exact plot code' }, { value: 'village', label: 'Village' }]} />
       <Field label={mode === 'code' ? 'Plot code' : 'Village'} value={query} onChangeText={setQuery} keyboardType="default" />
-      <Primary label={busy ? 'Working…' : 'Search official GIS'} onPress={() => void search()} disabled={busy || !token} />
-      <Primary label="Import plot references (CSV, JSON or GeoJSON)" onPress={() => void importFile()} disabled={busy || !token} />
+      <Button label={busy ? 'Working…' : 'Search official GIS'} onPress={() => void search()} disabled={busy || !token} />
+      <Button label="Import plot references (CSV, JSON or GeoJSON)" variant="ghost" onPress={() => void importFile()} disabled={busy || !token} />
 
       {!!error && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{error}</Text>}
       {!!notice && <Text accessibilityRole="status" style={{ color: colors.emerald }}>{notice}</Text>}

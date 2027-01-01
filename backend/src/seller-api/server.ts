@@ -77,8 +77,19 @@ function toWebRequest(req: IncomingMessage, body: Uint8Array | undefined, public
 
 export function startSellerApiServer(port: number, host = '0.0.0.0', config: SellerApiConfig, fetcher?: typeof fetch) {
   const api = createSellerApi({ ...config, fetcher });
+  // The Seller Studio on the web calls these routes from the browser with a bearer token, so allow the listed buyer origins (BUYER_ORIGINS).
+  const allowedOrigins = new Set(config.buyerOrigins ?? []);
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     try {
+      const requestOrigin = req.headers.origin;
+      const allowed = typeof requestOrigin === 'string' && allowedOrigins.has(requestOrigin);
+      if (allowed) {
+        res.setHeader('Access-Control-Allow-Origin', requestOrigin);
+        res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Authorization,Content-Type');
+        res.setHeader('Vary', 'Origin');
+      }
+      if (req.method === 'OPTIONS' && allowed) { res.statusCode = 204; res.end(); return; }
       const origin = `http://${req.headers.host ?? 'localhost'}`;
       const body = await readBody(req);
       const response = await api.handle(toWebRequest(req, body, origin));

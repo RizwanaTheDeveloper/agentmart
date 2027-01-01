@@ -6,6 +6,7 @@ import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../../AppText';
 import { colors, themed } from '../../theme';
 import { mapView, TILE, MAX_ZOOM, MIN_ZOOM } from '../../nearby-map';
+import { ESRI_IMAGERY_TILE_TEMPLATE } from '../../../../shared/seller/constants';
 
 export type MapPin = { id: string; lat: number; lon: number; title: string; published: boolean };
 
@@ -29,10 +30,11 @@ export function frameOf(pins: MapPin[]) {
   return { latitude, longitude, radius: Math.max(150, farthest * 1.25) };
 }
 
-export default function SellerMap({ pins, selectedId, onSelect, height = HEIGHT }: { pins: MapPin[]; selectedId?: string | null; onSelect?: (id: string) => void; height?: number }) {
+export default function SellerMap({ pins, selectedId, onSelect, height = HEIGHT, satellite = false }: { pins: MapPin[]; selectedId?: string | null; onSelect?: (id: string) => void; height?: number; satellite?: boolean }) {
   const [width, setWidth] = useState(0), [zoomBy, setZoomBy] = useState(0);
   const frame = useMemo(() => frameOf(pins), [pins]);
-  const view = useMemo(() => (width > 0 ? mapView({ ...frame, width, height, zoomBy }) : null), [frame, width, height, zoomBy]);
+  // Street tiles by default; the satellite view uses the same imagery as the web map.
+  const view = useMemo(() => (width > 0 ? mapView({ ...frame, width, height, zoomBy, template: satellite ? ESRI_IMAGERY_TILE_TEMPLATE : undefined }) : null), [frame, width, height, zoomBy, satellite]);
   const zoom = (delta: number) => setZoomBy(value => Math.max(-6, Math.min(6, value + delta)));
   return <View style={[styles.wrap, { height }]} accessibilityRole="image" accessibilityLabel="Map of your properties"
     onLayout={event => setWidth(Math.round(event.nativeEvent.layout.width))}>
@@ -57,13 +59,13 @@ export default function SellerMap({ pins, selectedId, onSelect, height = HEIGHT 
         <Ionicons name="remove" size={22} color={colors.ink} />
       </Pressable>
     </>}
-    <Text style={styles.credit}>Map © Esri and contributors</Text>
+    <Text style={styles.credit}>{satellite ? 'Imagery © Esri, Maxar, Earthstar Geographics' : 'Map © Esri and contributors'}</Text>
   </View>;
 }
 
 const styles = themed(() => StyleSheet.create({
   wrap: { borderRadius: 16, overflow: 'hidden', backgroundColor: '#e3e9f0', borderWidth: 1, borderColor: colors.line },
-  pin: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF' },
+  pin: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.onPrimary },
   zoom: { position: 'absolute', right: 10, width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', zIndex: 10 },
   credit: { position: 'absolute', left: 8, bottom: 4, color: '#37424e', fontSize: 10 },
 }));

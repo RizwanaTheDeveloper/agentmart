@@ -32,7 +32,7 @@ export default function CourtCaseCard() {
       autoCapitalize="characters" autoCorrect={false} returnKeyType="search" style={s.input} />
     {auth.signedIn
       ? <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run()} style={[s.button, busy && { opacity: 0.6 }]}><Ionicons name="search-outline" size={18} color="white" /><Text style={s.buttonText}>{busy ? t('Checking records…') : t('Look up')}</Text></Pressable>
-      : <Pressable accessibilityRole="button" onPress={() => router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } })} style={s.button}><Text style={s.buttonText}>{t('Sign in as a buyer to look up records')}</Text></Pressable>}
+      : <Pressable accessibilityRole="button" onPress={() => router.navigate({ pathname: '/login', params: { workspace: 'buyer' } })} style={s.button}><Text style={s.buttonText}>{t('Sign in as a buyer to look up records')}</Text></Pressable>}
     {busy && <ActivityIndicator color={colors.green} />}
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
     {found && <View style={s.result}>

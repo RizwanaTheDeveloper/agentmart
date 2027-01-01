@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText as Text } from '../../AppText';
 import { money } from '../../components';
+import { colors } from '../../theme';
 import type { SellerWorkspace } from '../workspace';
 import { Button, Empty, Pills, Section } from './common';
 import SellerMap, { type MapPin } from './SellerMap';
@@ -14,6 +15,7 @@ const filters: StatusFilter[] = ['All properties', 'Published', 'Private drafts'
 export default function MapPage({ workspace, onOpen, onEdit }: { workspace: SellerWorkspace; onOpen: (property: Item) => void; onEdit: (property: Item) => void }) {
   const [filter, setFilter] = useState<StatusFilter>('All properties');
   const [selected, setSelected] = useState<string | null>(null);
+  const [satellite, setSatellite] = useState(false);
   const properties = useMemo(() => recordsOf(workspace.records, 'property'), [workspace.records]);
   const shown = properties.filter(property => matchesStatus(property, filter));
   const pins: MapPin[] = shown.filter(located).map(property => ({ id: property.id, lat: Number(property.lat), lon: Number(property.lon), title: property.title, published: !!property.published }));
@@ -28,10 +30,12 @@ export default function MapPage({ workspace, onOpen, onEdit }: { workspace: Sell
     }))} />
     {properties.length
       ? <>
-        <SellerMap pins={pins} selectedId={selected} onSelect={setSelected} />
+        <Pills label="Map view" value={satellite ? 'Satellite' : 'Street'} onChange={value => setSatellite(value === 'Satellite')}
+          options={[{ value: 'Street', label: 'Street' }, { value: 'Satellite', label: 'Satellite' }]} />
+        <SellerMap pins={pins} selectedId={selected} onSelect={setSelected} satellite={satellite} />
         <View style={[st.row, { gap: 16 }]}>
-          <View style={st.row}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: '#6534DC' }} /><Text style={st.caption}>Published</Text></View>
-          <View style={st.row}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: '#716B82' }} /><Text style={st.caption}>Private draft</Text></View>
+          <View style={st.row}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: colors.green }} /><Text style={st.caption}>Published</Text></View>
+          <View style={st.row}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: colors.muted }} /><Text style={st.caption}>Private draft</Text></View>
         </View>
         {choice && <Pressable accessibilityRole="button" onPress={() => onOpen(choice)} style={st.panel}>
           <Text style={st.subheading}>{choice.title}</Text>

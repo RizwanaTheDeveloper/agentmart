@@ -9,51 +9,75 @@ export type BuyerUser = { id: string; name: string; email: string };
 export type BuyerSession = { token: string; user: BuyerUser; expires: number };
 export type EnquiryMessage = { from: 'buyer' | 'seller'; body: string; at: string };
 export type BuyerEnquiry = { id: string; propertyId: string; message: string; created: string; status: string; stage: string; updated?: string; messages?: EnquiryMessage[]; followUp?: string; sellerSeenAt?: string; buyerSeenAt?: string };
+// Every request to the API server (buyer routes and the seller's own routes) fails with an ApiError: status 0 when the server
+// cannot be reached or does not answer in time, otherwise the HTTP status from the server.
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
-// The free seller server sleeps when idle and can take about a minute to wake, so wait longer and retry a read once.
+// The same class under the name the seller screens used before, so their error checks keep working.
+export const SellerApiError = ApiError;
+
+export type ApiOptions = { method?: string; token?: string; body?: unknown };
+
+// The API server's base address (no trailing slash). EXPO_PUBLIC_API_URL wins, else the address from seller/config.
+export function apiBase() {
+  return (process.env.EXPO_PUBLIC_API_URL || sellerAddress().url).replace(/\/+$/, '');
+}
+
+// The one request function for the API server. `route` is the path after /api/, for example "buyer/listings" or "workspace".
+// It sends the account token, waits up to 60 seconds, reads the JSON reply and turns every failure into an ApiError.
+// A sleeping free server can take about a minute to wake, so a GET that failed to connect is retried once.
+export async function apiCall<T>(route: string, options: ApiOptions = {}): Promise<T> {
+  try { return await apiRequest<T>(route, options); }
+  catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 0 || (options.method && options.method !== 'GET')) throw error;
+    return apiRequest<T>(route, options);
+  }
+}
+
+// A seller route (/api/<path>) on the same server, for example sellerApi('workspace', { token }).
+export function sellerApi<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  return apiCall<T>(path, options);
+}
+
 // The full address of a buyer API route, for requests that need the raw response (files).
 export function buyerUrl(path: string) {
-  const base = process.env.EXPO_PUBLIC_API_URL || sellerAddress().url;
-  return new URL(`/api/buyer/${path}`, base).toString();
+  return `${apiBase()}/api/buyer/${path}`;
 }
-export async function buyerApi<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
-  try { return await buyerRequest<T>(path, options); }
-  catch (error) {
-    if (error instanceof ApiError || (options.method && options.method !== 'GET')) throw error;
-    return buyerRequest<T>(path, options);
-  }
+export function buyerApi<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  return apiCall<T>(`buyer/${path}`, options);
 }
 // Wakes the sleeping free listings server in the background when the app opens, so the property list is not stuck on the old copy.
 let warmedAt = 0;
 export function warmBuyerApi() {
   if (Date.now() - warmedAt < 4 * 60 * 1000) return;
   try {
-    const base = process.env.EXPO_PUBLIC_API_URL || sellerAddress().url;
+    const base = apiBase();
     if (!base) return;
     warmedAt = Date.now();
     const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 90000);
-    void fetch(new URL('/api/health', base).toString(), { signal: controller.signal }).catch(() => { warmedAt = 0; }).finally(() => clearTimeout(timer));
+    void fetch(`${base}/api/health`, { signal: controller.signal }).catch(() => { warmedAt = 0; }).finally(() => clearTimeout(timer));
   } catch { /* Not configured: nothing to wake. */ }
 }
-async function buyerRequest<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
+async function apiRequest<T>(route: string, options: ApiOptions = {}): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 60000);
+  const hasBody = options.body !== undefined;
   try {
-    const base = process.env.EXPO_PUBLIC_API_URL || sellerAddress().url;
-    const response = await fetch(new URL(`/api/buyer/${path}`, base).toString(), {
-      method: options.method || 'GET', signal: controller.signal,
-      headers: { ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}) },
-      ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
+    const base = apiBase();
+    if (!base) throw new ApiError('Seller Studio is not configured for this build.', 0);
+    const response = await fetch(`${base}/api/${route}`, {
+      method: options.method || (hasBody ? 'POST' : 'GET'), signal: controller.signal,
+      headers: { ...(hasBody ? { 'Content-Type': 'application/json' } : {}), ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}) },
+      ...(hasBody ? { body: JSON.stringify(options.body) } : {}),
     });
     let result;
     try { result = await response.json(); } catch { throw new ApiError('The backend did not return JSON. Check the API address and database setup.', response.status); }
-    if (!response.ok) throw new ApiError(result.error || 'Request failed.', response.status);
+    if (!response.ok) throw new ApiError(typeof result?.error === 'string' ? result.error : 'Request failed.', response.status);
     return result as T;
   } catch (error) {
     if (error instanceof ApiError) throw error;
-    throw new Error('Cannot reach the backend. Keep the server running and connect your phone to the same Wi-Fi.');
+    throw new ApiError('Cannot reach the backend. Keep the server running and connect your phone to the same Wi-Fi.', 0);
   } finally { clearTimeout(timer); }
 }
 // Only simultaneous public catalogue reads are shared. Manual refresh stays fresh.

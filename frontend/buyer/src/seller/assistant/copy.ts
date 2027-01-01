@@ -23,6 +23,8 @@ export type AssistantCopy = {
   aiNote: string;
   clear: string;
   confirmClear: string;
+  open: string;
+  back: string;
   speaker: { read: string; stop: string; noVoice: string; failed: string };
   voice: { speak: string; stop: string; listening: string; language: string; errors: Record<VoiceError, string> };
   balance: string;
@@ -48,6 +50,8 @@ export const ui: Record<Lang, AssistantCopy> = {
     openListing: 'Open in Properties',
     other: "Another seller's listing",
     aiNote: 'AI answer. It can be wrong, so check important details.',
+    open: 'Open Airaa',
+    back: 'Back',
     clear: 'Clear chat',
     confirmClear: 'Clear?',
     speaker: { read: 'Read aloud', stop: 'Stop reading', noVoice: 'This device has no {language} voice.', failed: 'This message could not be read aloud.' },
@@ -85,6 +89,8 @@ export const ui: Record<Lang, AssistantCopy> = {
     openListing: 'ప్రాపర్టీలలో తెరవండి',
     other: 'మరో అమ్మకందారు లిస్టింగ్',
     aiNote: 'AI సమాధానం. తప్పు ఉండవచ్చు, ముఖ్యమైన వివరాలు సరిచూసుకోండి.',
+    open: 'Airaaను తెరవండి',
+    back: 'వెనుకకు',
     clear: 'చాట్ తొలగించండి',
     confirmClear: 'తొలగించాలా?',
     speaker: { read: 'చదివి వినిపించండి', stop: 'చదవడం ఆపండి', noVoice: 'ఈ పరికరంలో {language} వాయిస్ లేదు.', failed: 'ఈ సందేశాన్ని చదివి వినిపించలేకపోయాం.' },
@@ -122,6 +128,8 @@ export const ui: Record<Lang, AssistantCopy> = {
     openListing: 'प्रॉपर्टी में खोलें',
     other: 'दूसरे विक्रेता की लिस्टिंग',
     aiNote: 'AI का जवाब। यह ग़लत हो सकता है, ज़रूरी जानकारी जाँच लें।',
+    open: 'Airaa खोलें',
+    back: 'वापस',
     clear: 'चैट मिटाएँ',
     confirmClear: 'मिटाएँ?',
     speaker: { read: 'पढ़कर सुनाएँ', stop: 'पढ़ना बंद करें', noVoice: 'इस डिवाइस में {language} आवाज़ नहीं है।', failed: 'यह संदेश पढ़कर नहीं सुनाया जा सका।' },

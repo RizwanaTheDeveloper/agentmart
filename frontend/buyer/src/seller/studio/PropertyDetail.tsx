@@ -61,7 +61,7 @@ export function PropertyDetail({ property: p, workspace, perform, notify, onClos
     void Share.share({ title: p.title, message: text }).catch(() => notify('Could not open the share menu on this device.'));
   }
 
-  return <Sheet title={p.title || 'Property details'} onClose={onClose}>
+  return <Sheet title="Property details" onClose={onClose}>
     <ScrollView contentContainerStyle={st.scroll} keyboardShouldPersistTaps="handled">
       {photos.length
         ? <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ borderRadius: 16 }}>
@@ -70,11 +70,15 @@ export function PropertyDetail({ property: p, workspace, perform, notify, onClos
         </ScrollView>
         : <View style={{ height: 160, borderRadius: 16, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="business-outline" size={40} color={colors.green} /></View>}
 
-      <View style={{ gap: 6 }}>
-        <Text style={st.caption}>{p.type} / {p.purpose}</Text>
-        <Text style={st.heading}>{p.title}</Text>
-        <View style={st.row}><Ionicons name="location-outline" size={15} color={colors.muted} /><Text style={st.muted}>{p.village}, {p.city}</Text></View>
-        <Text style={st.subheading}>{money(Number(p.price) || 0)}{p.purpose === 'Rent' ? ' / month' : ''}</Text>
+      <View style={st.between}>
+        <View style={[{ gap: 4 }, st.grow]}>
+          <Text style={[st.caption, { color: colors.green, fontWeight: '700' }]}>{p.type} / {p.purpose}</Text>
+          <Text style={[st.heading, { fontSize: 20, lineHeight: 26 }]}>{p.title}</Text>
+          <View style={st.row}><Ionicons name="location-outline" size={15} color={colors.muted} /><Text style={st.muted}>{p.village}, {p.city}</Text></View>
+        </View>
+        <Text style={{ color: colors.green, fontSize: 20, fontWeight: '800', textAlign: 'right' }}>
+          {money(Number(p.price) || 0)}{p.purpose === 'Rent' ? <Text style={st.caption}> / month</Text> : null}
+        </Text>
       </View>
 
       <View style={st.wrap}>

@@ -2,9 +2,10 @@
 
 // Reference: 5GenVoice-RingMitra-v1.7.apk, final app.css and mitra.css overrides.
 // `green` remains the primary-action alias used by existing screens; the brand is purple.
-const light = { green: '#6534DC', deep: '#302642', hover: '#5124BC', emerald: '#187D68', gold: '#D7C1F2', paleGold: '#FFF0DE', peach: '#E6D1F5', saved: '#AA354D', ink: '#2E2945', muted: '#716B82', line: '#EDE3F1', background: '#FDECF3', surface: '#FFFFFF', sage: '#F4EBFA', soft: '#EFE7FB', danger: '#AA354D', dangerSoft: '#FCE8EE' };
+// Seller Studio tokens: tint/pink/amber/sky are the Studio's accent families, outline the faint purple card edge, plum the editor's required star.
+const light = { green: '#6534DC', deep: '#302642', hover: '#5124BC', emerald: '#187D68', gold: '#D7C1F2', paleGold: '#FFF0DE', peach: '#E6D1F5', saved: '#AA354D', ink: '#2E2945', muted: '#716B82', line: '#EDE3F1', background: '#FDECF3', surface: '#FFFFFF', sage: '#F4EBFA', soft: '#EFE7FB', danger: '#AA354D', dangerSoft: '#FCE8EE', onPrimary: '#FFFFFF', tint: '#F1EBFE', pink: '#D63ABD', pinkTint: '#FDEAF6', amber: '#E8913B', amberTint: '#FFF1E0', sky: '#3B8FE8', skyTint: '#E6F1FD', outline: 'rgba(101, 52, 220, 0.12)', plum: '#C923C3', field: '#FAF7FE', errorSoft: '#FDEBF3', errorLine: '#F6C9DA' };
 // A matching purple dark variant preserves the app's existing appearance preference.
-const dark: typeof light = { green: '#B894F6', deep: '#160F20', hover: '#A881EA', emerald: '#7CCDB2', gold: '#D7C1F2', paleGold: '#3B2C24', peach: '#E0B5E9', saved: '#EF9BAE', ink: '#F5EFFA', muted: '#BCACC8', line: '#46364F', background: '#19131F', surface: '#251D2D', sage: '#33243D', soft: '#37264B', danger: '#EF9BAE', dangerSoft: '#452432' };
+const dark: typeof light = { green: '#B894F6', deep: '#160F20', hover: '#A881EA', emerald: '#7CCDB2', gold: '#D7C1F2', paleGold: '#3B2C24', peach: '#E0B5E9', saved: '#EF9BAE', ink: '#F5EFFA', muted: '#BCACC8', line: '#46364F', background: '#19131F', surface: '#251D2D', sage: '#33243D', soft: '#37264B', danger: '#EF9BAE', dangerSoft: '#452432', onPrimary: '#FFFFFF', tint: '#37264B', pink: '#EE8FD9', pinkTint: '#452442', amber: '#F0A862', amberTint: '#3B2C24', sky: '#6DAEF2', skyTint: '#213047', outline: '#46364F', plum: '#E36BDE', field: '#2D2238', errorSoft: '#452432', errorLine: '#7A3A52' };
 // One shared object: its values are swapped when the theme changes, so `colors.green` read while drawing is always current.
 export const colors = { ...light };
 let themeVersion = 0, darkMode = false;

@@ -66,7 +66,11 @@ export default function AuthScreen() {
     if (next === 'SELLER') router.replace('/seller');
     else { buyer.browse(true); router.replace('/discover'); }
   }, [buyer]);
-  function switchRole(next: 'BUYER' | 'SELLER') { setRole(next); setCreate(false); setResetting(false); setError(''); setNotice(''); }
+  function switchRole(next: 'BUYER' | 'SELLER') {
+    setRole(next); setCreate(false); setResetting(false); setError(''); setNotice('');
+    // Keep the address in step with the workspace, e.g. /login?workspace=seller&mode=login for seller sign-in.
+    router.replace({ pathname: '/login', params: { workspace: next === 'SELLER' ? 'seller' : 'buyer' } });
+  }
   function switchMode() { setCreate(value => !value); setPassword(''); setConfirm(''); setError(''); setNotice(''); changePhone(''); }
   function toggleReset(next: boolean) {
     setResetting(next); setCreate(false); setPassword(''); setConfirm(''); setError(''); setNotice('');

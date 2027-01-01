@@ -7,8 +7,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from 'expo-audio';
 import { File } from 'expo-file-system';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../AppText';
 import CoinConfirm from '../CoinConfirm';
 import { getAppPrefs } from '../app-preferences';
@@ -16,7 +17,7 @@ import { speakAvailable, startSpeaking, type SpeakSession } from '../speak';
 import { startVoice, voiceAvailable, type VoiceSession } from '../voice-input';
 import { colors, gradients, themed } from '../theme';
 import { spokenLang } from '../../../shared/spoken-text';
-import { SellerApiError, sellerApi } from './seller-api';
+import { SellerApiError, sellerApi } from '../api';
 import type { SellerWorkspace } from './workspace';
 import { ui, voiceLangs, type Lang } from './assistant/copy';
 import ListingCard, { type BotListing } from './assistant/ListingCard';
@@ -31,7 +32,8 @@ function appLang(): Lang {
   const language = getAppPrefs().language;
   return language === 'te' || language === 'hi' ? language : 'en';
 }
-const starterIcons = ['home-outline', 'map-outline', 'cash-outline', 'document-text-outline'] as const;
+// The web's starter icons, in order: a building, a megaphone, rupees and a document.
+const starterIcons = ['business-outline', 'megaphone-outline', 'cash-outline', 'document-text-outline'] as const;
 const welcomeOnly = (): Message[] => [{ id: 0, from: 'bot', text: '' }];
 const recordingOptions: RecordingOptions = Platform.OS === 'android'
   ? { ...RecordingPresets.HIGH_QUALITY, android: { ...RecordingPresets.HIGH_QUALITY.android, extension: '.aac', outputFormat: 'aac_adts', audioEncoder: 'aac' } }
@@ -46,6 +48,8 @@ export default function SellerAssistant({ token, workspace, onOpenProperty }: { 
   const [paidQuestion, setPaidQuestion] = useState<{ message: string; text: string } | null>(null);
   const [coins, setCoins] = useState<CoinState | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  // Like the web: a round Airaa button floats over the page, and opening it shows the chat full screen.
+  const [open, setOpen] = useState(false);
   // A note under the box: a voice or speech problem, or a message that could not be read aloud.
   const [note, setNote] = useState('');
   const [pickedLang, setPickedLang] = useState<Lang | null>(null);
@@ -93,8 +97,9 @@ export default function SellerAssistant({ token, workspace, onOpenProperty }: { 
 
   useEffect(() => { if (!confirmClear) return; const timer = setTimeout(() => setConfirmClear(false), 4000); return () => clearTimeout(timer); }, [confirmClear]);
 
-  // Leaving the screen turns off the microphone and the voice.
+  // Leaving the screen, or closing the chat, turns off the microphone and the voice.
   useEffect(() => () => { speaker.current?.cancel(); voice.current?.cancel(); }, []);
+  useEffect(() => { if (!open) { speaker.current?.cancel(); speaker.current = null; voice.current?.cancel(); voice.current = null; setSpeakingId(null); setListening(false); setNote(''); } }, [open]);
 
   // The balance and the cost of a reply. It is shown only when the server answers.
   useEffect(() => { if (token) void loadCoins(token).then(setCoins, () => undefined); }, [token]);
@@ -194,13 +199,23 @@ export default function SellerAssistant({ token, workspace, onOpenProperty }: { 
   const fresh = messages.length === 1 && !busy;
   const starters = suggestions ?? copy.starters;
   const Root = Platform.OS === 'web' ? View : KeyboardAvoidingView as typeof View;
-  return <Root style={s.screen} {...(Platform.OS === 'web' ? {} : { behavior: 'padding' as const })}>
+  return <>
+    {!open && <Pressable accessibilityRole="button" accessibilityLabel={copy.open} onPress={() => setOpen(true)} style={({ pressed }) => [s.fab, pressed && { opacity: 0.85 }]}>
+      <MaterialCommunityIcons name="robot-outline" size={30} color="white" />
+      <Text style={s.fabName}>Airaa</Text>
+    </Pressable>}
+    <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)} statusBarTranslucent>
+    <SafeAreaView style={s.flex} edges={['top', 'left', 'right', 'bottom']}>
+    <Root style={s.screen} {...(Platform.OS === 'web' ? {} : { behavior: 'padding' as const })}>
     <CoinConfirm message={paidQuestion?.text ?? null} onCancel={() => setPaidQuestion(null)} onConfirm={() => { const q = paidQuestion; setPaidQuestion(null); if (q) void ask(q.message, true); }} />
     <View style={s.header}>
+      <Pressable accessibilityRole="button" accessibilityLabel={copy.back} onPress={() => setOpen(false)} hitSlop={6} style={s.iconButton}>
+        <Ionicons name="arrow-back" size={22} color={colors.ink} />
+      </Pressable>
       <View style={s.avatar}><MaterialCommunityIcons name="robot-outline" size={28} color={colors.green} /></View>
       <View style={s.headerText}>
         <Text accessibilityRole="header" style={s.title}>{copy.title}</Text>
-        <Text style={s.subtitle}>{copy.subtitle}</Text>
+        <Text style={s.subtitle}>iSmart Realty assistant</Text>
       </View>
       {messages.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel={confirmClear ? copy.confirmClear : copy.clear} disabled={busy} hitSlop={6} onPress={clearChat} style={({ pressed }) => [confirmClear ? s.clearConfirm : s.iconButton, (pressed || busy) && { opacity: 0.7 }]}>
         {confirmClear ? <Text style={s.clearText}>{copy.confirmClear}</Text> : <Ionicons name="trash-outline" size={20} color={colors.green} />}
@@ -256,12 +271,18 @@ export default function SellerAssistant({ token, workspace, onOpenProperty }: { 
         <Ionicons name="send" size={20} color="white" />
       </Pressable>
     </View></View>
-  </Root>;
+    </Root>
+    </SafeAreaView>
+    </Modal>
+  </>;
 }
 
 const s = themed(() => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background, backgroundImage: gradients.page },
   flex: { flex: 1, minHeight: 0 },
+  // The round Airaa button, above the phone menu, like the web's chat button.
+  fab: { position: 'absolute', right: 16, bottom: 96, zIndex: 60, width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.green, backgroundImage: gradients.primary, boxShadow: '0 14px 26px -12px rgba(214,58,189,0.8)' },
+  fabName: { color: 'white', fontSize: 11, fontWeight: '800', marginTop: 2 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 12, backgroundColor: colors.surface, borderBottomWidth: 1, borderColor: colors.line },
   avatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft },
   headerText: { flex: 1 },

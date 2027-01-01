@@ -1,6 +1,6 @@
 // Seller Studio settings on the phone: profile and photo, business name, notifications, language, theme, distance unit,
 // change password, sign out and delete account. Mirrors the former seller web settings. The account itself lives on
-// the account service (see auth/client.ts); the seller's own data lives on the seller server (see seller-api.ts).
+// the account service (see auth/client.ts); the seller's own data lives on the seller server (see api.ts).
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState, type ComponentProps } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
@@ -10,12 +10,15 @@ import { ProfileAvatar } from '../ProfileAvatar';
 import { languages, setAppPref, useAppPrefs, type AppPrefs } from '../app-preferences';
 import { t } from '../i18n';
 import { colors, themed } from '../theme';
-import { sellerApi } from './seller-api';
+import { sellerApi } from '../api';
 import type { Perform, SellerWorkspace } from './workspace';
 import { ConfirmDialog, Note, Row, Section, SheetPage, s as shared } from './settings/ui';
 import { useSellerPrefs, type SellerPrefs } from './settings/seller-prefs';
+import Constants from 'expo-constants';
+import { sellerFaqs } from '../../../shared/seller-faqs';
+import { sellerLegalUpdated, sellerTerms } from '../../../shared/seller-legal';
 
-type Sheet = '' | 'profile' | 'business' | 'language' | 'theme' | 'distance' | 'password';
+type Sheet = '' | 'profile' | 'business' | 'language' | 'theme' | 'distance' | 'password' | 'faq' | 'terms';
 const roleLabel = (role: string) => role ? role.slice(0, 1).toUpperCase() + role.slice(1) : 'Seller';
 const themeOptions: { value: AppPrefs['theme']; label: string; caption?: string }[] = [
   { value: 'light', label: 'Light' },
@@ -92,6 +95,12 @@ export default function SellerSettings({ token, workspace, perform, onSignOut }:
       {!!prefError && <Note text={prefError} error />}
     </Section>
 
+    <Section title="About">
+      <Row icon="information-circle-outline" label="App version" value={Constants.expoConfig?.version ?? ''} />
+      <Row icon="help-circle-outline" label="Help centre & FAQs" caption="Frequently asked questions" onPress={() => setSheet('faq')} />
+      <Row icon="document-text-outline" label="Terms & Conditions" onPress={() => setSheet('terms')} />
+    </Section>
+
     <Section title="Privacy & security">
       <Row icon="key-outline" label="Change password" onPress={() => setSheet('password')} />
       <Row icon="trash-outline" label="Delete account" caption="Permanently remove your account and listings" danger onPress={() => { setError(''); setConfirmDelete(true); }} />
@@ -130,6 +139,21 @@ export default function SellerSettings({ token, workspace, perform, onSignOut }:
     {sheet === 'theme' && <SheetPage title="Theme" onClose={() => setSheet('')}>
       <View style={st.list} accessibilityRole="radiogroup">{themeOptions.map(item => <Choice key={item.value} selected={item.value === app.theme} label={t(item.label)} caption={item.caption && t(item.caption)} onPress={() => void choose('theme', item.value)} />)}</View>
       {!!prefError && <Note text={prefError} error />}
+    </SheetPage>}
+
+    {sheet === 'faq' && <SheetPage title="Help centre & FAQs" onClose={() => setSheet('')}>
+      {sellerFaqs.map(item => <View key={item.question} style={{ gap: 4, paddingVertical: 8 }}>
+        <Text style={{ color: colors.ink, fontSize: 15, fontWeight: '700' }}>{item.question}</Text>
+        <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>{item.answer}</Text>
+      </View>)}
+    </SheetPage>}
+
+    {sheet === 'terms' && <SheetPage title="Terms & Conditions" onClose={() => setSheet('')}>
+      <Text style={{ color: colors.muted, fontSize: 12 }}>Last updated {sellerLegalUpdated}</Text>
+      {sellerTerms().map(section => <View key={section.heading} style={{ gap: 6, paddingVertical: 6 }}>
+        <Text style={{ color: colors.ink, fontSize: 15, fontWeight: '700' }}>{section.heading}</Text>
+        {section.body.map((paragraph, index) => <Text key={index} style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>{paragraph}</Text>)}
+      </View>)}
     </SheetPage>}
 
     {sheet === 'distance' && <SheetPage title="Distance unit" onClose={() => setSheet('')}>

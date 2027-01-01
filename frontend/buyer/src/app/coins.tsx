@@ -127,11 +127,14 @@ export default function Coins({ seller = false }: { seller?: boolean } = {}) {
 
   const purchase = useCoinPurchase({ token, productIds: packs.map(p => p.productId), onCredited: () => void load(), creditPath: path('coins/purchase') });
 
-  return <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.screen}>
-    <View style={s.header}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={s.back}><Ionicons name="chevron-back" size={24} color={colors.ink} /></Pressable>
-      <Text accessibilityRole="header" style={s.headerTitle}>Wallet</Text>
-    </View>
+  // Inside Seller Studio the Studio header and bottom bar already frame the page, so there is no Back button and no top inset.
+  return <SafeAreaView edges={seller ? ['left', 'right', 'bottom'] : ['top', 'left', 'right', 'bottom']} style={s.screen}>
+    {seller
+      ? <Text accessibilityRole="header" style={s.sellerTitle}>Wallet</Text>
+      : <View style={s.header}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} style={s.back}><Ionicons name="chevron-back" size={24} color={colors.ink} /></Pressable>
+        <Text accessibilityRole="header" style={s.headerTitle}>Wallet</Text>
+      </View>}
     <ScrollView contentContainerStyle={s.content}>
       <>
         <View style={[s.card, s.balanceCard]}>
@@ -201,6 +204,8 @@ const s = themed(() => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingTop: 0, paddingBottom: 0, marginTop: -8 },
   back: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, boxShadow: '0 6px 14px -8px rgba(101,52,220,0.45)' },
   headerTitle: { color: colors.deep, fontSize: 26 },
+  // The seller wallet's title matches the other Seller Studio pages: purple, heavy, no Back button.
+  sellerTitle: { color: colors.green, fontSize: 28, fontWeight: '800', paddingHorizontal: 14, paddingTop: 4 },
   content: { paddingHorizontal: 14, paddingTop: 2, gap: 12, paddingBottom: 32 },
   // Every card is a rounded, soft-shadowed panel.
   card: { width: '100%', maxWidth: 560, alignSelf: 'center', borderRadius: 26, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 18, paddingVertical: 14, gap: 8, boxShadow: '0 12px 26px -16px rgba(101,52,220,0.4)' },

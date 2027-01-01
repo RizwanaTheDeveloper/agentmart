@@ -69,7 +69,7 @@ export class PostgresDocuments {
 
 export function createPool(connectionString) {
   // The database is a long way off, so give a new connection longer, drop idle ones before the network does, and keep live ones alive.
-  const pool = new pg.Pool({ connectionString, max: 5, connectionTimeoutMillis: 20000, idleTimeoutMillis: 10000, keepAlive: true, keepAliveInitialDelayMillis: 5000 });
+  const pool = new pg.Pool({ connectionString, max: 5, connectionTimeoutMillis: 20000, idleTimeoutMillis: Number(process.env.SELLER_DB_IDLE_MS || 240000), keepAlive: true, keepAliveInitialDelayMillis: 5000 });
   pool.on('error', error => console.warn('Database connection dropped:', error.message));
   return pool;
 }

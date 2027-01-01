@@ -1,9 +1,17 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-// The seller API is the same server as the buyer API; the account service (Nest) is separate.
+// The seller API is the backend API (EXPO_PUBLIC_API_URL, the same server as the buyer API). The account service (Nest) is separate.
 // Never fall back to the old private site that requires ChatGPT sign-in.
 export const hostedSellerUrl = process.env.EXPO_PUBLIC_SELLER_URL?.trim() || '';
+
+// Local development only: the computer's address as Expo sees it, so a phone on the same Wi-Fi can reach local services. Empty when unknown.
+export function devServerHost() {
+  if (!__DEV__) return '';
+  if (Platform.OS === 'web' && typeof window !== 'undefined') return window.location.hostname;
+  const hostUri = Constants.expoConfig?.hostUri;
+  return hostUri ? new URL(hostUri.includes('://') ? hostUri : `http://${hostUri}`).hostname : '';
+}
 
 export function sellerPreviewAddress(demo: boolean) {
   const address = sellerAddress();
@@ -18,11 +26,9 @@ export function sellerAddress() {
     if (!['http:', 'https:'].includes(parsed.protocol)) throw Error('EXPO_PUBLIC_SELLER_URL must use HTTP or HTTPS.');
     return { url: parsed.toString(), local: false };
   }
-  if (__DEV__) {
-    const hostUri = Constants.expoConfig?.hostUri;
-    const host = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.hostname : hostUri ? new URL(hostUri.includes('://') ? hostUri : `http://${hostUri}`).hostname : '';
-    if (host) return { url: `http://${host}:${process.env.EXPO_PUBLIC_SELLER_PORT || '5173'}`, local: true };
-  }
+  // Local development: the Next.js seller app runs on this computer on port 5173 under /seller (its basePath; see frontend/seller/next.config.ts).
+  const host = devServerHost();
+  if (host) return { url: `http://${host}:${process.env.EXPO_PUBLIC_SELLER_PORT || '5173'}/seller`, local: true };
   return { url: hostedSellerUrl, local: false };
 }
 

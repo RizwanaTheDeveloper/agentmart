@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText as Text } from '../../AppText';
-import { colors } from '../../theme';
+import { colors, isDarkTheme } from '../../theme';
 import type { Perform, SellerWorkspace } from '../workspace';
 import { Button, Sheet } from './common';
 import { attempt, canWrite, chatDay, fromBuyer, hasUnseen, isAdmin, propertyTitle, type Item, type Notify } from './model';
@@ -63,8 +63,12 @@ export function Chat({ enquiry, workspace, perform, notify, onClose }: { enquiry
     <KeyboardAvoidingView style={st.grow} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={{ paddingHorizontal: 16, paddingTop: 10, gap: 6 }}>
         <Text style={st.caption}>{propertyTitle(records, enquiry.propertyId)}</Text>
-        <Text style={st.caption}>Chat inside iSmart Realty · No mobile numbers shared</Text>
-        {messages.length >= SHOWN && <Text style={st.caption}>Showing the latest {SHOWN} messages.</Text>}
+        <View style={{ alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, backgroundColor: isDarkTheme() ? colors.soft : '#FFEECD' }}>
+          <Text style={{ color: isDarkTheme() ? colors.muted : '#54656F', fontSize: 12, textAlign: 'center' }}>Chat inside iSmart Realty · No mobile numbers shared</Text>
+        </View>
+        {messages.length >= SHOWN && <View style={{ alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, backgroundColor: isDarkTheme() ? colors.soft : '#FFEECD' }}>
+          <Text style={{ color: isDarkTheme() ? colors.muted : '#54656F', fontSize: 12 }}>Showing the latest {SHOWN} messages.</Text>
+        </View>}
         {admin && enquiry.status === 'Pending' && <View style={st.row}>
           <Button label="Accept enquiry" onPress={() => void decide('Accepted')} />
           <Button label="Decline" variant="ghost" onPress={() => void decide('Declined')} />
@@ -74,12 +78,13 @@ export function Chat({ enquiry, workspace, perform, notify, onClose }: { enquiry
         {rows.map(({ message, index, mine, divider, first, read }) => {
           return <View key={index} style={{ gap: 4, marginTop: first ? 8 : 0 }}>
             {divider && <Text style={[st.caption, { alignSelf: 'center', marginVertical: 6 }]}>{chatDay(message.at)}</Text>}
-            <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8,
-              backgroundColor: mine ? colors.green : colors.surface, borderWidth: mine ? 0 : 1, borderColor: colors.line }}>
-              <Text style={{ color: mine ? '#FFFFFF' : colors.ink, fontSize: 15, lineHeight: 21 }}>{message.body}</Text>
-              <View style={[st.row, { alignSelf: 'flex-end', gap: 4 }]}>
-                <Text style={{ color: mine ? '#FFFFFF' : colors.muted, fontSize: 11 }}>{new Date(message.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</Text>
-                {mine && <Ionicons name={read ? 'checkmark-done' : 'checkmark'} size={14} color="#FFFFFF" accessibilityLabel={read ? 'Read by the buyer' : 'Sent'} />}
+            <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%', borderRadius: 9, borderTopRightRadius: mine ? 0 : 9, borderTopLeftRadius: mine ? 9 : 0,
+              paddingHorizontal: 9, paddingTop: 6, paddingBottom: 4, gap: 2, shadowColor: '#0B141A', shadowOpacity: 0.13, shadowRadius: 1, shadowOffset: { width: 0, height: 1 }, elevation: 1,
+              backgroundColor: isDarkTheme() ? (mine ? colors.soft : colors.surface) : (mine ? '#D9F1E5' : colors.surface) }}>
+              <Text style={{ color: isDarkTheme() ? colors.ink : '#111B21', fontSize: 15, lineHeight: 21 }}>{message.body}</Text>
+              <View style={[st.row, { alignSelf: 'flex-end', gap: 2 }]}>
+                <Text style={{ color: colors.muted, fontSize: 11 }}>{new Date(message.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</Text>
+                {mine && <Text accessibilityLabel={read ? 'Read by the buyer' : 'Sent'} style={{ marginLeft: 4, fontSize: 12, fontWeight: '700', letterSpacing: -2, color: read ? '#2196F3' : '#8a8f98' }}>✓✓</Text>}
               </View>
             </View>
           </View>;

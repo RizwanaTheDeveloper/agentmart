@@ -1,8 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { env } from '../lib/render-bindings.mjs';
-import { authApiFor, readSession } from "./app-session";
-import { userFromBearer } from "./bearer-session";
+import { readSession } from "./app-session";
 
 export type ChatGPTUser = {
   userId: string;
@@ -23,10 +22,6 @@ const CALLBACK_PATH = "/callback";
 
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
   const requestHeaders = await headers();
-  // The native seller app sends its account token. A request that carries an Authorization header is judged by that token alone.
-  if (requestHeaders.has("authorization")) {
-    return userFromBearer(requestHeaders.get("authorization"), authApiFor(env, requestHeaders.get('host') || ''));
-  }
   if ((env as Record<string, unknown>).APP_RUNTIME === 'render') {
     return readSession(requestHeaders.get('cookie'), env, requestHeaders.get('host') || '');
   }

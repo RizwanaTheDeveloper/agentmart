@@ -64,7 +64,7 @@ export default function BuyerSettings() {
       await auth.signOut();
       await buyer.signOut();
       buyer.browse(false);
-      router.replace({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } }); // straight to the sign-in screen
+      router.replace({ pathname: '/login', params: { workspace: 'buyer' } }); // straight to the sign-in screen
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   }
@@ -79,7 +79,7 @@ export default function BuyerSettings() {
     try {
       await buyer.deleteData();
       await auth.deleteAccount();
-      router.replace({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } });
+      router.replace({ pathname: '/login', params: { workspace: 'buyer' } });
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   }
@@ -140,7 +140,7 @@ export default function BuyerSettings() {
     </Section>
 
     <Section tight title="Privacy & security">
-      {auth.session ? <Row icon="key-outline" label="Change password" onPress={() => setSheet('password')} /> : <Row icon="key-outline" label="Change password" caption="Sign in to change your password" onPress={() => router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } })} />}
+      {auth.session ? <Row icon="key-outline" label="Change password" onPress={() => setSheet('password')} /> : <Row icon="key-outline" label="Change password" caption="Sign in to change your password" onPress={() => router.navigate({ pathname: '/login', params: { workspace: 'buyer' } })} />}
       {auth.session && <Row icon="trash-outline" label="Delete account" caption={busy ? 'Deleting your account…' : undefined} danger onPress={busy ? undefined : confirmDelete} />}
     </Section>
 

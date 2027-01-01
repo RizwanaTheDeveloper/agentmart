@@ -5,6 +5,6 @@ export function warmTargets(config: { auth?: string; api?: string; seller?: stri
   const add = (build: () => string) => { try { urls.add(build()); } catch { /* An invalid address is ignored. */ } };
   const auth = config.auth?.trim();
   if (auth) add(() => `${auth.replace(/\/+$/, '')}/health`);
-  for (const base of [config.api?.trim(), config.seller?.trim()]) if (base) add(() => new URL('/api/health', base).toString());
+  for (const base of [config.api?.trim(), config.seller?.trim()]) if (base) add(() => `${base.replace(/\/+$/, '')}/api/health`);
   return [...urls].filter(url => /^https:\/\//i.test(url));
 }

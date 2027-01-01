@@ -29,7 +29,7 @@ export function FilterPanel({ value, onApply, onClose, properties }: { value: Pr
       const on = draft[key].includes(item);
       return <Pressable key={item} accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={() => toggle(key, item)}
         style={{ paddingHorizontal: 12, minHeight: 36, borderRadius: 999, justifyContent: 'center', backgroundColor: on ? colors.green : colors.surface, borderWidth: on ? 0 : 1, borderColor: colors.line }}>
-        <Text style={{ color: on ? '#FFFFFF' : colors.ink, fontWeight: '600', fontSize: 13 }}>{item}</Text>
+        <Text style={{ color: on ? colors.onPrimary : colors.ink, fontWeight: '600', fontSize: 13 }}>{item}</Text>
       </Pressable>;
     })}
   </View>;

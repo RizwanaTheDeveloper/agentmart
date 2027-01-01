@@ -1,8 +1,8 @@
 // The seller workspace on the phone: the signed-in seller's token, the workspace data, and the writes that change it.
-// Every request goes to the seller server with the account token (see seller-api.ts). Screens share this one copy of the data.
+// Every request goes to the seller server with the account token (see api.ts). Screens share this one copy of the data.
 import { useCallback, useEffect, useState } from 'react';
 import { authClient } from '../auth/client';
-import { sellerApi } from './seller-api';
+import { sellerApi } from '../api';
 
 export type SellerRole = 'owner' | 'manager' | 'agent' | 'viewer' | (string & {});
 export type SellerUser = { userId: string; name: string; email: string; role: SellerRole; active: number };

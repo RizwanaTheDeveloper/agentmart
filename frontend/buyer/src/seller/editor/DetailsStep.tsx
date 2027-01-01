@@ -1,8 +1,7 @@
 // Third tab: the property details this property type and purpose need, plus amenities.
 import { View } from 'react-native';
-import { AppText as Text } from '../../AppText';
 import { propertyDetailSectionsFor } from '../../../../shared/property-fields';
-import { Intro, TextField } from './fields';
+import { Group, Intro, TextField } from './fields';
 import { DetailField } from './DetailField';
 import type { StepProps } from './BasicStep';
 import { es } from './styles';
@@ -18,17 +17,18 @@ export function DetailsStep({ values, update }: StepProps) {
       title="A fuller picture for your buyers."
       text={`Only the details a ${kind}${values.purpose === 'Rent' ? ' for rent' : ''} needs are asked. All of them are required.`} />
     {groups.map(group => (
-      <View key={group.title} style={es.grid}>
-        <Text accessibilityRole="header" style={es.group}>{group.title}</Text>
+      <Group key={group.title} title={group.title}>
         {group.keys.filter(key => isDetailShown(key, values.details)).map(key => (
           <DetailField key={key} field={key} values={values} onChange={value => setDetail(key, value)} />
         ))}
-      </View>
+      </Group>
     ))}
-    <TextField
-      label="Amenities (comma separated)"
-      value={values.amenities}
-      onChangeText={amenities => update({ amenities })}
-      maxLength={1000} />
+    <Group title="Amenities">
+      <TextField
+        label="Amenities (comma separated)"
+        value={values.amenities}
+        onChangeText={amenities => update({ amenities })}
+        maxLength={1000} />
+    </Group>
   </View>;
 }
