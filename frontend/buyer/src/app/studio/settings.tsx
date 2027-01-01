@@ -12,13 +12,12 @@ import { loadTranslations, translateText } from '../../../../seller/lib/seller-i
 import { version } from '../../../../seller/package.json';
 import { setAppPref, getAppPrefs, type AppPrefs } from '../../app-preferences';
 import { useAuth } from '../../auth/AuthProvider';
-import { dateLocale } from '../../i18n';
-import { lucide } from '../../seller/lib/lucide';
 import SettingsScreen from '../../seller/screens/SettingsScreen';
 import type { Settings, SettingsItem } from '../../seller/lib/slot';
 import { font, palettes } from '../../seller/lib/theme';
 import { ChangePassword, DeleteAccount } from '../../seller/components/AccountForms';
-import SettingsPage, { Action, Card, Choice, Empty, Field, Locked, Meta, Problem } from '../../seller/components/SettingsPage';
+import NoticeList from '../../seller/components/NoticeList';
+import SettingsPage, { Action, Card, Choice, Field, Locked, Meta, Problem } from '../../seller/components/SettingsPage';
 import SignOutConfirm from '../../seller/components/SignOutConfirm';
 import StudioPage, { type Page } from '../../seller/components/StudioPage';
 import { useSellerNotices } from '../../seller/hooks/sellerNotices';
@@ -37,7 +36,6 @@ const faqs = [
 const titles = { profile: 'Edit profile', business: 'Business information', account: 'Manage account', notifications: 'Notifications', language: 'Language', theme: 'Theme', currency: 'Currency', distance: 'Distance unit', help: 'Help centre & FAQs', password: 'Change password', delete: 'Delete account', terms: 'Terms & Conditions', about: 'About iSmart Realty' };
 type Sheet = '' | keyof typeof titles;
 const roleLabel = (role: string) => role ? role.slice(0, 1).toUpperCase() + role.slice(1) : 'Seller';
-const shortDate = (iso?: string) => { const d = iso ? new Date(iso) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }) : ''; };
 const SAVE_FAILED = 'Could not save this setting on your device. It applies until Seller Studio is reloaded.';
 
 export default function SettingsRoute() {
@@ -197,18 +195,11 @@ function Loaded({ data, origin, theme, language, perform }: Page) {
         <Locked theme={theme} label={t('Workspace')} value={data.workspace.name} />
         <Action danger label={t('Sign out')} onPress={askSignOut} />
       </>}
-      {sheet === 'notifications' && (items.length ? <Card theme={theme}>{items.slice(0, 50).map((n, i) => {
-        const title = records.find(r => r.id === (n.enquiry?.propertyId || n.propertyId))?.title as string | undefined;
-        const fresh = (n.kind === 'view' || n.kind === 'save') && n.at > notices.seen;
-        return <Pressable key={n.id} accessibilityRole="button" onPress={() => openNotice(n)} style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 10, paddingHorizontal: 16 }, i > 0 && { borderTopWidth: 1, borderColor: c.line }, fresh && { backgroundColor: theme === 'dark' ? '#382A51' : '#EFE7FF' }]}>
-          <View style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme === 'dark' ? '#382A51' : '#EFE7FF' }}><MaterialCommunityIcons name={lucide(n.kind === 'due' ? 'clock' : n.kind === 'save' ? 'bookmark' : n.kind === 'view' ? 'eye' : 'messages-square')} size={20} color={theme === 'dark' ? '#C3AEFF' : '#6534DC'} /></View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontFamily: font, fontSize: 15, fontWeight: '600', color: c.ink }}>{t(n.title)}</Text>
-            <Text style={{ fontFamily: font, fontSize: 12, color: c.muted }}>{[title || t(n.enquiry ? 'Property enquiry' : 'Property'), shortDate(n.at)].filter(Boolean).join(' · ')}</Text>
-          </View>
-          <MaterialCommunityIcons name="chevron-right" size={20} color={c.muted} />
-        </Pressable>;
-      })}</Card> : <Empty theme={theme} title={t('You are all caught up')} text={t('New buyer enquiries, follow-ups that are due, and buyers opening or saving your properties will appear here.')} />)}
+      {sheet === 'notifications' && <NoticeList theme={theme} t={t} now={now} items={items.slice(0, 50).map(n => ({
+        id: n.id, kind: n.kind, title: n.title, at: n.at, onPress: () => openNotice(n),
+        about: (records.find(r => r.id === (n.enquiry?.propertyId || n.propertyId))?.title as string | undefined) || t(n.enquiry ? 'Property enquiry' : 'Property'),
+        fresh: (n.kind === 'view' || n.kind === 'save') && n.at > notices.seen,
+      }))} />}
       {sheet === 'language' && <>
         <Card theme={theme}>{sellerLanguages.map((item, i) => <Choice key={item.value} theme={theme} first={!i} label={item.native} caption={item.value === 'en' ? undefined : item.label} selected={item.value === language} onPress={() => choose('language', item.value)} />)}</Card>
         <Meta theme={theme}>{t('Seller Studio is shown in your chosen language. Names, addresses and other details you type stay as you entered them.')}</Meta>

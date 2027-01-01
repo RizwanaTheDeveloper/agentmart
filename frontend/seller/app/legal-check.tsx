@@ -3,7 +3,7 @@
 // It follows buyer/src/RecordServices.tsx, PlacePicker.tsx, CourtSearchCard.tsx and CaseStatusButtons.tsx: keep them alike.
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {ArrowLeft,Award,Banknote,BriefcaseBusiness,CircleUserRound,Clock,ExternalLink,FileText,Files,Hammer,House,ReceiptText,Search,ShieldCheck,TriangleAlert,type LucideIcon} from 'lucide-react';
-import {courtCaseLines,courtCaseNote,courtCnr,courtSearchKinds,type CourtCase,type CourtSearch,type CourtSearchKind} from '../../shared/court-case';
+import {courtCaseLines,courtCaseNote,courtCnr,courtHasNames,courtMatchLines,courtMatchTitle,courtNameNote,courtSearchKinds,type CourtCase,type CourtSearch,type CourtSearchKind} from '../../shared/court-case';
 import {registerTool,type ToolParam} from '../../shared/register-tools';
 import {indianStates} from '../../shared/states';
 
@@ -91,8 +91,11 @@ function CourtCaseCard(){
 function CaseDetails({found}:{found:CourtCase}){
   return <div className="legal-lines" aria-live="polite">
     {courtCaseLines(found).map(([label,value])=><div className="legal-line" key={label}><span>{label}</span><b>{value}</b></div>)}
+    {courtHasNames(found)&&<p className="legal-muted">{courtNameNote}</p>}
+    {!!found.orderList?.length&&<h4>Orders</h4>}
+    {found.orderList?.map((x,i)=><div className="legal-line" key={'o'+i}><span>{x.date||'—'}</span><b>{x.type}</b></div>)}
     {found.hearings.length>0&&<h4>Hearing history</h4>}
-    {found.hearings.map((x,i)=><div className="legal-line" key={i}><span>{x.date}</span><b>{x.purpose||'—'}</b></div>)}
+    {found.hearings.map((x,i)=><div className="legal-line" key={'h'+i}><span>{x.date}</span><b>{x.purpose||'—'}{x.note&&<small className="legal-muted"><br/>{x.note}</small>}</b></div>)}
     <p className="legal-muted">{courtCaseNote}</p>
   </div>;
 }
@@ -132,29 +135,31 @@ function CourtSearchCard(){
       <p className="legal-muted">{found.cases.length?`Showing ${found.cases.length} of ${found.total}.`:'No case was found.'}</p>
       {!!found.cases.length&&by!=='act'&&<p className="legal-muted">A match can be another person with the same name. Check the case before relying on it.</p>}
       {found.cases.map(c=><div className="legal-entry" key={c.cnr}>
+        {courtMatchTitle(c)&&<strong>{courtMatchTitle(c)}</strong>}
         <strong>{[c.type,c.status].filter(Boolean).join(' · ')}</strong>
-        <p className="legal-muted">{[c.court,c.filed&&'Filed on '+c.filed,c.nextHearing&&'Next hearing '+c.nextHearing].filter(Boolean).join(' · ')}</p>
-        <CaseStatusButtons cases={[c]}/>
+        {courtMatchLines(c).map(([label,value])=><p className="legal-muted" key={label}>{label}: {value}</p>)}
+        <CaseStatusButtons onTap cases={[c]}/>
       </div>)}
     </>}
   </section>;
 }
 
-// The listed cases that carry a CNR number, each with its latest status from eCourts.
-function CaseStatusButtons({cases}:{cases:unknown[]}){
+// The listed cases that carry a CNR number, each with its latest status from eCourts. `onTap` waits for a tap before loading,
+// for long lists, as each new lookup uses paid credit.
+function CaseStatusButtons({cases,onTap}:{cases:unknown[];onTap?:boolean}){
   const enabled=useEnabled('court/status');
   const numbers=[...new Set(cases.map(x=>courtCnr(String((x as {cnr?:unknown}|null)?.cnr||''))).filter(Boolean))];
   if(!enabled)return null;
-  return <>{numbers.map(cnr=><CaseStatus key={cnr} cnr={cnr}/>)}</>;
+  return <>{numbers.map(cnr=><CaseStatus key={cnr} cnr={cnr} onTap={onTap}/>)}</>;
 }
-function CaseStatus({cnr}:{cnr:string}){
+function CaseStatus({cnr,onTap}:{cnr:string;onTap?:boolean}){
   const [busy,setBusy]=useState(false),[error,setError]=useState(''),[found,setFound]=useState<CourtCase|null>(null),started=useRef(false);
   async function run(){
     setBusy(true);setError('');
     try{setFound(await load<CourtCase>('court/case',{cnr}))}catch(e){setError(message(e))}finally{setBusy(false)}
   }
-  // Once per case, when it first shows. A failed lookup leaves the button, to try again.
-  useEffect(()=>{if(started.current)return;started.current=true;void Promise.resolve().then(run)},[]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Once per case, when it first shows, unless it waits for a tap. A failed lookup leaves the button, to try again.
+  useEffect(()=>{if(onTap||started.current)return;started.current=true;void Promise.resolve().then(run)},[]); // eslint-disable-line react-hooks/exhaustive-deps
   if(found)return <><h4>{cnr}</h4><CaseDetails found={found}/></>;
   return <>
     <button type="button" className="legal-more" disabled={busy} onClick={()=>void run()}><BriefcaseBusiness size={15} aria-hidden="true"/>{busy?'Checking records…':'Latest status from eCourts'} · {cnr}</button>
@@ -235,7 +240,7 @@ function RecordPage({tile,onBack}:{tile:Tile;onBack:()=>void}){
   let result:ReactNode=null;
   if(answer&&!answer.choices){
     if(none)result=<p className="legal-muted">{tile.missing||'No record was found.'}</p>;
-    else if(tile.id==='property-history')result=<History data={answer.data} locked={answer.locked} busy={busy} onUnlock={id=>void unlock(id)}/>;
+    else if(tile.id==='property-history')result=<History data={answer.data} placed={!!(values.district||values.village_code)} locked={answer.locked} busy={busy} onUnlock={id=>void unlock(id)}/>;
     else result=<Readout value={answer.data} depth={0} onPlot={tile.tool==='village-plots'&&!(plot&&!plot.error&&plotIds(answer.data).length===1)?id=>void full(id):undefined} plotLabel={tile.casesOnly?'See court cases':undefined}/>;
   }
   return <div className="legal">
@@ -310,7 +315,7 @@ function Readout({value,depth,onPlot,plotLabel}:{value:unknown;depth:number;onPl
 }
 
 // The history of one plot: where it is, then each kind of record that is listed. It is not an EC.
-function History({data,locked,busy,onUnlock}:{data:unknown;locked?:{id:string;count:number}[];busy:boolean;onUnlock:(id:string)=>void}){
+function History({data,placed,locked,busy,onUnlock}:{data:unknown;placed:boolean;locked?:{id:string;count:number}[];busy:boolean;onUnlock:(id:string)=>void}){
   const record=(data||{}) as Record<string,unknown>;
   const village=(record.resolved_village||{}) as {name?:unknown;tehsil?:unknown;district?:{name?:unknown}};
   const place=[village.name,village.tehsil,village.district?.name].filter(x=>typeof x==='string'&&x).join(', ');
@@ -318,7 +323,7 @@ function History({data,locked,busy,onUnlock}:{data:unknown;locked?:{id:string;co
   const paid:Record<string,string>={deeds:'Deeds',restricted:'Restricted land'};
   return <div className="legal-lines">
     {place&&<h4>Village checked: {place}</h4>}
-    {Array.isArray(record.other_villages)&&record.other_villages.length>0&&<p className="legal-muted">Other villages share this name. If this is the wrong one, add the district and look up again.</p>}
+    {!placed&&Array.isArray(record.other_villages)&&record.other_villages.length>0&&<p className="legal-muted">Other villages share this name. If this is the wrong one, add the district and look up again.</p>}
     <Readout depth={0} value={{plot_no:record.plot_no,area_sqm:record.area_sqm,land_class:record.land_class}}/>
     {sections.filter(([,value,id])=>!empty(value)&&!locked?.some(x=>x.id===id)).map(([title,value])=><div key={title}><h4>{title}</h4><Readout value={value} depth={1}/></div>)}
     {(locked||[]).filter(x=>x.id!=='cases').map(x=><button key={x.id} type="button" className="legal-more" disabled={busy} onClick={()=>onUnlock(x.id)}>View {paid[x.id]} ({x.count})</button>)}
@@ -330,5 +335,5 @@ function PlotCases({data}:{data:unknown}){
   const record=(data||{}) as {court_cases?:unknown;revenue_court_cases?:unknown;court_cases_status?:{checking?:boolean}};
   const cases=[record.court_cases,record.revenue_court_cases].flatMap(x=>Array.isArray(x)?x as Record<string,unknown>[]:[]);
   if(!cases.length)return <p className="legal-muted">{record.court_cases_status?.checking?'Court cases for this village are still being checked. Try again tomorrow.':'No court case is linked to this plot in this service.'}</p>;
-  return <><Readout depth={0} value={cases.map(({court,status,case_no,cnr,filed_on,next_hearing,hearing_on})=>({court,status,case_no,cnr,filed_on,next_hearing:next_hearing||hearing_on}))}/><CaseStatusButtons cases={cases}/></>;
+  return <><Readout depth={0} value={cases.map(({court,status,case_no,cnr,filed_on,next_hearing,hearing_on})=>({court,status,case_no,cnr,filed_on,next_hearing:next_hearing||hearing_on}))}/><CaseStatusButtons onTap cases={cases}/></>;
 }

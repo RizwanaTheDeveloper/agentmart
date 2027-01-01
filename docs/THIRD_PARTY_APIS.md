@@ -97,7 +97,8 @@ Each refusal is recorded in the workspace activity as `photo.rejected` or `video
 - A private service (ecourtsindia.com), not the government eCourts site. Set `ECOURTSINDIA_API_KEY` (starts `eci_live_`) in `frontend/seller/.env.local`, or on the `agentmart-seller` service on Render. Without a key the buyer app hides the card, and Seller Studio says it is not set up.
 - Buyer app → Legal and Seller Studio → Research → Legal search → **Court case status**, by 16-character CNR number (`court/case`, [ecourts.ts](backend/src/lib/ecourts.ts)). Signed-in buyers and sellers only.
 - About ₹1.50 + GST per successful call (pay as you go; check the current price). Answers are kept for a day. Each person gets 10 new lookups a day and everyone together `COURT_CASE_DAILY_LIMIT` (default 30).
-- Names of parties, advocates and judges are never shown or stored.
+- Cases and search results show the details eCourtsIndia sends, including the names of the two sides, their advocates and the judge, to signed-in people only. Kept answers are removed by the first new lookup after their day is over. In search results and the Disputed land list a case loads only when tapped.
+- Order PDFs and AI summaries are priced separately and are not used.
 
 ## Links only (no data pulled)
 
