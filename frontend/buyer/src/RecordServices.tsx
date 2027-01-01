@@ -15,8 +15,8 @@ import { t } from './i18n';
 import { isDarkTheme } from './palette';
 import PlacePicker from './PlacePicker';
 import PlotReport, { type PlotRecord } from './PlotReport';
-import { registerEnabled, registerToolRun, type RegisterToolAnswer } from './register';
-import { useBuyerAuth } from './state';
+import { useRecordsClient } from './records-client';
+import { registerEnabled, type RegisterToolAnswer } from './register';
 import { colors, gradients, themed } from './theme';
 
 // The property record services on the Legal page, as a grid of tiles in two tabs. Each record of the "Before buying" tab
@@ -70,17 +70,21 @@ const bands: Record<Tone, [string, string]> = {
 };
 const band = (tone: Tone) => ({ backgroundColor: bands[tone][0], backgroundImage: `linear-gradient(135deg, ${bands[tone][0]}, ${bands[tone][1]})` });
 
+// Seller Studio shows the same two tabs, named for selling.
+const sellerTabs = ['Before selling', 'After selling'];
+
 export default function RecordServices() {
   const [tab, setTab] = useState(0), [enabled, setEnabled] = useState(false);
   useEffect(() => { void registerEnabled().then(setEnabled); }, []);
+  const { seller } = useRecordsClient();
   // Record tools need the server's government-records key; without it only the app's own screens are shown.
-  const tiles = tabs[tab].tiles.filter(x => 'href' in x || enabled), look = tones();
+  const tiles = tabs[tab].tiles.filter(x => 'href' in x ? !seller || x.id === 'ec' : enabled), look = tones();
   return <View style={s.card}>
     <View style={s.head}><Text accessibilityRole="header" style={s.title}>{t('Property records')}</Text></View>
     <View style={s.tabs}>{tabs.map((x, i) => <Pressable key={x.name} accessibilityRole="tab" accessibilityState={{ selected: tab === i }} onPress={() => setTab(i)} style={[s.tab, tab === i && s.tabOn]}>
-      <Text style={[s.tabText, tab === i && s.tabTextOn]}>{t(x.name)}</Text>
+      <Text style={[s.tabText, tab === i && s.tabTextOn]}>{t(seller ? sellerTabs[i]! : x.name)}</Text>
     </Pressable>)}</View>
-    <View style={s.grid}>{tiles.map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityHint={x.help ? t(x.help) : undefined} onPress={() => router.push('href' in x ? x.href : { pathname: '/record/[id]', params: { id: x.id } })} style={({ pressed }) => [s.tile, pressed && s.pressed]}>
+    <View style={s.grid}>{tiles.map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityHint={x.help ? t(x.help) : undefined} onPress={() => { if ('href' in x) router.push(x.href); else if (seller) seller.open(x.id); else router.push({ pathname: '/record/[id]', params: { id: x.id } }); }} style={({ pressed }) => [s.tile, pressed && s.pressed]}>
       <View style={[s.icon, { backgroundColor: look[x.tone].tint }]}><Ionicons name={x.icon} size={26} color={look[x.tone].ink} /></View>
       <Text style={s.tileText}>{t(x.label)}</Text>
     </Pressable>)}</View>
@@ -95,7 +99,7 @@ export function RecordTool({ id }: { id: string }) {
 }
 
 function ToolPage({ tile }: { tile: ToolTile }) {
-  const auth = useBuyerAuth(), tool = registerTool(tile.tool)!;
+  const auth = useRecordsClient(), tool = registerTool(tile.tool)!;
   const params = (tile.fields ? tile.fields.map(name => tool.params.find(p => p.name === name)!).filter(Boolean) : tool.params).filter(p => !['page', 'toggle'].includes(p.kind));
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(params.filter(p => p.kind === 'state').map(p => [p.name, 'Andhra Pradesh'])));
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [answer, setAnswer] = useState<RegisterToolAnswer | null>(null);
@@ -103,14 +107,14 @@ function ToolPage({ tile }: { tile: ToolTile }) {
   const full = async (id: string) => {
     if (plot?.busy) return;
     setPlot({ busy: true });
-    try { setPlot({ busy: false, answer: await registerToolRun('plot', { ipr_id: id, view: tile.id }, await auth.getToken()) }); }
+    try { setPlot({ busy: false, answer: await auth.run('plot', { ipr_id: id, view: tile.id }) }); }
     catch (e) { setPlot({ busy: false, error: e instanceof Error ? e.message : t('Could not load this record. Try again later.') }); }
   };
   // Opens one paid section of the property history (deeds, court cases or restricted land) without searching again.
   const unlock = async (section: string) => {
     if (busy) return;
     setBusy(true); setError('');
-    try { setAnswer(await registerToolRun(tool.id, { ...values, view: tile.id, unlock: section }, await auth.getToken())); }
+    try { setAnswer(await auth.run(tool.id, { ...values, view: tile.id, unlock: section })); }
     catch (e) { setError(e instanceof Error ? e.message : t('Could not load this record. Try again later.')); }
     finally { setBusy(false); }
   };
@@ -127,7 +131,7 @@ function ToolPage({ tile }: { tile: ToolTile }) {
     const paged: Record<string, string> = tool.params.some(p => p.kind === 'page') ? { page: '1' } : {};
     setBusy(true); setError(''); setAnswer(null); setPlot(null); setValues(query);
     try {
-      const next = await registerToolRun(tool.id, { ...query, ...paged, view: tile.id }, await auth.getToken());
+      const next = await auth.run(tool.id, { ...query, ...paged, view: tile.id });
       setAnswer(next);
       // A plot search that names one plot goes straight to its record.
       // The main survey number, offered when the asked one has no record, is not opened by itself.
@@ -143,7 +147,7 @@ function ToolPage({ tile }: { tile: ToolTile }) {
       <TextInput accessibilityLabel={t(p.label)} value={values[p.name] || ''} onChangeText={v => set(p.name, v)} onSubmitEditing={() => void run()} placeholder={p.example} placeholderTextColor={colors.muted}
         autoCorrect={false} keyboardType={['number', 'year', 'pincode'].includes(p.kind) ? 'number-pad' : 'default'} returnKeyType="search" style={s.input} /></View>;
   const look = tones()[tile.tone];
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/legal'));
+  const back = () => (auth.seller ? auth.seller.close() : router.canGoBack() ? router.back() : router.replace('/legal'));
   return <SafeAreaView style={s.screen} edges={['left', 'right']}>
     <View style={[s.pageHead, band(tile.tone)]}>
       <View style={s.bubble} />
@@ -152,7 +156,7 @@ function ToolPage({ tile }: { tile: ToolTile }) {
         <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={10} onPress={back} style={s.close}><Ionicons name="arrow-back" size={20} color="#FFFFFF" /></Pressable>
         <View style={s.heroIcon}><Ionicons name={tile.icon} size={24} color={bands[tile.tone][1]} /></View>
         <Text accessibilityRole="header" style={s.sheetTitle}>{t(tile.label)}</Text>
-        {!!price(tile.id) && <View style={s.coins}><View style={s.coin}><Ionicons name="wallet-outline" size={12} color="#FFFFFF" /></View><Text style={s.coinsText}>{t(price(tile.id))}</Text></View>}
+        {!auth.seller && !!price(tile.id) && <View style={s.coins}><View style={s.coin}><Ionicons name="wallet-outline" size={12} color="#FFFFFF" /></View><Text style={s.coinsText}>{t(price(tile.id))}</Text></View>}
       </View>
       {!!tile.help && <Text style={s.heroHelp}>{t(tile.help)}</Text>}
     </View>

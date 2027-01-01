@@ -7,8 +7,8 @@ import { AppText as Text } from './AppText';
 import CaseStatusButtons from './CaseStatusButtons';
 import Dropdown from './Dropdown';
 import { t } from './i18n';
-import { courtCaseEnabled, courtCaseSearch } from './register';
-import { useBuyerAuth } from './state';
+import { useRecordsClient } from './records-client';
+import { courtCaseEnabled } from './register';
 import { colors, gradients, themed } from './theme';
 
 // Court cases from one box (eCourtsIndia): one case by its CNR number, or the cases of a party, advocate, judge, act
@@ -16,7 +16,7 @@ import { colors, gradients, themed } from './theme';
 // only when the server has a court-data key.
 const kinds = [{ value: 'cnr', label: 'CNR number', example: 'APGN010001232024' }, ...courtSearchKinds] as const;
 export default function CourtSearchCard() {
-  const auth = useBuyerAuth();
+  const auth = useRecordsClient();
   const [enabled, setEnabled] = useState(false), [by, setBy] = useState<CourtSearchKind | 'cnr'>('cnr'), [cnr, setCnr] = useState(''), [words, setWords] = useState(''), [state, setState] = useState('AP');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [found, setFound] = useState<CourtSearch | null>(null);
   useEffect(() => { void courtCaseEnabled().then(setEnabled); }, []);
@@ -35,7 +35,7 @@ export default function CourtSearchCard() {
     }
     if (words.trim().length < 3) { setError(t('Enter 3 to 80 letters to search for.')); return; }
     setBusy(true); clear();
-    try { setFound(await courtCaseSearch(by, words.trim(), state, await auth.getToken())); }
+    try { setFound(await auth.courtSearch(by, words.trim(), state)); }
     catch (e) { setError(e instanceof Error ? e.message : t('Could not load this record. Try again later.')); }
     finally { setBusy(false); }
   };

@@ -5,13 +5,13 @@ import { ActivityIndicator, Keyboard, Pressable, StyleSheet, TextInput, View } f
 import { courtCaseLines, courtCnr, type CourtCase } from '../../shared/court-case';
 import { AppText as Text } from './AppText';
 import { t } from './i18n';
-import { courtCaseEnabled, courtCaseLookup } from './register';
-import { useBuyerAuth } from './state';
+import { useRecordsClient } from './records-client';
+import { courtCaseEnabled } from './register';
 import { colors, gradients, themed } from './theme';
 
 // A court case by its CNR number on the Legal page. Shown only when the server has a court-data key.
 export default function CourtCaseCard() {
-  const auth = useBuyerAuth();
+  const auth = useRecordsClient();
   const [enabled, setEnabled] = useState(false), [cnr, setCnr] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [found, setFound] = useState<CourtCase | null>(null);
   useEffect(() => { void courtCaseEnabled().then(setEnabled); }, []);
@@ -22,7 +22,7 @@ export default function CourtCaseCard() {
     const number = courtCnr(cnr);
     if (!number) { setError(t('Enter the 16-character CNR number, such as APGN010001232024.')); return; }
     setBusy(true); setError(''); setFound(null);
-    try { setFound(await courtCaseLookup(number, await auth.getToken())); }
+    try { setFound(await auth.courtCase(number)); }
     catch (e) { setError(e instanceof Error ? e.message : t('Could not load this record. Try again later.')); }
     finally { setBusy(false); }
   };

@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useRecordsClient } from './records-client';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -68,6 +69,7 @@ export default function PlotReport({ data }: { data: PlotRecord }) {
   // Two checks across on a wide screen, one on a phone.
   const columns = width >= 560 ? 2 : 1, read = day(data.last_read);
   const [around, setAround] = useState<Shape[]>([]), [allAllotted, setAllAllotted] = useState(false);
+  const { seller } = useRecordsClient();
   const area = data.area_sqm ? `${number(data.area_sqm)} sq m (${(data.area_sqm / 4046.86).toFixed(2)} acres)` : '';
   const restricted = [...new Set((data.restricted_land || []).map(x => restriction(x.kind)))];
   const allotted = (Array.isArray(data.authority_allotments) ? data.authority_allotments : []) as Record<string, unknown>[];
@@ -125,7 +127,7 @@ export default function PlotReport({ data }: { data: PlotRecord }) {
       <Text style={s.small}>{t("From the state's village (cadastral) map. A survey sketch, not a measured boundary.")}</Text>
     </Section>}
 
-    {!!around.length && <Section title="Neighbouring plots">
+    {!seller && !!around.length && <Section title="Neighbouring plots">
       <View style={s.chips}>{around.map(x => <Pressable key={x.id} accessibilityRole="button" onPress={() => router.push(`/survey/${x.id}` as Href)} style={s.chip}><Ionicons name="location" size={13} color={colors.green} /><Text style={s.link}>{t('Plot')} {x.plotNo}</Text></Pressable>)}</View>
     </Section>}
 

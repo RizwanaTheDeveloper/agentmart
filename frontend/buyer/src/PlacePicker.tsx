@@ -4,8 +4,7 @@ import { AppText as Text } from './AppText';
 import Dropdown from './Dropdown';
 import FieldLabel from './FieldLabel';
 import { t } from './i18n';
-import { registerToolRun } from './register';
-import { useBuyerAuth } from './state';
+import { useRecordsClient } from './records-client';
 import { colors } from './theme';
 
 // District, mandal and village dropdowns, each listing the places inside the one above, so a village is never confused with
@@ -13,7 +12,7 @@ import { colors } from './theme';
 type Place = { lgd: number; name: string };
 
 export default function PlacePicker({ state, onChange }: { state: string; onChange: (village: { code: string; name: string } | null) => void }) {
-  const auth = useBuyerAuth();
+  const client = useRecordsClient();
   const [district, setDistrict] = useState(''), [mandal, setMandal] = useState(''), [village, setVillage] = useState('');
   const [lists, setLists] = useState<Record<string, Place[]>>({}), [error, setError] = useState(''), [busy, setBusy] = useState(false);
 
@@ -21,13 +20,13 @@ export default function PlacePicker({ state, onChange }: { state: string; onChan
   const load = async (key: string, tool: string, field: string, query: Record<string, string>) => {
     setBusy(true); setError('');
     try {
-      const answer = await registerToolRun(tool, { state, view: 'places', ...query }, await auth.getToken());
+      const answer = await client.run(tool, { state, view: 'places', ...query });
       const list = ((answer.data as Record<string, Place[]> | null)?.[field] || []).slice().sort((a, b) => a.name.localeCompare(b.name));
       setLists(old => ({ ...old, [key]: list }));
     } catch (e) { setError(e instanceof Error ? e.message : t('Could not load this record. Try again later.')); }
     finally { setBusy(false); }
   };
-  useEffect(() => { if (auth.signedIn && state) void Promise.resolve().then(() => load(`state:${state}`, 'districts', 'districts', {})); }, [state, auth.signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (client.signedIn && state) void Promise.resolve().then(() => load(`state:${state}`, 'districts', 'districts', {})); }, [state, client.signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const options = (key: string) => (lists[key] || []).map(x => ({ value: String(x.lgd), label: x.name }));
   const villages = options(`mandal:${mandal}`);

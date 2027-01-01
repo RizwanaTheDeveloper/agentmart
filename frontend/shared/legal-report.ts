@@ -22,7 +22,6 @@ export type LegalSection = { key: string; title: string; tone: 'warn' | 'clear' 
 
 const kinds: Record<string, string> = { prohibited_22a: 'Section 22A prohibited list', prohibited_registration: 'Prohibited for registration', forest: 'Forest land', eco_sensitive: 'Eco-sensitive zone', crz: 'Coastal zone (CRZ)', sez: 'Special economic zone' };
 export const restrictionName = (kind: string) => kinds[kind] || (kind.charAt(0).toUpperCase() + kind.slice(1)).replace(/_/g, ' ');
-const rupees = (n?: number) => n === undefined ? '' : '₹' + Math.round(n).toLocaleString('en-IN');
 const joined = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ');
 
 export function legalSections(r: LegalReport): LegalSection[] {
@@ -55,7 +54,6 @@ export function legalSections(r: LegalReport): LegalSection[] {
     if (!r.rera.found) add('rera', 'RERA project', 'warn', { text: 'RERA number {number} was not found in {state}.', values: { number: r.rera.regNo, state: r.state } });
     else add('rera', 'RERA project', trouble ? 'warn' : 'clear', trouble ? { text: 'The project is registered. Its builder has {cases} court cases and {orders} RERA complaints or orders listed.', values: { cases: r.rera.builderCases, orders: r.rera.orders } } : { text: 'The project is registered. No court case or RERA complaint is listed for it.' }, [joined(r.rera.name, r.rera.promoter, r.rera.status)].filter(Boolean));
   }
-  if (r.rates.length) add('rates', 'Government land rate', 'info', { text: 'Used for stamp duty. It is not the selling price.' }, r.rates.map(x => joined(x.use, (x.rate !== undefined ? rupees(x.rate) : `${rupees(x.low)} – ${rupees(x.high)}`) + (x.per ? ` / ${x.per}` : ''), x.year)));
   return out;
 }
 export const legalDisclaimer = 'This is a first check, not legal advice or proof of title. Records can be missing or out of date. Before you pay, check the original documents and the encumbrance certificate with a lawyer and the sub-registrar office.';

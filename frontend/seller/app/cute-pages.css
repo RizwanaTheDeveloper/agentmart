@@ -585,3 +585,54 @@ html[data-theme="dark"] .seller-wallet.seller-wallet {
 /* Settings rows: the value gives up room before the label does, so the two never overlap. */
 .ss-row-body:has(+ .ss-value) { min-width: min-content; }
 .ss-row-body + .ss-value { min-width: 0; }
+
+/* ---- Research > Legal search (legal-check.tsx): the buyer app's Legal tab (buyer/src/RecordServices.tsx) ---- */
+.workspace-page.cute-page .legal { --card: #FFFFFF; --soft: #F6F3FD; --main: #6534DC; display: grid; gap: 16px; }
+.workspace-page.cute-page .legal .violet { --ink: #6534DC; --wash: #F1EBFE; --from: #7B4BEA; --to: #5326C4; }
+.workspace-page.cute-page .legal .pink { --ink: #C923C3; --wash: #FDEAF6; --from: #C93BB4; --to: #8E238C; }
+.workspace-page.cute-page .legal .sky { --ink: #3B8FE8; --wash: #E6F1FD; --from: #2F7FD8; --to: #1F55A8; }
+.workspace-page.cute-page .legal .orange { --ink: #D8731F; --wash: #FFF1E0; --from: #C96A12; --to: #9C4608; }
+.workspace-page.cute-page .legal .green { --ink: #187D68; --wash: #E3F6EE; --from: #1A8A70; --to: #0F5A49; }
+.workspace-page.cute-page .legal .legal-card { display: grid; gap: 12px; min-width: 0; padding: 18px; border: 1px solid var(--ov-line); border-radius: 24px; background: var(--card); box-shadow: var(--ov-shadow); }
+.workspace-page.cute-page .legal :is(h2, h3, h4) { margin: 0; color: var(--ov-ink); font-weight: 800; }
+.workspace-page.cute-page .legal h2 { font-size: 1.125rem; }
+.workspace-page.cute-page .legal h3 { font-size: 1rem; }
+.workspace-page.cute-page .legal h4 { margin-top: 6px; font-size: .84rem; color: var(--main); }
+.workspace-page.cute-page .legal form { display: grid; gap: 12px; }
+.workspace-page.cute-page .legal .legal-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.workspace-page.cute-page .legal .legal-tabs button { min-height: 42px; padding: 0 10px; border: 1px solid var(--ov-line); border-radius: 999px; background: var(--card); color: var(--main); font-size: .875rem; font-weight: 700; cursor: pointer; }
+.workspace-page.cute-page .legal .legal-tabs button[aria-selected="true"] { border-color: transparent; color: #FFFFFF; background: linear-gradient(120deg, #6534DC, #C026C4); box-shadow: 0 8px 18px -10px rgba(101, 52, 220, .8); }
+.workspace-page.cute-page .legal .legal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 18px; margin-top: 4px; }
+.workspace-page.cute-page .legal .legal-tile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 4px; border: 0; background: none; color: var(--ov-ink); font-size: .81rem; font-weight: 600; line-height: 1.3; text-align: center; text-decoration: none; cursor: pointer; transition: transform .15s ease; }
+.workspace-page.cute-page .legal .legal-tile:hover { transform: translateY(-2px); }
+.workspace-page.cute-page .legal .legal-tile:active { transform: scale(.97); }
+.workspace-page.cute-page .legal .legal-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: var(--wash); color: var(--ink); }
+.workspace-page.cute-page .legal :is(input, select) { width: 100%; min-height: 48px; padding: 0 18px; border: 1.5px solid var(--ov-line); border-radius: 999px; background: var(--soft); color: var(--ov-ink); font-size: 1rem; }
+.workspace-page.cute-page .legal :is(input, select):focus { outline: none; border-color: var(--main); box-shadow: 0 0 0 4px rgba(101, 52, 220, .15); }
+.workspace-page.cute-page .legal .legal-field { display: grid; gap: 6px; font-size: .8rem; font-weight: 700; color: var(--ov-ink); }
+.workspace-page.cute-page .legal .legal-picks { display: grid; gap: 12px; }
+.workspace-page.cute-page .legal .legal-button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; border: 0; border-radius: 999px; color: #FFFFFF; font-size: .95rem; font-weight: 700; background: linear-gradient(120deg, var(--from, #6534DC), var(--to, #C026C4)); box-shadow: 0 14px 24px -14px rgba(40, 20, 90, .7); cursor: pointer; }
+.workspace-page.cute-page .legal .legal-button:disabled { opacity: .6; }
+.workspace-page.cute-page .legal .legal-band { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 26px; color: #FFFFFF; background: linear-gradient(135deg, var(--from), var(--to)); box-shadow: 0 18px 34px -18px rgba(40, 20, 90, .6); }
+.workspace-page.cute-page .legal .legal-band button { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .22); color: #FFFFFF; cursor: pointer; }
+.workspace-page.cute-page .legal .legal-band > span { display: grid; place-items: center; flex-shrink: 0; width: 46px; height: 46px; border-radius: 16px; background: #FFFFFF; color: var(--to); }
+.workspace-page.cute-page .legal .legal-band h2 { color: #FFFFFF; font-size: 1.2rem; }
+.workspace-page.cute-page .legal .legal-band p { margin: 3px 0 0; font-size: .8rem; color: #FFFFFF; }
+.workspace-page.cute-page .legal .legal-muted { margin: 0; font-size: .84rem; line-height: 1.45; color: var(--ov-soft); }
+.workspace-page.cute-page .legal .legal-error { margin: 0; font-size: .875rem; color: #B42318; }
+.workspace-page.cute-page .legal .legal-lines { display: grid; gap: 6px; min-width: 0; }
+.workspace-page.cute-page .legal .legal-line { display: grid; grid-template-columns: 40% 1fr; gap: 10px; font-size: .81rem; overflow-wrap: anywhere; }
+.workspace-page.cute-page .legal .legal-line span { color: var(--ov-soft); }
+.workspace-page.cute-page .legal .legal-line b { color: var(--ov-ink); font-weight: 600; }
+.workspace-page.cute-page .legal .legal-entry { display: grid; gap: 6px; min-width: 0; padding: 14px; border-radius: 18px; background: var(--soft); color: var(--ov-ink); }
+.workspace-page.cute-page .legal :is(.legal-more, .legal-choice) { display: flex; align-items: center; gap: 6px; padding: 9px 14px; border: 0; background: var(--soft); color: var(--main); font-size: .81rem; font-weight: 700; text-align: left; cursor: pointer; }
+.workspace-page.cute-page .legal .legal-more { justify-self: start; border-radius: 999px; }
+.workspace-page.cute-page .legal .legal-choice { min-height: 48px; border-radius: 16px; color: var(--ov-ink); }
+.workspace-page.cute-page .legal .legal-link { display: flex; align-items: center; gap: 4px; font-size: .81rem; font-weight: 700; color: var(--main); }
+html[data-theme="dark"] .workspace-page.cute-page .legal { --card: hsl(280 18% 15.5%); --soft: #2F2438; --main: #CDB5FA; --ov-ink: #F5EFFA; --ov-soft: #BCACC8; --ov-line: #46364F; }
+html[data-theme="dark"] .workspace-page.cute-page .legal .violet { --ink: #CDB5FA; --wash: #37264B; }
+html[data-theme="dark"] .workspace-page.cute-page .legal .pink { --ink: #F0A6E2; --wash: #45263F; }
+html[data-theme="dark"] .workspace-page.cute-page .legal .sky { --ink: #9CC8F5; --wash: #22324A; }
+html[data-theme="dark"] .workspace-page.cute-page .legal .orange { --ink: #F3BE85; --wash: #43301F; }
+html[data-theme="dark"] .workspace-page.cute-page .legal .green { --ink: #7CCDB2; --wash: #1F3A32; }
+html[data-theme="dark"] .workspace-page.cute-page .legal .legal-error { color: #FF9A8F; }

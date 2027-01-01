@@ -4,8 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { courtCaseLines, courtCnr, type CourtCase } from '../../shared/court-case';
 import { AppText as Text } from './AppText';
 import { t } from './i18n';
-import { courtCaseEnabled, courtCaseLookup } from './register';
-import { useBuyerAuth } from './state';
+import { useRecordsClient } from './records-client';
+import { courtCaseEnabled } from './register';
 import { colors, themed } from './theme';
 
 // The listed cases that carry a CNR number, each with its latest status from eCourts, loaded as soon as the list
@@ -19,12 +19,12 @@ export default function CaseStatusButtons({ cases }: { cases: unknown[] }) {
 }
 
 function CaseStatus({ cnr }: { cnr: string }) {
-  const auth = useBuyerAuth();
+  const client = useRecordsClient();
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [found, setFound] = useState<CourtCase | null>(null);
   const run = async () => {
     if (busy) return;
     setBusy(true); setError('');
-    try { setFound(await courtCaseLookup(cnr, await auth.getToken())); }
+    try { setFound(await client.courtCase(cnr)); }
     catch (e) { setError(e instanceof Error ? e.message : t('Could not load this record. Try again later.')); }
     finally { setBusy(false); }
   };
