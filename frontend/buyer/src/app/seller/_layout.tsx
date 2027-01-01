@@ -33,8 +33,8 @@ export default function SellerLayout() {
   if (auth.restoring) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}><ActivityIndicator color={colors.green} /></View>;
   // Seller Studio needs a signed-in account. A signed-out seller goes to the seller sign-in screen.
   if (!auth.session) return <Redirect href={{ pathname: '/login', params: { workspace: 'seller' } }} />;
-  // Android shows the seller web app (the Next.js UI) exactly as it is, in a WebView. Other platforms use the native Studio.
-  if (Platform.OS === 'android') return <SellerWebStudio />;
+  // Android shows the seller web app (the Next.js UI) exactly as it is, in a WebView; the browser shows it in a frame (SellerWebStudio.web.tsx). iOS uses the native Studio.
+  if (Platform.OS === 'android' || Platform.OS === 'web') return <SellerWebStudio />;
   return <SellerStudioProvider page={pageForPath(pathname)}><SellerShell /></SellerStudioProvider>;
 }
 
