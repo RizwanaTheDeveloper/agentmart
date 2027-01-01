@@ -1,8 +1,14 @@
 import type { NextConfig } from "next";
 import { version } from "./package.json";
 
+// On Render the seller app is its own service at the root URL (the buyer app and keep-alive call /api/health there),
+// so it has no base path. Locally it lives under /seller on the shared port (see frontend/dev-gateway.mjs).
+const onRender = process.env.AGENTMART_RUNTIME === 'render';
+const basePath = onRender ? '' : '/seller';
+
 const nextConfig: NextConfig = {
-  env: { NEXT_PUBLIC_AUTH_MODE: 'agentmart', NEXT_PUBLIC_SELLER_VERSION: version },
+  ...(basePath ? { basePath } : {}),
+  env: { NEXT_PUBLIC_AUTH_MODE: 'agentmart', NEXT_PUBLIC_SELLER_VERSION: version, NEXT_PUBLIC_BASE_PATH: basePath },
   serverExternalPackages: ['pg'],
   // Development only: let a phone on the same Wi-Fi load the dev server's scripts (otherwise Seller Studio stays on its loading screen).
   allowedDevOrigins: ['10.96.160.49', '10.*.*.*', '192.168.*.*', '172.16.*.*', '172.17.*.*', '172.18.*.*', '172.19.*.*', '172.2*.*.*', '172.30.*.*', '172.31.*.*', '*.local'],
