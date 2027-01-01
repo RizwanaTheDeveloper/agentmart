@@ -4,6 +4,8 @@
 // Concept only: not a construction drawing, approval or promise of any outcome.
 import { checkCapacity, requiredRooms } from './capacity.ts';
 import { isWalledRoom, sideContact, zoneOfRect, type Contact } from './walls.ts';
+import { ENTRANCE_RULE, SHARED_ROOM_RULES, SHARED_STAIR_RULE } from '../../../shared/room-rules.ts';
+import { isSavedLayout, type SavedLayout } from './solver/saved.ts';
 import { belowMinimum, houseMinimum, minimumFor } from './rooms.ts';
 import { houseCandidates, type HouseCandidate, type LayoutConfig, type LayoutInput } from './layout.ts';
 import { buildArea, CORNER_WORDS, plotOutline, polygonAreaFt, type LPt, type Outline, type PlotShape } from './plot.ts';
@@ -39,6 +41,7 @@ export type PlanInput = {
   balcony?: boolean; utilityRoom?: boolean; terraceStairs?: boolean; duplex?: boolean;
   variant?: number; // a layout arrangement the person picked from planVariants; none means the best one
   vastu?: boolean; // false: lay the automatic house out without weighing Vastu (the review is still shown)
+  solved?: SavedLayout; // a layout of the OR-Tools solver the person chose (solver/plan.ts). Used only while the plot and rooms are those it was made for
 };
 
 export const QUALITY_RATES: Record<Quality, number> = { economy: 1800, standard: 2200, premium: 2800 };
@@ -87,6 +90,7 @@ export function normalizeInput(raw: Partial<PlanInput> | null | undefined): Plan
   if (out.program) out.program = out.program.filter(s => s.kind !== 'pooja');
   for (const k of ['balcony', 'utilityRoom', 'terraceStairs', 'duplex'] as const) if (k in out) { if (typeof out[k] === 'boolean') continue; delete out[k]; }
   if ('vastu' in out && typeof out.vastu !== 'boolean') delete out.vastu;
+  if ('solved' in out && !isSavedLayout(out.solved)) delete out.solved;
   if ('variant' in out && !(Number.isInteger(out.variant) && out.variant! >= 0 && out.variant! < 100000)) delete out.variant;
   return out;
 }
@@ -152,6 +156,7 @@ export type Plan = {
 };
 
 const SIDE: Record<Facing, Side> = { North: 'N', East: 'E', South: 'S', West: 'W' };
+export { SIDE as SIDE_OF };
 // Which compass side each setback sits on, viewed from inside the plot looking at the road.
 const SETBACK_SIDES: Record<Facing, { front: Side; rear: Side; left: Side; right: Side }> = {
   North: { front: 'N', rear: 'S', left: 'W', right: 'E' },
@@ -237,18 +242,20 @@ export function validate(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): string | 
 const overlapArea = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 const dirWord = (z: Zone) => ({ NW: 'north-west', N: 'north', NE: 'north-east', W: 'west', C: 'centre', E: 'east', SW: 'south-west', S: 'south', SE: 'south-east' })[z];
 
-function catOf(name: string, kind: RoomKind): RoomCat {
+export function catOf(name: string, kind: RoomKind): RoomCat {
   if (kind === 'open' || kind === 'stairs' || kind === 'lift' || kind === 'garden' || kind === 'pool' || /^(Foyer|Grand foyer|Sit-out|Balcony|Landing|Lobby|Entrance|Upper|Lift lobby|Corridor|Passage)/.test(name)) return 'circulation';
   if (kind === 'bath' || kind === 'kitchen' || kind === 'pooja' || /^(Utility|Linen|Store|Pantry|Meter|Laundry)/.test(name)) return 'service';
   return 'habitable';
 }
+export const isDarkRoom = (name: string) => /^(Auditorium|Screen|Balcony seating|Projection|Home theatre)/.test(name); // no windows
 const isTransit = (r: Room) => !!r.transit || r.kind === 'open' || r.kind === 'living' || r.kind === 'stairs' || r.name.startsWith('Foyer');
 
 type LRoom = { name: string; kind: RoomKind; x: number; y: number; w: number; h: number; transit?: boolean; outdoor?: boolean; outside?: boolean; entry?: boolean; attach?: string; common?: boolean };
 // The mirror and order choices tried for room-list layouts (program.ts).
-type Variant = { privRight: boolean; masterRear: boolean };
+type Variant = { privRight: boolean; masterRear: boolean; vastu?: boolean }; // vastu: rooms put in their directions from the start (homes of several floors)
 const VARIANTS: Variant[] = [];
 for (const masterRear of [true, false]) for (const privRight of [false, true]) VARIANTS.push({ privRight, masterRear });
+for (const privRight of [false, true]) VARIANTS.push({ privRight, masterRear: true, vastu: true }); // after the others: a saved choice keeps its number
 
 // The buildable area in the local frame (x across the frontage as seen from the road, y from the road inwards) and the
 // map from local rectangles to compass ones.
@@ -261,7 +268,6 @@ function localFrame(i: PlanInput) {
 }
 // Entrance: which third of the road wall a door at fraction t (west to east, or north to south) sits in, and whether Vastu
 // counts that third as good or bad for this road side.
-const E_SET: Record<Side, { good: Zone[]; bad: Zone[] }> = { N: { good: ['N', 'NE'], bad: ['NW'] }, E: { good: ['E', 'NE'], bad: ['SE'] }, S: { good: ['S', 'SE'], bad: ['SW'] }, W: { good: ['W', 'NW'], bad: ['SW'] } };
 function entranceZone(road: Side, t: number): Zone {
   const third = t < 1 / 3 ? 0 : t < 2 / 3 ? 1 : 2, horizontal = road === 'N' || road === 'S';
   return horizontal ? (road === 'N' ? (['NW', 'N', 'NE'] as Zone[]) : (['SW', 'S', 'SE'] as Zone[]))[third] : (road === 'E' ? (['NE', 'E', 'SE'] as Zone[]) : (['NW', 'W', 'SW'] as Zone[]))[third];
@@ -272,8 +278,45 @@ const layoutInputOf = (i: PlanInput): LayoutInput => ({ bedrooms: i.bedrooms, ba
 export function candidatesFor(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): HouseCandidate[] {
   const { road, W, D, pt, toWorld } = localFrame(i), horizontal = road === 'N' || road === 'S';
   const zoneOf = (r: Rect, house: Rect) => zoneOfRect(toWorld(r), toWorld(house));
-  const doorZone = (x: number, house: Rect) => { const hw = toWorld(house), p = pt(x, 0), z = entranceZone(road, horizontal ? (p.X - hw.x) / hw.w : (p.Y - hw.y) / hw.h); return { good: E_SET[road].good.includes(z), bad: E_SET[road].bad.includes(z) }; };
+  const doorZone = (x: number, house: Rect) => { const hw = toWorld(house), p = pt(x, 0), z = entranceZone(road, horizontal ? (p.X - hw.x) / hw.w : (p.Y - hw.y) / hw.h); return { good: ENTRANCE_RULE[road].good.includes(z), bad: ENTRANCE_RULE[road].bad.includes(z) }; };
   return houseCandidates(layoutInputOf(i), layoutConfig(cfg), W, D, zoneOf, doorZone, i.facing);
+}
+
+// ---- Vastu review from the actual room rectangles ----
+// The same review for every plan, whoever arranged its rooms (solver/plan.ts uses it too).
+export function vastuReview(p: Pick<Plan, 'floors' | 'shell' | 'build' | 'program' | 'roadSide'> & { facing: Facing; door: Door | null }): { checks: Check[]; entrance: Zone } {
+  const { floors, shell, build, program, door: entryDoor } = p, road = p.roadSide, checks: Check[] = [], center = { x: shell.x + shell.w / 3, y: shell.y + shell.h / 3, w: shell.w / 3, h: shell.h / 3 };
+  const rateRooms = (list: { f: Floor; r: Room }[], ok: Zone[], soft: Zone[]) => {
+    const bad = list.filter(({ r }) => !ok.includes(r.vz) && !soft.includes(r.vz)), warn = list.filter(({ r }) => soft.includes(r.vz));
+    return { status: (bad.length ? 'fail' : warn.length ? 'warn' : 'pass') as CheckStatus, where: [...new Set(list.map(({ f, r }) => `${f.label}: ${r.name} in ${r.vz}`))].join('; ') };
+  };
+  const all = floors.flatMap(f => f.rooms.filter(r => !r.outside).map(r => ({ f, r })));
+  const kitchens = all.filter(x => x.r.kind === 'kitchen');
+  { const k = rateRooms(kitchens, SHARED_ROOM_RULES.kitchen.good, SHARED_ROOM_RULES.kitchen.acceptable); checks.push({ id: 'kitchen', title: 'Kitchen in southeast', tag: 'SE', status: kitchens.length ? k.status : program ? 'na' : 'fail', detail: kitchens.length ? `${k.where}.${k.status === 'warn' ? ' North-west is a traditional alternative.' : ''}` : program ? 'This building has no kitchen.' : 'No kitchen placed.' }); }
+  const masters = all.filter(x => x.r.name === 'Main bedroom');
+  { const m = rateRooms(masters, SHARED_ROOM_RULES.master_bedroom.good, SHARED_ROOM_RULES.master_bedroom.acceptable); checks.push({ id: 'master', title: 'Main bedroom in southwest', tag: 'SW', status: masters.length ? m.status : program ? 'na' : 'fail', detail: masters.length ? m.where + '.' : program ? 'This building has no main bedroom.' : 'No main bedroom placed.' }); }
+  const bathrooms = all.filter(x => x.r.kind === 'bath'), bz = rateRooms(bathrooms, SHARED_ROOM_RULES.common_bathroom.good, SHARED_ROOM_RULES.common_bathroom.acceptable);
+  const badBath = bathrooms.filter(x => ['NE', 'C', 'SW'].includes(x.r.vz));
+  checks.push({ id: 'bath', title: 'Bathrooms in west / northwest', tag: 'W / NW', status: !bathrooms.length ? 'na' : badBath.length ? 'fail' : bz.status, detail: `${bathrooms.length} bathroom${bathrooms.length === 1 ? '' : 's'}: ${[...new Set(bathrooms.map(x => x.r.vz))].join(', ')}.${badBath.length ? ' Bathrooms must stay out of north-east, centre and south-west.' : ''}` });
+  const stairRooms = all.filter(x => x.r.kind === 'stairs');
+  checks.push(stairRooms.length ? (() => { const s = rateRooms(stairRooms, SHARED_STAIR_RULE.good, SHARED_STAIR_RULE.acceptable), bad = stairRooms.some(x => ['NE', 'C'].includes(x.r.vz)); return { id: 'stairs', title: 'Stairs in south / west', tag: 'S / W', status: bad ? 'fail' : s.status, detail: `Staircase is in ${[...new Set(stairRooms.map(x => x.r.vz))].join(', ')} on every floor.` } as Check; })() : { id: 'stairs', title: 'Stairs in south / west', tag: 'Not applicable', status: 'na', detail: 'One floor: no internal staircase is requested.' });
+  let entrance: Zone = 'C';
+  // Entrance: where the actual door sits along the road wall, and what room it opens into.
+  if (entryDoor) {
+    const door = entryDoor, horizontal = road === 'N' || road === 'S', t = horizontal ? (door.x - shell.x) / shell.w : (door.y - shell.y) / shell.h;
+    const zoneAlong = entranceZone(road, t);
+    entrance = zoneAlong;
+    const into = floors[0].rooms.find(r => r.id === door.room)!, sets = ENTRANCE_RULE[road], ok = sets.good.includes(zoneAlong), bad = sets.bad.includes(zoneAlong);
+    const wrongRoom = into.kind === 'kitchen' || into.kind === 'bath' || into.kind === 'bed';
+    checks.push({ id: 'entrance', title: 'Entrance position on the road side', tag: `${zoneAlong} of ${p.facing.toLowerCase()} wall`, status: wrongRoom || bad ? 'fail' : ok ? 'pass' : 'warn', detail: `The ${p.facing.toLowerCase()} entry door sits in the ${dirWord(zoneAlong)} third of the wall and opens into the ${into.name.toLowerCase()}. Exact pada needs expert review.` });
+    const onRoad = (road === 'N' && near(door.y, build.y)) || (road === 'S' && near(door.y, build.y + build.h)) || (road === 'W' && near(door.x, build.x)) || (road === 'E' && near(door.x, build.x + build.w));
+    checks.push({ id: 'road', title: 'Entry on the selected road side', tag: road === 'N' ? 'North' : road === 'E' ? 'East' : road === 'S' ? 'South' : 'West', status: onRoad ? 'pass' : 'fail', detail: onRoad ? `The entry door and the road are both on the ${p.facing.toLowerCase()} boundary.` : `The entry door is not on the ${p.facing.toLowerCase()} boundary.` });
+  } else {
+    checks.push({ id: 'entrance', title: 'Entrance position on the road side', tag: p.facing, status: 'fail', detail: 'No entry door could be placed on the road side.' });
+  }
+  { const heavy = (r: Room) => r.kind === 'kitchen' || r.kind === 'bath' || r.kind === 'stairs' || r.kind === 'lift', intr = floors.map(f => ({ f, a: f.rooms.filter(heavy).reduce((n, r) => n + overlapArea(r, center), 0) / (center.w * center.h) })), worst = intr.reduce((a, b) => b.a > a.a ? b : a);
+    checks.push({ id: 'centre', title: 'Centre kept free of kitchen, bath and stairs', tag: 'Centre', status: worst.a <= 0.1 ? 'pass' : worst.a <= 0.25 ? 'warn' : 'fail', detail: `The central ninth (${r1(center.w)} × ${r1(center.h)} ft) is ${Math.round((1 - worst.a) * 100)}% free of kitchen, bathrooms and stairs${floors.length > 1 ? ' on every floor' : ''}.` }); }
+  return { checks, entrance };
 }
 
 // One plan: a room-list layout with variant v, or the automatic house from one arrangement (cand) of layout.ts.
@@ -291,7 +334,7 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
   };
   if (program) {
     // Rooms from the programme (counts and sizes); mirroring and reversing the order are the variants tried for Vastu.
-    const lay = layoutProgram(i, programOf(i), W, D, !!v?.privRight, !!v?.masterRear);
+    const lay = layoutProgram(i, programOf(i), W, D, !!v?.privRight, !!v?.masterRear, v?.vastu ? (r, house) => zoneOfRect(toWorld(r), toWorld(house)) : undefined);
     lay.floors.forEach((list, level) => addFloor(level, list));
     shell = toWorld(lay.shell); frontEdges = lay.frontEdges; depthEdges = lay.depthEdges;
     for (const n of lay.notes) issue(`scale-${issues.length}`, n.level, n.message);
@@ -309,7 +352,6 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
   const mapEdges = (edges: number[], along: 'x' | 'y', frontage: boolean) => [...new Set(edges.map(e => { const p = frontage ? pt(e, 0) : pt(0, e); return along === 'x' ? p.X : p.Y; }))].sort((a, b) => a - b);
   const cols = frontAlongX ? mapEdges(frontEdges, 'x', true) : mapEdges(depthEdges, 'x', false);
   const rows = frontAlongX ? mapEdges(depthEdges, 'y', false) : mapEdges(frontEdges, 'y', true);
-  let entrance: Zone = 'C';
 
   // ---- Clear sizes after wall thickness, geometric Vastu zone, minimum-size issues ----
   const onEdge = (r: Rect) => ({ N: near(r.y, shell.y), S: near(r.y + r.h, shell.y + shell.h), W: near(r.x, shell.x), E: near(r.x + r.w, shell.x + shell.w) });
@@ -360,8 +402,8 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
       if (a?.name.startsWith('Room entry') || b.name.startsWith('Lift hall')) d.open = true;
       if (a?.entry && /^(Reception|Ticket counter)/.test(b.name)) { const s = shared(a, b)!; d.open = true; d.width = Math.min(8, s.hi - s.lo - 1.5); }
     }
-    // A hall for more than about 50 people gets two doors far apart.
-    for (const r of f.rooms) if (r.kind === 'hall' && r.w * r.h > 400 && !/^Screen/.test(r.name)) {
+    // A hall for more than about 50 people gets two doors far apart; a family's home theatre keeps one.
+    for (const r of f.rooms) if (r.kind === 'hall' && r.w * r.h > 400 && !/^(Screen|Home theatre)/.test(r.name)) {
       const d = f.doors.find(q => q.room === r.id && !q.open), way = d && f.rooms.find(q => q.id === d.from), s = way && shared(way, r);
       if (!d || !s || s.hi - s.lo < 14) continue;
       const off = cfg.door / 2 + 1.5; // the first door moves to one end of the wall, the second stands at the other
@@ -407,7 +449,7 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
         // In the middle of the wall, or slid towards one end when only then is there room for a window beside it (the room
         // needs daylight); among those, in a good third of the road wall for Vastu, then nearest the middle.
         const centre = (lo + hi) / 2, windowFits = (c: number) => Math.max(c - w / 2 - 0.75 - (lo + te), hi - te - (c + w / 2 + 0.75)) >= 3.5;
-        const zoneRank = (c: number) => { const z = entranceZone(road, horizontal ? (c - shell.x) / shell.w : (c - shell.y) / shell.h); return E_SET[road].good.includes(z) ? 0 : E_SET[road].bad.includes(z) ? 2 : 1; };
+        const zoneRank = (c: number) => { const z = entranceZone(road, horizontal ? (c - shell.x) / shell.w : (c - shell.y) / shell.h); return ENTRANCE_RULE[road].good.includes(z) ? 0 : ENTRANCE_RULE[road].bad.includes(z) ? 2 : 1; };
         const spots = [centre, lo + te + 0.5 + w / 2, hi - te - 0.5 - w / 2].filter(c => c - w / 2 >= lo + te - 1e-9 && c + w / 2 <= hi - te + 1e-9);
         spots.sort((p1, p2) => Number(windowFits(p2)) - Number(windowFits(p1)) || zoneRank(p1) - zoneRank(p2) || Math.abs(p1 - centre) - Math.abs(p2 - centre));
         const mid = spots[0] ?? centre;
@@ -454,7 +496,7 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
     // A lobby gets a small window when it reaches an outer wall, and needs none when it does not.
     const lobbyOutside = r.name === 'Lobby' && Object.values(sideContact(r, f.rooms)).includes('outer');
     if ((r.kind === 'open' && !/^Passage/.test(r.name) && !lobbyOutside) || r.kind === 'parking' || r.outside || r.kind === 'garden' || r.kind === 'pool' || r.kind === 'lift' || r.outdoor || r.name.startsWith('Balcony')) continue;
-    if (/^(Auditorium|Screen|Balcony seating|Projection|Home theatre)/.test(r.name)) continue; // dark rooms
+    if (isDarkRoom(r.name)) continue;
     const e = sideContact(r, f.rooms), small = r.kind === 'bath' || r.kind === 'pooja' || r.kind === 'stairs' || r.kind === 'open' || /^(Utility|Linen|Store|Dress|Pantry|Shop store|Office store|Walk-in)/.test(r.name);
     const want = (r.kind === 'kitchen' ? cfg.kitchenWindow : small ? cfg.smallWindow : cfg.window) * (small ? 1 : glass);
     let got = 0;
@@ -494,37 +536,7 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
     } else issue('parking', 'warn', program ? 'There is no room left for car parking on this plot.' : 'There is no room for a car porch on this plot.');
   }
 
-  // ---- Vastu review from the actual room rectangles ----
-  const checks: Check[] = [], center = { x: shell.x + shell.w / 3, y: shell.y + shell.h / 3, w: shell.w / 3, h: shell.h / 3 };
-  const rateRooms = (list: { f: Floor; r: Room }[], ok: Zone[], soft: Zone[]) => {
-    const bad = list.filter(({ r }) => !ok.includes(r.vz) && !soft.includes(r.vz)), warn = list.filter(({ r }) => soft.includes(r.vz));
-    return { status: (bad.length ? 'fail' : warn.length ? 'warn' : 'pass') as CheckStatus, where: [...new Set(list.map(({ f, r }) => `${f.label}: ${r.name} in ${r.vz}`))].join('; ') };
-  };
-  const all = floors.flatMap(f => f.rooms.filter(r => !r.outside).map(r => ({ f, r })));
-  const kitchens = all.filter(x => x.r.kind === 'kitchen');
-  { const k = rateRooms(kitchens, ['SE'], ['NW']); checks.push({ id: 'kitchen', title: 'Kitchen in southeast', tag: 'SE', status: kitchens.length ? k.status : program ? 'na' : 'fail', detail: kitchens.length ? `${k.where}.${k.status === 'warn' ? ' North-west is a traditional alternative.' : ''}` : program ? 'This building has no kitchen.' : 'No kitchen placed.' }); }
-  const masters = all.filter(x => x.r.name === 'Main bedroom');
-  { const m = rateRooms(masters, ['SW'], ['S', 'W']); checks.push({ id: 'master', title: 'Main bedroom in southwest', tag: 'SW', status: masters.length ? m.status : program ? 'na' : 'fail', detail: masters.length ? m.where + '.' : program ? 'This building has no main bedroom.' : 'No main bedroom placed.' }); }
-  const bathrooms = all.filter(x => x.r.kind === 'bath'), bz = rateRooms(bathrooms, ['W', 'NW'], ['N', 'S', 'E']);
-  const badBath = bathrooms.filter(x => ['NE', 'C', 'SW'].includes(x.r.vz));
-  checks.push({ id: 'bath', title: 'Bathrooms in west / northwest', tag: 'W / NW', status: !bathrooms.length ? 'na' : badBath.length ? 'fail' : bz.status, detail: `${bathrooms.length} bathroom${bathrooms.length === 1 ? '' : 's'}: ${[...new Set(bathrooms.map(x => x.r.vz))].join(', ')}.${badBath.length ? ' Bathrooms must stay out of north-east, centre and south-west.' : ''}` });
-  const stairRooms = all.filter(x => x.r.kind === 'stairs');
-  checks.push(stairRooms.length ? (() => { const s = rateRooms(stairRooms, ['S', 'W', 'SW'], ['E', 'N', 'NW', 'SE']), bad = stairRooms.some(x => ['NE', 'C'].includes(x.r.vz)); return { id: 'stairs', title: 'Stairs in south / west', tag: 'S / W', status: bad ? 'fail' : s.status, detail: `Staircase is in ${[...new Set(stairRooms.map(x => x.r.vz))].join(', ')} on every floor.` } as Check; })() : { id: 'stairs', title: 'Stairs in south / west', tag: 'Not applicable', status: 'na', detail: 'One floor: no internal staircase is requested.' });
-  // Entrance: where the actual door sits along the road wall, and what room it opens into.
-  if (entryDoor) {
-    const door = entryDoor as Door, horizontal = road === 'N' || road === 'S', t = horizontal ? (door.x - shell.x) / shell.w : (door.y - shell.y) / shell.h;
-    const zoneAlong = entranceZone(road, t);
-    entrance = zoneAlong;
-    const into = floors[0].rooms.find(r => r.id === door.room)!, sets = E_SET[road], ok = sets.good.includes(zoneAlong), bad = sets.bad.includes(zoneAlong);
-    const wrongRoom = into.kind === 'kitchen' || into.kind === 'bath' || into.kind === 'bed';
-    checks.push({ id: 'entrance', title: 'Entrance position on the road side', tag: `${zoneAlong} of ${i.facing.toLowerCase()} wall`, status: wrongRoom || bad ? 'fail' : ok ? 'pass' : 'warn', detail: `The ${i.facing.toLowerCase()} entry door sits in the ${dirWord(zoneAlong)} third of the wall and opens into the ${into.name.toLowerCase()}. Exact pada needs expert review.` });
-    const onRoad = (road === 'N' && near(door.y, build.y)) || (road === 'S' && near(door.y, build.y + build.h)) || (road === 'W' && near(door.x, build.x)) || (road === 'E' && near(door.x, build.x + build.w));
-    checks.push({ id: 'road', title: 'Entry on the selected road side', tag: road === 'N' ? 'North' : road === 'E' ? 'East' : road === 'S' ? 'South' : 'West', status: onRoad ? 'pass' : 'fail', detail: onRoad ? `The entry door and the road are both on the ${i.facing.toLowerCase()} boundary.` : `The entry door is not on the ${i.facing.toLowerCase()} boundary.` });
-  } else {
-    checks.push({ id: 'entrance', title: 'Entrance position on the road side', tag: i.facing, status: 'fail', detail: 'No entry door could be placed on the road side.' });
-  }
-  { const heavy = (r: Room) => r.kind === 'kitchen' || r.kind === 'bath' || r.kind === 'stairs' || r.kind === 'lift', intr = floors.map(f => ({ f, a: f.rooms.filter(heavy).reduce((n, r) => n + overlapArea(r, center), 0) / (center.w * center.h) })), worst = intr.reduce((a, b) => b.a > a.a ? b : a);
-    checks.push({ id: 'centre', title: 'Centre kept free of kitchen, bath and stairs', tag: 'Centre', status: worst.a <= 0.1 ? 'pass' : worst.a <= 0.25 ? 'warn' : 'fail', detail: `The central ninth (${r1(center.w)} × ${r1(center.h)} ft) is ${Math.round((1 - worst.a) * 100)}% free of kitchen, bathrooms and stairs${i.levels > 1 ? ' on every floor' : ''}.` }); }
+  const { checks, entrance } = vastuReview({ floors, shell, build, program, roadSide: road, facing: i.facing, door: entryDoor });
 
   // ---- Room fit: explain what does not fit and offer a valid alternative ----
   const plotArea = plotAreaOf(i), grossBuiltUp = footprint * i.levels, irr = irregularPlot(i);
@@ -546,6 +558,25 @@ function setbacksOf(i: PlanInput) { return setbackSides(i.facing, i); }
 // The main Vastu rules (kitchen, main bedroom, entrance) weigh half as much again as the others, as in layout.ts.
 const MAIN_CHECKS = new Set(['kitchen', 'master', 'entrance']);
 const planScore = (p: Plan) => p.issues.filter(x => x.level === 'error').length * 100 + p.issues.filter(x => x.level === 'warn').length * 2 + p.checks.reduce((n, c) => n + (c.status === 'fail' ? 6 : c.status === 'warn' ? 2 : 0) * (MAIN_CHECKS.has(c.id) ? 1.5 : 1), 0);
+// How much of the walls upstairs stands on a wall of the floor below, 0 to 100. Open terraces, balconies and car porches have no walls of their own.
+export function wallsOver(floors: Pick<Floor, 'rooms'>[]): number {
+  const edges = (f: Pick<Floor, 'rooms'>) => f.rooms.filter(r => !r.outside && !r.outdoor && !['garden', 'parking', 'pool'].includes(r.kind)).flatMap(r => [[0, r.x, r.y, r.y + r.h], [0, r.x + r.w, r.y, r.y + r.h], [1, r.y, r.x, r.x + r.w], [1, r.y + r.h, r.x, r.x + r.w]]);
+  let all = 0, held = 0;
+  floors.slice(1).forEach((f, k) => {
+    const below = edges(floors[k]);
+    for (const [way, at, from, to] of edges(f)) {
+      all += to - from; let p = from;
+      for (const [, , a, b] of below.filter(b => b[0] === way && Math.abs(b[1] - at) < 0.5).sort((a, b) => a[2] - b[2])) if (b > p) { held += Math.max(0, Math.min(b, to) - Math.max(a, p)); p = Math.max(p, Math.min(b, to)); }
+    }
+  });
+  return all ? 100 * held / all : 100;
+}
+// Bathrooms that stand for more than half over a living or dining room of the floor below, where their pipes would run in its ceiling.
+export const bathsOverLiving = (floors: Pick<Floor, 'rooms'>[]): number => floors.slice(1).reduce((n, f, k) => n + f.rooms.filter(r => r.kind === 'bath' && floors[k].rooms.some(q => (q.kind === 'living' || /dining/i.test(q.name)) && !q.outdoor
+  && Math.max(0, Math.min(r.x + r.w, q.x + q.w) - Math.max(r.x, q.x)) * Math.max(0, Math.min(r.y + r.h, q.y + q.h) - Math.max(r.y, q.y)) > 0.5 * r.w * r.h)).length, 0);
+const LEAK = 12, STRIP = 3; // for each of them, and for each bathroom more than 2.5 times as long as wide, when arrangements are compared
+const stripBaths = (floors: Pick<Floor, 'rooms'>[]) => floors.reduce((n, f) => n + f.rooms.filter(r => r.kind === 'bath' && Math.max(r.w, r.h) > 2.5 * Math.min(r.w, r.h)).length, 0);
+const STACKED = 90, stackScore = (i: PlanInput, p: Plan) => i.levels > 1 && ['house', 'villa', 'mansion'].includes(i.type || 'house') ? 0.5 * Math.max(0, STACKED - wallsOver(p.floors)) + LEAK * bathsOverLiving(p.floors) + STRIP * stripBaths(p.floors) : 0;
 export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
   const program = isProgram(i);
   i = { ...i, utility: false, levels: Math.max(1, Math.min(program ? BUILDING_TYPES[i.type || 'house'].maxLevels : 3, Math.round(i.levels) || 1)) }; // no utility room (or upstairs linen store) in the 2D design
@@ -555,7 +586,7 @@ export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
   let chosen: HouseCandidate | null = null;
   if (program) {
     const allowed = allowedVariants(i), picked = i.variant !== undefined && allowed.includes(i.variant) ? [i.variant] : allowed;
-    for (const k of picked) { const p = buildOnce(i, cfg, VARIANTS[k]), sc = planScore(p); if (sc < bestScore - 1e-9) { best = p; bestScore = sc; } }
+    for (const k of picked) { const p = buildOnce(i, cfg, VARIANTS[k]), sc = planScore(p) + stackScore(i, p); if (sc < bestScore - 1e-9) { best = p; bestScore = sc; } }
   } else {
     // The automatic house: the arrangement the person picked, or the best few from layout.ts built and compared in full.
     const cands = candidatesFor(i, cfg), mine = i.variant !== undefined ? cands.filter(c => c.id === i.variant) : [], ok = cands.filter(c => c.fits);
@@ -585,10 +616,15 @@ export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
 // Arrangements tried for a plan (indexes into VARIANTS). Room-list layouts only use the mirror and order choices.
 // For the automatic house: the best arrangements from layout.ts that fit, by their ids (built in full and compared).
 const HOUSE_OPTIONS = 8;
-function allowedVariants(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG) {
-  if (!isProgram(i)) return candidatesFor({ ...i, levels: Math.max(1, Math.min(3, Math.round(i.levels) || 1)) }, cfg).filter(c => c.fits).slice(0, 2 * HOUSE_OPTIONS).map(c => c.id);
-  return VARIANTS.map((_, k) => k);
+function allowedVariants(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG) { return arrangementIds(i, 2 * HOUSE_OPTIONS, cfg); }
+// The arrangements that can be asked for as PlanInput.variant, the planner's favourites first (ai-layout.ts looks further down the list).
+export function arrangementIds(i: PlanInput, max: number, cfg: PlanConfig = PLAN_CONFIG): number[] {
+  if (!isProgram(i)) return candidatesFor({ ...i, levels: Math.max(1, Math.min(3, Math.round(i.levels) || 1)) }, cfg).filter(c => c.fits).slice(0, max).map(c => c.id);
+  const byVastu = i.vastu !== false && i.levels > 1 && ['house', 'villa', 'mansion'].includes(i.type || 'house');
+  return VARIANTS.flatMap((v, k) => v.vastu && !byVastu ? [] : [k]);
 }
+// buildPlan without the search for a smaller home when the rooms do not fit: for comparing many arrangements quickly.
+export const probePlan = (i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan => buildPlan(i, { ...cfg, _probe: true } as PlanConfig);
 
 // ---- Layout variants: the different arrangements of the same rooms that fit, best first, for the person to choose ----
 export type PlanVariant = { variant: number; title: string; detail: string; input: PlanInput; plan: Plan; score: number };
@@ -596,6 +632,7 @@ const signature = (p: Plan) => JSON.stringify(p.floors.map(f => f.rooms.map(r =>
 export function describeVariant(i: PlanInput, k: number) {
   if (!isProgram(i)) return candidatesFor({ ...i, levels: Math.max(1, Math.min(3, Math.round(i.levels) || 1)) }, PLAN_CONFIG).find(c => c.id === k)?.title ?? 'Layout';
   const v = VARIANTS[k];
+  if (v.vastu) return [v.privRight ? 'Mirror image (left and right swapped)' : 'Standard arrangement', 'rooms placed by Vastu directions'].join(', ');
   return [v.privRight ? 'Mirror image (left and right swapped)' : 'Standard arrangement', v.masterRear ? 'bedrooms nearer the road' : 'bedrooms towards the back'].join(', ');
 }
 export function planVariants(i: PlanInput, max = 4, cfg: PlanConfig = PLAN_CONFIG): PlanVariant[] {
@@ -651,6 +688,30 @@ export const presetInput = (key: PresetKey, from: PlanInput): PlanInput => {
 export const PRESET_PLOTS: Partial<Record<PresetKey, { width: number; depth: number }>> = {
   '1bhk': { width: 20, depth: 30 }, '2bhk': { width: 25, depth: 35 }, '3bhk': { width: 30, depth: 50 }, '4bhk': { width: 40, depth: 45 }, villa: { width: 35, depth: 65 }, duplex: { width: 35, depth: 50 },
 };
+
+// ---- Common plot sizes for each building type (frontage × depth, ft). Choosing a type sets its `standard` size ----
+type Margins = Pick<PlanInput, 'front' | 'rear' | 'left' | 'right'>;
+export type PlotSize = { label: string; width: number; depth: number; standard?: boolean; margins?: Partial<Margins> };
+export const PLOT_SIZES: Partial<Record<BuildingType, PlotSize[]>> = {
+  villa: [{ label: 'Small', width: 30, depth: 40 }, { label: 'Medium', width: 40, depth: 60, standard: true }, { label: 'Large', width: 50, depth: 80 }, { label: 'Luxury', width: 60, depth: 100 }],
+  mansion: [{ label: 'Small', width: 60, depth: 80 }, { label: 'Medium', width: 80, depth: 100, standard: true }, { label: 'Large', width: 100, depth: 120 }, { label: 'Ultra-luxury', width: 120, depth: 150 }],
+  apartment: [{ label: 'Small', width: 60, depth: 100 }, { label: 'Medium', width: 100, depth: 150, standard: true }, { label: 'Large', width: 150, depth: 200 }, { label: 'Premium', width: 200, depth: 300 }],
+  // A 15 ft shop stands wall to wall in a row: with side margins there would be too little width left to build on.
+  shop: [{ label: 'Small shop', width: 15, depth: 30, margins: { rear: 0, left: 0, right: 0 } }, { label: 'Medium', width: 30, depth: 50, standard: true }, { label: 'Large', width: 50, depth: 80 }, { label: 'Shopping complex', width: 100, depth: 150 }, { label: 'Shopping mall', width: 200, depth: 300 }],
+  theatre: [{ label: 'Small', width: 100, depth: 150 }, { label: 'Medium', width: 150, depth: 200, standard: true }, { label: 'Large multiplex', width: 200, depth: 300 }, { label: 'Premium multiplex', width: 300, depth: 400 }],
+  resort: [{ label: 'Small', width: 200, depth: 300 }, { label: 'Medium', width: 300, depth: 500, standard: true }, { label: 'Large', width: 500, depth: 800 }, { label: 'Luxury resort', width: 800, depth: 1000 }],
+};
+export const plotSizeOf = (i: PlanInput) => i.shape ? undefined : PLOT_SIZES[i.type || 'house']?.find(s => s.width === i.width && s.depth === i.depth);
+// The input on a plot of this size: a rectangle, with rooms suggested afresh. Margins a size brought with it go when it goes.
+export function withPlotSize(i: PlanInput, size: PlotSize): PlanInput {
+  const { front, rear, left, right } = defaultInput(), old = plotSizeOf(i)?.margins, own = old && (Object.keys(old) as (keyof Margins)[]).every(k => i[k] === old[k]);
+  return { ...i, ...(own ? { front, rear, left, right } : {}), width: size.width, depth: size.depth, ...size.margins, shape: undefined, program: undefined, variant: undefined };
+}
+// The plot for a newly chosen type. A listed plot keeps its size; a house gets the usual plot back only when the size came from another type.
+export function withTypeSize(i: PlanInput, type: BuildingType): PlanInput {
+  const was = i.type || 'house', size = PLOT_SIZES[type]?.find(s => s.standard) ?? (plotSizeOf(i) ? { label: '', width: defaultInput().width, depth: defaultInput().depth } : undefined);
+  return { ...(size && type !== was && !i.plotId ? withPlotSize(i, size) : i), type };
+}
 
 // ---- Layouts that fit: when the person's rooms do not fit, several alternatives that do, each built and checked ----
 export type LayoutOption = { key: string; title: string; detail: string; input: PlanInput; plan: Plan };

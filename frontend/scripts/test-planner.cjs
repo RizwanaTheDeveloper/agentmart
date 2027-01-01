@@ -1208,3 +1208,31 @@ test('a design edited with a pooja room keeps it, and its furniture is still kno
   assert.ok(m.normalizeDoc(JSON.parse(JSON.stringify(doc))).floors[0].rooms.some(r => r.kind === 'pooja'));
   assert.ok(c.CATALOG_BY_ID.has('pooja-unit') && c.CATALOG_BY_ID.get('pooja-unit').retired);
 });
+
+test('choosing a building type sets its usual plot size, and every common size can be built on', async () => {
+  const e = await load(), d = e.defaultInput(), size = i => [i.width, i.depth];
+  const want = { villa: [40, 60], mansion: [80, 100], apartment: [100, 150], shop: [30, 50], theatre: [150, 200], resort: [300, 500] };
+  assert.deepEqual(Object.keys(e.PLOT_SIZES), Object.keys(want));
+  for (const [type, plot] of Object.entries(want)) {
+    const i = e.withTypeSize({ ...d, shape: { rear: 30, left: 40, right: 40 } }, type); assert.deepEqual(size(i), plot, type); assert.equal(i.type, type); assert.equal(i.shape, undefined);
+    for (const facing of FACINGS) assert.deepEqual(e.buildPlan({ ...i, facing }).issues.filter(x => x.level === 'error'), [], `${type} ${facing}`);
+    for (const s of e.PLOT_SIZES[type]) { const next = e.withPlotSize(i, s); assert.equal(e.validate(next), null, `${type} ${s.label}`); assert.equal(e.plotSizeOf(next), s); e.buildPlan(next); }
+    assert.deepEqual(size(e.withTypeSize(i, 'house')), [30, 40], `${type} to house`);
+  }
+  // The small shop goes wall to wall; the margins come back with the next size, but not over the person's own.
+  const small = e.withPlotSize(e.withTypeSize(d, 'shop'), e.PLOT_SIZES.shop[0]), margins = i => [i.front, i.rear, i.left, i.right];
+  assert.deepEqual(margins(small), [4, 0, 0, 0]); assert.deepEqual(e.buildPlan(small).issues.filter(x => x.level === 'error'), []);
+  assert.deepEqual(margins(e.withTypeSize(small, 'villa')), [4, 3, 2, 2]); assert.deepEqual(margins(e.withPlotSize({ ...small, left: 1 }, e.PLOT_SIZES.shop[1])), [4, 0, 1, 0]);
+  // A size typed by hand stays when the same type is tapped again or a house is chosen; a listed plot always keeps its size.
+  assert.deepEqual(size(e.withTypeSize({ ...d, type: 'villa', width: 44, depth: 61 }, 'villa')), [44, 61]); assert.deepEqual(size(e.withTypeSize({ ...d, type: 'villa', width: 44, depth: 61 }, 'house')), [44, 61]);
+  assert.deepEqual(size(e.withTypeSize({ ...d, plotId: 'p1' }, 'resort')), [30, 40]);
+});
+test('resorts are no longer offered, but a resort saved earlier still opens; the editor has no eye-level walk and no furnish button', async () => {
+  const e = await load(), { readFileSync } = require('node:fs'), { join } = require('node:path');
+  assert.deepEqual(e.TYPE_ORDER, ['house', 'villa', 'mansion', 'apartment', 'shop', 'theatre']);
+  const old = e.normalizeInput({ ...e.defaultInput(), type: 'resort', width: 120, depth: 150, levels: 2 });
+  assert.equal(old.type, 'resort'); assert.deepEqual(e.buildPlan(old).issues.filter(x => x.level === 'error'), []);
+  const ui = readFileSync(join(__dirname, '../planner-studio/src/ui.ts'), 'utf8'), panel = ui.slice(ui.indexOf('function panel3d'), ui.indexOf('// ---- Floor tabs'));
+  assert.ok(panel.includes('Show the roof')); assert.doesNotMatch(panel, /eye level/); assert.doesNotMatch(ui, /Furnish empty rooms/);
+  assert.doesNotMatch(JSON.parse(readFileSync(join(__dirname, '../buyer/src/planner/studio/studio.json'), 'utf8')).js, /Walk through at eye level|Furnish empty rooms/, 'the built editor is up to date');
+});

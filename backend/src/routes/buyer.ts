@@ -397,6 +397,8 @@ export function createBuyerHandler(
     // Seller Studio runs on the same server, so its signed-in sellers can use the legal check without a buyer account.
     seller?: import("../types").GetSellerIdentity;
     ai?: { keys?: BotAiKeys; fetcher?: BotAiFetch };
+    // The OR-Tools layout solver (lib/layout-solver.ts). Passed in because it starts a process, which not every place that runs this handler can.
+    layout?: import("../lib/layout-solver").LayoutService;
   } = {},
 ) {
   return async (req: Request): Promise<Response> => {
@@ -840,6 +842,23 @@ export function createBuyerHandler(
           await refund("unreachable");
           return json({ error: "The forecast service did not answer. No coins were taken." }, 502);
         }
+      }
+      // ---- Layout search (Home Planner) ----
+      // The OR-Tools solver, on this server: free, nothing stored, nothing sent elsewhere. The app keeps the planner's own layout unless a better one
+      // comes back, so "busy", "timeout" and "infeasible" are ordinary answers here, not failures.
+      if (path === "layout") {
+        const solver = options.layout;
+        if (req.method === "GET") return json({ enabled: solver?.enabled() ?? false, seconds: solver?.seconds() ?? 0 });
+        if (req.method === "POST") {
+          const { user } = await session();
+          if (!solver?.enabled()) return json({ status: "unavailable", error: "The layout search is not available on this server." }, 503);
+          await limit(`layout:${user.id}`, 15);
+          await limit(`layout-day:${user.id}`, 100, 86400000);
+          const answer = await solver.solve(await body(req, 131072), req.signal);
+          if (answer.status === "invalid") return json({ error: `The layout request is not valid (${answer.problem}).` }, 422);
+          return json(answer);
+        }
+        fail("Endpoint not found.", 404);
       }
       // How many free Airaa replies this buyer has left, and what the next reply costs.
       if (path === "airaa/allowance" && req.method === "GET") {

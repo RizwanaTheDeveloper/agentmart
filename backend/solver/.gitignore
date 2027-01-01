@@ -1,0 +1,4 @@
+# Private Python and scratch files, rebuilt by setup.ps1
+.python/
+.python-download/
+__pycache__/

@@ -199,6 +199,7 @@ test('simultaneous published-listing loads share pagination and a later refresh 
     let source = fs.readFileSync(path.join(base, 'api.ts'), 'utf8');
     source = source.replace("import { sellerAddress } from './seller/config';", 'const sellerAddress = () => ({ url: process.env.EXPO_PUBLIC_API_URL });');
     source = source.replace("'./request-cache'", JSON.stringify(pathToFileURL(path.join(base, 'request-cache.ts')).href));
+    source = source.replace("'./api-error'", JSON.stringify(pathToFileURL(path.join(base, 'api-error.ts')).href));
     const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText;
     const client = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
     const [a, b] = await Promise.all([client.publishedListings(), client.publishedListings()]);

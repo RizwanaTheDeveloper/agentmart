@@ -1,6 +1,7 @@
 import { sellerAddress } from './seller/config';
 import { createReadCache } from './request-cache';
 import type { BuyerListing } from './data/listings';
+import { ApiError } from './api-error';
 
 // kind: "promotions" for a new listing sent to every buyer with Promotional notifications on, "listings" for one matching their interests.
 export type ListingAlert = { id: string; kind?: 'listings' | 'promotions' | 'savedSearches' | 'priceDrops' | 'visits'; propertyId: string; title: string; body: string; at: string };
@@ -9,11 +10,9 @@ export type BuyerUser = { id: string; name: string; email: string };
 export type BuyerSession = { token: string; user: BuyerUser; expires: number };
 export type EnquiryMessage = { from: 'buyer' | 'seller'; body: string; at: string };
 export type BuyerEnquiry = { id: string; propertyId: string; message: string; created: string; status: string; stage: string; updated?: string; messages?: EnquiryMessage[]; followUp?: string; statusAt?: string; followUpAt?: string; sellerSeenAt?: string; buyerSeenAt?: string };
-export class ApiError extends Error {
-  constructor(message: string, public status: number) { super(message); }
-}
+export { ApiError };
 // The free seller server sleeps when idle and can take about a minute to wake, so wait longer and retry a read once.
-export async function buyerApi<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
+export async function buyerApi<T>(path: string, options: { method?: string; token?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   try { return await buyerRequest<T>(path, options); }
   catch (error) {
     if (error instanceof ApiError || (options.method && options.method !== 'GET')) throw error;
@@ -32,8 +31,9 @@ export function warmBuyerApi() {
     void fetch(new URL('/api/health', base).toString(), { signal: controller.signal }).catch(() => { warmedAt = 0; }).finally(() => clearTimeout(timer));
   } catch { /* Not configured: nothing to wake. */ }
 }
-async function buyerRequest<T>(path: string, options: { method?: string; token?: string; body?: unknown } = {}): Promise<T> {
-  const controller = new AbortController();
+async function buyerRequest<T>(path: string, options: { method?: string; token?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+  const controller = new AbortController(), cancel = () => controller.abort(); // signal: the person cancelled
+  options.signal?.addEventListener('abort', cancel);
   const timer = setTimeout(() => controller.abort(), 60000);
   try {
     const base = process.env.EXPO_PUBLIC_API_URL || sellerAddress().url;
@@ -44,12 +44,12 @@ async function buyerRequest<T>(path: string, options: { method?: string; token?:
     });
     let result;
     try { result = await response.json(); } catch { throw new ApiError('The backend did not return JSON. Check the API address and database setup.', response.status); }
-    if (!response.ok) throw new ApiError(result.error || 'Request failed.', response.status);
+    if (!response.ok) throw new ApiError(result.error || 'Request failed.', response.status, result);
     return result as T;
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw new Error('Cannot reach the backend. Keep the server running and connect your phone to the same Wi-Fi.');
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); options.signal?.removeEventListener('abort', cancel); }
 }
 // Only simultaneous public catalogue reads are shared. Manual refresh stays fresh.
 const readPublished = createReadCache<BuyerListing[]>(0, 1);

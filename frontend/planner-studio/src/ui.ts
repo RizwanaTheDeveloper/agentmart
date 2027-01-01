@@ -5,7 +5,6 @@ import type { RoomKind } from '../../buyer/src/planner/engine.ts';
 import { validateDoc, type Finding } from '../../buyer/src/planner/validate.ts';
 import { copy, entity, floorAbove, paste, remove, rotateItems, setRoomSize } from './ops.ts';
 import { itemPreview } from './render.ts';
-import { furnishFloor } from '../../buyer/src/planner/convert.ts';
 import { fitView, floor, zoomAt, type Studio, type Tool } from './state.ts';
 import type { App } from './input.ts';
 
@@ -135,13 +134,6 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
   const check = (label: string, value: boolean, onSet: (v: boolean) => void) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: value, onchange: (e: Event) => onSet((e.target as HTMLInputElement).checked) }), h('span', {}, label));
   const readout = (label: string, value: string) => h('div', { class: 'prop readout' }, h('span', {}, label), h('strong', {}, value));
   const btn = (name: string, ic: string, onclick: () => void, cls = '') => h('button', { class: `btn ${cls}`, onclick, html: `${icon(ic)}<span>${name}</span>` });
-  // Starter furniture for every room that has none, on every floor: for designs saved before rooms were furnished.
-  const furnishAll = () => {
-    let added = 0;
-    change(() => { for (const f of st.doc.floors) { const items = furnishFloor(f); f.items.push(...items); added += items.length; } });
-    if (st.mode === '3d') app.update3d();
-    app.toast(added ? `Added ${added} pieces of furniture. Undo takes them away.` : 'Every room already has furniture.');
-  };
   const change = (fn: () => void) => app.edit(fn);
   const delSel = () => { const ids = new Set(st.sel); change(() => remove(floor(st), ids)); st.sel = new Set(); app.selectionChanged(); };
   const dupSel = () => { const clip = copy(floor(st), st.sel); let ids: string[] = []; change(() => { ids = paste(floor(st), clip, 50, 50); }); st.sel = new Set(ids); app.selectionChanged(); };
@@ -221,7 +213,6 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
       check('Snap to grid and corners', st.snap, v => { st.snap = v; }),
       check('Show the floor below', st.ghost, v => { st.ghost = v; app.redraw(); }),
       check('Show dimensions around the building', st.dims, v => { st.dims = v; app.redraw(); }),
-      actionsRow(btn('Furnish empty rooms', 'item', furnishAll)),
       h('p', { class: 'help' }, 'Keys: Delete removes · Ctrl+Z undo · Ctrl+D duplicate · R turns furniture · arrows nudge · hold Shift to draw or turn at any angle · Alt turns snapping off. Drag the round knob behind a piece to turn it (15° steps), a corner to resize it; brought near a wall, it backs onto it.')];
   }
   function refreshPanel() {
@@ -245,12 +236,10 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
   function panel3d(): Child[] {
     const v = st.view3d, set = (fn: () => void) => { fn(); app.update3d(); refreshPanel(); };
     return [h('h3', {}, '3D view'),
-      h('p', { class: 'help' }, v.walk ? 'Walking at eye level: drag to look round · hold the arrow buttons (or W A S D / arrow keys) to walk and turn · doors let you through, walls do not. The floor tabs above choose the floor you walk on.' : 'Drag to turn around the house · pinch or scroll to zoom · two fingers (or right-drag) to move.'),
-      check('Walk through at eye level', v.walk, x => set(() => { v.walk = x; refreshFloors(); })),
-      ...(v.walk ? [] : [actionsRow(btn('Corner view', 'fit', () => app.camera3d('corner')), btn('From above', 'room', () => app.camera3d('top')))]),
+      h('p', { class: 'help' }, 'Drag to turn around the house · pinch or scroll to zoom · two fingers (or right-drag) to move.'),
+      actionsRow(btn('Corner view', 'fit', () => app.camera3d('corner')), btn('From above', 'room', () => app.camera3d('top'))),
       check('Show furniture', v.furniture, x => set(() => { v.furniture = x; })),
       check('Show the roof', v.roof, x => set(() => { v.roof = x; })),
-      actionsRow(btn('Furnish empty rooms', 'item', furnishAll)),
       h('p', { class: 'help' }, 'Pick a floor above to look inside it; the floors over it are hidden. Switch to 2D to change the plan.'),
       h('p', { class: 'help' }, 'Furniture models: Kenney Furniture and Nature Kits (CC0). A concept view, not a construction drawing.')];
   }
@@ -260,11 +249,6 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
     if (st.mode === '3d') {
       // In 3D the tabs choose how far up the building is shown.
       const pick = (f: number | 'all') => { st.view3d.floor = f; app.update3d(); refreshFloors(); };
-      if (st.view3d.walk) { // walking: the tabs choose the floor walked on
-        const on = st.view3d.floor === 'all' ? 0 : st.view3d.floor;
-        floors.replaceChildren(...st.doc.floors.map((f, k) => h('button', { class: `tab${on === k ? ' on' : ''}`, onclick: () => pick(k) }, `Walk: ${f.name}`)));
-        return;
-      }
       floors.replaceChildren(h('button', { class: `tab${st.view3d.floor === 'all' ? ' on' : ''}`, onclick: () => pick('all') }, 'Whole building'),
         ...st.doc.floors.map((f, k) => h('button', { class: `tab${st.view3d.floor === k ? ' on' : ''}`, onclick: () => pick(k) }, st.doc.floors.length > 1 ? `Up to ${f.name}` : f.name)));
       return;

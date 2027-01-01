@@ -163,3 +163,49 @@ test('symbols: every catalogue piece has a drawing inside its real size', async 
     for (const q of marks) { const pts = q.t === 'rect' ? [[q.x, q.y], [q.x + q.w, q.y + q.h]] : q.t === 'oval' ? [[q.x - q.rx, q.y - q.ry], [q.x + q.rx, q.y + q.ry]] : q.t === 'line' ? [[q.x1, q.y1], [q.x2, q.y2]] : q.pts; for (const [x, y] of pts) assert.ok(Math.abs(x) <= X && Math.abs(y) <= Y, `${c.id}: drawn outside its size at ${x}, ${y}`); }
   }
 });
+test('homes of several floors: walls stand on walls, and no room stands over an open terrace or court', async () => {
+  const { e } = await load(), over = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.1, shares = [];
+  for (const [type, width, depth] of [['villa', 40, 60], ['villa', 50, 80], ['villa', 60, 90], ['mansion', 80, 100]]) for (const facing of FACINGS) for (const levels of [2, 3]) for (const rooms of [4, 6]) for (const parking of [true, false]) {
+    const i = { ...e.withTypeSize(e.defaultInput(), type), type, width, depth, facing, levels, bedrooms: rooms, bathrooms: rooms, parking }, p = e.buildPlan(i), tag = `${type} ${width}x${depth} ${facing} ${levels} floors ${rooms} bedrooms${parking ? ' car' : ''}`, share = e.wallsOver(p.floors);
+    assert.deepEqual(errorsOf(p.issues), [], tag); assert.ok(share >= 84, `${tag}: only ${share.toFixed(1)}% of the walls upstairs stand on a wall`); shares.push(share);
+    p.floors.slice(1).forEach((f, k) => { for (const r of f.rooms) if (!r.outdoor) for (const q of p.floors[k].rooms) assert.ok(!(q.kind === 'garden' && over(r, q)), `${tag}: ${r.name} stands over ${q.name}`); });
+    const at = kind => p.floors.map(f => JSON.stringify(f.rooms.filter(r => r.kind === kind).map(r => [r.x, r.y, r.w, r.h].map(n => n.toFixed(3))))); for (const kind of ['stairs', 'lift']) assert.equal(new Set(at(kind)).size, 1, `${tag}: the ${kind} keep their place`);
+  }
+  assert.ok(shares.reduce((a, b) => a + b, 0) / shares.length >= 92, 'on average'); assert.ok(shares.filter(s => s >= 89).length / shares.length >= 0.9, 'most homes');
+});
+test('walls over walls is measured as it is: a wall on a wall counts, one beside it or over a porch does not', async () => {
+  const { e } = await load(), r = (kind, x, y, w, h, more) => ({ kind, x, y, w, h, ...more }), low = { rooms: [r('room', 0, 0, 10, 10), r('room', 10, 0, 10, 10)] };
+  assert.equal(e.wallsOver([low, low]), 100); assert.equal(e.wallsOver([low]), 100);
+  assert.equal(e.wallsOver([low, { rooms: [r('room', 0, 0, 20, 10)] }]), 100);
+  assert.ok(Math.abs(e.wallsOver([low, { rooms: [r('room', 0, 0, 5, 10), r('room', 5, 0, 15, 10)] }]) - 75) < 0.01);
+  assert.ok(Math.abs(e.wallsOver([{ rooms: [r('parking', 0, 0, 10, 10)] }, { rooms: [r('bed', 0, 0, 10, 10)] }])) < 0.01);
+});
+
+// ---- Homes of several floors with the rooms placed by Vastu directions (versions 4 and 5) ----
+const VASTU_OK = { kitchen: ['SE', 'NW'], main: ['SW', 'S', 'W'], bath: ['W', 'NW', 'N', 'S', 'E'], stairs: ['S', 'W', 'SW', 'E', 'N', 'NW', 'SE'] };
+const vastuBreaks = p => [...p.floors.flatMap((f, n) => f.rooms.flatMap(r => { const ok = VASTU_OK[r.name === 'Main bedroom' ? 'main' : r.kind]; return ok && !r.outside && !ok.includes(r.vz) ? [`floor ${n}: ${r.name} in ${r.vz}`] : []; })), ...p.checks.filter(c => ['entrance', 'centre'].includes(c.id) && c.status === 'fail').map(c => c.id)];
+// The most breaks each home may have: what the planner reaches now. Fewer is better; more means it got worse.
+const VASTU_HOMES = [['villa', 40, 60, 'East', 2, 4, 4, true, 0], ['villa', 40, 60, 'East', 3, 5, 5, true, 0], ['villa', 50, 80, 'East', 3, 6, 6, true, 0], ['mansion', 80, 100, 'North', 2, 4, 4, true, 1], ['mansion', 80, 100, 'East', 2, 5, 5, true, 2]];
+const vastuHome = (e, [type, width, depth, facing, levels, bedrooms, bathrooms, parking]) => ({ ...e.withTypeSize(e.defaultInput(), type), type, width, depth, facing, levels, bedrooms, bathrooms, parking });
+test('hard homes of several floors: rooms stand where Vastu asks, on the walls below, at sizes that can be built', async () => {
+  const { e } = await load();
+  for (const h of VASTU_HOMES) {
+    const p = e.buildPlan(vastuHome(e, h)), tag = h.slice(0, 6).join(' '), bad = vastuBreaks(p);
+    assert.deepEqual(errorsOf(p.issues), [], tag); assert.ok(bad.length <= h[8], `${tag}: ${bad.join(', ')}`); assert.ok(e.wallsOver(p.floors) >= 86, `${tag}: ${e.wallsOver(p.floors).toFixed(1)}% on walls`);
+    assert.equal(e.bathsOverLiving(p.floors), 0, `${tag}: a bathroom over the living or dining room`);
+    for (const f of p.floors) for (const r of f.rooms) {
+      if (r.kind === 'bath') assert.ok(Math.max(r.w, r.h) / Math.min(r.w, r.h) < 3, `${tag}: ${r.name} is a strip, ${r.w.toFixed(1)} x ${r.h.toFixed(1)}`);
+      if (/2 cars/.test(r.name)) assert.ok(Math.min(r.w, r.h) >= 18.4, `${tag}: two cars do not fit in ${r.w.toFixed(1)} x ${r.h.toFixed(1)}`);
+    }
+  }
+});
+test('placing by Vastu is a preference: off when it is switched off, other buildings keep four versions, saved versions keep their meaning', async () => {
+  const { e } = await load(), i = vastuHome(e, VASTU_HOMES[2]);
+  assert.deepEqual(e.arrangementIds(i, 9), [0, 1, 2, 3, 4, 5]); assert.deepEqual(e.arrangementIds({ ...i, vastu: false }, 9), [0, 1, 2, 3]); assert.deepEqual(e.arrangementIds({ ...i, type: 'resort' }, 9), [0, 1, 2, 3]);
+  assert.match(e.describeVariant(i, 0), /^Standard arrangement, bedrooms/); assert.match(e.describeVariant(i, 4), /Vastu/); assert.doesNotMatch(e.describeVariant(i, 3), /Vastu/);
+});
+test('the direction of the road is respected: the same home on each road keeps its kitchen and main bedroom out of bad directions', async () => {
+  const { e } = await load(), bad = [];
+  for (const facing of FACINGS) for (const levels of [2, 3]) { const p = e.buildPlan(vastuHome(e, ['villa', 50, 80, facing, levels, 5, 5, true])); assert.deepEqual(errorsOf(p.issues), [], facing); bad.push(...vastuBreaks(p).filter(b => /Kitchen|Main bedroom/.test(b)).map(b => `${facing} ${levels}: ${b}`)); }
+  assert.ok(bad.length <= 2, bad.join('; '));
+});

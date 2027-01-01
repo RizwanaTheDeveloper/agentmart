@@ -5,6 +5,7 @@
 // bathroom with WC 2.8 m², 1.2 m wide; corridors 1.0 m; residential stair flights 0.9 m. Other rooms use common practice.
 // These are planning references only: local building bye-laws differ, and the planner does not certify compliance.
 // Pure data and functions, no UI.
+import { OTHER_HABITABLE_AREA, PASSAGE_MIN_WIDTH, SHARED_ROOM_RULES, SHARED_STAIR_RULE, type SharedRoomRule, type SharedRoomType } from '../../../shared/room-rules.ts';
 import type { RoomKind } from './engine.ts';
 
 export type PresetKey =
@@ -22,26 +23,26 @@ export type RoomPreset = {
   source: 'NBC 2016' | 'practice';
 };
 
-const SQFT_PER_SQM = 10.7639;
-const m2 = (sqm: number) => Math.round(sqm * SQFT_PER_SQM * 10) / 10;
-const m = (metres: number) => Math.round(metres / 0.3048 * 100) / 100;
+// The minimums and Vastu zones are shared with the server's check of the AI's advice (shared/room-rules.ts).
+const min = (type: SharedRoomType) => ({ w: SHARED_ROOM_RULES[type].width, area: SHARED_ROOM_RULES[type].area });
+const vastu = (type: SharedRoomType): string[] => { const r: SharedRoomRule = SHARED_ROOM_RULES[type]; return [...r.good ?? [], ...r.acceptable ?? []]; };
 
 export const ROOM_PRESETS: Record<PresetKey, RoomPreset> = {
-  living: { key: 'living', label: 'Living room', kind: 'living', min: { w: m(2.4), area: m2(9.5) }, ideal: { w: 12, l: 15 }, max: { w: 18, l: 24 }, zone: 'public', wet: false, window: 'full', vastu: ['NE', 'N', 'E'], source: 'NBC 2016' },
-  dining: { key: 'dining', label: 'Dining room', kind: 'living', min: { w: 7, area: 56 }, ideal: { w: 10, l: 11 }, max: { w: 14, l: 16 }, zone: 'public', wet: false, window: 'full', vastu: ['W', 'E', 'S'], source: 'practice' },
-  kitchen: { key: 'kitchen', label: 'Kitchen', kind: 'kitchen', min: { w: m(1.8), area: m2(5.0) }, ideal: { w: 8, l: 10 }, max: { w: 12, l: 15 }, zone: 'service', wet: true, window: 'full', vastu: ['SE', 'NW'], source: 'NBC 2016' },
-  utility: { key: 'utility', label: 'Utility / wash area', kind: 'room', min: { w: 3.5, area: 16 }, ideal: { w: 5, l: 6 }, max: { w: 7, l: 10 }, zone: 'service', wet: true, window: 'vent', vastu: ['NW', 'SE'], source: 'practice' },
+  living: { key: 'living', label: 'Living room', kind: 'living', min: min('living'), ideal: { w: 12, l: 15 }, max: { w: 18, l: 24 }, zone: 'public', wet: false, window: 'full', vastu: vastu('living'), source: 'NBC 2016' },
+  dining: { key: 'dining', label: 'Dining room', kind: 'living', min: min('dining'), ideal: { w: 10, l: 11 }, max: { w: 14, l: 16 }, zone: 'public', wet: false, window: 'full', vastu: vastu('dining'), source: 'practice' },
+  kitchen: { key: 'kitchen', label: 'Kitchen', kind: 'kitchen', min: min('kitchen'), ideal: { w: 8, l: 10 }, max: { w: 12, l: 15 }, zone: 'service', wet: true, window: 'full', vastu: vastu('kitchen'), source: 'NBC 2016' },
+  utility: { key: 'utility', label: 'Utility / wash area', kind: 'room', min: min('utility'), ideal: { w: 5, l: 6 }, max: { w: 7, l: 10 }, zone: 'service', wet: true, window: 'vent', vastu: vastu('utility'), source: 'practice' },
   pooja: { key: 'pooja', label: 'Pooja room', kind: 'pooja', min: { w: 3, area: 9 }, ideal: { w: 4, l: 5 }, max: { w: 7, l: 8 }, zone: 'public', wet: false, window: 'vent', vastu: ['NE', 'N', 'E'], source: 'practice' },
-  master: { key: 'master', label: 'Master bedroom', kind: 'bed', min: { w: m(2.4), area: m2(9.5) }, ideal: { w: 12, l: 14 }, max: { w: 16, l: 20 }, zone: 'private', wet: false, window: 'full', vastu: ['SW', 'S', 'W'], source: 'NBC 2016' },
-  children: { key: 'children', label: "Children's bedroom", kind: 'bed', min: { w: m(2.4), area: m2(7.5) }, ideal: { w: 10, l: 12 }, max: { w: 14, l: 16 }, zone: 'private', wet: false, window: 'full', vastu: ['W', 'NW', 'S'], source: 'NBC 2016' },
-  guest: { key: 'guest', label: 'Guest bedroom', kind: 'bed', min: { w: m(2.4), area: m2(7.5) }, ideal: { w: 10, l: 11 }, max: { w: 14, l: 16 }, zone: 'private', wet: false, window: 'full', vastu: ['NW', 'W'], source: 'NBC 2016' },
-  attachedBath: { key: 'attachedBath', label: 'Attached bathroom', kind: 'bath', min: { w: m(1.2), area: m2(2.8) }, ideal: { w: 5, l: 8 }, max: { w: 8, l: 10 }, zone: 'private', wet: true, window: 'vent', vastu: ['W', 'NW', 'S'], source: 'NBC 2016' },
-  commonBath: { key: 'commonBath', label: 'Common bathroom', kind: 'bath', min: { w: m(1.2), area: m2(2.8) }, ideal: { w: 5, l: 7.5 }, max: { w: 8, l: 10 }, zone: 'service', wet: true, window: 'vent', vastu: ['W', 'NW'], source: 'NBC 2016' },
-  stairs: { key: 'stairs', label: 'Staircase', kind: 'stairs', min: { w: 2 * m(0.9) + 0.5, area: (2 * m(0.9) + 0.5) * 10 }, ideal: { w: 8, l: 11 }, max: { w: 10, l: 15 }, zone: 'circulation', wet: false, window: 'vent', vastu: ['S', 'W', 'SW'], source: 'NBC 2016' },
-  balcony: { key: 'balcony', label: 'Balcony', kind: 'room', min: { w: 3.5, area: 21 }, ideal: { w: 4.5, l: 10 }, max: { w: 7, l: 18 }, zone: 'outdoor', wet: false, window: 'none', vastu: ['N', 'E', 'NE'], source: 'practice' },
-  passage: { key: 'passage', label: 'Passage', kind: 'open', min: { w: m(1.0), area: 0 }, ideal: { w: 3.5, l: 0 }, max: { w: 5, l: 0 }, zone: 'circulation', wet: false, window: 'none', vastu: [], source: 'NBC 2016' },
+  master: { key: 'master', label: 'Master bedroom', kind: 'bed', min: min('master_bedroom'), ideal: { w: 12, l: 14 }, max: { w: 16, l: 20 }, zone: 'private', wet: false, window: 'full', vastu: vastu('master_bedroom'), source: 'NBC 2016' },
+  children: { key: 'children', label: "Children's bedroom", kind: 'bed', min: min('bedroom'), ideal: { w: 10, l: 12 }, max: { w: 14, l: 16 }, zone: 'private', wet: false, window: 'full', vastu: vastu('bedroom'), source: 'NBC 2016' },
+  guest: { key: 'guest', label: 'Guest bedroom', kind: 'bed', min: min('guest_bedroom'), ideal: { w: 10, l: 11 }, max: { w: 14, l: 16 }, zone: 'private', wet: false, window: 'full', vastu: vastu('guest_bedroom'), source: 'NBC 2016' },
+  attachedBath: { key: 'attachedBath', label: 'Attached bathroom', kind: 'bath', min: min('attached_bathroom'), ideal: { w: 5, l: 8 }, max: { w: 8, l: 10 }, zone: 'private', wet: true, window: 'vent', vastu: ['W', 'NW', 'S'], source: 'NBC 2016' },
+  commonBath: { key: 'commonBath', label: 'Common bathroom', kind: 'bath', min: min('common_bathroom'), ideal: { w: 5, l: 7.5 }, max: { w: 8, l: 10 }, zone: 'service', wet: true, window: 'vent', vastu: ['W', 'NW'], source: 'NBC 2016' },
+  stairs: { key: 'stairs', label: 'Staircase', kind: 'stairs', min: { w: SHARED_STAIR_RULE.width, area: SHARED_STAIR_RULE.area }, ideal: { w: 8, l: 11 }, max: { w: 10, l: 15 }, zone: 'circulation', wet: false, window: 'vent', vastu: ['S', 'W', 'SW'], source: 'NBC 2016' },
+  balcony: { key: 'balcony', label: 'Balcony', kind: 'room', min: min('balcony'), ideal: { w: 4.5, l: 10 }, max: { w: 7, l: 18 }, zone: 'outdoor', wet: false, window: 'none', vastu: vastu('balcony'), source: 'practice' },
+  passage: { key: 'passage', label: 'Passage', kind: 'open', min: { w: PASSAGE_MIN_WIDTH, area: 0 }, ideal: { w: 3.5, l: 0 }, max: { w: 5, l: 0 }, zone: 'circulation', wet: false, window: 'none', vastu: [], source: 'NBC 2016' },
   parking: { key: 'parking', label: 'Parking', kind: 'parking', min: { w: 9, area: 135 }, ideal: { w: 10, l: 16 }, max: { w: 12, l: 18 }, zone: 'outdoor', wet: false, window: 'none', vastu: ['NW', 'SE'], source: 'practice' },
-  foyer: { key: 'foyer', label: 'Entrance foyer', kind: 'room', min: { w: 4, area: 24 }, ideal: { w: 7, l: 8 }, max: { w: 12, l: 12 }, zone: 'circulation', wet: false, window: 'none', vastu: ['NE', 'N', 'E'], source: 'practice' },
+  foyer: { key: 'foyer', label: 'Entrance foyer', kind: 'room', min: min('foyer'), ideal: { w: 7, l: 8 }, max: { w: 12, l: 12 }, zone: 'circulation', wet: false, window: 'none', vastu: vastu('foyer'), source: 'practice' },
 };
 export const PRESET_ORDER: PresetKey[] = ['living', 'dining', 'kitchen', 'utility', 'pooja', 'master', 'children', 'guest', 'attachedBath', 'commonBath', 'stairs', 'balcony', 'passage', 'parking', 'foyer'];
 
@@ -64,7 +65,7 @@ export function presetOf(r: { name: string; kind: RoomKind }, attachedTo?: { kin
 }
 
 // The general rule for any other habitable room (study, office): NBC 7.5 m², 2.4 m wide.
-export const HABITABLE_MIN = { w: m(2.4), area: m2(7.5) };
+export const HABITABLE_MIN = { w: SHARED_ROOM_RULES.bedroom.width, area: OTHER_HABITABLE_AREA };
 // NBC 2016: in a home with more than one habitable room, one is held to 9.5 m² and the others to 7.5 m². In the automatic
 // house that one room is always the main bedroom, so there the living room is held to 7.5 m².
 export const houseMinimum = (key: PresetKey) => (key === 'living' ? { ...ROOM_PRESETS.living.min, area: HABITABLE_MIN.area } : ROOM_PRESETS[key].min);

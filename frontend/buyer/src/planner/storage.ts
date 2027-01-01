@@ -22,6 +22,19 @@ export async function saveProject(input: PlanInput, id?: string, doc?: PlanDoc |
   await AsyncStorage.setItem(KEY, JSON.stringify([project, ...list.filter(p => p.id !== project.id)]));
   return project;
 }
+// Plans the person deleted whose account copy may still be there (no network, or signed out at the time).
+// They are not listed again, and the account copy is removed the next time the account's plans are read (cloud.ts).
+const DELETED_KEY = 'planner-deleted-v1';
+let deletedWrite: Promise<unknown> = Promise.resolve();
+export async function deletedPlans(): Promise<string[]> {
+  try { const list = JSON.parse(await AsyncStorage.getItem(DELETED_KEY) || '[]'); return Array.isArray(list) ? list.filter(id => typeof id === 'string') : []; } catch { return []; }
+}
+// One change at a time, so deleting several plans quickly does not lose any.
+export function markPlanDeleted(id: string, pending: boolean) {
+  const next = deletedWrite.then(async () => { const rest = (await deletedPlans()).filter(x => x !== id); await AsyncStorage.setItem(DELETED_KEY, JSON.stringify(pending ? [...rest, id] : rest)); });
+  deletedWrite = next.catch(() => undefined);
+  return next;
+}
 export async function deleteProject(id: string) {
   await AsyncStorage.setItem(KEY, JSON.stringify((await loadProjects()).filter(p => p.id !== id)));
 }
