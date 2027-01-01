@@ -5,6 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createBuyerHandler } from '../routes/buyer';
 import { createWorkspaceHandler } from '../routes/workspace';
 import { createResearchHandler } from '../routes/research';
+import { createAccountDeleteHandler } from '../routes/account';
 import type { BackendBindings, GetSellerIdentity } from '../types';
 import { PostgresDatabase, PostgresDocuments, createPool } from './render-postgres.mjs';
 import { userFromBearer } from './bearer-session';
@@ -38,6 +39,7 @@ export function createSellerApi(config: SellerApiConfig) {
   });
   const workspace = createWorkspaceHandler(bindings, getSeller);
   const research = createResearchHandler(getSeller);
+  const deleteAccount = createAccountDeleteHandler(DB, { accountApi: config.authApiUrl, seller: getSeller, fetcher: config.fetcher });
 
   async function route(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url);
@@ -46,6 +48,7 @@ export function createSellerApi(config: SellerApiConfig) {
     if (pathname === '/api/buyer' || pathname.startsWith('/api/buyer/')) return (await buyer(request)) ?? notFound();
     if (pathname === '/api/workspace') return (request.method === 'POST' ? await workspace.POST(request) : await workspace.GET()) ?? notFound();
     if (pathname === '/api/research') return (await research(request)) ?? notFound();
+    if (pathname === '/api/app-auth/delete' && request.method === 'POST') return await deleteAccount(request);
     return notFound();
   }
 
