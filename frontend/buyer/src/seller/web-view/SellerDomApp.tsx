@@ -22,7 +22,9 @@ import Studio from '../../../../seller/app/studio';
 
 // The app draws the side menu and its shade itself, so the page's copy stays unseen (it still takes the app's presses).
 // Where the page covers the app's bars (a dialog, Airaa, a chat), the app draws nothing and the page's own show.
-const hideWebMenu = 'body:not(:has(dialog[open], .sa-panel, .chat-page)) :is(.sidebar, .scrim) { opacity: 0 !important; box-shadow: none !important; transition: none !important; } body:not(:has(dialog[open], .sa-panel, .chat-page)) .sa-fab { opacity: 0 !important; pointer-events: none !important; }';
+const hideWebMenu = 'body:not(:has(dialog[open], .sa-panel, .chat-page)) :is(.sidebar, .scrim) { opacity: 0 !important; box-shadow: none !important; transition: none !important; } body:not(:has(dialog[open], .sa-panel, .chat-page)) .sa-fab { opacity: 0 !important; pointer-events: none !important; }'
+  // The page's own "Opening your seller workspace…" is never seen: the app shows Overview until the records are there.
+  + ' .workspace-page > .loading { visibility: hidden !important; }';
 
 export interface SellerDomHandle extends DOMImperativeFactory {
   run: (...args: any[]) => void;

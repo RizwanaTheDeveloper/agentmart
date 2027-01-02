@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { BackHandler, Linking, LogBox, Platform, ToastAndroid, View } from 'react-native';
 import type WebView from 'react-native-webview';
 import { fetch as nativeFetch } from 'expo/fetch';
@@ -49,29 +49,50 @@ function toBase64(bytes: Uint8Array) {
 // error. Expo sends them again once the page is ready (DOM_READY), so only this startup message is hidden.
 LogBox.ignoreLogs([/DomWebView\.injectJavaScript/]);
 
-type Props = { onTheme?: (dark: boolean) => void };
+// `visible` is false while the page waits behind the Buyer app, ready for the next switch (see SellerHost.tsx).
+type Props = { visible: boolean; onTheme?: (dark: boolean) => void };
+type Page = { injectJavaScript: (script: string) => void };
+type Device = (message: string) => boolean;
+const waiting: PageView = { screen: null, chrome: null, loading: true, signIn: false, language: 'en', currency: 'INR' };
+// Seller Studio checks for changes only while its page can be seen, so behind the Buyer app it asks the server for nothing.
+const REST = `Object.defineProperty(document,'visibilityState',{configurable:true,get:function(){return 'hidden'}});`;
+// Back on screen: answer that the page is alive, sign in again if that was refused before, or read the newest records.
+const WAKE = `delete document.visibilityState;window.ReactNativeWebView.postMessage('agentmart:alive');window.dispatchEvent(new Event('agentmart:token'));if(window.__am_retry)window.__am_retry();else if(window.__am_loaded)document.dispatchEvent(new Event('visibilitychange'));`;
+// Closes whatever is open and goes to Overview, one step at a time, as the back gesture does.
+const HOME = `(function(){var n=0,timer=setInterval(function(){var more=false;try{more=!!(window.__agentmartBack&&window.__agentmartBack())}catch(e){}if(!more||++n>8)clearInterval(timer)},80)})();`;
+
+// Google Play and the microphone belong to Seller Studio only while it is on screen: a hidden one would also answer
+// for coins bought in the Buyer app.
+function SellerDevice({ page, accountId, handlerRef }: { page: RefObject<Page>; accountId: string; handlerRef: RefObject<Device | null> }) {
+  const coins = useSellerCoins(page as unknown as { current: WebView<object> }, accountId);
+  const { voiceMessage, speakMessage } = useSellerAudio(page);
+  useEffect(() => { handlerRef.current = message => coins.handle(message) || voiceMessage(message) || speakMessage(message); });
+  useEffect(() => () => { handlerRef.current = null; }, [handlerRef]);
+  return null;
+}
 
 // Each account gets a screen of its own: nothing of one seller's is kept for the next, and commands to the web layer
 // always reach the one on screen (Expo keeps a command handle tied to the first web view it was given).
+// The account's role does not matter here, so a switch never starts the page again.
 export default function SellerDomView(props: Props) {
-  const auth = useAuth();
-  const switching = useRoleSwitch();
-  const seller = !!auth.session && (auth.session.user.role === 'SELLER' || switching === 'SELLER');
-  return <SellerDomScreen key={seller ? auth.session!.user.id : 'guest'} {...props} />;
+  const account = useAuth().session?.user.id;
+  return account ? <SellerDomScreen key={account} {...props} /> : null;
 }
 
-function SellerDomScreen({ onTheme }: Props) {
+function SellerDomScreen({ visible, onTheme }: Props) {
   const auth = useAuth();
   const insets = useSafeAreaInsets();
   const address = sellerAddress();
   const origin = address.url ? new URL(address.url).origin : '';
   const switching = useRoleSwitch();
-  const account = auth.session && (auth.session.user.role === 'SELLER' || switching === 'SELLER') ? auth.session : null;
+  const account = auth.session;
+  // The server has made this a seller account, so Seller Studio will accept it.
+  const roleReady = account?.user.role === 'SELLER' && switching !== 'SELLER';
   const accountId = account?.user.id || '', stored = account?.accessToken || '';
   // The token is kept with its account, so one seller's token is never used for the next.
   const [fresh, setFresh] = useState({ accountId: '', token: '' });
   const token = fresh.accountId === accountId ? fresh.token : '';
-  const [{ screen, chrome, loading, signIn }, setView] = useState<PageView>({ screen: null, chrome: null, loading: true, signIn: false, language: 'en', currency: 'INR' });
+  const [{ screen, chrome, loading, signIn }, setView] = useState<PageView>(waiting);
   // Until the page is ready, the seller's last Overview is shown over it. A tap made meanwhile is carried out once it is.
   const start = useStartView(accountId);
   // The page can open from its own saved copy before the server answers. Overview can be drawn from what is kept here;
@@ -80,12 +101,12 @@ function SellerDomScreen({ onTheme }: Props) {
   const slot = screen && data ? { ...screen, data } : null;
   // While the server is still changing the role, and just after, the page's sign-in form only means it asked too early:
   // it tries again below. Later the form is shown, with its error and Retry button.
-  const [settled, setSettled] = useState(switching !== 'SELLER');
+  const [waited, setSettled] = useState(false), settled = waited && roleReady;
   useEffect(() => {
-    if (settled || switching) return;
+    if (!visible || !roleReady) return;
     const timer = setTimeout(() => setSettled(true), 2000);
-    return () => clearTimeout(timer);
-  }, [settled, switching]);
+    return () => { clearTimeout(timer); setSettled(false); };
+  }, [visible, roleReady]);
   const ready = !loading && (!signIn || settled);
   const [tap, setTap] = useState<{ selector: string; index: number; list: string } | null>(null);
   const startTheme = start?.chrome?.theme;
@@ -101,21 +122,31 @@ function SellerDomScreen({ onTheme }: Props) {
   // The same handlers as the WebView screen, pointed at the DOM component.
   const dom = useRef<SellerDomHandle>(null);
   // The handle exists before the page does: `run` is missing until the page has started and registered it.
-  const page = useRef({ injectJavaScript: (script: string) => { dom.current?.run?.(script); } });
+  const page = useRef<Page>({ injectJavaScript: (script: string) => { dom.current?.run?.(script); } });
   // The page's first report comes after that, so from then on it takes commands.
   const [heard, setHeard] = useState(false);
-  const coins = useSellerCoins(page as unknown as { current: WebView<object> }, accountId);
-  const { voiceMessage, speakMessage } = useSellerAudio(page);
+  const device = useRef<Device | null>(null);
 
-  // The page may have tried to sign in just before the server finished changing the role: retry when it has,
-  // and once the page is there to be told (the role can change before the page has started).
-  const wasSwitching = useRef(false);
+  // Android can close a web page that is out of sight. One that does not answer when it is shown again is started anew.
+  const [started, setStarted] = useState(0);
+  const alive = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (switching === 'SELLER') { wasSwitching.current = true; return; }
-    if (!wasSwitching.current || !heard) return;
-    wasSwitching.current = false;
+    if (!heard) return;
+    if (!visible) { page.current.injectJavaScript(REST); return; }
+    // The page is told once the role has changed, and once it is there to be told.
+    if (!roleReady) return;
+    page.current.injectJavaScript(WAKE);
+    alive.current = setTimeout(() => { setHeard(false); setView(waiting); setStarted(n => n + 1); }, 4000);
+    return () => { if (alive.current) clearTimeout(alive.current); };
+  }, [visible, roleReady, heard]);
+  // The page may have asked to sign in just before the server finished changing the role: it tries once more by itself.
+  const retried = useRef(false);
+  useEffect(() => {
+    if (!visible || !roleReady) { retried.current = false; return; }
+    if (!heard || !signIn || retried.current) return;
+    retried.current = true;
     page.current.injectJavaScript(`window.dispatchEvent(new Event('agentmart:token'));if(window.__am_retry)window.__am_retry();`);
-  }, [switching, heard]);
+  }, [visible, roleReady, heard, signIn]);
 
   // The back gesture first asks the page to close a dialog or return to Overview.
   const backTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -126,6 +157,7 @@ function SellerDomScreen({ onTheme }: Props) {
     else BackHandler.exitApp();
   }, []);
   useEffect(() => {
+    if (!visible) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (!dom.current) return false;
       if (backTimer.current) clearTimeout(backTimer.current);
@@ -134,7 +166,7 @@ function SellerDomScreen({ onTheme }: Props) {
       return true;
     });
     return () => { subscription.remove(); if (backTimer.current) clearTimeout(backTimer.current); };
-  }, [leave]);
+  }, [leave, visible]);
 
   const openLink = useCallback(async (url: string) => {
     if (/^(https?:|tel:|mailto:)/i.test(url)) await Linking.openURL(url).catch(() => undefined);
@@ -159,7 +191,10 @@ function SellerDomScreen({ onTheme }: Props) {
       return;
     }
     if (message.startsWith('agentmart:theme:')) { onTheme?.(message === 'agentmart:theme:dark'); return; }
-    if (coins.handle(message) || voiceMessage(message) || speakMessage(message)) return;
+    if (message === 'agentmart:alive') { if (alive.current) clearTimeout(alive.current); return; }
+    if (message === 'agentmart:token-request') { const next = await authClient.freshToken(); if (next) setFresh({ accountId, token: next }); return; }
+    // Out of sight, the page may not move the Buyer app to another screen or sign anyone out.
+    if (!visible || device.current?.(message)) return;
     if (message === 'agentmart:back' || message === 'agentmart:back-handled') {
       if (backTimer.current) { clearTimeout(backTimer.current); backTimer.current = null; }
       if (message === 'agentmart:back') leave();
@@ -167,16 +202,16 @@ function SellerDomScreen({ onTheme }: Props) {
     }
     const listing = openPropertyId(message);
     if (listing) router.push({ pathname: '/property/[id]', params: { id: listing } });
-    else if (message === 'agentmart:signout') { await auth.signOut().catch(() => undefined); router.replace({ pathname: '/login', params: { workspace: 'seller', mode: 'login' } }); }
+    else if (message === 'agentmart:signout') await auth.signOut().catch(() => undefined); // SellerHost then opens the sign-in screen.
     else if (message === 'agentmart:switch-buyer') {
       router.replace('/discover');
+      page.current.injectJavaScript(HOME);
       void beginRoleSwitch('BUYER', () => auth.switchRole('BUYER')).then(failed => {
         if (!failed) return;
         router.replace('/seller');
         showMessage(t('Could not switch accounts'), t(failed));
       });
     }
-    else if (message === 'agentmart:token-request') { const next = await authClient.freshToken(); if (next) setFresh({ accountId, token: next }); }
   };
 
   // Native screens use Seller Studio's own controls for the actions, so those behave as before.
@@ -193,7 +228,7 @@ function SellerDomScreen({ onTheme }: Props) {
   const setPhoto = (dataUrl: string, holder = '.profile-photo') => page.current.injectJavaScript(`fetch(${JSON.stringify(dataUrl)}).then(function(r){return r.blob()}).then(function(b){var i=document.querySelector(${JSON.stringify(holder + ' input[type=file]')});if(!i)return;var d=new DataTransfer();d.items.add(new File([b],'photo.jpg',{type:'image/jpeg'}));i.files=d.files;i.dispatchEvent(new Event('change',{bubbles:true}))})`);
 
   if (!origin) return <SellerUnavailable />;
-  return <View style={[s.screen, { paddingTop: insets.top, backgroundColor: colors.fill }]}><StatusBar style="light" /><View style={s.content}>{(!account || !!token) && <SellerDomApp ref={dom} token={token} origin={origin} voice speak={speakAvailable()} request={request} onSellerMessage={onSellerMessage} openLink={openLink} dom={{ style: { flex: 1 } }} />}
+  return <View style={[s.screen, { paddingTop: insets.top, backgroundColor: colors.fill }]}>{visible && <><StatusBar style="light" /><SellerDevice page={page} accountId={accountId} handlerRef={device} /></>}<View style={s.content}>{!!token && <SellerDomApp key={started} ref={dom} token={token} origin={origin} voice speak={speakAvailable()} request={request} onSellerMessage={onSellerMessage} openLink={openLink} dom={{ style: { flex: 1 } }} />}
     {slot && <>
       <View style={{ position: 'absolute', left: slot.area.x, top: slot.area.y, width: slot.area.width, height: slot.area.height }}>{slot.page === 'airaa' && slot.airaa
         ? <AiraaScreen airaa={slot.airaa} theme={slot.theme} run={run} />
@@ -223,7 +258,7 @@ function SellerDomScreen({ onTheme }: Props) {
       {!!slot.toast && <View pointerEvents="none" style={{ position: 'absolute', left: 20, right: 20, top: slot.area.y + slot.area.height - 60, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', backgroundColor: '#6534DC', fontSize: 14, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 9, overflow: 'hidden' }}>{slot.toast}</Text></View>}
     </>}
     {chrome && <ChromeBars chrome={chrome} press={pressAt} />}
-    {!!account && !ready && <SellerStart start={start} origin={origin} busy={!!tap} press={(selector, index = 0) => setTap({ selector, index, list: listed(start?.data ?? null) })} />}
-    {!!account && !token && !!auth.connectionError && <Text accessibilityRole="alert" style={{ position: 'absolute', left: 20, right: 20, bottom: 96, textAlign: 'center', color: '#FFFFFF', backgroundColor: '#6534DC', fontSize: 14, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 9, overflow: 'hidden' }}>{t('Check your internet connection. We will keep trying.')}</Text>}
+    {!ready && <SellerStart start={start} origin={origin} tab={tap?.selector === '.mobile-nav button' ? tap.index : 0} press={(selector, index = 0) => setTap({ selector, index, list: listed(start?.data ?? null) })} />}
+    {!token && !!auth.connectionError && <Text accessibilityRole="alert" style={{ position: 'absolute', left: 20, right: 20, bottom: 96, textAlign: 'center', color: '#FFFFFF', backgroundColor: '#6534DC', fontSize: 14, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 9, overflow: 'hidden' }}>{t('Check your internet connection. We will keep trying.')}</Text>}
   </View></View>;
 }

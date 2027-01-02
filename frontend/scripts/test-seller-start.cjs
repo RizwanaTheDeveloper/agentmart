@@ -49,7 +49,7 @@ test('a role change that finishes before the page has started does not call it y
   const view = read('buyer/src/seller/web-view/SellerDomView.tsx');
   assert.match(view, /dom\.current\?\.run\?\.\(script\)/, 'no command is called before the page has registered it');
   assert.doesNotMatch(view, /dom\.current\??\.run\(/);
-  assert.match(view, /!wasSwitching\.current \|\| !heard\) return;[\s\S]{0,260}\[switching, heard\]/, 'the retry waits for the page');
+  assert.match(view, /if \(!heard\) return;[\s\S]{0,260}if \(!roleReady\) return;\s+page\.current\.injectJavaScript\(WAKE\)/, 'the page is told only once it is there and the role has changed');
 });
 
 test('the page reports its own loading and sign-in states, which decide when the instant Overview goes', () => {
@@ -57,4 +57,15 @@ test('the page reports its own loading and sign-in states, which decide when the
   assert.match(studio, /<main [^\n]*'workspace-page'[^\n]*\{loading&&!data\?<div className="loading">[^\n]*:!data\?<div className="signin-page">/);
   assert.match(reporter, /':scope > \.loading'/); assert.match(reporter, /':scope > \.signin-page'/);
   assert.match(read('buyer/src/seller/web-view/SellerDomView.tsx'), /ready = !loading && \(!signIn \|\| settled\)/);
+});
+
+test('Seller Studio waits behind the Buyer app without acting there, and no loading screen is drawn', () => {
+  const view = read('buyer/src/seller/web-view/SellerDomView.tsx'), host = read('buyer/src/seller/web-view/SellerHost.tsx');
+  assert.match(read('buyer/src/app/_layout.tsx'), /<\/Stack><SellerHost \/>/, 'it lives outside the pages, so leaving /seller keeps it');
+  assert.match(view, /<SellerDomScreen key=\{account\}/, 'a role change does not start the page again');
+  assert.match(view, /if \(!visible \|\| device\.current\?\.\(message\)\) return;[\s\S]*agentmart:signout/, 'out of sight it cannot navigate or sign out');
+  assert.match(view, /\{visible && <>[^\n]*<SellerDevice /, 'purchases and the microphone are only handled on screen');
+  assert.match(host, /if \(!visible && !\(warm && sellerBefore\)\) return null/, 'people who never sell do not get it');
+  assert.doesNotMatch(read('buyer/src/seller/components/SellerStart.tsx'), /ActivityIndicator/);
+  assert.match(read('buyer/src/seller/web-view/SellerDomApp.tsx'), /\.workspace-page > \.loading \{ visibility: hidden/);
 });
