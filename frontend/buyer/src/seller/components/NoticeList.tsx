@@ -17,10 +17,22 @@ const looks: Record<Theme, Record<NoticeKind, { tone: string; tint: string }>> =
   dark: { new: { tone: '#A88BFF', tint: '#302145' }, due: { tone: '#F0A458', tint: '#3A2A1C' }, view: { tone: '#7DB8F5', tint: '#1D2F44' }, save: { tone: '#F07BD6', tint: '#411F37' } },
 };
 
+// With no notices yet: a bell with the four kinds around it.
+const kinds: NoticeKind[] = ['new', 'due', 'view', 'save'];
+const spots: Record<NoticeKind, { top?: number; right?: number; bottom?: number; left?: number }> = { new: { top: 8, left: 10 }, due: { top: 20, right: 6 }, view: { bottom: 16, left: 4 }, save: { right: 14, bottom: 6 } };
+
 export default function NoticeList({ items, now, theme, t }: { items: NoticeItem[]; now: number; theme: Theme; t: (text: string) => string }) {
   const c = palettes[theme], dark = theme === 'dark';
   return <>
-    {!items.length && <Text style={[s.none, { color: c.muted }]}>{t('New buyer enquiries, follow-ups that are due, and buyers opening or saving your properties will appear here.')}</Text>}
+    {!items.length && <View style={[s.none, { backgroundColor: c.card, borderColor: c.line, boxShadow: c.shadow }]}>
+      <View style={s.art} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={[s.halo, { backgroundColor: looks[theme].new.tint }]} /><View style={[s.ring, { backgroundColor: looks[theme].save.tint }]} />
+        <View style={[s.bell, { backgroundImage: c.fill }]}><MaterialCommunityIcons name={lucide('bell')} size={40} color="#FFFFFF" /></View>
+        {kinds.map(kind => <View key={kind} style={[s.dot, spots[kind], { backgroundColor: looks[theme][kind].tint, borderColor: c.card }]}><MaterialCommunityIcons name={lucide(icons[kind])} size={20} color={looks[theme][kind].tone} /></View>)}
+      </View>
+      <Text accessibilityRole="header" style={[s.noneTitle, { color: c.ink }]}>{t('You are all caught up')}</Text>
+      <Text style={[s.noneText, { color: dark ? '#B7AFC8' : c.muted }]}>{t('New buyer enquiries, follow-ups that are due, and buyers opening or saving your properties will appear here.')}</Text>
+    </View>}
     {groupByDay(items, now).map(group => <View key={group.day} style={s.group}>
       <Text accessibilityRole="header" style={[s.day, { color: c.muted }]}>{t(group.day)}</Text>
       {group.items.map(item => {
@@ -41,7 +53,14 @@ export default function NoticeList({ items, now, theme, t }: { items: NoticeItem
 }
 
 const s = StyleSheet.create({
-  none: { fontFamily: font, fontSize: 14, lineHeight: 21, textAlign: 'center', paddingHorizontal: 20, paddingVertical: 12 },
+  none: { alignItems: 'center', marginTop: 8, paddingTop: 30, paddingHorizontal: 22, paddingBottom: 28, borderWidth: 1, borderRadius: 28 },
+  art: { width: 216, height: 184, alignItems: 'center', justifyContent: 'center' },
+  halo: { position: 'absolute', top: 2, left: 18, width: 180, height: 180, borderRadius: 90, opacity: 0.55 },
+  ring: { position: 'absolute', top: 27, left: 43, width: 130, height: 130, borderRadius: 65 },
+  bell: { width: 84, height: 84, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: '#6534DC', boxShadow: '0 16px 28px -12px rgba(101,52,220,0.6)' },
+  dot: { position: 'absolute', width: 44, height: 44, borderRadius: 22, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  noneTitle: { fontFamily: font, fontSize: 20, fontWeight: '800', lineHeight: 27, textAlign: 'center', marginTop: 20 },
+  noneText: { fontFamily: font, fontSize: 14, lineHeight: 21.5, textAlign: 'center', marginTop: 8, maxWidth: 380 },
   group: { gap: 10 },
   day: { fontFamily: font, fontSize: 14, fontWeight: '700', paddingHorizontal: 4 },
   card: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 14, borderRadius: 22, borderWidth: 1 },

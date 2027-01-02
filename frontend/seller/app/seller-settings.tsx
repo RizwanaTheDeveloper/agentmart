@@ -220,7 +220,15 @@ export default function SellerSettings(p: Props) {
     </Page>}
 
     {sheet === 'notifications' && <Page t={t} title="Notifications" className="ss-page-notifications" onClose={closeSheet}>
-      {!notices.length && <p className="nt-none">{t('New buyer enquiries, follow-ups that are due, and buyers opening or saving your properties will appear here.')}</p>}
+      {!notices.length && <div className="nt-none">
+        <div className="nt-art" aria-hidden="true">
+          <span className="nt-bell"><Bell size={40} /></span>
+          <span className="nt-dot nt-new"><MessagesSquare size={20} /></span><span className="nt-dot nt-due"><Clock size={20} /></span>
+          <span className="nt-dot nt-view"><Eye size={20} /></span><span className="nt-dot nt-save"><Bookmark size={20} /></span>
+        </div>
+        <h3>{t('You are all caught up')}</h3>
+        <p>{t('New buyer enquiries, follow-ups that are due, and buyers opening or saving your properties will appear here.')}</p>
+      </div>}
       {groupByDay(shownNotices, now).map(group => <section key={group.day} className="nt-group"><h3>{t(group.day)}</h3>
         {group.items.map(n => { const time = noticeTime(n.at, now, dateLocale()); return <button type="button" key={n.id} className={'nt-item ss-press nt-' + n.kind + (isFresh(n) ? ' nt-fresh' : '')} onClick={() => { setSheet(''); if (n.e) p.onOpenEnquiry(n.e); else if (n.propertyId) p.onOpenProperty(n.propertyId); }}>
           <span className="nt-icon" aria-hidden="true">{n.kind === 'due' ? <Clock size={22} /> : n.kind === 'save' ? <Bookmark size={22} /> : n.kind === 'view' ? <Eye size={22} /> : <MessagesSquare size={22} />}</span>

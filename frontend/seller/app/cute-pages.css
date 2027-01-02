@@ -473,7 +473,22 @@ html[data-theme="dark"] .workspace-page.cute-page .ss-logout { background: #4524
 /* ---- Notifications sheet: day headings, and a soft card per notice with a coloured bubble per kind ---- */
 .ss-page-notifications { --nt-new: #F1EBFE; --nt-due: #FFF1E0; --nt-due-ink: #C96F14; --nt-save: #FDEAF6; --nt-view: #E6F1FD; --nt-fresh: linear-gradient(105deg, #F1E9FF, #FFEAF6); --nt-fresh-line: #DCC8FA; }
 .ss-page-notifications .ss-page-head h2 { font-weight: 800; } /* the sheet's header is already a purple gradient with white text */
-.nt-none { margin: 0; padding: 12px 20px; text-align: center; line-height: 1.5; color: var(--ov-soft); }
+/* Nothing yet: a bell with the four kinds of notice around it. */
+.nt-none { margin-top: 8px; padding: 30px 22px 28px; text-align: center; background: var(--ov-card); border: 1px solid var(--ov-line); border-radius: 28px; box-shadow: var(--ov-shadow); }
+.nt-none h3 { margin: 20px 0 0; font-size: 1.25rem; font-weight: 800; line-height: 1.35; color: var(--ov-ink); }
+.nt-none p { max-width: 380px; margin: 8px auto 0; font-size: .875rem; line-height: 1.55; color: var(--ov-soft); }
+.nt-art { position: relative; display: grid; place-items: center; width: 216px; height: 184px; margin: 0 auto; }
+.nt-art::before, .nt-art::after { content: ""; position: absolute; top: 50%; left: 50%; border-radius: 50%; transform: translate(-50%, -50%); }
+.nt-art::before { width: 180px; height: 180px; background: var(--nt-new); opacity: .55; }
+.nt-art::after { width: 130px; height: 130px; background: var(--nt-save); }
+.nt-bell { position: relative; z-index: 1; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 28px; color: #FFFFFF; background: linear-gradient(105deg, var(--fill-violet), var(--fill-pink)); box-shadow: 0 16px 28px -12px rgba(101, 52, 220, .6); }
+.nt-bell svg { transform-origin: 50% 10%; animation: nt-ring 1s ease .35s both; }
+.nt-dot { --tone: var(--ov-violet); --tint: var(--nt-new); position: absolute; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; border: 3px solid var(--ov-card); border-radius: 50%; color: var(--tone); background: var(--tint); }
+.nt-dot.nt-new { top: 8px; left: 10px; }
+.nt-dot.nt-due { --tone: var(--nt-due-ink); --tint: var(--nt-due); top: 20px; right: 6px; }
+.nt-dot.nt-view { --tone: var(--ov-sky); --tint: var(--nt-view); bottom: 16px; left: 4px; }
+.nt-dot.nt-save { --tone: var(--ov-pink); --tint: var(--nt-save); right: 14px; bottom: 6px; }
+@keyframes nt-ring { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(14deg); } 40% { transform: rotate(-11deg); } 60% { transform: rotate(7deg); } 80% { transform: rotate(-4deg); } }
 .nt-group { display: grid; gap: 10px; margin-top: 18px; }
 .nt-group h3 { margin: 0; padding: 0 4px; font-size: .875rem; font-weight: 700; color: var(--ov-soft); }
 .nt-item { --tone: var(--ov-violet); --tint: var(--nt-new); display: flex; align-items: center; gap: 13px; width: 100%; padding: 14px; text-align: left; color: var(--ov-ink); background: var(--ov-card); border: 1px solid var(--ov-line); border-radius: 22px; box-shadow: var(--ov-shadow); transition: transform .15s ease; }
@@ -491,7 +506,7 @@ html[data-theme="dark"] .workspace-page.cute-page .ss-logout { background: #4524
 .nt-about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; font-weight: 600; color: var(--ov-violet); }
 .nt-body small { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: .75rem; color: var(--ov-soft); }
 html[data-theme="dark"] .ss-page-notifications { --ov-violet: #A88BFF; --ov-pink: #F07BD6; --ov-sky: #7DB8F5; --ov-ink: #F1ECFA; --ov-soft: #B7AFC8; --ov-card: hsl(280 18% 15.5%); --ov-line: hsl(280 18% 26%); --ov-shadow: 0 14px 34px -20px rgba(0, 0, 0, 0.7); --nt-new: #302145; --nt-due: #3A2A1C; --nt-due-ink: #F0A458; --nt-save: #411F37; --nt-view: #1D2F44; --nt-fresh: linear-gradient(105deg, #3B2B58, #4C2649); --nt-fresh-line: #5D437F; }
-@media (prefers-reduced-motion: reduce) { .nt-item, .nt-item:hover { transition: none; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nt-item, .nt-item:hover { transition: none; transform: none; } .nt-bell svg { animation: none; } }
 
 @keyframes ov-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes ov-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.8); } 50% { opacity: 0.55; transform: scale(1.1); } }
