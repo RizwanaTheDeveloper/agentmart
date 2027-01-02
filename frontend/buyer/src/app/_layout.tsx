@@ -15,6 +15,7 @@ import { colors, fonts, isDarkTheme, styles as s } from '../theme';
 import { loadAppPrefs, takeReturnRoute, useAppPrefs } from '../app-preferences';
 import { languageLayout } from '../LanguageScope';
 import WorkspaceSwitch from '../WorkspaceSwitch';
+import SellerHost from '../seller/web-view/SellerHost';
 import SystemBars from '../SystemBars';
 import { AuthProvider } from '../auth/AuthProvider';
 import { t } from '../i18n';
@@ -64,6 +65,6 @@ export default function RootLayout() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="wallet" options={{ headerShown: false, title: 'Wallet' }} />
       <Stack.Screen name="coins" options={{ headerShown: false }} />
-    </Stack><Notice /></View></BuyerProvider></AuthProvider>;
+    </Stack><SellerHost /><Notice /></View></BuyerProvider></AuthProvider>;
   return <KeyboardProvider preload={false} statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge><View style={{ flex: 1, backgroundColor: colors.background }}>{app}{splash}</View></KeyboardProvider>;
 }

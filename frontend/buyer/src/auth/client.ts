@@ -15,6 +15,8 @@ const forgetProfile = () => AsyncStorage.removeItem(profileKey).catch(() => unde
 let current: AccountSession | null = null;
 let refreshFlight: Promise<AccountSession | null> | null = null;
 let epoch = 0;
+// Counts the switches between Buyer and Seller. A renewal that was on its way during one still carries the role from before it.
+let roleSwitches = 0;
 // A deployed web page and the account server share a site, so the browser cookie flow works there. On the local preview
 // (localhost talking to the hosted server) the browser never sends that cookie, so the login was lost on every reload.
 // There, behave like the phone app: receive the refresh token and keep it in the browser's storage (see storage.ts).
@@ -88,12 +90,13 @@ async function remember(session: AccountSession, operation: number) {
 
 async function refresh(): Promise<AccountSession | null> {
   if (refreshFlight) return refreshFlight;
-  const operation = epoch;
+  const operation = epoch, switches = roleSwitches;
   refreshFlight = (async () => {
     const refreshToken = web ? undefined : current?.refreshToken || await authStorage.get();
     if (!web && !refreshToken) return null;
     try {
       const session = await request<AccountSession>('refresh', { body: web ? {} : { refreshToken } });
+      if (switches !== roleSwitches && current) session.user = { ...session.user, role: current.user.role };
       return await remember(session, operation);
     } catch (error) {
       if (error instanceof AuthError && error.status === 401 && operation === epoch) { current = null; await authStorage.remove(); await forgetProfile(); return null; }
@@ -163,6 +166,7 @@ export const authClient = {
   // One account serves both workspaces: this flips it between Buyer and Seller without signing in again.
   async switchRole(role: AccountUser['role']) {
     const response = await authenticated<{ user: AccountUser }>('switch-role', 'POST', { role });
+    roleSwitches++;
     if (current) { current = { ...current, user: response.user }; void keepProfile(response.user); }
     return current;
   },
