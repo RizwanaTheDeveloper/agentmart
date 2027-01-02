@@ -54,7 +54,9 @@ test('seller: Property views and Property saves switches, on by default, filter 
 test('seller: Studio shows the bell dot, pop-ups and save counts for buyer activity', () => {
   const studio = read('seller/app/studio.tsx');
   assert.match(studio, /unreadActivity>0/, 'the bell shows a dot for unseen activity');
-  assert.match(studio, /onClick=\{\(\)=>\{setNoticeAsk\(n=>n\+1\);nav\('Settings'\)\}\}/, 'the bell opens the notifications');
+  assert.match(studio, /function openNotices\(\)\{[^}]*setNoticeAsk\(n=>n\+1\);nav\('Settings'\)\}/, 'the notifications open');
+  assert.match(studio, /className="[^"]*notification[^"]*"[^>]*onClick=\{\(\)=>\{openNotices\(\)\}\}/, 'the bell opens them');
+  assert.match(studio, /onNoticesClosed=\{\(\)=>\{if\(noticeFrom\.current\)nav\(noticeFrom\.current\)/, 'closing them goes back to the page they were opened from');
   assert.match(studio, /'A buyer saved '\+name\(saves\[0\]\)/);
   assert.match(studio, /new Notification\('Seller Studio'/, 'device alerts when Seller Studio is in the background');
   assert.match(read('seller/app/ui.tsx'), /stats\.saves===1\?'save':'saves'/);
