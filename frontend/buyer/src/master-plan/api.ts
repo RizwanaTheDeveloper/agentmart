@@ -24,9 +24,9 @@ export function mapImageUrl(id: string, bbox: number[], width: number, height: n
   return `${root}${layer.service}/export?${parameters}`;
 }
 
-// The APCRDA server answers in ArcGIS JSON (its GeoJSON output is not available), so convert the features here.
+// Requests ask the APCRDA server for ArcGIS JSON, which is converted here. An answer that is already GeoJSON is used as it is.
 function arcgisToGeoJson(data: any) {
-  if (!data || !Array.isArray(data.features)) return data;
+  if (!data || data.type === 'FeatureCollection' || !Array.isArray(data.features)) return data;
   const features = data.features.map((feature: any) => {
     const g = feature.geometry;
     let geometry = null;

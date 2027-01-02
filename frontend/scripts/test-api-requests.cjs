@@ -176,6 +176,24 @@ test('different radii remain separate and repeated plot-boundary requests are co
   });
 });
 
+test('a plot outline is read from both ArcGIS JSON and GeoJSON answers', async () => {
+  const { planningRequest } = await import(pathToFileURL(path.resolve(__dirname, '../buyer/src/master-plan/api.ts')).href);
+  const ring = [[80.52, 16.52], [80.521, 16.52], [80.521, 16.521], [80.52, 16.52]], details = { plot_code: '13-535-2974-11-C18', plot_no: 11 };
+  const answers = [
+    { geometryType: 'esriGeometryPolygon', features: [{ attributes: details, geometry: { rings: [ring] } }] },
+    { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] }, properties: details }] },
+  ];
+  const original = global.fetch;
+  try {
+    for (const answer of answers) {
+      global.fetch = async () => Response.json(answer);
+      const { features } = await planningRequest({ action: 'plot', layer: 'plots', code: '13-535-2974-11-C18' });
+      assert.deepEqual(features[0].geometry, { type: 'Polygon', coordinates: [ring] });
+      assert.equal(features[0].properties.plot_code, details.plot_code);
+    }
+  } finally { global.fetch = original; }
+});
+
 test('expired public data is refreshed instead of cached indefinitely', async () => {
   const { createReadCache } = await import(pathToFileURL(path.resolve(__dirname, '../buyer/src/request-cache.ts')).href);
   const read = createReadCache(10); let calls = 0;
