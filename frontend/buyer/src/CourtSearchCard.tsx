@@ -7,6 +7,7 @@ import { AppText as Text } from './AppText';
 import CaseStatusButtons from './CaseStatusButtons';
 import Dropdown from './Dropdown';
 import { t } from './i18n';
+import { isDarkTheme } from './palette';
 import { useRecordsClient } from './records-client';
 import { courtCaseEnabled } from './register';
 import { colors, gradients, themed } from './theme';
@@ -43,7 +44,7 @@ export default function CourtSearchCard({ buttonColor }: { buttonColor?: ViewSty
     <Text accessibilityRole="header" style={s.title}>{t('Find cases')}</Text>
     <Dropdown compact soft hideLabel title={t('Search by')} options={kinds.map(x => ({ label: t(x.label), value: x.value as string }))} value={by} onChange={v => { setBy(v as CourtSearchKind | 'cnr'); setWords(''); clear(); }} />
     {by !== 'cnr' && <Dropdown compact soft hideLabel title={t('State')} options={[{ label: t('Andhra Pradesh'), value: 'AP' }, { label: t('All states'), value: '' }]} value={state} onChange={v => { setState(v); clear(); }} />}
-    <TextInput accessibilityLabel={t(example)} value={words} onChangeText={v => { setWords(v); clear(); }} onSubmitEditing={() => void run()} placeholder={t(example)} placeholderTextColor={colors.muted}
+    <TextInput accessibilityLabel={t(example)} value={words} onChangeText={v => { setWords(v); clear(); }} onSubmitEditing={() => void run()} placeholder={t(example)} placeholderTextColor={auth.seller ? (isDarkTheme() ? '#7F748F' : '#ABA6BA') : colors.muted}
       autoCorrect={false} autoCapitalize={by === 'cnr' ? 'characters' : 'sentences'} returnKeyType="search" style={s.input} />
     {!auth.signedIn ? <Pressable accessibilityRole="button" onPress={() => router.navigate({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } })} style={[s.button, buttonColor]}><Text style={s.buttonText}>{t('Sign in as a buyer to look up records')}</Text></Pressable>
     : <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run()} style={[s.button, buttonColor, busy && { opacity: 0.6 }]}><Ionicons name="search-outline" size={18} color="white" /><Text style={s.buttonText}>{busy ? t('Checking records…') : t('Search')}</Text></Pressable>}

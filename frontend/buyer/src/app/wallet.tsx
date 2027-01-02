@@ -7,16 +7,13 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText as Text } from '../AppText';
-import { buyerApi } from '../api';
+import { buyerWalletKey, keptWallet, loadBuyerWallet, restoreWallet, type BuyerWallet, type CoinEntry, type CoinPack } from '../wallet-cache';
 import { gradients } from '../palette';
 import { useBuyer } from '../state';
 import { colors, isDarkTheme, themed } from '../theme';
 import { useCoinPurchase } from '../coin-purchase';
 import { CoinPair } from '../CoinArt';
 
-type CoinsResponse = { balance: number; packs: Record<string, number> };
-type CoinPack = { productId: string; coins: number };
-type CoinEntry = { id: string; delta: number; reason: string; ref: string; created: string };
 // What each kind of movement is called in the history. Unknown kinds are shown as they are.
 const reasonLabels: Record<string, string> = { purchase: 'Coins bought', trends: 'Future price trends', airaa: 'Airaa reply', manual: 'Manual grant', 'register-view': 'Government record view', 'chat-unlock': 'Seller enquiry', refund: 'Refund' };
 
@@ -40,13 +37,11 @@ function explain(entry: { delta: number; reason: string; ref: string }) {
   return why[entry.ref] || 'This feature did not finish, so the coins were given back.';
 }
 
-// The wallet as it was last loaded, for this sign-in: shown at once when the Wallet is opened again, while fresh figures load.
-let saved: { token: string; balance: number; packs: CoinPack[]; entries?: CoinEntry[] } | null = null;
-
 export default function Coins() {
   const [openId, setOpenId] = useState<string | null>(null);
-  const token = useBuyer().session?.token || '';
-  const last = saved?.token === token ? saved : null;
+  const session = useBuyer().session, token = session?.token || '', userId = session?.user.id || '';
+  // The figures last seen show at once, while fresh ones load.
+  const last = keptWallet<BuyerWallet>(buyerWalletKey(userId));
   const [balance, setBalance] = useState<number | null>(last?.balance ?? null);
   const [packs, setPacks] = useState<CoinPack[]>(last?.packs ?? []);
   const [entries, setEntries] = useState<CoinEntry[]>(last?.entries ?? []);
@@ -56,28 +51,20 @@ export default function Coins() {
   const load = useCallback(async () => {
     if (!token) return;
     setLoading(true); setError('');
+    const show = (part: Partial<BuyerWallet>) => {
+      if (part.balance !== undefined) setBalance(part.balance);
+      if (part.packs) setPacks(part.packs);
+      if (part.entries) setEntries(part.entries);
+    };
     try {
-      // The balance and packs show as soon as they arrive, without waiting for the history.
-      let loaded: CoinEntry[] | undefined = saved?.token === token ? saved.entries : undefined;
-      await Promise.all([
-        buyerApi<CoinsResponse>('coins', { token }).then(data => {
-          const list = Object.entries(data.packs).map(([productId, coins]) => ({ productId, coins })).sort((a, b) => a.coins - b.coins);
-          saved = { token, balance: data.balance, packs: list, entries: loaded };
-          setBalance(data.balance);
-          setPacks(list);
-        }),
-        buyerApi<{ entries: CoinEntry[] }>('coins/history', { token }).then(history => {
-          loaded = history.entries;
-          if (saved?.token === token) saved.entries = loaded;
-          setEntries(history.entries);
-        }),
-      ]);
+      show(await restoreWallet<BuyerWallet>(buyerWalletKey(userId)) ?? {});
+      await loadBuyerWallet(userId, token, show);
     } catch (e) {
       setError((e as Error).message || 'Could not load your coins. Please try again.');
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, userId]);
 
   // Reload the balance and history every time the Wallet is opened, so coins spent elsewhere show up at once.
   useFocusEffect(useCallback(() => { void Promise.resolve().then(load); }, [load]));

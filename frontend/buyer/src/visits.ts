@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { buyerApi, type BuyerVisit } from './api';
 import { useBuyer } from './state';
 
+const watchers = new Set<() => void>();
+export const visitsChanged = () => watchers.forEach(watcher => watcher());
+export const watchVisits = (watcher: () => void) => { watchers.add(watcher); return () => { watchers.delete(watcher); }; };
+
 // The buyer's site visits for one property. The server enforces the rules: a visit needs an open enquiry, a time at least 2 hours ahead
 // and within 90 days, and at most two reschedules.
 export function useVisits(propertyId: string) {
@@ -16,8 +20,10 @@ export function useVisits(propertyId: string) {
   }, [token]);
   useEffect(() => {
     let active = true;
-    void Promise.resolve().then(load).then(list => { if (active) setVisits(list || []); });
-    return () => { active = false; };
+    const read = () => void load().then(list => { if (active && list) setVisits(list); });
+    void Promise.resolve().then(read);
+    const stop = watchVisits(read);
+    return () => { active = false; stop(); };
   }, [load]);
   const mine = visits.filter(v => v.propertyId === propertyId);
   // The visit to show: one still planned, otherwise the most recent.
@@ -27,7 +33,7 @@ export function useVisits(propertyId: string) {
 
   async function run(work: () => Promise<unknown>) {
     setBusy(true); setError('');
-    try { await work(); const list = await load(); if (list) setVisits(list); return true; }
+    try { await work(); visitsChanged(); return true; }
     catch (e) { setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.'); return false; }
     finally { setBusy(false); }
   }
@@ -36,6 +42,7 @@ export function useVisits(propertyId: string) {
     request: (scheduled: string) => enquiry && token ? run(() => buyerApi('visits', { method: 'POST', token, body: { enquiryId: enquiry.id, scheduled } })) : Promise.resolve(false),
     confirm: () => current && token ? run(() => buyerApi(`visits/${current.id}/confirm`, { method: 'POST', token, body: {} })) : Promise.resolve(false),
     reschedule: (scheduled: string) => current && token ? run(() => buyerApi(`visits/${current.id}/reschedule`, { method: 'POST', token, body: { scheduled } })) : Promise.resolve(false),
+    rate: (stars: number) => current && token ? run(() => buyerApi(`visits/${current.id}/rate`, { method: 'POST', token, body: { stars } })) : Promise.resolve(false),
     cancel: () => current && token ? run(() => buyerApi(`visits/${current.id}/cancel`, { method: 'POST', token, body: {} })) : Promise.resolve(false),
   };
 }

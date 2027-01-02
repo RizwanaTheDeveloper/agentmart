@@ -8,7 +8,7 @@ import ts from 'typescript';
 
 process.env.AGENTMART_DISABLE_PUSH_WORKER = '1';
 const root = new URL('../', import.meta.url);
-const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-search.ts', 'src/config/external-services.ts', 'src/lib/chatbot-ai.ts', 'src/lib/coins.ts', 'src/lib/record-views.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/court-case.ts', 'src/lib/ecourts.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/seller-activity.ts', 'src/lib/record-cache.ts', 'src/lib/buyer-events.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
+const source = ['src/lib/access.ts', 'src/lib/constants.ts', '../frontend/shared/property-fields.ts', '../frontend/shared/landmarks.ts', 'src/lib/landmarks-server.ts', 'src/lib/cloudinary.ts', 'src/lib/chatbot-search.ts', 'src/config/external-services.ts', 'src/lib/chatbot-ai.ts', 'src/lib/coins.ts', 'src/lib/record-views.ts', 'src/lib/seller-ratings.ts', '../frontend/shared/photo-problems.ts', 'src/lib/photo-check.ts', 'src/lib/property-register.ts', 'src/lib/legal-check.ts', 'src/lib/record-lookup.ts', '../frontend/shared/court-case.ts', 'src/lib/ecourts.ts', '../frontend/shared/register-tools.ts', 'src/lib/register-tools.ts', 'src/lib/listing-alerts.ts', 'src/lib/property-views.ts', 'src/lib/airaa-log.ts', 'src/lib/seller-activity.ts', 'src/lib/record-cache.ts', 'src/lib/buyer-events.ts', 'src/routes/buyer.ts', 'src/routes/workspace.ts', 'src/routes/research.ts'].map(file => readFileSync(new URL(file, root), 'utf8').replace(/^import [^;]*;.*\r?\n/gm, '')).join('\n');
 const wrappedSource = source + '\nexport default {fetch(request,env){const path=new URL(request.url).pathname;if(path==="/_test/push")return ensureListingAlerts(env.DB).then(()=>drainListingPush(env.DB)).then(()=>Response.json({ok:true}));if(path==="/api/workspace"){const auth=async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller"),email:"seller@example.test",displayName:"Test Seller"}:null;const handlers=createWorkspaceHandler(env,auth,{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")});return handlers[request.method](request);}if(path==="/api/research")return createResearchHandler(async()=>null)(request);return createBuyerHandler(env.DB,{seller:async()=>request.headers.get("x-test-seller")?{userId:request.headers.get("x-test-seller")}:null,accountApi:"https://account.test/api/v1",documents:{bucket:env.BUCKET,key:env.DOCUMENT_KEY},register:{key:request.headers.get("x-test-register-off")?"":"test-register-key"},court:{key:request.headers.get("x-test-court-off")?"":"test-court-key"},ai:{keys:JSON.parse(request.headers.get("x-test-ai")||"{}")}})(request)}};';
 
 const script = ts.transpileModule(wrappedSource, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
@@ -702,6 +702,22 @@ test('site visits: a buyer confirms a time the seller proposed, and cannot chang
   assert.equal(soon.status, 409);
 });
 
+test('seller ratings: a buyer rates after the visit time, once per seller, and the property shows the average', async () => {
+  const token = await directBuyer('rating-buyer-identifier', 'rating@example.test', 0);
+  const enquiry = 'rating-enquiry';
+  await db.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,'seller-one','enquiry','{}',1,'2026-12-01','2026-12-01')").bind(enquiry).run();
+  await db.prepare('INSERT INTO buyer_enquiries(id,buyer_id,request_id,property_id,created) VALUES(?,?,?,?,?)').bind(enquiry, 'rating-buyer-identifier', 'rating-request', 'public-one', '2026-12-01').run();
+  const visit = (id, hours) => db.prepare("INSERT INTO seller_records(id,workspace_id,kind,payload,version,created,updated) VALUES(?,'seller-one','visit',?,1,'2026-12-01','2026-12-01')").bind(id, JSON.stringify({ enquiryId: enquiry, propertyId: 'public-one', status: 'Proposed', scheduled: new Date(Date.now() + hours * 3600000).toISOString() })).run();
+  await visit('rating-later', 48); await visit('rating-past', -3);
+  const rate = (id, stars) => call(`visits/${id}/rate`, { method: 'POST', token, body: { stars } });
+  assert.equal((await rate('rating-later', 5)).status, 409, 'not before the visit');
+  assert.equal((await rate('rating-past', 6)).status, 400);
+  assert.equal((await rate('rating-past', 2)).status, 200);
+  assert.equal((await rate('rating-past', 4)).status, 200, 'a rating can be changed');
+  assert.deepEqual((await call('seller-rating?propertyId=public-one', { token })).data, { count: 1, average: 4 });
+  assert.equal((await call('visits', { token })).data.visits.find(v => v.id === 'rating-past').myRating, 4);
+});
+
 test('read receipts: the buyer opening a chat records when seller messages were read, and only for their own chats', async () => {
   const reader = (await call('auth/register', { method: 'POST', body: { ...credentials, name: 'Receipt Buyer', email: 'receipt-one@example.test' } })).data;
   const stranger = (await call('auth/register', { method: 'POST', body: { ...credentials, name: 'Receipt Stranger', email: 'receipt-two@example.test' } })).data;
@@ -1324,26 +1340,25 @@ test('a government record view costs 10 coins, a kept answer is free, and the hi
   assert.equal(await balance(), 5, 'a refused view takes no coins');
 });
 
-test('each Before buying record costs a buyer 3 coins once, and opening it again is free', async () => {
-  const token = await directBuyer('record-views-buyer-one', 'record-views@example.test', 8);
+test('a land record costs a buyer 37 coins once, other records 3, and opening one again is free', async () => {
+  const token = await directBuyer('record-views-buyer-one', 'record-views@example.test', 74);
   const balance = async () => (await db.prepare("SELECT balance FROM buyer_coin_accounts WHERE user_id=?").bind('record-views-buyer-one').first()).balance;
   const open = (view, plot, as = token) => call('register/tool?' + new URLSearchParams({ tool: 'village-plots', view, state: 'Andhra Pradesh', lgd_code: '589123', plot }), { token: as });
 
   const first = await open('land-record', '123/2A');
   assert.equal(first.status, 200);
-  assert.equal(await balance(), 5, 'the first view takes 3 coins, even when the answer is already kept');
+  assert.equal(await balance(), 37, 'a land record takes 37 coins, even when the answer is already kept');
   assert.equal((await open('land-record', ' 123/2a ')).status, 200);
-  assert.equal(await balance(), 5, 'the same record again is free');
+  assert.equal(await balance(), 37, 'the same record again is free');
   assert.equal((await open('land-record', '123/2B')).status, 200);
-  assert.equal(await balance(), 5, 'another number offered instead is not charged');
+  assert.equal(await balance(), 37, 'another number offered instead is not charged');
   assert.equal((await open('court-cases', '123/2A')).status, 200);
-  assert.equal(await balance(), 2, 'another tile is another record');
-  const refused = await call('register/tool?' + new URLSearchParams({ tool: 'village-rates', view: 'land-rates', state: 'Andhra Pradesh', lgd_code: '589123' }), { token });
-  assert.equal(refused.status, 402);
-  assert.equal(await balance(), 2);
+  assert.equal(await balance(), 34, 'another tile is another record');
+  assert.equal((await open('land-record', '124')).status, 402, 'a new land record needs 37 coins');
+  assert.equal(await balance(), 34);
   assert.equal((await open('land-record', '123/2A')).status, 200, 'a paid record still opens without enough coins');
   const history = await call('coins/history', { token });
-  assert.deepEqual(history.data.entries.filter(e => e.reason === 'register-view').map(e => e.delta), [-3, -3]);
+  assert.deepEqual(history.data.entries.filter(e => e.reason === 'register-view').map(e => e.delta).sort((a, b) => a - b), [-37, -3]);
 });
 
 test('a RERA project or agent costs a buyer 5 coins once', async () => {

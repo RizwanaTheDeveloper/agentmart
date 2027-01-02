@@ -33,6 +33,8 @@ type Props = {
   onOpenProperty: (propertyId: string) => void;
   // Goes up by one each time the bell asks Settings to show the notifications page.
   openNotices?: number;
+  // Closing notifications that the bell opened goes back to the page the seller was on.
+  onNoticesClosed?: () => void;
   onRename: (name: string) => Promise<unknown>;
   onSignOut: () => void;
 };
@@ -80,12 +82,14 @@ export default function SellerSettings(p: Props) {
   if (sheet !== 'notifications' && seenBefore !== null) setSeenBefore(null);
   const [now] = useState(() => Date.now());
   const isFresh = (n: Notice) => (n.kind === 'view' || n.kind === 'save') && n.at > (seenBefore ?? activitySeen);
-  const shownNotices = notices.slice(0, 50), freshCount = shownNotices.filter(isFresh).length;
+  const shownNotices = notices.slice(0, 50);
   // Opening the notifications page marks the buyer activity in it as seen.
   useEffect(() => { if (sheet === 'notifications' && activity[0]) markActivitySeen(activity[0].at); }, [sheet, activity[0]?.at]); // eslint-disable-line react-hooks/exhaustive-deps
   // The bell opens this page straight at the notifications.
   const [shownFor, setShownFor] = useState(handledNoticeAsk);
-  if ((p.openNotices || 0) !== shownFor) { setShownFor(p.openNotices || 0); setSheet('notifications'); }
+  const [fromBell, setFromBell] = useState(false);
+  if ((p.openNotices || 0) !== shownFor) { setShownFor(p.openNotices || 0); setSheet('notifications'); setFromBell(true); }
+  const closeSheet = () => { const back = sheet === 'notifications' && fromBell; setSheet(''); setFromBell(false); if (back) p.onNoticesClosed?.(); };
   useEffect(() => { handledNoticeAsk = shownFor; }, [shownFor]);
   // Pop-up alerts on this computer or phone browser, for buyer activity that arrives while Seller Studio is in the background.
   const canAlert = typeof window !== 'undefined' && 'Notification' in window && !(window as { ReactNativeWebView?: unknown }).ReactNativeWebView;
@@ -104,12 +108,12 @@ export default function SellerSettings(p: Props) {
   const themeLabel = sellerThemes.find(item => item.value === theme)?.label || 'Light';
 
   // The phone's back gesture closes the open dialog or sub-page first.
-  useBackLayer(!!sheet, () => setSheet(''));
+  useBackLayer(!!sheet, closeSheet);
   useBackLayer(confirmOut, () => setConfirmOut(false));
 
   useEffect(() => {
     if (!sheet) return;
-    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setSheet(''); };
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') closeSheet(); };
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
   }, [sheet]);
@@ -137,7 +141,7 @@ export default function SellerSettings(p: Props) {
     </Section>
 
     <Section t={t} title="Notifications">
-      <Row t={t} icon={Bell} label="Open notifications" count={pending.length + p.due.length + unreadActivity} onClick={() => setSheet('notifications')} />
+      <Row t={t} icon={Bell} label="Open notifications" count={pending.length + p.due.length + unreadActivity} onClick={() => { setFromBell(false); setSheet('notifications'); }} />
       {toggle('newEnquiries', 'New buyer enquiries', 'Show the count of new enquiries next to Enquiries in the menu', MessagesSquare)}
       {toggle('followUps', 'Follow-up reminders', 'Show a dot on the bell when a follow-up with a buyer is due', Clock)}
       {toggle('views', 'Property views', 'When a buyer opens one of your published properties', Eye)}
@@ -215,8 +219,7 @@ export default function SellerSettings(p: Props) {
       <button type="button" className="ss-logout" onClick={() => { setSheet(''); setConfirmOut(true); }}><LogOut size={19} />{t('Sign out')}</button>
     </Page>}
 
-    {sheet === 'notifications' && <Page t={t} title="Notifications" className="ss-page-notifications" onClose={() => setSheet('')}>
-      <div className="nt-hero"><span className="nt-bell" aria-hidden="true"><BellRing size={26} /></span><strong>{freshCount ? `${freshCount} ${t('New')}` : t(notices.length ? 'Notifications' : 'You are all caught up')}</strong></div>
+    {sheet === 'notifications' && <Page t={t} title="Notifications" className="ss-page-notifications" onClose={closeSheet}>
       {!notices.length && <p className="nt-none">{t('New buyer enquiries, follow-ups that are due, and buyers opening or saving your properties will appear here.')}</p>}
       {groupByDay(shownNotices, now).map(group => <section key={group.day} className="nt-group"><h3>{t(group.day)}</h3>
         {group.items.map(n => { const time = noticeTime(n.at, now, dateLocale()); return <button type="button" key={n.id} className={'nt-item ss-press nt-' + n.kind + (isFresh(n) ? ' nt-fresh' : '')} onClick={() => { setSheet(''); if (n.e) p.onOpenEnquiry(n.e); else if (n.propertyId) p.onOpenProperty(n.propertyId); }}>

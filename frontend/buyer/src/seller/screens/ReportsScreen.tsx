@@ -29,10 +29,12 @@ export default function ReportsScreen({ data, theme, language, currency, rates }
   const money = (value: number) => currency === 'INR'
     ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 1, notation: 'compact' }).format(value || 0)
     : formatMoney(value || 0, currency, rates);
+  // The two value totals, written with K, L and Cr.
+  const short = (n: number) => currency !== 'INR' ? money(n) : n>=1e7?`₹${+(n/1e7).toFixed(2)} Cr`:n>=1e5?`₹${+(n/1e5).toFixed(2)} L`:n>=1e3?`₹${+(n/1e3).toFixed(2)} K`:`₹${Math.round(n)}`;
   const total = (purpose: string) => properties.filter(p => p.purpose === purpose).reduce((sum, p) => sum + p.price, 0);
   const locale = language === 'en' ? 'en-IN' : `${language}-IN`;
   const date = (iso?: string) => iso ? new Date(iso).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : t('Not scheduled');
-  const stats = [[money(total('Sale')), 'Sale asking value'], [money(total('Rent')), 'Monthly rental asking value'], [String(enquiries.filter(e => e.stage === 'Completed').length), 'Completed enquiries']];
+  const stats = [[short(total('Sale')), 'Sale asking value'], [short(total('Rent')), 'Monthly rental asking value'], [String(enquiries.filter(e => e.stage === 'Completed').length), 'Completed enquiries']];
   const [exportError, setExportError] = useState('');
 
   async function exportCsv(kind: 'property' | 'enquiry') {
@@ -63,7 +65,7 @@ export default function ReportsScreen({ data, theme, language, currency, rates }
     {!!exportError && <Text style={[s.empty, { color: c.pink }]}>{exportError}</Text>}
     <View style={s.stats}>{stats.map(([value, label], i) => <View key={label} style={[s.stat, { backgroundImage: `linear-gradient(160deg, ${c.tints[i]})`, borderColor: c.line, boxShadow: c.shadow }]}>
       <View style={[s.corner, { backgroundColor: c.tones[i] }]} />
-      <Text style={[s.statValue, { color: c.tones[i] }]}>{value}</Text><Text style={[s.statLabel, { color: c.ink }]}>{t(label)}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[s.statValue, { color: c.tones[i] }]}>{value}</Text><Text style={[s.statLabel, { color: c.ink }]}>{t(label)}</Text>
     </View>)}</View>
     <View style={card}>
       <View style={s.sectionHeading}>{heading('Enquiry pipeline')}<Pressable accessibilityRole="button" onPress={() => void exportCsv('enquiry')} style={s.textButton}><Text style={[s.textButtonText, { color: c.link }]}>{t('Export CSV')}</Text></Pressable></View>
@@ -108,10 +110,10 @@ const s = StyleSheet.create({
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40, paddingVertical: 9, paddingHorizontal: 14, borderRadius: 13 },
   buttonText: { fontFamily: font, color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
   stats: { flexDirection: 'row', gap: 12, marginBottom: 20 },
-  stat: { flex: 1, minHeight: 96, justifyContent: 'center', paddingVertical: 16, paddingHorizontal: 14, borderWidth: 1, borderRadius: 22, overflow: 'hidden' },
+  stat: { flex: 1, minHeight: 120, justifyContent: 'flex-start', paddingVertical: 24, paddingHorizontal: 14, borderWidth: 1, borderRadius: 22, overflow: 'hidden' },
   corner: { position: 'absolute', right: -22, top: -22, width: 74, height: 74, borderRadius: 37, opacity: 0.08 },
   statValue: { fontFamily: font, fontSize: 23.2, fontWeight: '800', lineHeight: 28 },
-  statLabel: { fontFamily: font, fontSize: 12.16, fontWeight: '700', lineHeight: 15.2, marginTop: 4 },
+  statLabel: { fontFamily: font, fontSize: 12.16, fontWeight: '700', lineHeight: 15.2, marginTop: 9 },
   card: { borderWidth: 1, borderRadius: 26, marginBottom: 6, overflow: 'hidden' },
   sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: 14 },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },

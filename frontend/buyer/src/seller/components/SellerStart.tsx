@@ -1,7 +1,7 @@
 // Seller Studio's Overview, drawn at once while the page underneath loads. With nothing kept yet (a seller's first visit
 // on this phone) it is the same frame with empty cards, which fill in when the records arrive.
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { cachedRates } from '../../currency';
 import { t } from '../../i18n';
 import { isDarkTheme } from '../../theme';
@@ -12,12 +12,13 @@ import type { StartView } from '../lib/start-view';
 import { palettes } from '../lib/theme';
 import ChromeBars from './ChromeBars';
 
-const HEADER = 58, NAV = 77;
+const HEADER = 58, NAV = 69;
 const tabs = [['Overview', 'layout-dashboard'], ['Properties', 'building2'], ['Map', 'map-pin'], ['Chats', 'messages-square'], ['Settings', 'settings']];
 
-type Props = { start: StartView | null; origin: string; busy: boolean; press: (selector: string, index?: number) => void };
+// `tab` is the bottom-menu button pressed meanwhile: it lights up at once, and its page opens as soon as it can.
+type Props = { start: StartView | null; origin: string; tab?: number; press: (selector: string, index?: number) => void };
 
-export default function SellerStart({ start, origin, busy, press }: Props) {
+export default function SellerStart({ start, origin, tab = 0, press }: Props) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   // Seller Studio opens at the top of Overview.
   useState(() => { if (start?.data) scrollMemory(`${start.data.user.userId}:overview`).set(0); });
@@ -28,7 +29,7 @@ export default function SellerStart({ start, origin, busy, press }: Props) {
   const chrome: Chrome = {
     theme, drawer: null,
     top: { height: header, label: start?.chrome?.top?.label ?? 'Workspace', bell: start?.chrome?.top?.bell ?? 'Open notifications', dot: start?.chrome?.top?.dot ?? false },
-    nav: height ? { top: height - nav, height: nav, items: start?.chrome?.nav?.items ?? tabs.map(([label, icon], i) => ({ label, icon, active: i === 0 })) } : null,
+    nav: height ? { top: height - nav, height: nav, items: (start?.chrome?.nav?.items ?? tabs.map(([label, icon]) => ({ label, icon }))).map((item, i) => ({ ...item, active: i === tab })) } : null,
     assistant: height ? { x: width - 92, y: height - nav - 73, width: 72, height: 72 } : null,
   };
   const block = (style: object, key?: number) => <View key={key} style={[{ backgroundColor: c.card, borderColor: c.line, borderWidth: 1, borderRadius: 20 }, style]} />;
@@ -44,13 +45,10 @@ export default function SellerStart({ start, origin, busy, press }: Props) {
         </View>}
     </View>
     <ChromeBars chrome={chrome} press={press} />
-    {busy && <View pointerEvents="none" style={s.busy}><View style={[s.spinner, { backgroundColor: c.card, boxShadow: c.shadow }]}><ActivityIndicator accessibilityLabel={t('Loading…')} size="large" color={c.violet} /></View></View>}
   </View>;
 }
 
 const s = StyleSheet.create({
   frame: { flex: 1, padding: 16, gap: 18, overflow: 'hidden' },
   row: { flexDirection: 'row', gap: 9 },
-  busy: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  spinner: { width: 72, height: 72, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
 });

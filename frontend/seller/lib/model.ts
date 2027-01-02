@@ -8,6 +8,8 @@ export { stages } from '../../../backend/src/lib/constants';
 export const checks=['Plot identity & boundaries','Seller authority and title documents','Encumbrance records','Revenue / mutation records','Land use and approvals','Taxes, dues and disputes','Independent professional review'];
 export { propertyDetailLabels as details, propertyDetailOptions, numericPropertyDetails, propertyDetailGroups, propertyDetailGroupsFor, propertyDetailSectionsFor, requiredDetailsFor, typesWithBedrooms } from '../../shared/property-fields';
 import { currentCurrency, formatSellerMoney } from './seller-currency';
+// Totals written with K, L and Cr.
+export function shortMoney(n:number){if(currentCurrency()!=='INR')return formatSellerMoney(n||0);n=n||0;return n>=1e7?`₹${+(n/1e7).toFixed(2)} Cr`:n>=1e5?`₹${+(n/1e5).toFixed(2)} L`:n>=1e3?`₹${+(n/1e3).toFixed(2)} K`:`₹${Math.round(n)}`}
 export function money(n:number,compact=true){if(currentCurrency()!=='INR')return formatSellerMoney(n||0);return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:compact?1:0,...(compact?{notation:'compact' as const}:{})}).format(n||0)}
 
 export function sampleData():WorkspaceData{const now=new Date().toISOString();const make=(kind:string,id:string,p:any):Item=>({kind,id,version:1,created:now,updated:now,...p,sample:true});return {demo:true,workspace:{id:'sample',name:'Amaravati Realty'},user:{userId:'sample-owner',name:'Ravi Kumar',email:'ravi@example.invalid',role:'owner',active:1},members:[{userId:'sample-owner',name:'Ravi Kumar',email:'ravi@example.invalid',role:'owner',active:1},{userId:'sample-agent',name:'Saira Rao',email:'saira@example.invalid',role:'agent',active:1}],records:[

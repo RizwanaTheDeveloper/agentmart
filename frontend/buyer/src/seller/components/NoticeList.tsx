@@ -1,4 +1,4 @@
-// Seller Studio's notifications in the app: a banner, day headings and a soft card per notice.
+// Seller Studio's notifications in the app: day headings and a soft card per notice.
 // The web page has the same look (seller/app/seller-settings.tsx and cute-pages.css), and so does the buyer's Notifications tab.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -18,13 +18,8 @@ const looks: Record<Theme, Record<NoticeKind, { tone: string; tint: string }>> =
 };
 
 export default function NoticeList({ items, now, theme, t }: { items: NoticeItem[]; now: number; theme: Theme; t: (text: string) => string }) {
-  const c = palettes[theme], dark = theme === 'dark', fresh = items.filter(item => item.fresh).length;
+  const c = palettes[theme], dark = theme === 'dark';
   return <>
-    <View style={[s.hero, { backgroundImage: c.fill }]}>
-      <View style={s.glow} /><View style={s.glowSmall} />
-      <View style={s.bell}><MaterialCommunityIcons name="bell-ring" size={26} color="#FFFFFF" /></View>
-      <Text style={s.heroText}>{fresh ? `${fresh} ${t('New')}` : t(items.length ? 'Notifications' : 'You are all caught up')}</Text>
-    </View>
     {!items.length && <Text style={[s.none, { color: c.muted }]}>{t('New buyer enquiries, follow-ups that are due, and buyers opening or saving your properties will appear here.')}</Text>}
     {groupByDay(items, now).map(group => <View key={group.day} style={s.group}>
       <Text accessibilityRole="header" style={[s.day, { color: c.muted }]}>{t(group.day)}</Text>
@@ -46,11 +41,6 @@ export default function NoticeList({ items, now, theme, t }: { items: NoticeItem
 }
 
 const s = StyleSheet.create({
-  hero: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 26, overflow: 'hidden', backgroundColor: '#6534DC' },
-  glow: { position: 'absolute', right: -34, top: -46, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(255,255,255,0.13)' },
-  glowSmall: { position: 'absolute', right: 74, bottom: -34, width: 76, height: 76, borderRadius: 38, backgroundColor: 'rgba(255,255,255,0.1)' },
-  bell: { width: 50, height: 50, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.22)' },
-  heroText: { flex: 1, fontFamily: font, fontSize: 18, lineHeight: 25, fontWeight: '800', color: '#FFFFFF' },
   none: { fontFamily: font, fontSize: 14, lineHeight: 21, textAlign: 'center', paddingHorizontal: 20, paddingVertical: 12 },
   group: { gap: 10 },
   day: { fontFamily: font, fontSize: 14, fontWeight: '700', paddingHorizontal: 4 },

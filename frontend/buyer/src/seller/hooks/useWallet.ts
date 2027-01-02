@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { dateLocale } from '../../i18n';
 import { loadTranslations, translateText } from '../../../../seller/lib/seller-i18n';
+import { keepWallet, keptWallet, restoreWallet } from '../../wallet-cache';
 import type { Wallet } from '../lib/slot';
 import { useCoinStore } from './coin-store';
 import { sellerFetch } from './useSellerWorkspace';
@@ -15,13 +16,11 @@ const inApp = Platform.OS !== 'web';
 const LOAD_FAILED = 'Your wallet could not be loaded.';
 const ADD_FAILED = 'Your coins could not be added. Please try again.';
 
-// The wallet as last loaded, per account: shown at once when the Wallet is opened again, while fresh figures load.
-const last = new Map<string, { summary?: Summary; entries?: Entry[] }>();
-const remember = (account: string, part: { summary?: Summary; entries?: Entry[] }) => { last.set(account, { ...last.get(account), ...part }); };
+type Kept = { summary: Summary; entries: Entry[] };
 
 export function useWallet(origin: string, account: string, language: string) {
-  const [summary, setSummary] = useState<Summary | null>(() => last.get(account)?.summary ?? null);
-  const [entries, setEntries] = useState<Entry[]>(() => last.get(account)?.entries ?? []);
+  const [summary, setSummary] = useState<Summary | null>(() => keptWallet<Kept>('seller:' + account)?.summary ?? null);
+  const [entries, setEntries] = useState<Entry[]>(() => keptWallet<Kept>('seller:' + account)?.entries ?? []);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [buying, setBuying] = useState('');
@@ -33,6 +32,9 @@ export function useWallet(origin: string, account: string, language: string) {
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
+    const kept = await restoreWallet<Kept>('seller:' + account);
+    if (kept?.summary) setSummary(kept.summary);
+    if (kept?.entries) setEntries(kept.entries);
     try {
       // Each part shows as soon as it arrives: the balance does not wait for the history.
       await Promise.all([
@@ -40,13 +42,13 @@ export function useWallet(origin: string, account: string, language: string) {
           const reply = await sellerFetch(origin, account, '/api/buyer/seller/coins');
           const body = await reply.json() as Summary & { error?: string };
           if (!reply.ok) throw Error(body.error || LOAD_FAILED);
-          setSummary(body); remember(account, { summary: body });
+          setSummary(body); keepWallet('seller:' + account, { summary: body });
         })(),
         (async () => {
           const reply = await sellerFetch(origin, account, '/api/buyer/seller/coins/history');
           const body = await reply.json() as { entries?: Entry[] };
           const list = Array.isArray(body.entries) ? body.entries : [];
-          setEntries(list); remember(account, { entries: list });
+          setEntries(list); keepWallet('seller:' + account, { entries: list });
         })(),
       ]);
     } catch (e) { setError(e instanceof Error ? e.message : LOAD_FAILED); }

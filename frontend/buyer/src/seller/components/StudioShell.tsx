@@ -16,9 +16,9 @@ type Props = { data: WorkspaceData; origin: string; theme: 'light' | 'dark'; pag
 const menu: [string, string][] = [['Overview', 'layout-dashboard'], ['Properties', 'building2'], ['Map', 'map-pin'], ['Chats', 'messages-square'], ['Documents', 'files'], ['Research', 'map'], ['Calculator', 'calculator'], ['Reports', 'chart-no-axes-combined'], ['Wallet', 'wallet'], ['Notifications', 'bell'], ['Profile', 'circle-user-round'], ['Settings', 'settings']];
 const tabs = ['Overview', 'Properties', 'Map', 'Chats', 'Settings'];
 // The pages that have their own route here. The others are still in the current Seller screen.
-const routes: Partial<Record<string, Href>> = { Overview: '/studio/overview' as Href, Properties: '/studio/properties' as Href, Chats: '/studio/chats' as Href, Reports: '/studio/reports' as Href, Documents: '/studio/documents' as Href, Map: '/studio/map' as Href, Calculator: '/studio/calculator' as Href, Wallet: '/studio/wallet' as Href, Profile: '/studio/profile' as Href, Settings: '/studio/settings' as Href, Research: '/studio/research' as Href };
+export const routes: Partial<Record<string, Href>> = { Overview: '/studio/overview' as Href, Properties: '/studio/properties' as Href, Chats: '/studio/chats' as Href, Reports: '/studio/reports' as Href, Documents: '/studio/documents' as Href, Map: '/studio/map' as Href, Calculator: '/studio/calculator' as Href, Wallet: '/studio/wallet' as Href, Profile: '/studio/profile' as Href, Settings: '/studio/settings' as Href, Research: '/studio/research' as Href };
 
-const HEADER = 58, NAV = 77;
+const HEADER = 58, NAV = 69;
 
 export default function StudioShell({ data, origin, theme, page, full, children }: Props) {
   const insets = useSafeAreaInsets();
@@ -37,7 +37,7 @@ export default function StudioShell({ data, origin, theme, page, full, children 
   function open(name: string) {
     setDrawer(false);
     // Notifications are a page of Settings.
-    if (name === 'Notifications') router.replace({ pathname: '/studio/settings', params: { notices: String(Date.now()) } } as unknown as Href);
+    if (name === 'Notifications') router.replace({ pathname: '/studio/settings', params: { notices: String(Date.now()), from: page === 'Settings' ? '' : page } } as unknown as Href);
     else if (name !== page) router.replace(routes[name] ?? '/seller');
   }
   function press(selector: string, index = 0) {

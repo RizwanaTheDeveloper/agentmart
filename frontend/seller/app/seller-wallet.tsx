@@ -37,13 +37,29 @@ function CoinPair({size,stacked=2,faces=1}:{size:number;stacked?:number;faces?:n
   </div>;
 }
 
-// The wallet as last loaded, per seller: shown at once when the Wallet is opened again, while fresh figures load.
-const last=new Map<string,{summary?:Summary;entries?:Entry[]}>();
-const remember=(userId:string,part:{summary?:Summary;entries?:Entry[]})=>{if(userId)last.set(userId,{...last.get(userId),...part})};
+// The wallet as last loaded, per seller, also kept in this browser: it shows at once, while fresh figures load.
+type Kept={summary?:Summary;entries?:Entry[]};
+const last=new Map<string,Kept>();
+function recall(userId:string):Kept|undefined{
+  if(!last.has(userId)&&userId&&typeof window!=='undefined'){try{const raw=localStorage.getItem('wallet:seller:'+userId);if(raw)last.set(userId,JSON.parse(raw))}catch{/* The stored copy is optional. */}}
+  return last.get(userId);
+}
+function remember(userId:string,part:Kept){
+  if(!userId)return;
+  const next={...recall(userId),...part};last.set(userId,next);
+  try{localStorage.setItem('wallet:seller:'+userId,JSON.stringify(next))}catch{/* The stored copy is optional. */}
+}
+// Loaded ahead of time by Seller Studio, so the Wallet is ready when opened.
+export async function loadWalletAhead(userId:string){
+  if(!userId||recall(userId))return;
+  const [summary,history]=await Promise.all(['coins','coins/history'].map(async path=>{const r=await fetch('/api/buyer/seller/'+path,{cache:'no-store'});return r.ok?r.json():undefined}));
+  if(summary)remember(userId,{summary});
+  if(Array.isArray(history?.entries))remember(userId,{entries:history.entries});
+}
 
 export default function SellerWallet({userId=''}:{userId?:string}){
-  const [summary,setSummary]=useState<Summary|null>(()=>last.get(userId)?.summary??null);
-  const [entries,setEntries]=useState<Entry[]>(()=>last.get(userId)?.entries??[]);
+  const [summary,setSummary]=useState<Summary|null>(()=>recall(userId)?.summary??null);
+  const [entries,setEntries]=useState<Entry[]>(()=>recall(userId)?.entries??[]);
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(true);
   // Coin packs are bought in the Android app. The page asks the app to buy, and the app hands the purchase back here.
@@ -63,7 +79,7 @@ export default function SellerWallet({userId=''}:{userId?:string}){
     }catch(e){setError(e instanceof Error?e.message:'Your wallet could not be loaded.')}
     finally{setLoading(false)}
   }
-  useEffect(()=>{void load()},[]);
+  useEffect(()=>{const kept=recall(userId);if(kept?.summary)setSummary(kept.summary);if(kept?.entries)setEntries(kept.entries);void load()},[userId]);
   useEffect(()=>{
     setNative(!!(window as any).ReactNativeWebView);
     const onResult=(event:Event)=>{

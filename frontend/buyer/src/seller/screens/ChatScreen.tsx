@@ -45,7 +45,7 @@ export default function ChatScreen({ chat, theme, actions }: Props) {
     {chat.actions.length > 0 && <View style={s.actions}>{chat.actions.map((action, i) => <Pressable key={action.label} accessibilityRole="button" disabled={action.disabled} onPress={() => actions.decide(i)}
       style={[s.action, { backgroundColor: x.action, borderColor: x.actionLine }, action.disabled && { opacity: 0.5 }]}><Text style={[s.actionText, { color: x.actionText }]}>{action.label}</Text></Pressable>)}</View>}
 
-    <ScrollView ref={scroll} style={s.conversation} contentContainerStyle={s.messages} keyboardShouldPersistTaps="handled" onContentSizeChange={toEnd} onLayout={toEnd}>
+    <ScrollView ref={scroll} showsVerticalScrollIndicator={false} style={s.conversation} contentContainerStyle={s.messages} keyboardShouldPersistTaps="handled" onContentSizeChange={toEnd} onLayout={toEnd}>
       {chat.items.map((item, i) => item.kind === 'day' ? <Text key={i} style={[s.day, { backgroundColor: x.day, color: x.dayText }]}>{item.body}</Text>
         : item.kind === 'empty' ? <Text key={i} style={[s.none, { color: x.time }]}>{item.body}</Text>
         : <View key={i} style={[s.bubble, item.mine ? [s.mine, { backgroundColor: x.seller }] : [s.theirs, { backgroundColor: x.buyer }], !item.first && s.continued, item.pending && { opacity: 0.7 }]}>

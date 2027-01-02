@@ -470,15 +470,9 @@ html[data-theme="dark"] .workspace-page.cute-page .profile-details small { color
 html[data-theme="dark"] .workspace-page.cute-page .ss-account-switch { background: linear-gradient(105deg, #7445BA, #A83CA4); }
 html[data-theme="dark"] .workspace-page.cute-page .ss-logout { background: #452432; color: #EF9BAE; }
 
-/* ---- Notifications sheet: a gradient banner, day headings, and a soft card per notice with a coloured bubble per kind ---- */
+/* ---- Notifications sheet: day headings, and a soft card per notice with a coloured bubble per kind ---- */
 .ss-page-notifications { --nt-new: #F1EBFE; --nt-due: #FFF1E0; --nt-due-ink: #C96F14; --nt-save: #FDEAF6; --nt-view: #E6F1FD; --nt-fresh: linear-gradient(105deg, #F1E9FF, #FFEAF6); --nt-fresh-line: #DCC8FA; }
 .ss-page-notifications .ss-page-head h2 { font-weight: 800; } /* the sheet's header is already a purple gradient with white text */
-.nt-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; padding: 18px; border-radius: 26px; color: #FFFFFF; background: linear-gradient(105deg, var(--fill-violet), var(--fill-pink)); box-shadow: 0 16px 30px -18px rgba(101, 52, 220, 0.75); }
-.nt-hero::before, .nt-hero::after { content: ''; position: absolute; border-radius: 50%; background: rgba(255, 255, 255, 0.12); }
-.nt-hero::before { width: 140px; height: 140px; right: -34px; top: -46px; }
-.nt-hero::after { width: 76px; height: 76px; right: 74px; bottom: -34px; }
-.nt-hero strong { font-size: 1.15rem; font-weight: 800; line-height: 1.4; color: #FFFFFF; }
-.nt-bell { width: 50px; height: 50px; flex: none; display: grid; place-items: center; border-radius: 18px; background: rgba(255, 255, 255, 0.22); animation: ov-float 3.2s ease-in-out infinite; }
 .nt-none { margin: 0; padding: 12px 20px; text-align: center; line-height: 1.5; color: var(--ov-soft); }
 .nt-group { display: grid; gap: 10px; margin-top: 18px; }
 .nt-group h3 { margin: 0; padding: 0 4px; font-size: .875rem; font-weight: 700; color: var(--ov-soft); }
@@ -497,7 +491,7 @@ html[data-theme="dark"] .workspace-page.cute-page .ss-logout { background: #4524
 .nt-about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; font-weight: 600; color: var(--ov-violet); }
 .nt-body small { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-size: .75rem; color: var(--ov-soft); }
 html[data-theme="dark"] .ss-page-notifications { --ov-violet: #A88BFF; --ov-pink: #F07BD6; --ov-sky: #7DB8F5; --ov-ink: #F1ECFA; --ov-soft: #B7AFC8; --ov-card: hsl(280 18% 15.5%); --ov-line: hsl(280 18% 26%); --ov-shadow: 0 14px 34px -20px rgba(0, 0, 0, 0.7); --nt-new: #302145; --nt-due: #3A2A1C; --nt-due-ink: #F0A458; --nt-save: #411F37; --nt-view: #1D2F44; --nt-fresh: linear-gradient(105deg, #3B2B58, #4C2649); --nt-fresh-line: #5D437F; }
-@media (prefers-reduced-motion: reduce) { .nt-bell { animation: none; } .nt-item, .nt-item:hover { transition: none; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nt-item, .nt-item:hover { transition: none; transform: none; } }
 
 @keyframes ov-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes ov-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.8); } 50% { opacity: 0.55; transform: scale(1.1); } }
@@ -740,7 +734,7 @@ html[data-theme="dark"] .seller-wallet.seller-wallet {
 .workspace-page.cute-page .legal .legal-band button { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .22); color: #FFFFFF; cursor: pointer; }
 .workspace-page.cute-page .legal .legal-band > span { display: grid; place-items: center; flex-shrink: 0; width: 46px; height: 46px; border-radius: 16px; background: #FFFFFF; color: var(--to); }
 .workspace-page.cute-page .legal .legal-band h2 { color: #FFFFFF; font-size: 1.2rem; }
-.workspace-page.cute-page .legal .legal-band p { margin: 3px 0 0; font-size: .8rem; color: #FFFFFF; }
+.workspace-page.cute-page .legal .legal-help { margin: -6px 0 0; padding: 0 6px; font-size: .84rem; line-height: 1.45; text-align: left; color: var(--ov-soft); }
 .workspace-page.cute-page .legal .legal-muted { margin: 0; font-size: .84rem; line-height: 1.45; color: var(--ov-soft); }
 .workspace-page.cute-page .legal .legal-error { margin: 0; font-size: .875rem; color: #B42318; }
 .workspace-page.cute-page .legal .legal-lines { display: grid; gap: 6px; min-width: 0; }
@@ -759,3 +753,34 @@ html[data-theme="dark"] .workspace-page.cute-page .legal .sky { --ink: #9CC8F5; 
 html[data-theme="dark"] .workspace-page.cute-page .legal .orange { --ink: #F3BE85; --wash: #43301F; }
 html[data-theme="dark"] .workspace-page.cute-page .legal .green { --ink: #7CCDB2; --wash: #1F3A32; }
 html[data-theme="dark"] .workspace-page.cute-page .legal .legal-error { color: #FF9A8F; }
+/* Hints inside empty boxes are light, so they are not mistaken for what was typed or chosen. */
+.workspace-page.cute-page .legal input::placeholder { color: #ABA6BA; font-weight: 400; opacity: 1; }
+.workspace-page.cute-page .legal select:is(.legal-default, :has(option[value=""]:checked)) { color: #ABA6BA; font-weight: 400; }
+.workspace-page.cute-page .legal select option { color: var(--ov-ink); }
+html[data-theme="dark"] .workspace-page.cute-page .legal input::placeholder, html[data-theme="dark"] .workspace-page.cute-page .legal select:is(.legal-default, :has(option[value=""]:checked)) { color: #7F748F; }
+/* Reports: the three figures sit on one line across the cards, and their labels start on one line below them. */
+.workspace-page.cute-page .mini-stats.reports-stats > div { justify-content: flex-start; }
+.workspace-page.cute-page .mini-stats.reports-stats strong { white-space: nowrap; overflow-wrap: normal; }
+.workspace-page.cute-page .mini-stats.reports-stats > div { min-height: 120px; padding-top: 24px; padding-bottom: 24px; }
+.workspace-page.cute-page .mini-stats.reports-stats span { margin-top: 9px; }
+
+/* The side menu and the bottom bar, sized like the Buyer app's (buyer/src/BuyerNavigation.tsx). */
+@media (max-width: 760px) {
+  .app-shell aside.sidebar .brand { padding: 20px 20px 0; background: rgba(255,255,255,.14); }
+  .app-shell aside.sidebar .brand-lockup { border-radius: 14px; padding: 6px; }
+  .app-shell aside.sidebar .drawer-user { margin: 0 0 8px; padding: 12px 20px 18px; gap: 4px; }
+  .app-shell aside.sidebar .drawer-user strong { font-size: 18px; }
+  .app-shell aside.sidebar .drawer-user small { font-size: 13px; }
+  .app-shell aside.sidebar nav button { min-height: 56px; padding: 12px 20px; gap: 18px; font-size: 15px; font-weight: 400; }
+  .app-shell aside.sidebar nav button.active { font-weight: 600; }
+  .app-shell aside.sidebar nav button svg { width: 22px; height: 22px; }
+  .app-shell aside.sidebar nav .nav-count { min-width: 28px; padding: 2px 8px; border: 1.5px solid rgba(255,255,255,.7); border-radius: 8px; background: transparent; color: #fff; font-size: 12px; text-align: center; }
+}
+nav.mobile-nav.mobile-nav { padding-top: 5px; padding-bottom: calc(5px + env(safe-area-inset-bottom)); }
+nav.mobile-nav.mobile-nav button { min-height: 58px; gap: 0; justify-content: center; font-size: 11px; }
+nav.mobile-nav.mobile-nav button svg { box-sizing: content-box; width: 21px; height: 21px; padding: 3.5px; margin: 2px; border-radius: 9px; }
+html nav.mobile-nav.mobile-nav button.active svg { width: 21px; height: 21px; padding: 3.5px; margin: 2px; border-radius: 9px; box-shadow: 0 0 0 2px var(--rd-soft); transform: translateY(-1px) scale(1.08); }
+
+/* Chats: the messages and the message box still scroll, without a scroll bar at the side. */
+.chat-page > .conversation, .chat-page form > textarea[name="body"] { scrollbar-width: none; }
+.chat-page > .conversation::-webkit-scrollbar, .chat-page form > textarea[name="body"]::-webkit-scrollbar { display: none; }

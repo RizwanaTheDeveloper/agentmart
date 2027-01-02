@@ -23,27 +23,26 @@ import { registerEnabled, type RegisterToolAnswer } from './register';
 import { colors, gradients, themed } from './theme';
 
 // The property record services on the Legal page, as a grid of tiles in two tabs. Each record of the "Before buying" tab
-// costs the buyer 3 coins the first time, and a RERA project or agent 5; each is free after that (backend/src/lib/record-views.ts). A tile opens an app screen, the free official EC site, or one of the government record tools (shared/register-tools.ts).
+// costs the buyer 3 coins the first time, a land record 37 and a RERA project or agent 5; each is free after that (backend/src/lib/record-views.ts). A tile opens an app screen or one of the government record tools (shared/register-tools.ts).
 type Icon = keyof typeof Ionicons.glyphMap;
 type Tile = { id: string; label: string; icon: Icon; tone: Tone; help: string } & ({ tool: string; fields?: string[]; need?: string[]; missing?: string; casesOnly?: boolean } | { href: Href });
 // fields: the tool's parameters shown, in order; need: those that must be filled in here; missing: what to say when nothing is found.
 type ToolTile = Tile & { tool: string; fields?: string[]; need?: string[]; missing?: string; casesOnly?: boolean };
 const tabs: { name: string; tiles: Tile[] }[] = [
   { name: 'Before buying', tiles: [
-    { id: 'plot-report', label: 'Land record', icon: 'document-text-outline', tone: 'violet', tool: 'plot-lookup', fields: ['state', 'village', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: '' },
-    { id: 'property-history', label: 'Property history', icon: 'time-outline', tone: 'green', tool: 'plot-lookup', fields: ['state', 'village', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: '' },
+    { id: 'plot-report', label: 'Land record', icon: 'document-text-outline', tone: 'violet', tool: 'plot-lookup', fields: ['state', 'village', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: 'Shows who holds the land, its area and any deeds, loans or cases on the plot.' },
+    { id: 'property-history', label: 'Property history', icon: 'time-outline', tone: 'green', tool: 'plot-lookup', fields: ['state', 'village', 'plot'], missing: 'No plot with that survey number was found in this village. Check the village, district and number on the documents.', help: 'Shows past deeds, loans and record changes, so you know how the property changed hands.' },
     // Two searches on its page: eCourts (CourtSearchCard) and, below it, a survey number in the property register.
-    { id: 'court-cases', label: 'Court cases', icon: 'briefcase-outline', tone: 'sky', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], casesOnly: true, missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: '' },
-    { id: 'city-tax', label: 'City property tax', icon: 'receipt-outline', tone: 'orange', tool: 'tax', fields: ['id', 'state', 'village', 'city'], missing: 'No property with that tax number. Only the towns India Property Register holds are covered: check the number on the latest tax receipt, and add the town.', help: '' },
-    { id: 'panchayat-tax', label: 'Panchayat house tax', icon: 'home-outline', tone: 'pink', tool: 'village-houses', fields: ['state', 'lgd'], missing: 'No gram panchayat house register is held for this village.', help: '' },
-    { id: 'disputed-land', label: 'Disputed land', icon: 'hammer-outline', tone: 'violet', tool: 'village-cases', fields: ['state', 'lgd'], missing: 'No revenue-court cases are listed for this village.', help: '' },
-    { id: 'restricted-land', label: 'Restricted land', icon: 'warning-outline', tone: 'orange', tool: 'village-layers', fields: ['state', 'lgd'], missing: 'No restricted land or planning records are held for this village.', help: '' },
-    { id: 'deeds', label: 'Deeds and mortgages', icon: 'documents-outline', tone: 'sky', tool: 'deed-lookup', fields: ['state', 'office', 'no', 'year'], need: ['office', 'no', 'year'], missing: 'No deed with that number. Check the office, document number and year on the deed. Some offices are not covered yet.', help: '' },
-    { id: 'land-rates', label: 'Land rates', icon: 'cash-outline', tone: 'green', tool: 'village-rates', fields: ['state', 'lgd'], missing: 'No government land rates are held for this village.', help: '' },
+    { id: 'court-cases', label: 'Court cases', icon: 'briefcase-outline', tone: 'sky', tool: 'village-plots', fields: ['state', 'lgd', 'plot'], need: ['plot'], casesOnly: true, missing: 'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).', help: 'Shows whether a court case is pending on the property or the people involved.' },
+    { id: 'city-tax', label: 'City property tax', icon: 'receipt-outline', tone: 'orange', tool: 'tax', fields: ['id', 'state', 'village', 'city'], missing: 'No property with that tax number. Only the towns India Property Register holds are covered: check the number on the latest tax receipt, and add the town.', help: 'Shows the municipal tax record of a property and any dues on it.' },
+    { id: 'panchayat-tax', label: 'Panchayat house tax', icon: 'home-outline', tone: 'pink', tool: 'village-houses', fields: ['state', 'lgd'], missing: 'No gram panchayat house register is held for this village.', help: 'Shows the gram panchayat record of village houses and their tax.' },
+    { id: 'disputed-land', label: 'Disputed land', icon: 'hammer-outline', tone: 'violet', tool: 'village-cases', fields: ['state', 'lgd'], missing: 'No revenue-court cases are listed for this village.', help: 'Shows revenue-court disputes over land in the village.' },
+    { id: 'restricted-land', label: 'Restricted land', icon: 'warning-outline', tone: 'orange', tool: 'village-layers', fields: ['state', 'lgd'], missing: 'No restricted land or planning records are held for this village.', help: 'Shows government, prohibited or acquired land that may not be sold or registered.' },
+    { id: 'deeds', label: 'Deeds and mortgages', icon: 'documents-outline', tone: 'sky', tool: 'deed-lookup', fields: ['state', 'office', 'no', 'year'], need: ['office', 'no', 'year'], missing: 'No deed with that number. Check the office, document number and year on the deed. Some offices are not covered yet.', help: 'Shows a registered deed: its date, amount and any loan on the property.' },
+    { id: 'land-rates', label: 'Land rates', icon: 'cash-outline', tone: 'green', tool: 'village-rates', fields: ['state', 'lgd'], missing: 'No government land rates are held for this village.', help: 'Shows the government land value, used to work out stamp duty and registration fees.' },
   ] },
   { name: 'Buying', tiles: [
     { id: 'saved', label: 'Saved properties', icon: 'heart-outline', tone: 'pink', href: '/saved', help: 'The properties you saved.' },
-    { id: 'ec', label: 'Encumbrance certificate', icon: 'shield-checkmark-outline', tone: 'violet', href: '/ec', help: 'Search the EC free on the state registration website.' },
     { id: 'map', label: 'Search with map', icon: 'location-outline', tone: 'sky', href: '/map', help: 'Published properties on the map.' },
     { id: 'rera-project', label: 'RERA project', icon: 'ribbon-outline', tone: 'green', tool: 'rera-project', missing: 'No RERA project with that number in this state. Check the number on the RERA certificate.', help: 'A project by its RERA number: status, units and cases against the builder.' },
     { id: 'rera-agent', label: 'RERA agent', icon: 'person-circle-outline', tone: 'orange', tool: 'rera-agents', fields: ['state', 'reg_no'], need: ['reg_no'], missing: 'No agent with that number in this state. Ask the agent for the RERA certificate.', help: 'Whether an agent is registered with RERA.' },
@@ -52,7 +51,9 @@ const tabs: { name: string; tiles: Tile[] }[] = [
 
 // A record tool tile by its id, for its own page (app/(tabs)/record/[id].tsx).
 // What a new record of a tile costs, shown on its page.
-const price = (id: string) => id.startsWith('rera-') ? '5 coins' : tabs[0].tiles.some(x => x.id === id) ? '3 coins' : '';
+const price = (id: string) => id === 'plot-report' ? '37 coins' : id.startsWith('rera-') ? '5 coins' : recordTile(id) ? '3 coins' : '';
+// The hint in an empty box on Seller Studio's Legal search.
+const lightHint = () => isDarkTheme() ? '#7F748F' : '#ABA6BA';
 const recordTile = (id: string) => tabs.flatMap(x => x.tiles).find((x): x is ToolTile => x.id === id && 'tool' in x);
 
 const tones = () => recordTones(isDarkTheme());
@@ -65,7 +66,7 @@ export default function RecordServices() {
   useEffect(() => { void registerEnabled().then(setEnabled); }, []);
   const { seller } = useRecordsClient();
   // Record tools need the server's government-records key; without it only the app's own screens are shown.
-  const tiles = tabs[tab].tiles.filter(x => 'href' in x ? !seller || x.id === 'ec' : enabled), look = tones();
+  const tiles = tabs[tab].tiles.filter(x => 'href' in x ? !seller : enabled), look = tones();
   return <View style={s.card}>
     <View style={s.head}><Text accessibilityRole="header" style={s.title}>{t('Property records')}</Text></View>
     <View style={s.tabs}>{tabs.map((x, i) => <Pressable key={x.name} accessibilityRole="tab" accessibilityState={{ selected: tab === i }} onPress={() => setTab(i)} style={[s.tab, tab === i && s.tabOn]}>
@@ -87,7 +88,9 @@ export function RecordTool({ id }: { id: string }) {
 
 function ToolPage({ tile }: { tile: ToolTile }) {
   const auth = useRecordsClient(), tool = registerTool(tile.tool)!;
-  const params = (tile.fields ? tile.fields.map(name => tool.params.find(p => p.name === name)!).filter(Boolean) : tool.params).filter(p => !['page', 'toggle'].includes(p.kind));
+  const params = (tile.fields ? tile.fields.map(name => tool.params.find(p => p.name === name)!).filter(Boolean) : tool.params).filter(p => !['page', 'toggle'].includes(p.kind))
+    // Buyers are not asked for the town of a tax record; the server looks it up by the number.
+    .filter(p => auth.seller || !(tile.id === 'city-tax' && p.name === 'city'));
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(params.filter(p => p.kind === 'state').map(p => [p.name, 'Andhra Pradesh'])));
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [answer, setAnswer] = useState<RegisterToolAnswer | null>(null);
   const [plot, setPlot] = useState<{ busy: boolean; error?: string; answer?: RegisterToolAnswer } | null>(null);
@@ -129,9 +132,9 @@ function ToolPage({ tile }: { tile: ToolTile }) {
     finally { setBusy(false); }
   };
   const field = (p: ToolParam) => p.kind === 'state'
-    ? <View key={p.name} style={s.field}><FieldLabel icon="map-outline" text={t(p.label)} /><Dropdown compact soft hideLabel title={t(p.label)} searchable options={indianStates.map(name => ({ label: t(name), value: name }))} value={values[p.name] || ''} onChange={v => set(p.name, v)} /></View>
+    ? <View key={p.name} style={s.field}><FieldLabel icon="map-outline" text={t(p.label)} /><Dropdown compact soft hideLabel title={t(p.label)} searchable options={indianStates.map(name => ({ label: t(name), value: name }))} value={values[p.name] || ''} onChange={v => set(p.name, v)} faint={auth.seller && values[p.name] === 'Andhra Pradesh' ? lightHint() : undefined} /></View>
     : <View key={p.name} style={s.field}><FieldLabel icon={p.name === 'plot' ? 'grid-outline' : 'create-outline'} text={`${t(p.label)}${p.required || tile.need?.includes(p.name) || /optional/i.test(p.label) ? '' : ` (${t('optional')})`}`} />
-      <TextInput accessibilityLabel={t(p.label)} value={values[p.name] || ''} onChangeText={v => set(p.name, v)} onSubmitEditing={() => void run()} placeholder={p.example} placeholderTextColor={colors.muted}
+      <TextInput accessibilityLabel={t(p.label)} value={values[p.name] || ''} onChangeText={v => set(p.name, v)} onSubmitEditing={() => void run()} placeholder={p.example} placeholderTextColor={auth.seller ? lightHint() : colors.muted}
         autoCorrect={false} keyboardType={['number', 'year', 'pincode'].includes(p.kind) ? 'number-pad' : 'default'} returnKeyType="search" style={s.input} /></View>;
   const look = tones()[tile.tone];
   const back = () => (auth.seller ? auth.seller.close() : router.canGoBack() ? router.back() : router.replace('/legal'));
@@ -145,15 +148,15 @@ function ToolPage({ tile }: { tile: ToolTile }) {
         <Text accessibilityRole="header" style={s.sheetTitle}>{t(tile.label)}</Text>
         {!auth.seller && !!price(tile.id) && <View style={s.coins}><View style={s.coin}><Ionicons name="wallet-outline" size={12} color="#FFFFFF" /></View><Text style={s.coinsText}>{t(price(tile.id))}</Text></View>}
       </View>
-      {!!tile.help && <Text style={s.heroHelp}>{t(tile.help)}</Text>}
     </View>
+    {!!tile.help && <Text style={s.heroHelp}>{t(tile.help)}</Text>}
     {/* Scrolls the box being typed in above the keyboard; the gap leaves room for the Look up button too. */}
     <KeyboardAwareScrollView keyboardShouldPersistTaps="handled" bottomOffset={90} contentContainerStyle={s.pageBody}>
       {tile.id === 'court-cases' && <View style={{ marginBottom: 16 }}><CourtSearchCard buttonColor={band(tile.tone)} /></View>}
       <View style={s.page}>
         <View style={s.sectionHead}><View style={[s.sectionIcon, { backgroundColor: look.tint }]}><Ionicons name="create-outline" size={16} color={look.ink} /></View><Text style={s.sectionTitle}>{t('Enter the details')}</Text></View>
         {params.map(p => p.name !== picks ? field(p) : <View key={p.name} style={{ gap: 16 }}>
-          {tile.id === 'city-tax' && <Text style={s.small}>{t('Pick a village only for a gram panchayat house. Leave these empty for a town property.')}</Text>}
+          {tile.id === 'city-tax' && auth.seller && <Text style={s.small}>{t('Pick a village only for a gram panchayat house. Leave these empty for a town property.')}</Text>}
           {/* The tax lookup takes the village's code as its value; the other lookups take the name with the code beside it. */}
           <PlacePicker key={values.state} state={values.state || ''} onChange={v => { setValues(old => tile.id === 'city-tax' ? { ...old, village: v?.code || '' } : { ...old, [picks]: v?.name || '', [picks + '_code']: v?.code || '' }); setAnswer(null); setError(''); }} />
         </View>)}
@@ -176,7 +179,7 @@ function ToolPage({ tile }: { tile: ToolTile }) {
           {tile.id === 'plot-report' && empty(answer.data) && /\d\s*[/-]/.test(values.plot || '') && <Pressable accessibilityRole="button" disabled={busy} onPress={() => void run({ plot: values.plot!.split(/[/-]/)[0]!.trim() })} style={s.more}>
             <Ionicons name="search-outline" size={16} color={colors.green} /><Text style={s.link}>{t('Look up the main survey number {plot}', { plot: values.plot!.split(/[/-]/)[0]!.trim() })}</Text>
           </Pressable>}
-          {empty(answer.data) ? <Text style={s.muted}>{t(tile.missing || 'No record was found.')}</Text> : tile.id === 'plot-report' ? null : tile.id === 'rera-agent' ? <RecordTable data={answer.data} /> : tile.tool === 'plot-lookup' ? <History data={answer.data} placed={!!(values.district || values.village_code)} locked={answer.locked} busy={busy} error={error} onUnlock={id => void unlock(id)} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' && !(plot && !plot.error && plotIds(answer.data).length === 1) ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
+          {empty(answer.data) ? <Text style={s.muted}>{t(tile.id === 'city-tax' && !auth.seller ? 'No property with that tax number. Only the towns India Property Register holds are covered: check the number on the latest tax receipt.' : tile.missing || 'No record was found.')}</Text> : tile.id === 'plot-report' ? null : tile.id === 'rera-agent' ? <RecordTable data={answer.data} /> : tile.tool === 'plot-lookup' ? <History data={answer.data} placed={!!(values.district || values.village_code)} locked={answer.locked} busy={busy} error={error} onUnlock={id => void unlock(id)} /> : <Readout value={answer.data} depth={0} onPlot={tile.tool === 'village-plots' && !(plot && !plot.error && plotIds(answer.data).length === 1) ? id => void full(id) : undefined} plotLabel={tile.casesOnly ? 'See court cases' : undefined} />}
             {plot && <View style={s.result}>
               <Text style={s.resultTitle}>{t(tile.casesOnly ? 'Court cases' : 'Full land record')}{tile.casesOnly ? '' : plotNumber(plot.answer?.data)}</Text>
               {plot.busy ? <ActivityIndicator color={colors.green} /> : plot.error ? <Text accessibilityRole="alert" style={s.error}>{plot.error}</Text> : empty(plot.answer?.data) ? <Text style={s.muted}>{t('No record was found.')}</Text> : tile.casesOnly ? <PlotCases data={plot.answer!.data} /> : <PlotReport data={plot.answer!.data as PlotRecord} />}
@@ -353,7 +356,7 @@ const s = themed(() => StyleSheet.create({
   bubbleSmall: { position: 'absolute', right: 70, bottom: -38, width: 76, height: 76, borderRadius: 38, backgroundColor: 'rgba(255,255,255,0.09)' },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroIcon: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
-  heroHelp: { fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.92)' },
+  heroHelp: { width: '92%', maxWidth: 608, alignSelf: 'center', marginTop: 10, paddingHorizontal: 6, fontSize: 13, lineHeight: 18, color: colors.muted, textAlign: 'left' },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 12, borderBottomWidth: 1, borderColor: colors.line },
   sectionIcon: { width: 32, height: 32, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: { flex: 1, fontSize: 16, fontWeight: '800', color: colors.ink },

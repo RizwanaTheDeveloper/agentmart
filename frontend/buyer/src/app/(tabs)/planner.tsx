@@ -16,10 +16,7 @@ import FloorPlan, { MiniPlan } from '../../planner/FloorPlan';
 import { CuteHouse, PlotSketch } from '../../planner/HomeArt';
 import { Donut, ScoreRing } from '../../planner/Charts';
 import { ARCH_STYLES, BUILDING_TYPES, CHECKLIST, ROOM_CATALOG, STYLE_ORDER, TYPE_ORDER, buildPlan, buildableRect, emi, isProgram, layoutOptions, materials, newSpace, normalizeInput, planVariants, plotAreaOf, plotLabel, plotOutline, plotSizeOf, withPlotSize, withTypeSize, CORNER_WORDS, PLOT_SIZES, PRESETS, presetInput, recommendedPlot, type PlotSize, type PresetKey, programArea, programOf, suggestedRate, timeline, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, sqftToSqm, sqftToSqyd, summaryText, toFeet, validate, type ArchStyle, type BuildingType, type Facing, type Plan, type PlanInput, type PlotCorner, type PlotShape, type Quality, type Space } from '../../planner/engine';
-import Dropdown, { type Option } from '../../Dropdown';
 import SolverLayout from '../../SolverLayout';
-import { MANDALS } from '../../../../shared/mandals';
-import { INDIAN_STATES, districtOf, lookupPlace, matchName, offlineMatch } from '../../planner/places';
 import { deleteProject, loadProjects, markPlanDeleted, saveProject, type Project } from '../../planner/storage';
 import { planToDoc } from '../../planner/convert';
 import { solvedPlan } from '../../planner/solver/plan';
@@ -293,58 +290,13 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   const [i, setI] = useState<PlanInput>(initial), [step, setStep] = useState(start), [error, setError] = useState(''), [presetNote, setPresetNote] = useState(''), [preset, setPreset] = useState<PresetKey | null>(null), [plotHint, setPlotHint] = useState<{ width: number; depth: number } | null | 'none'>(null);
   const [sized, setSized] = useState(0); // counts the times the app, not the person, set the plot size
   const set = <K extends keyof PlanInput>(key: K, v: PlanInput[K]) => setI(old => ({ ...old, [key]: v }));
-  // State, district and mandal are linked drop-downs (the lists are in shared/mandals.ts). Typing a village looks up its
-  // mandal, district and state and selects them; the person can still change any of the three afterwards.
-  const lookupId = useRef(0), [locating, setLocating] = useState(false), [locationNote, setLocationNote] = useState('');
-  const [search, setSearch] = useState('');
-  const states = INDIAN_STATES, listed = !!MANDALS[i.state || ''], districts = i.state && MANDALS[i.state] ? Object.keys(MANDALS[i.state]) : [], mandals = i.state && i.city && MANDALS[i.state]?.[i.city] ? MANDALS[i.state][i.city] : [];
-  // A value from the lookup (or an older project) that is not in the lists is still shown, as an extra choice.
-  const choices = (list: string[], current: string | undefined, none: string): Option[] => [{ label: none, value: '' }, ...(current && !list.includes(current) ? [current, ...list] : list).map(x => ({ label: x, value: x }))];
-  // States without a district and mandal list: the person types them.
-  const typedField = (label: string, value: string, onChange: (v: string) => void) => <View key={label} style={st.placeWrap}>
-    <Text numberOfLines={1} style={[st.label, { marginBottom: 3 }]}>{label}</Text>
-    <View style={st.placeField}><TextInput accessibilityLabel={t(label)} value={value} onChangeText={onChange} placeholder={t(label)} style={st.placeInput} placeholderTextColor={colors.muted} /><Ionicons name="create-outline" size={18} color={colors.muted} /></View>
-  </View>;
-  const pickState = (v: string) => setI(old => ({ ...old, state: v, city: '', mandal: '' }));
-  const pickDistrict = (v: string) => setI(old => ({ ...old, city: v, mandal: '' }));
-  const typeVillage = (v: string) => {
-    lookupId.current += 1; set('village', v); setLocationNote('');
-    // A name that is exactly one mandal in the list fills in at once, without the internet.
-    const local = offlineMatch(MANDALS, v);
-    if (local) { setLocating(false); setSearch(''); setI(old => ({ ...old, village: v, state: local.state, city: local.district, mandal: local.mandal })); return; }
-    setLocating(v.trim().length >= 3); setSearch(v);
-  };
-  useEffect(() => {
-    if (search.trim().length < 3) return;
-    const id = lookupId.current, controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const found = await lookupPlace(search, controller.signal, Object.keys(MANDALS));
-        if (id !== lookupId.current) return;
-        if (!found) { setLocationNote('Could not find this place. Choose the state, district and mandal yourself.'); return; }
-        setLocationNote('');
-        const state = matchName(INDIAN_STATES, found.state) || found.state;
-        const district = districtOf(MANDALS[state] || {}, found.mandal) || matchName(Object.keys(MANDALS[state] || {}), found.district || '') || found.district || '';
-        const mandal = (MANDALS[state]?.[district] && matchName(MANDALS[state][district], found.mandal)) || found.mandal;
-        setI(old => ({ ...old, state, city: district, mandal }));
-      } catch { if (id === lookupId.current) setLocationNote('Could not look up the place. Choose the state, district and mandal yourself.'); }
-      finally { if (id === lookupId.current) setLocating(false); }
-    }, 800);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [search]);
   const unitSuffix = i.unit === 'ft' ? 'ft' : 'm', shown = (ft: number) => Math.round(fromFeet(ft, i.unit) * 10) / 10;
   // The boxes keep the text being typed, so they are made anew when the app itself sets the size.
   const dimension = (label: string, key: 'width' | 'depth' | 'front' | 'rear' | 'left' | 'right') => <Num key={`${key}-${i.unit}-${sized}`} label={label} value={shown(i[key])} suffix={unitSuffix} onChange={n => set(key, toFeet(n, i.unit))} />;
-  // A plot that is not a rectangle: four unequal sides (the frontage is the width), or a rectangle with a corner cut off or
-  // notched out. The depth follows the plot's (the longer side of a four-sided one), for older readers.
+  // New plots are rectangles. A project saved earlier with four unequal sides, a cut corner or an L shape keeps its shape, and
+  // its own sides can still be edited. The depth follows the plot's (the longer side of a four-sided one), for older readers.
   const irregular = !!i.shape, shapeKind: ShapeKind = i.shape ? i.shape.kind ?? 'four' : 'rect';
   const shapeDepth = (sh: PlotShape) => sh.kind === 'cut' || sh.kind === 'notch' ? sh.depth : Math.max(sh.left, sh.right);
-  const pickShape = (k: ShapeKind) => setI(old => {
-    if (k === 'rect') { const next = { ...old, depth: old.shape ? shapeDepth(old.shape) : old.depth }; delete next.shape; return next; }
-    const W = old.width, D = old.shape ? shapeDepth(old.shape) : old.depth, q = (n: number) => Math.max(1, Math.round(n));
-    const shape: PlotShape = k === 'four' ? { rear: W, left: D, right: D, square: 'left' } : k === 'cut' ? { kind: 'cut', depth: D, corner: 'front-left', a: q(W / 4), b: q(W / 4) } : { kind: 'notch', depth: D, corner: 'rear-left', w: q(W / 3), d: q(D / 3) };
-    return { ...old, shape, depth: D, program: undefined };
-  });
   const setShape = (patch: Record<string, number | string>) => setI(old => {
     if (!old.shape) return old;
     const shape = { ...old.shape, ...patch } as PlotShape;
@@ -412,20 +364,7 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
       <View style={st.card}>
         <SectionTitle icon="location-outline" title="Start with your plot" sub="Tell us what you are building on." />
         <View style={{ gap: 6 }}><Text style={st.label}>Project name</Text><TextInput accessibilityLabel={t('Project name')} value={i.name} onChangeText={v => set('name', v)} style={st.inputBox2} placeholderTextColor={colors.muted} /></View>
-        <View style={{ gap: 4 }}>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-          <Dropdown title="State" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(states, i.state, 'Select state')} value={i.state || ''} onChange={pickState} />
-          {i.state && !listed ? typedField("District", i.city, v => set("city", v)) : <Dropdown title="District" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(districts, i.city, 'Select district')} value={i.city || ''} onChange={pickDistrict} />}
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-          {i.state && !listed ? typedField("Mandal / taluk", i.mandal || "", v => set("mandal", v)) : <Dropdown title="Mandal" labelStyle={{ ...st.label, marginBottom: 3 }} searchable options={choices(mandals, i.mandal, 'Select mandal')} value={i.mandal || ''} onChange={v => set('mandal', v)} />}
-          <View style={st.placeWrap}><Text numberOfLines={1} style={[st.label, { marginBottom: 3 }]}>Village / town</Text>
-            <View style={st.placeField}><TextInput accessibilityLabel={t('Village or town')} value={i.village || ''} onChangeText={typeVillage} placeholder={t('e.g. Mangalagiri')} style={st.placeInput} placeholderTextColor={colors.muted} /><Ionicons name="search-outline" size={18} color={colors.muted} /></View></View>
-          </View>
-          {(locating || !!locationNote) && <Text style={st.note}>{locating ? 'Finding mandal, city and state…' : locationNote}</Text>}
-        </View>
         <View style={st.rowBetween}><Text style={st.label}>Plot measurements</Text><Segments value={i.unit} options={[{ value: 'ft', label: 'Feet' }, { value: 'm', label: 'Metres' }]} onChange={v => set('unit', v)} /></View>
-        <View style={{ gap: 6 }}><Text style={st.label}>Plot shape</Text><Segments value={shapeKind} options={[{ value: 'rect', label: 'Rectangle' }, { value: 'four', label: 'Four unequal sides' }, { value: 'cut', label: 'Corner cut' }, { value: 'notch', label: 'L-shaped' }]} onChange={pickShape} /></View>
         {!irregular ? <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage width', 'width')}{dimension('Plot depth', 'depth')}</View> : shapeKind === 'cut' || shapeKind === 'notch' ? <>
           <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage (road side)', 'width')}{side('Plot depth', 'depth')}</View>
           {cornerPick}
@@ -678,10 +617,6 @@ const st = themed(() => StyleSheet.create({
   stepDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'center', justifyContent: 'center' }, stepLabel: { fontSize: 13, color: colors.muted },
   inputBox: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   inputBox2: { minHeight: 48, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, color: colors.ink, fontSize: 15 },
-  // Typed place fields: the same wrapper and box as the Dropdown fields beside them (Dropdown.tsx wrap and field), so the rows line up.
-  placeWrap: { flexGrow: 1, flexBasis: 140, minWidth: 0 },
-  placeField: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 38, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  placeInput: { flex: 1, minWidth: 0, color: colors.ink, fontSize: 14, paddingVertical: 0, paddingHorizontal: 0, includeFontPadding: false, outlineStyle: 'none' } as object,
   input: { flex: 1, color: colors.ink, fontSize: 15, minWidth: 0 }, suffix: { color: colors.muted, fontSize: 12 },
   areaBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.soft, backgroundImage: gradients.soft }, areaMain: { fontSize: 17, fontWeight: '800', color: colors.ink },
   seg: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 2 }, segOn: { borderColor: colors.green, backgroundColor: colors.soft, backgroundImage: gradients.soft, boxShadow: '0 8px 18px -12px rgba(101,52,220,0.7)' }, segText: { fontSize: 14, fontWeight: '700', color: colors.ink },

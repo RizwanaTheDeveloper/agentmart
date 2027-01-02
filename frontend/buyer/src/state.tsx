@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { listings as samples, type BuyerListing } from './data/listings';
+import { loadBuyerWallet } from './wallet-cache';
 import { ApiError, buyerApi, publishedListings, warmBuyerApi, type ListingAlert, type BuyerEnquiry, type BuyerSession } from './api';
 import { sessionStorage } from './session-storage';
 import { setTranslateToken } from './runtime-translate';
@@ -118,6 +119,8 @@ export function BuyerProvider({ children }: { children: ReactNode }) {
       if (error instanceof ApiError && error.status === 401) { linkedFor.current = ''; setSession(null); await sessionStorage.remove(); }
     } finally { if (current === generation.current) setLoading(false); }
   }, [live, session, apply]);
+  // The Wallet is loaded ahead of time, so it is ready when opened.
+  useEffect(() => { if (live && session) void loadBuyerWallet(session.user.id, session.token).catch(() => undefined); }, [live, session]);
   useEffect(() => {
     if (!hydrated) return;
     let active = true;

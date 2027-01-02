@@ -4,6 +4,7 @@ import { fetch } from 'expo/fetch';
 import { useAuth } from '../../auth/AuthProvider';
 import { authClient } from '../../auth/client';
 import type { WorkspaceData } from '../../../../seller/lib/model';
+import { keepWallet, keptWallet } from '../../wallet-cache';
 import { sellerAddress } from '../config';
 
 export const sellerOrigin = () => { const { url } = sellerAddress(); return url ? new URL(url).origin : ''; };
@@ -33,6 +34,17 @@ async function loadWorkspace(origin: string, account: string): Promise<Workspace
   return body;
 }
 
+// The Wallet is loaded ahead of time, so it is ready when opened.
+async function loadWalletAhead(origin: string, account: string) {
+  if (keptWallet('seller:' + account)) return;
+  const [summary, history] = await Promise.all(['coins', 'coins/history'].map(async path => {
+    const reply = await sellerFetch(origin, account, '/api/buyer/seller/' + path);
+    return reply.ok ? await reply.json() as { entries?: unknown } : undefined;
+  }));
+  if (summary) keepWallet('seller:' + account, { summary });
+  if (Array.isArray(history?.entries)) keepWallet('seller:' + account, { entries: history.entries });
+}
+
 // Saves a change on the Seller server. The server decides what this account may do.
 async function send(origin: string, account: string, action: string, values: object) {
   const reply = await fetch(`${origin}/api/workspace`, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json', ...accountHeader(account) }, body: JSON.stringify({ action, ...values }) });
@@ -53,7 +65,7 @@ export function useSellerWorkspace() {
   useEffect(() => {
     if (!origin) return;
     let active = true;
-    loadWorkspace(origin, account).then(next => { if (active) { setData({ account, data: next }); setError(''); } }, (e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Seller Studio could not be loaded.'); });
+    loadWorkspace(origin, account).then(next => { if (active) { setData({ account, data: next }); setError(''); void loadWalletAhead(origin, account).catch(() => undefined); } }, (e: unknown) => { if (active) setError(e instanceof Error ? e.message : 'Seller Studio could not be loaded.'); });
     return () => { active = false; };
   }, [origin, account, attempt]);
   // Saves, then reads the records again and hands them back.

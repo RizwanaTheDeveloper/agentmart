@@ -42,6 +42,7 @@ import { t } from '../../../i18n';
 import { showMessage } from '../../../dialogs';
 import OriginalDocuments from '../../../OriginalDocuments';
 import SiteVisit from '../../../SiteVisit';
+import SellerRating from '../../../SellerRating';
 
 export default function PropertyDetails() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -272,8 +273,8 @@ export default function PropertyDetails() {
             {t('Contact the seller')}
           </Text>
 
-          <View style={cc.card}>
-            <View style={cc.avatar}>
+          <View style={[cc.card, { backgroundImage: gradients.soft }]}>
+            <View style={[cc.avatar, { backgroundImage: gradients.primary }]}>
               <Text style={cc.initial}>
                 {(p.seller || 'S')
                   .trim()
@@ -291,6 +292,8 @@ export default function PropertyDetails() {
               <Text style={cc.name}>
                 {p.seller || t('Seller')}
               </Text>
+
+              <SellerRating key={p.id} propertyId={p.id} />
 
               <View style={cc.pill}>
                 <Ionicons
@@ -339,7 +342,7 @@ export default function PropertyDetails() {
             }}
             style={({ pressed }) => [
               cc.chatButton,
-              { backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 6px 16px rgba(101,52,220,0.28)' },
+              { backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 8px 18px rgba(101,52,220,0.32)' },
               pressed && cc.pressed,
             ]}
           >
@@ -368,8 +371,8 @@ const cc = themed(() =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 10,
-      minHeight: 52,
-      borderRadius: 14,
+      minHeight: 54,
+      borderRadius: 999,
       paddingHorizontal: 18,
     },
 
@@ -389,27 +392,29 @@ const cc = themed(() =>
       alignItems: 'center',
       gap: 14,
       backgroundColor: colors.surface,
-      borderRadius: 16,
+      borderRadius: 22,
       borderWidth: 1,
       borderColor: colors.line,
-      padding: 14,
+      padding: 16,
       boxShadow:
         '0 4px 14px rgba(15,23,42,0.07)',
     },
 
     avatar: {
-      width: 48,
-      height: 48,
-      borderRadius: 24,
-      backgroundColor: colors.deep,
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      borderWidth: 3,
+      borderColor: colors.surface,
+      backgroundColor: colors.fill,
       alignItems: 'center',
       justifyContent: 'center',
     },
 
     initial: {
       color: 'white',
-      fontSize: 20,
-      fontWeight: '700',
+      fontSize: 22,
+      fontWeight: '800',
     },
 
     name: {
@@ -423,10 +428,10 @@ const cc = themed(() =>
       alignItems: 'center',
       gap: 6,
       alignSelf: 'flex-start',
-      backgroundColor: colors.soft,
+      backgroundColor: colors.surface,
       borderRadius: 999,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
       marginTop: 4,
     },
 

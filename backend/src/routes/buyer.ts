@@ -17,7 +17,8 @@ import { recordRows } from "../lib/record-cache";
 import { forgetBuyerActivity, recordSellerActivity, recordShortlistChange } from "../lib/seller-activity";
 import { legalCheck, legalMissing, readLayers, registerCache, restrictedFor } from "../lib/legal-check";
 import { recordLookup } from "../lib/record-lookup";
-import { buyRecord, historyView, keepRecord, ownsRecord, plotKey, recordCost, recordFound, recordKey, recordTile } from "../lib/record-views";
+import { rateSeller, ratingsBy, sellerRating, visitOver } from "../lib/seller-ratings";
+import { buyRecord, casesOnly, historyView, keepRecord, ownsRecord, plotKey, recordCost, recordFound, recordKey, recordTile } from "../lib/record-views";
 import { ecourtsCase, ecourtsKey, ecourtsSearch } from "../lib/ecourts";
 import { courtCnr, courtSearchKinds } from "../../../frontend/shared/court-case";
 import { runTool, toolRedact } from "../lib/register-tools";
@@ -1487,6 +1488,8 @@ export function createBuyerHandler(
             if (view.short) fail(short, 402);
             return json({ ...answer, data: view.data, locked: view.locked });
           }
+          if (tile === "court-cases" && toolId === "plot" && data && typeof data === "object")
+            return json({ ...answer, data: casesOnly(data as Record<string, unknown>) });
           return json(answer);
         }
         if (path === "register/legal") {
@@ -2620,7 +2623,7 @@ export function createBuyerHandler(
       }
       // ---- Site visits: the buyer asks for a time, confirms the seller's proposal, reschedules or cancels. ----
       // A visit is a seller_records row (kind='visit') linked to an enquiry the buyer owns; nothing else about the seller workspace is exposed.
-      const visitView = (row: { id: string; payload: string }) => {
+      const visitView = (row: { id: string; payload: string }, myRating = 0) => {
         const p = JSON.parse(row.payload),
           at = Date.parse(p.scheduled);
         return {
@@ -2631,6 +2634,8 @@ export function createBuyerHandler(
           status: String(p.status || "Proposed"),
           proposedBy: p.proposedBy === "buyer" ? "buyer" : "seller",
           buyerConfirmed: !!p.buyerConfirmed,
+          canRate: visitOver(p.status, p.scheduled, now),
+          myRating,
           rescheduleCount: Number(p.rescheduleCount) || 0,
           cancelReason:
             typeof p.cancelReason === "string" ? p.cancelReason : "",
@@ -2657,11 +2662,12 @@ export function createBuyerHandler(
       if (path === "visits" && req.method === "GET") {
         const rows = await database
           .prepare(
-            "SELECT v.id,v.payload FROM buyer_enquiries b JOIN seller_records v ON v.kind='visit' AND json_extract(v.payload,'$.enquiryId')=b.id WHERE b.buyer_id=? ORDER BY json_extract(v.payload,'$.scheduled') DESC LIMIT 100",
+            "SELECT v.id,v.payload,v.workspace_id FROM buyer_enquiries b JOIN seller_records v ON v.kind='visit' AND json_extract(v.payload,'$.enquiryId')=b.id WHERE b.buyer_id=? ORDER BY json_extract(v.payload,'$.scheduled') DESC LIMIT 100",
           )
           .bind(user.id)
-          .all<{ id: string; payload: string }>();
-        return json({ visits: rows.results.map(visitView) });
+          .all<{ id: string; payload: string; workspace_id: string }>();
+        const mine = await ratingsBy(database, user.id);
+        return json({ visits: rows.results.map((row) => visitView(row, mine.get(row.workspace_id))) });
       }
       if (path === "visits" && req.method === "POST") {
         const b = await body(req),
@@ -2680,9 +2686,9 @@ export function createBuyerHandler(
           fail("This enquiry is closed, so a visit cannot be requested.", 409);
         const open = await database
           .prepare(
-            "SELECT id FROM seller_records WHERE kind='visit' AND workspace_id=? AND json_extract(payload,'$.enquiryId')=? AND json_extract(payload,'$.status') IN ('Proposed','Confirmed') LIMIT 1",
+            "SELECT id FROM seller_records WHERE kind='visit' AND workspace_id=? AND json_extract(payload,'$.enquiryId')=? AND json_extract(payload,'$.status') IN ('Proposed','Confirmed') AND json_extract(payload,'$.scheduled')>? LIMIT 1",
           )
-          .bind(enquiry!.workspace_id, enquiryId)
+          .bind(enquiry!.workspace_id, enquiryId, new Date(now).toISOString())
           .first();
         if (open)
           fail(
@@ -2722,6 +2728,30 @@ export function createBuyerHandler(
           { visit: visitView({ id, payload: JSON.stringify(payload) }) },
           201,
         );
+      }
+      if (path === "seller-rating" && req.method === "GET") {
+        const row = await database
+          .prepare(`SELECT workspace_id FROM seller_records WHERE id=? AND ${listedWhere}`)
+          .bind(url.searchParams.get("propertyId") || "")
+          .first<{ workspace_id: string }>();
+        return json(row ? await sellerRating(database, row.workspace_id) : { count: 0, average: 0 });
+      }
+      const rateVisit = path.match(/^visits\/([^/]+)\/rate$/);
+      if (rateVisit && req.method === "POST") {
+        const row = await database
+          .prepare(
+            "SELECT v.id,v.payload,v.workspace_id FROM seller_records v JOIN buyer_enquiries b ON b.id=json_extract(v.payload,'$.enquiryId') WHERE v.id=? AND v.kind='visit' AND b.buyer_id=?",
+          )
+          .bind(rateVisit[1], user.id)
+          .first<{ id: string; payload: string; workspace_id: string }>();
+        if (!row) fail("Visit not found.", 404);
+        const stars = Number((await body(req)).stars);
+        if (!Number.isInteger(stars) || stars < 1 || stars > 5) fail("Choose 1 to 5 stars.");
+        const p = JSON.parse(row!.payload);
+        if (!visitOver(p.status, p.scheduled, now)) fail("You can rate the seller after the visit.", 409);
+        await limit(`visit:${user.id}`, 30);
+        await rateSeller(database, user.id, row!.workspace_id, row!.id, stars);
+        return json({ visit: visitView(row!, stars) });
       }
       const visitAction = path.match(
         /^visits\/([^/]+)\/(confirm|reschedule|cancel)$/,
