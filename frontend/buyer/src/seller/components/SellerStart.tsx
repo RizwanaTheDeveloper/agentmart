@@ -12,7 +12,7 @@ import type { StartView } from '../lib/start-view';
 import { palettes } from '../lib/theme';
 import ChromeBars from './ChromeBars';
 
-const HEADER = 58, NAV = 77;
+const HEADER = 58, NAV = 69;
 const tabs = [['Overview', 'layout-dashboard'], ['Properties', 'building2'], ['Map', 'map-pin'], ['Chats', 'messages-square'], ['Settings', 'settings']];
 
 type Props = { start: StartView | null; origin: string; busy: boolean; press: (selector: string, index?: number) => void };

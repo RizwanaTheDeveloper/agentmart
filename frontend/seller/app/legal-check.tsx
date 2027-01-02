@@ -2,7 +2,7 @@
 // Research > Legal search: the same property records as the buyer's Legal tab, as tiles in two tabs.
 // It follows buyer/src/RecordServices.tsx, PlacePicker.tsx, CourtSearchCard.tsx and CaseStatusButtons.tsx: keep them alike.
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
-import {ArrowLeft,Award,Banknote,BriefcaseBusiness,CircleUserRound,Clock,ExternalLink,FileText,Files,Hammer,House,ReceiptText,Search,ShieldCheck,TriangleAlert,type LucideIcon} from 'lucide-react';
+import {ArrowLeft,Award,Banknote,BriefcaseBusiness,CircleUserRound,Clock,ExternalLink,FileText,Files,Hammer,House,ReceiptText,Search,TriangleAlert,type LucideIcon} from 'lucide-react';
 import {courtCaseLines,courtCaseNote,courtCnr,courtHasNames,courtMatchLines,courtMatchTitle,courtNameNote,courtSearchKinds,type CourtCase,type CourtSearch,type CourtSearchKind} from '../../shared/court-case';
 import {registerTool,type ToolParam} from '../../shared/register-tools';
 import {indianStates} from '../../shared/states';
@@ -24,22 +24,21 @@ function useEnabled(path:string){
 }
 
 type Tone='violet'|'pink'|'sky'|'orange'|'green';
-type Tile={id:string;label:string;icon:LucideIcon;tone:Tone;help?:string;tool?:string;href?:string;fields?:string[];need?:string[];missing?:string;casesOnly?:boolean};
+type Tile={id:string;label:string;icon:LucideIcon;tone:Tone;help?:string;tool?:string;fields?:string[];need?:string[];missing?:string;casesOnly?:boolean};
 const noPlot='No plot with that survey number was found in this village. Check the village, district and number on the documents.';
 const tabs:{name:string;tiles:Tile[]}[]=[
   {name:'Before selling',tiles:[
-    {id:'plot-report',label:'Land record',icon:FileText,tone:'violet',tool:'plot-lookup',fields:['state','village','plot'],missing:noPlot},
-    {id:'property-history',label:'Property history',icon:Clock,tone:'green',tool:'plot-lookup',fields:['state','village','plot'],missing:noPlot},
-    {id:'court-cases',label:'Court cases',icon:BriefcaseBusiness,tone:'sky',tool:'village-plots',fields:['state','lgd','plot'],need:['plot'],casesOnly:true,missing:'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).'},
-    {id:'city-tax',label:'City property tax',icon:ReceiptText,tone:'orange',tool:'tax',fields:['id','state','village','city'],missing:'No property with that tax number. Only the towns India Property Register holds are covered: check the number on the latest tax receipt, and add the town.'},
-    {id:'panchayat-tax',label:'Panchayat house tax',icon:House,tone:'pink',tool:'village-houses',fields:['state','lgd'],missing:'No gram panchayat house register is held for this village.'},
-    {id:'disputed-land',label:'Disputed land',icon:Hammer,tone:'violet',tool:'village-cases',fields:['state','lgd'],missing:'No revenue-court cases are listed for this village.'},
-    {id:'restricted-land',label:'Restricted land',icon:TriangleAlert,tone:'orange',tool:'village-layers',fields:['state','lgd'],missing:'No restricted land or planning records are held for this village.'},
-    {id:'deeds',label:'Deeds and mortgages',icon:Files,tone:'sky',tool:'deed-lookup',fields:['state','office','no','year'],need:['office','no','year'],missing:'No deed with that number. Check the office, document number and year on the deed. Some offices are not covered yet.'},
-    {id:'land-rates',label:'Land rates',icon:Banknote,tone:'green',tool:'village-rates',fields:['state','lgd'],missing:'No government land rates are held for this village.'},
+    {id:'plot-report',label:'Land record',icon:FileText,tone:'violet',tool:'plot-lookup',fields:['state','village','plot'],missing:noPlot,help:'Shows who holds the land, its area and any deeds, loans or cases on the plot.'},
+    {id:'property-history',label:'Property history',icon:Clock,tone:'green',tool:'plot-lookup',fields:['state','village','plot'],missing:noPlot,help:'Shows past deeds, loans and record changes, so you know how the property changed hands.'},
+    {id:'court-cases',label:'Court cases',icon:BriefcaseBusiness,tone:'sky',tool:'village-plots',fields:['state','lgd','plot'],need:['plot'],casesOnly:true,missing:'No plot with that survey number in this village. Check the number on the documents, or try without the sub-division (123 instead of 123/2A).',help:'Shows whether a court case is pending on the property or the people involved.'},
+    {id:'city-tax',label:'City property tax',icon:ReceiptText,tone:'orange',tool:'tax',fields:['id','state','village','city'],missing:'No property with that tax number. Only the towns India Property Register holds are covered: check the number on the latest tax receipt, and add the town.',help:'Shows the municipal tax record of a property and any dues on it.'},
+    {id:'panchayat-tax',label:'Panchayat house tax',icon:House,tone:'pink',tool:'village-houses',fields:['state','lgd'],missing:'No gram panchayat house register is held for this village.',help:'Shows the gram panchayat record of village houses and their tax.'},
+    {id:'disputed-land',label:'Disputed land',icon:Hammer,tone:'violet',tool:'village-cases',fields:['state','lgd'],missing:'No revenue-court cases are listed for this village.',help:'Shows revenue-court disputes over land in the village.'},
+    {id:'restricted-land',label:'Restricted land',icon:TriangleAlert,tone:'orange',tool:'village-layers',fields:['state','lgd'],missing:'No restricted land or planning records are held for this village.',help:'Shows government, prohibited or acquired land that may not be sold or registered.'},
+    {id:'deeds',label:'Deeds and mortgages',icon:Files,tone:'sky',tool:'deed-lookup',fields:['state','office','no','year'],need:['office','no','year'],missing:'No deed with that number. Check the office, document number and year on the deed. Some offices are not covered yet.',help:'Shows a registered deed: its date, amount and any loan on the property.'},
+    {id:'land-rates',label:'Land rates',icon:Banknote,tone:'green',tool:'village-rates',fields:['state','lgd'],missing:'No government land rates are held for this village.',help:'Shows the government land value, used to work out stamp duty and registration fees.'},
   ]},
   {name:'After selling',tiles:[
-    {id:'ec',label:'Encumbrance certificate',icon:ShieldCheck,tone:'violet',href:'https://registration.ec.ap.gov.in/ecSearch',help:'Search the EC free on the state registration website.'},
     {id:'rera-project',label:'RERA project',icon:Award,tone:'green',tool:'rera-project',help:'A project by its RERA number: status, units and cases against the builder.',missing:'No RERA project with that number in this state. Check the number on the RERA certificate.'},
     {id:'rera-agent',label:'RERA agent',icon:CircleUserRound,tone:'orange',tool:'rera-agents',fields:['state','reg_no'],need:['reg_no'],help:'Whether an agent is registered with RERA.',missing:'No agent with that number in this state. Ask the agent for the RERA certificate.'},
   ]},
@@ -52,12 +51,8 @@ export default function LegalSearch(){
     <section className="legal-card">
       <h2>Property records</h2>
       <div className="legal-tabs" role="tablist">{tabs.map((x,i)=><button key={x.name} type="button" role="tab" aria-selected={tab===i} onClick={()=>setTab(i)}>{x.name}</button>)}</div>
-      {/* Record tools need the server's government-records key; without it only the official EC site is shown. */}
-      <div className="legal-grid">{tabs[tab].tiles.filter(x=>x.href||enabled).map(x=>{
-        const inside=<><span className={'legal-icon '+x.tone} aria-hidden="true"><x.icon size={26}/></span><span>{x.label}</span></>;
-        return x.href?<a key={x.id} className="legal-tile" href={x.href} target="_blank" rel="noreferrer" title={x.help}>{inside}</a>
-          :<button key={x.id} type="button" className="legal-tile" title={x.help} onClick={()=>setOpen(x)}>{inside}</button>;
-      })}</div>
+      {/* Record tools need the server's government-records key. */}
+      <div className="legal-grid">{enabled&&tabs[tab].tiles.map(x=><button key={x.id} type="button" className="legal-tile" title={x.help} onClick={()=>setOpen(x)}><span className={'legal-icon '+x.tone} aria-hidden="true"><x.icon size={26}/></span><span>{x.label}</span></button>)}</div>
     </section>
   </div>;
 }
@@ -208,7 +203,7 @@ function RecordPage({tile,onBack}:{tile:Tile;onBack:()=>void}){
     }catch(e){setError(message(e))}finally{setBusy(false)}
   }
   const field=(p:ToolParam)=><label className="legal-field" key={p.name}><span>{p.label}{p.kind==='state'||p.required||tile.need?.includes(p.name)||/optional/i.test(p.label)?'':' (optional)'}</span>
-    {p.kind==='state'?<select value={values[p.name]||''} onChange={e=>set(p.name,e.target.value)}>{indianStates.map(name=><option key={name} value={name}>{name}</option>)}</select>
+    {p.kind==='state'?<select className={values[p.name]==='Andhra Pradesh'?'legal-default':undefined} value={values[p.name]||''} onChange={e=>set(p.name,e.target.value)}>{indianStates.map(name=><option key={name} value={name}>{name}</option>)}</select>
       :<input value={values[p.name]||''} onChange={e=>set(p.name,e.target.value)} placeholder={p.example} inputMode={['number','year','pincode'].includes(p.kind)?'numeric':undefined}/>}</label>;
   const survey=(values.plot||'').split(/[/-]/)[0].trim(),none=!!answer&&empty(answer.data);
   let result:ReactNode=null;
@@ -221,8 +216,9 @@ function RecordPage({tile,onBack}:{tile:Tile;onBack:()=>void}){
     <header className={'legal-band '+tile.tone}>
       <button type="button" aria-label="Back" onClick={onBack}><ArrowLeft size={20}/></button>
       <span aria-hidden="true"><tile.icon size={24}/></span>
-      <div><h2>{tile.label}</h2>{tile.help&&<p>{tile.help}</p>}</div>
+      <h2>{tile.label}</h2>
     </header>
+    {tile.help&&<p className="legal-help">{tile.help}</p>}
     {tile.id==='court-cases'&&<CourtSearchCard/>}
     <form className={'legal-card '+tile.tone} onSubmit={e=>{e.preventDefault();void run()}}>
       <h3>Enter the details</h3>

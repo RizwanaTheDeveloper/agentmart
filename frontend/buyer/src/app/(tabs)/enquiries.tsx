@@ -31,6 +31,8 @@ export default function Enquiries() {
   const [inbox, setInbox] = useState<{ token: string; enquiries: BuyerEnquiry[] }>({ token: '', enquiries: [] });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // The sign-in whose enquiries have been asked for at least once, whether or not that worked.
+  const [askedFor, setAskedFor] = useState('');
   const currentToken = useRef(token);
   useEffect(() => { currentToken.current = token; }, [token]);
   const loadingToken = useRef('');
@@ -45,7 +47,7 @@ export default function Enquiries() {
       if (currentToken.current === token) setError((e as Error).message);
     } finally {
       if (loadingToken.current === token) loadingToken.current = '';
-      if (currentToken.current === token) setLoading(false);
+      if (currentToken.current === token) { setLoading(false); setAskedFor(token); }
     }
   }, [token]);
 
@@ -95,6 +97,8 @@ export default function Enquiries() {
   });
   // The app draws edge to edge on Android, where the system no longer resizes the window for the keyboard (Expo Go still did, so
   // the old hand-measured lift only looked right there). keyboard-controller reads the real keyboard frame on both platforms.
+  // Only the first load shows a spinner. The check every 5 seconds runs quietly, so a message being typed stays on screen.
+  const waiting = connecting || (loading && askedFor !== token);
   const Root: any = Platform.OS === 'web' ? View : KeyboardAvoidingView;
   return <Root style={c.screen} {...(Platform.OS === 'web' ? {} : { behavior: 'padding', keyboardVerticalOffset: aboveScreen })}><View style={c.workspace}>
     {(desktop || (!id && !propertyId)) && <View style={[c.inbox, desktop ? c.desktopInbox : c.mobileInbox]}>
@@ -115,18 +119,21 @@ export default function Enquiries() {
             </View>
           </Pressable>;
         }) : <View style={c.empty}>
-          {connecting || loading ? <><ActivityIndicator color={colors.green} /><Text style={c.emptyTitle}>{t('Loading your enquiries…')}</Text></> : <><Ionicons name={search ? 'search-outline' : 'chatbubbles-outline'} size={48} color={colors.green} /><Text style={c.emptyTitle}>{search || filter !== 'All' ? t('No matching enquiries') : t('No enquiries yet')}</Text><Text style={c.emptyText}>{search || filter !== 'All' ? t('Try another search or filter.') : t('Start a conversation from a property. Your messages will appear here.')}</Text>{!search && filter === 'All' && <Pressable accessibilityRole="button" onPress={() => router.navigate('/discover')} style={c.browse}><Text style={c.browseText}>{t('Explore properties')}</Text></Pressable>}</>}
+          {waiting ? <><ActivityIndicator color={colors.green} /><Text style={c.emptyTitle}>{t('Loading your enquiries…')}</Text></> : <><Ionicons name={search ? 'search-outline' : 'chatbubbles-outline'} size={48} color={colors.green} /><Text style={c.emptyTitle}>{search || filter !== 'All' ? t('No matching enquiries') : t('No enquiries yet')}</Text><Text style={c.emptyText}>{search || filter !== 'All' ? t('Try another search or filter.') : t('Start a conversation from a property. Your messages will appear here.')}</Text>{!search && filter === 'All' && <Pressable accessibilityRole="button" onPress={() => router.navigate('/discover')} style={c.browse}><Text style={c.browseText}>{t('Explore properties')}</Text></Pressable>}</>}
         </View>}
       </ScrollView>
     </View>}
-    {(desktop || !!id || !!propertyId) && <View style={c.threadPane}>{active ? <ChatThread key={`${token}:${active.id}`} enquiry={active} title={title(active)} seller={seller(active)} token={token} refresh={refresh} /> : newChatProperty && !connecting && !loading ? <NewChat key={newChatProperty.id} property={newChatProperty} refresh={refresh} onSent={setSentChat} /> : <View style={c.empty}>
-      {(id || propertyId) && (connecting || loading) ? <ActivityIndicator color={colors.green} /> : <Ionicons name="chatbubbles-outline" size={68} color={colors.green} />}
-      <Text style={c.emptyTitle}>{id || propertyId ? connecting || loading ? t('Loading conversation…') : t('Conversation unavailable') : t('iSmart Realty enquiries')}</Text>
+    {(desktop || !!id || !!propertyId) && <View style={c.threadPane}>{active ? <ChatThread key={`${token}:${active.id}`} enquiry={active} title={title(active)} seller={seller(active)} token={token} refresh={refresh} /> : newChatProperty && !waiting ? <NewChat key={newChatProperty.id} property={newChatProperty} refresh={refresh} onSent={setSentChat} /> : <View style={c.empty}>
+      {(id || propertyId) && waiting ? <ActivityIndicator color={colors.green} /> : <Ionicons name="chatbubbles-outline" size={68} color={colors.green} />}
+      <Text style={c.emptyTitle}>{id || propertyId ? waiting ? t('Loading conversation…') : t('Conversation unavailable') : t('iSmart Realty enquiries')}</Text>
       <Text style={c.emptyText}>{id || propertyId ? t('Your conversations will appear when they finish syncing.') : t('Choose an enquiry to read and reply. No mobile numbers are shared.')}</Text>
       {(!!id || !!propertyId) && <Pressable accessibilityRole="button" onPress={() => router.replace('/enquiries')} style={c.browse}><Text style={c.browseText}>{t('All enquiries')}</Text></Pressable>}
     </View>}</View>}
   </View></Root>;
 }
+
+// A web-only style, so React Native's types do not list it.
+const noBar = { scrollbarWidth: 'none' } as object;
 
 function Avatar({ name }: { name: string }) {
   return <View style={c.avatar}><Text style={c.avatarText}>{name.trim().slice(0, 1).toUpperCase() || 'S'}</Text></View>;
@@ -156,7 +163,7 @@ function ChatThread({ enquiry, title, seller, token, refresh }: { enquiry: Buyer
   }
   return <View style={c.thread}>
     <View style={c.threadHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('Back to enquiries')} onPress={() => router.replace('/enquiries')} style={c.iconButton}><Ionicons name="arrow-back" size={23} color="white" /></Pressable><Avatar name={seller} /><View style={c.headerText}><Text numberOfLines={1} style={[c.chatName, c.headerName]}>{seller}</Text><Text numberOfLines={1} style={[c.preview, c.headerSub]}>{title}</Text></View></View>
-    <ScrollView ref={scroll} style={c.messageScroll} contentContainerStyle={c.messageContent} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroll} showsVerticalScrollIndicator={false} style={c.messageScroll} contentContainerStyle={c.messageContent} onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled">
     <Text style={c.conversationNote}>{t('Enquiry inside iSmart Realty · No mobile numbers shared')}</Text>
     {messages.length >= 50 && <Text style={c.conversationNote}>{t('Showing the latest 50 messages.')}</Text>}
     <View accessibilityLiveRegion="polite" style={c.messages}>{messages.map((m, index) => <View key={`${m.at}:${index}`} style={[c.bubble, m.from === 'buyer' ? c.buyer : c.seller]}>
@@ -165,7 +172,7 @@ function ChatThread({ enquiry, title, seller, token, refresh }: { enquiry: Buyer
     </ScrollView>
     {!!error && <Text accessibilityRole="alert" style={c.errorText}>{error}</Text>}
     {open ? <View style={c.composer}>
-      <TextInput accessibilityLabel={t('Message to seller')} placeholder={t('Type a message')} placeholderTextColor={colors.muted} multiline maxLength={2000} value={message} editable={!sending} onChangeText={value => { setMessage(value); requestId.current = ''; }} style={c.messageInput} />
+      <TextInput accessibilityLabel={t('Message to seller')} placeholder={t('Type a message')} placeholderTextColor={colors.muted} multiline maxLength={2000} value={message} editable={!sending} onChangeText={value => { setMessage(value); requestId.current = ''; }} style={[c.messageInput, noBar]} />
       <Pressable accessibilityRole="button" accessibilityLabel={t('Send message')} disabled={sending || !message.trim()} onPress={() => void send()} style={[c.send, (sending || !message.trim()) && { opacity: 0.5 }]}>{sending ? <ActivityIndicator color="white" /> : <Ionicons name="send" size={21} color="white" />}</Pressable>
     </View> : <View style={c.composer}><Text style={c.emptyText}>{t('This conversation is closed. You can still read the messages.')}</Text></View>}
   </View>;
@@ -195,13 +202,13 @@ function NewChat({ property, refresh, onSent }: { property: BuyerListing; refres
   const seller = property.seller || property.title;
   return <View style={c.thread}>
     <View style={c.threadHeader}><Pressable accessibilityRole="button" accessibilityLabel={t('Back to enquiries')} onPress={() => router.replace('/enquiries')} style={c.iconButton}><Ionicons name="arrow-back" size={23} color="white" /></Pressable><Avatar name={seller} /><View style={c.headerText}><Text numberOfLines={1} style={[c.chatName, c.headerName]}>{seller}</Text><Text numberOfLines={1} style={[c.preview, c.headerSub]}>{property.title}</Text></View></View>
-    <ScrollView style={c.messageScroll} contentContainerStyle={c.messageContent} keyboardShouldPersistTaps="handled">
+    <ScrollView showsVerticalScrollIndicator={false} style={c.messageScroll} contentContainerStyle={c.messageContent} keyboardShouldPersistTaps="handled">
       <Text style={c.conversationNote}>{t('Enquiry inside iSmart Realty · No mobile numbers shared')}</Text>
       <Text style={c.conversationNote}>{t('Write your first message to the seller below.')}</Text>
     </ScrollView>
     {!!error && <Text accessibilityRole="alert" style={c.errorText}>{error}</Text>}
     <View style={c.composer}>
-      <TextInput accessibilityLabel={t('Message to seller')} placeholder={t('Type a message')} placeholderTextColor={colors.muted} multiline maxLength={2000} value={message} editable={!sending} onChangeText={value => { setMessage(value); requestId.current = ''; }} style={c.messageInput} />
+      <TextInput accessibilityLabel={t('Message to seller')} placeholder={t('Type a message')} placeholderTextColor={colors.muted} multiline maxLength={2000} value={message} editable={!sending} onChangeText={value => { setMessage(value); requestId.current = ''; }} style={[c.messageInput, noBar]} />
       <Pressable accessibilityRole="button" accessibilityLabel={t('Send message')} disabled={sending || !message.trim()} onPress={() => void send()} style={[c.send, (sending || !message.trim()) && { opacity: 0.5 }]}>{sending ? <ActivityIndicator color="white" /> : <Ionicons name="send" size={21} color="white" />}</Pressable>
     </View>
   </View>;

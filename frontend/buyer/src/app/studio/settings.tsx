@@ -17,6 +17,7 @@ import type { Settings, SettingsItem } from '../../seller/lib/slot';
 import { font, palettes } from '../../seller/lib/theme';
 import { ChangePassword, DeleteAccount } from '../../seller/components/AccountForms';
 import NoticeList from '../../seller/components/NoticeList';
+import { routes } from '../../seller/components/StudioShell';
 import SettingsPage, { Action, Card, Choice, Field, Locked, Meta, Problem } from '../../seller/components/SettingsPage';
 import SignOutConfirm from '../../seller/components/SignOutConfirm';
 import StudioPage, { type Page } from '../../seller/components/StudioPage';
@@ -44,10 +45,12 @@ export default function SettingsRoute() {
 
 function Loaded({ data, origin, theme, language, perform }: Page) {
   // Goes new each time the bell asks for the notifications page.
-  const { notices: asked } = useLocalSearchParams<{ notices?: string }>();
+  const { notices: asked, from } = useLocalSearchParams<{ notices?: string; from?: string }>();
   const [sheet, setSheet] = useState<Sheet>(asked ? 'notifications' : '');
   const [shownFor, setShownFor] = useState(asked);
-  if (asked !== shownFor) { setShownFor(asked); if (asked) setSheet('notifications'); }
+  // Closing notifications that the bell opened goes back to the page the seller was on.
+  const [fromBell, setFromBell] = useState(!!asked);
+  if (asked !== shownFor) { setShownFor(asked); if (asked) { setSheet('notifications'); setFromBell(true); } }
   const [, setLoaded] = useState('');
   useEffect(() => { void loadTranslations(language).then(() => setLoaded(language)); }, [language]);
   const t = (text: string) => translateText(text, language) ?? text;
@@ -80,9 +83,11 @@ function Loaded({ data, origin, theme, language, perform }: Page) {
   // Buyer activity is marked as seen when the notifications page closes, so new rows stay highlighted while it is open.
   function close() {
     if (sheet === 'notifications' && activity[0]) notices.markSeen(activity.reduce((newest, a) => a.at > newest ? a.at : newest, ''));
-    setSheet(''); setProblem('');
+    const back = sheet === 'notifications' && fromBell && from ? routes[from] : undefined;
+    setSheet(''); setProblem(''); setFromBell(false);
+    if (back) router.replace(back);
   }
-  function show(next: Sheet) { setProblem(''); setOpenFaq(-1); if (next === 'business') setBusinessName(data.workspace.name); setSheet(next); }
+  function show(next: Sheet) { setFromBell(false); setProblem(''); setOpenFaq(-1); if (next === 'business') setBusinessName(data.workspace.name); setSheet(next); }
 
   // The list, in the words and order of the web page. Each row keeps its action by its place.
   const actions: (() => void)[] = [], toggles: (() => void)[] = [];

@@ -1,5 +1,5 @@
-// The records of the buyer's Legal page: each record costs a buyer coins the first time it is viewed (COIN_COSTS.recordView
-// for "Before buying", COIN_COSTS.reraView for the RERA tiles), and is free for that buyer ever after. A record is one tile with one set of details (survey number,
+// The records of the buyer's Legal page: each record costs a buyer coins the first time it is viewed (COIN_COSTS.landRecordView
+// for a land record, COIN_COSTS.reraView for the RERA tiles, COIN_COSTS.recordView for every other tile), and is free for that buyer ever after. A record is one tile with one set of details (survey number,
 // deed, tax number and so on).
 import type { Database } from '../types';
 import { COIN_COSTS, ensureCoins, refundCoins, spendCoins } from './coins';
@@ -21,7 +21,12 @@ const recordTiles: Record<string, string[]> = {
   'rera-agent': ['rera-agents'],
 };
 
-export const recordCost = (tile: string) => tile.startsWith('rera-') ? COIN_COSTS.reraView : COIN_COSTS.recordView;
+// 'plot-report' is the Land record tile; 'land-record' opens one plot's record from the survey page.
+export const recordCost = (tile: string) => tile === 'plot-report' || tile === 'land-record' ? COIN_COSTS.landRecordView : tile.startsWith('rera-') ? COIN_COSTS.reraView : COIN_COSTS.recordView;
+
+// The Court cases tile uses the plot record too, at the lower price, so only the case fields of it are sent.
+export const casesOnly = (data: Record<string, unknown>) =>
+  Object.fromEntries(['plot_no', 'court_cases', 'revenue_court_cases', 'court_cases_status'].filter(name => name in data).map(name => [name, data[name]]));
 
 // The tile a tool request belongs to, or "" when the tool is not one of these records. Land record and Court cases use the
 // same tools, so the app says which one in `view`.

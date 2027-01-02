@@ -115,4 +115,4 @@ export async function getPricePrediction(
 }
 
 
-export type BuyerVisit = { id: string; enquiryId: string; propertyId: string; scheduled: string; status: string; proposedBy: 'buyer' | 'seller'; buyerConfirmed: boolean; rescheduleCount: number; cancelReason: string; canChange: boolean; canReschedule: boolean };
+export type BuyerVisit = { id: string; enquiryId: string; propertyId: string; scheduled: string; status: string; proposedBy: 'buyer' | 'seller'; buyerConfirmed: boolean; rescheduleCount: number; cancelReason: string; canChange: boolean; canReschedule: boolean; canRate?: boolean; myRating?: number };

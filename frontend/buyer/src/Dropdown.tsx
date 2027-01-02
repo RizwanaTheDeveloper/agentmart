@@ -13,7 +13,7 @@ export type CustomEntry = { placeholder: string; preview?: (amount: number) => s
 // A labelled drop-down: tap the field, choose one option from the list. Works the same on web, Android and iOS.
 // searchable puts a search box at the top of the list; the first option (e.g. "All") always stays visible below it.
 // soft: a lavender pill field and a rounded list whose chosen row is tinted (used by the Filters sheet).
-export default function Dropdown({ title, options, value, onChange, inline, custom, searchable, compact, labelStyle, hideLabel, soft, shownNode, small, placeholder }: { title: string; options: Option[]; value: string; onChange: (next: string) => void; inline?: boolean; custom?: CustomEntry; searchable?: boolean; compact?: boolean; labelStyle?: object; hideLabel?: boolean; soft?: boolean; shownNode?: (option: Option) => ReactNode; small?: boolean; placeholder?: string }) {
+export default function Dropdown({ title, options, value, onChange, inline, custom, searchable, compact, labelStyle, hideLabel, soft, shownNode, small, placeholder, faint }: { title: string; options: Option[]; value: string; onChange: (next: string) => void; inline?: boolean; custom?: CustomEntry; searchable?: boolean; compact?: boolean; labelStyle?: object; hideLabel?: boolean; soft?: boolean; shownNode?: (option: Option) => ReactNode; small?: boolean; placeholder?: string; faint?: string }) {
   const [open, setOpen] = useState(false), [editing, setEditing] = useState(false), [text, setText] = useState(''), [query, setQuery] = useState('');
   const current = options.find(option => option.value === value);
   const needle = query.trim().toLowerCase();
@@ -25,7 +25,7 @@ export default function Dropdown({ title, options, value, onChange, inline, cust
   return <View style={[st.wrap, compact && { flexGrow: 0, flexBasis: 'auto' }, inline && { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '24%', minWidth: 0, overflow: 'hidden' }]}>
     {!hideLabel && <Text numberOfLines={1} style={[s.filterLabel, { fontSize: inline ? 11 : 12, marginBottom: 3 }, labelStyle]}>{title}</Text>}
     <Pressable accessibilityRole="button" accessibilityLabel={t('{title}: {v1}. Change', { title, v1: current?.label ?? value })} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={[st.field, small && st.smallField, soft && st.softField, soft && open && st.softFieldOpen]}>
-      {current && shownNode ? shownNode(current) : <Text numberOfLines={1} style={[st.value, soft && st.softValue, !current && !value && { color: colors.muted, fontWeight: '400' }]}>{current?.label ?? (value || placeholder)}</Text>}
+      {current && shownNode ? shownNode(current) : <Text numberOfLines={1} style={[st.value, soft && st.softValue, !current && !value && { color: colors.muted, fontWeight: '400' }, !!faint && { color: faint, fontWeight: '400' }]}>{current?.label ?? (value || placeholder)}</Text>}
       <Ionicons name="chevron-down" size={small ? 15 : 18} color={soft ? colors.green : colors.muted} />
     </Pressable>
     <Modal visible={open} transparent animationType="fade" onRequestClose={close}>

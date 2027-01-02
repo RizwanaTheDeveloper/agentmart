@@ -5,7 +5,7 @@ import type { Database } from '../types';
 // Coins: bought with Google Play Billing in the buyer app's Wallet. The server keeps every balance and checks every purchase with Google.
 export const COIN_PACKS: Record<string, number> = { coins_100: 100, coins_500: 500, coins_1000: 1000 };
 // What each paid feature costs. Airaa's first replies per buyer are free; after that each reply costs airaaReply coins.
-export const COIN_COSTS = { chatUnlock: 10, research: 25, registerView: 10, recordView: 3, reraView: 5, airaaReply: 3, airaaFreeReplies: 2, trendForecast: 5 } as const;
+export const COIN_COSTS = { chatUnlock: 10, research: 25, registerView: 10, landRecordView: 37, recordView: 3, reraView: 5, airaaReply: 3, airaaFreeReplies: 2, trendForecast: 5 } as const;
 
 const coinSchema = [
   "CREATE TABLE IF NOT EXISTS buyer_coin_accounts (user_id TEXT PRIMARY KEY REFERENCES buyer_users(id) ON DELETE CASCADE, balance INTEGER NOT NULL DEFAULT 0)",
@@ -92,13 +92,21 @@ export async function hasPaid(db: Database, userId: string, reason: string, ref:
 // Sellers start with a few coins for Airaa. Their wallet is a row in the coin tables under the id seller:<id>.
 export const SELLER_STARTING_COINS = 30;
 export const grantCoins = (db: Database, userId: string, amount: number, reason: string, ref = "") => addCoins(db, userId, amount, reason, ref);
+// Wallets already seen to be set up, so opening the Wallet does not ask the database about it every time.
+const readyWallets = new WeakMap<Database, Set<string>>();
 export async function sellerWalletId(db: Database, sellerId: string, email: string, name: string) {
   await ensureCoins(db);
   const id = `seller:${sellerId}`;
+  const ready = readyWallets.get(db) ?? new Set<string>();
+  readyWallets.set(db, ready);
+  if (ready.has(id)) return id;
   // The coin tables point at the buyer user table, so the seller wallet gets a placeholder row there. It cannot be signed in to.
   // The placeholder, the starting coins and their history line are saved together. The coins are given only when the wallet has no history yet.
   const existing = await db.prepare("SELECT id FROM buyer_coin_ledger WHERE id=?").bind(`starter:${id}`).first();
-  if (existing) return id;
+  if (existing) {
+    ready.add(id);
+    return id;
+  }
   const created = new Date().toISOString();
   await db.batch([
     db

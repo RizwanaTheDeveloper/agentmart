@@ -13,6 +13,7 @@ import { useAuth } from './auth/AuthProvider';
 import { colors, themed } from './theme';
 import { t } from './i18n';
 import AssistantChat from './AssistantChat';
+import RatingPopup from './RatingPopup';
 
 const destinations = [
   { path: '/discover', label: 'Discover', icon: 'search-outline' },
@@ -93,6 +94,7 @@ export default function BuyerNavigation({ children }: PropsWithChildren) {
         return <Pressable key={item.path} accessibilityRole="button" accessibilityLabel={t('Quick {v0}', { v0: item.label })} accessibilityState={{ selected }} onPress={() => router.navigate(item.path)} style={({ pressed }) => [s.bottomItem, pressed && s.pressed]}><View style={[s.bottomHalo, selected && s.bottomHaloOn]}><View style={[s.bottomIcon, selected && s.bottomIconOn]}><Ionicons name={item.icon} size={21} color={selected ? 'white' : colors.muted} /></View></View><Text numberOfLines={1} style={[s.bottomLabel, selected && { color: colors.green, fontWeight: '700' }]}>{t(item.label)}</Text></Pressable>;
       })}</View></SafeAreaView>}
     </View>
+    <RatingPopup />
     <Modal visible={!desktop && open} transparent animationType="fade" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
       <View style={s.overlay}>
         <Pressable accessibilityRole="button" accessibilityLabel={t('Dismiss buyer navigation')} onPress={() => setOpen(false)} style={StyleSheet.absoluteFill} />
