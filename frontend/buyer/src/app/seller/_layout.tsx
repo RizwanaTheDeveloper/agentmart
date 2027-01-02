@@ -34,7 +34,9 @@ export default function SellerLayout() {
   // Seller Studio needs a signed-in account. A signed-out seller goes to the seller sign-in screen.
   if (!auth.session) return <Redirect href={{ pathname: '/login', params: { workspace: 'seller' } }} />;
   // Android shows the seller web app (the Next.js UI) exactly as it is, in a WebView; the browser shows it in a frame (SellerWebStudio.web.tsx). iOS uses the native Studio.
-  if (Platform.OS === 'android' || Platform.OS === 'web') return <SellerWebStudio />;
+  // EXPO_PUBLIC_SELLER_UI=native in frontend/.env shows the native Studio on Android and the web too (restart Expo after changing it).
+  const showNextApp = (Platform.OS === 'android' || Platform.OS === 'web') && process.env.EXPO_PUBLIC_SELLER_UI !== 'native';
+  if (showNextApp) return <SellerWebStudio />;
   return <SellerStudioProvider page={pageForPath(pathname)}><SellerShell /></SellerStudioProvider>;
 }
 
