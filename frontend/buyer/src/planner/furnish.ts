@@ -5,13 +5,15 @@
 // it is never squeezed in. The same room always gets the same furniture. Pure functions. Lengths in centimetres.
 import { CATALOG_BY_ID } from './catalog.ts';
 import type { RoomKind } from './engine.ts';
+import { frameOf, sideFaces, zoneAt, type Zone } from './compass.ts';
 import { newId, type DocItem, type DocOpening } from './model.ts';
 import { seatPlan } from './seating.ts';
+import { VASTU_PROFILES, type VastuRule } from './vastu-rules.ts';
 import { BED_SIDE, bedSides, boxCorners, boxIn, boxesOverlap, coversGlass, doorZones, doorsConnected, heightOf, isFlat, itemBoxes, mayOverlap, shapeOf, frontZone, windowZone, type Box } from './validate.ts';
 
 export type Side = 'N' | 'E' | 'S' | 'W';
 // The doors and windows round a room: where they are (at), or only which sides have one. screen: the side an audience faces.
-export type RoomOpenings = { doors?: Side[]; windows?: Side[]; at?: DocOpening[]; screen?: Side };
+export type RoomOpenings = { doors?: Side[]; windows?: Side[]; at?: DocOpening[]; screen?: Side; compass?: number }; // compass: true north of the plan (compass.ts) when shops are set out by Vastu
 export type Area = { x: number; y: number; w: number; h: number };
 const SIDES: Side[] = ['N', 'E', 'S', 'W'], ROT: Record<Side, number> = { N: 0, E: 90, S: 180, W: 270 };
 const opposite = (s: Side) => SIDES[(SIDES.indexOf(s) + 2) % 4];
@@ -211,7 +213,7 @@ function kitchen(room: Room, label: string) {
       if (!hob) { const u = main.w < 160 ? 0 : keep(sinkU > 0 ? -main.w * 0.28 : main.w * 0.28, 60); hob = on(r, 'stove', main, u); s += side === 'E' ? 3 : 0; }
       if (hob) s += 12;
       if (on(r, 'kitchen-sink', main, sinkU) || on(r, 'kitchen-sink', main, keep(turn ? 0 : -main.w * 0.25, 80)) || on(r, 'kitchen-sink', main, keep(-main.w, 60), { w: 60 }) || on(r, 'kitchen-sink', main, keep(main.w, 60), { w: 60 })) s += 8;
-      if (r.wallAny([['fridge'], ['fridge', { w: 60, d: 65 }]], (_, t, it) => corner(t) * 10 + Math.hypot(it.x - main.x, it.y - main.y) / 100 + (it.rot === main.rot ? 0 : 1), SIDES.filter(x => anyWall || !r.has(x)))) s += 6;
+      if (r.wallAny([['fridge'], ['fridge', { w: 60, d: 65 }]], (_, t, it) => r.items.some(k => k.cat === 'counter' && boxesOverlap(it, k, 0.01)) ? NEVER : corner(t) * 10 + Math.hypot(it.x - main.x, it.y - main.y) / 100 + (it.rot === main.rot ? 0 : 1), SIDES.filter(x => anyWall || !r.has(x)))) s += 6;
       if (/dining/.test(label) && dining(r)) s += 14;
       // The cook has to reach the hob and the sink from the door.
       if (!r.ok(r.items[r.items.length - 1])) { const last = r.items.pop()!; if (!r.ok(last)) s -= 20; r.items.push(last); }
@@ -262,7 +264,7 @@ function audience(room: Room, screen: Side, own: boolean) {
 }
 const screenSide = (room: Room): Side => { const wide = [...room.doors].sort((a, b) => b.width - a.width)[0]; return wide && wide.style === 'opening' && wide.width > 250 ? room.sideOf(wide) : opposite(wide ? room.sideOf(wide) : 'S'); };
 
-function racks(room: Room, name = 'rack', n = 40) { const sides = [...SIDES].sort((a, b) => Number(room.has(a)) - Number(room.has(b)) || room.len(b) - room.len(a)); return room.row(name, n, sides) || room.row(name, 1, sides, { w: 60, d: 30 }) || room.row(name, 1, sides, { w: 45, d: 25 }); }
+function racks(room: Room, name = 'rack', n = 40, heavy: Side[] = []) { const sides = [...SIDES].sort((a, b) => Number(room.has(a)) - Number(room.has(b)) || Number(heavy.includes(b)) - Number(heavy.includes(a)) || room.len(b) - room.len(a)); return room.row(name, n, sides) || room.row(name, 1, sides, { w: 60, d: 30 }) || room.row(name, 1, sides, { w: 45, d: 25 }); }
 function tables(room: Room, cats: string[]) {
   const px = 215, py = 245, nx = Math.max(1, Math.floor((room.c.w - 60) / px)), ny = Math.max(1, Math.floor((room.c.h - 60) / py)); let n = 0;
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (room.put(room.make(cats[(i + j) % cats.length], room.c.x + room.c.w * (i + 0.5) / nx, room.c.y + room.c.h * (j + 0.5) / ny, 0), room.items.length < 12)) n++;
@@ -276,6 +278,18 @@ function frontDesk(room: Room, w = 180) {
     const b = boxIn(d, 0, -d.d / 2 - 35, 55, 55); if (room.put(room.make('office-chair', b.x, b.y, d.rot))) return d; room.items.length = n;
   }
   return room.wall('reception', (s) => (room.has(s) ? 9 : 0), { w: 110 });
+}
+
+// A shop's cash counter by Vastu: in its south-west or south, the cashier facing north or east, wherever the doors leave room for it.
+function cashCounter(room: Room, w: number, north: number) {
+  const { cash, cashFace } = VASTU_PROFILES.commercial.rules, frame = frameOf([{ x: room.c.x, y: room.c.y }, { x: room.c.x + room.c.w, y: room.c.y + room.c.h }], north);
+  const cost = (r: VastuRule, z: Zone) => r.good.includes(z) ? 0 : r.ok.includes(z) ? 1 : r.avoid.includes(z) ? 4 : 2.5;
+  const tries = SIDES.flatMap(s => [w, 110].flatMap(width => [0, 0.15, 0.3, 0.5, 0.7, 0.85, 1].flatMap(t => {
+    const d = room.against('reception', s, GAP + width / 2 + (room.len(s) - 2 * GAP - width) * t, { w: width }, 95); if (!d) return [];
+    return [{ d, c: 3 * cost(cash!, zoneAt(d, frame)) + cost(cashFace!, sideFaces(opposite(s), north)) + (width < w ? 1 : 0) }];
+  }))).sort((a, b) => a.c - b.c);
+  for (const { d } of tries) { const n = room.items.length; if (!room.put(d)) continue; const b = boxIn(d, 0, -d.d / 2 - 35, 55, 55); if (room.put(room.make('office-chair', b.x, b.y, d.rot))) return d; room.items.length = n; }
+  return frontDesk(room, w);
 }
 
 // Furniture for one room. c: its clear area. Rotation follows the 2D symbols: at 0 a piece has its back to the north.
@@ -304,7 +318,7 @@ export function furnishArea(kind: RoomKind, name: string, x0: number, y0: number
   else if (is(/restaurant|caf[eé]/)) { frontDesk(room, 140); tables(room, a > 30 ? ['dining-4', 'round-table'] : ['round-table']); room.plant(2); }
   else if (is(/^gym/)) { const lit = [...SIDES].sort((p, q) => Number(room.has(q, 'window')) - Number(room.has(p, 'window'))); room.row('treadmill', Math.min(5, Math.floor(a / 6)), lit, {}, 40); room.row('gym-bench', Math.min(4, Math.floor(a / 7)), lit.reverse(), {}, 60); room.wall('rack', (_, t) => corner(t), { w: 120, d: 40 }); }
   else if (is(/^spa/)) { const sides = [...SIDES].sort((p, q) => Number(room.has(p)) - Number(room.has(q)) || room.len(q) - room.len(p)); room.row('massage-table', Math.max(1, Math.min(4, Math.floor(a / 7))), sides, {}, 90); room.wall('basin', (_, t) => corner(t)); room.wall('rack', (_, t) => corner(t)); room.plant(); }
-  else if (is(/shop/)) { frontDesk(room, 140); racks(room, 'rack', Math.min(30, Math.floor(a / 1.6))); if (Math.min(w, h) > 420) for (let y = y0 + 210; y < y0 + h - 160; y += 230) for (let x = x0 + 230; x < x0 + w - 200; x += 91) { room.put(room.make('rack', x, y - 23, 180), room.items.length < 20); room.put(room.make('rack', x, y + 23, 0), room.items.length < 20); } }
+  else if (is(/shop/)) { if (open.compass === undefined) frontDesk(room, 140); else cashCounter(room, 140, open.compass); racks(room, 'rack', Math.min(30, Math.floor(a / 1.6)), open.compass === undefined ? [] : SIDES.filter(s => /[SW]/.test(sideFaces(s, open.compass)) && !/[NE]/.test(sideFaces(s, open.compass)))); if (Math.min(w, h) > 420) for (let y = y0 + 210; y < y0 + h - 160; y += 230) for (let x = x0 + 230; x < x0 + w - 200; x += 91) { room.put(room.make('rack', x, y - 23, 180), room.items.length < 20); room.put(room.make('rack', x, y + 23, 0), room.items.length < 20); } }
   else if (is(/^admin office|^office|^reception/) && kind !== 'living') office(room);
   else if (is(/study|office|library|security|projection|staff room/)) {
     if (is(/staff room/)) { dining(room, 8); racks(room, 'wardrobe', 1); room.wallAny([['sofa-2']], (_, t) => corner(t)); }

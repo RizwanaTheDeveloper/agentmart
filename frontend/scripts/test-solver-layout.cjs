@@ -14,7 +14,7 @@ const typed = (m, type, o = {}) => ({ ...m.withTypeSize({ ...m.defaultInput(), w
 function asAnswer(m, asked, plan) {
   const rooms = m.roomsIn(asked, plan), id = new Map([...rooms].map(([k, r]) => [r.id, k])), start = m.startFrom(asked, plan).start;
   const floors = plan.floors.map((f, floor) => {
-    const inside = f.rooms.filter(r => !r.outside), out = { floor, rooms: [], extras: [], doors: f.doors.map(d => ({ from: d.from === null ? null : id.get(d.from) ?? d.from, to: id.get(d.room) ?? d.room })) };
+    const inside = f.rooms.filter(r => !r.outside), out = { floor, rooms: [], extras: [], doors: f.doors.filter(d => !d.exit).map(d => ({ from: d.from === null ? null : id.get(d.from) ?? d.from, to: id.get(d.room) ?? d.room })) };
     inside.forEach((r, k) => { const { role, x, y, w, h } = start.floors[floor][k]; if (role === 'room') out.rooms.push({ id: id.get(r.id), x, y, w, h }); else out.extras.push({ id: r.id, role, x, y, w, h }); });
     return out;
   });

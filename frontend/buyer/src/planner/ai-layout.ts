@@ -87,7 +87,7 @@ function matchRooms(request: SolveRequest, plan: Plan): Map<string, Room> | null
       if (want.length !== have.length) return null;
       const pairs = want.flatMap(r => have.map(room => {
         const beside = isBath(type) ? request.links.filter(l => l.a === r.id || l.b === r.id).map(l => out.get(l.a === r.id ? l.b : l.a)).filter(x => x !== undefined) : [];
-        return { r, room, cost: zoneStep(room.vz, r.zones![0]) + Math.min(1, areaGap(room.area, r.target!.width * r.target!.length)) + (isBath(type) && !beside.some(b => sharedWall(b, room) >= LINK_WALL) ? 3 : 0) };
+        return { r, room, cost: zoneStep(room.zone, r.zones![0]) + Math.min(1, areaGap(room.area, r.target!.width * r.target!.length)) + (isBath(type) && !beside.some(b => sharedWall(b, room) >= LINK_WALL) ? 3 : 0) };
       })).sort((a, b) => a.cost - b.cost);
       const used = new Set<Room>();
       for (const p of pairs) if (!out.has(p.r.id) && !used.has(p.room)) { out.set(p.r.id, p.room); used.add(p.room); }
@@ -109,7 +109,7 @@ export function laidOut(request: SolveRequest, plan: Plan): { layout: LaidOut; r
 export function layoutOf(plan: Plan, rooms: Map<string, Room>): LaidOut {
   const idOf = new Map([...rooms].map(([id, r]) => [r.id, id]));
   return { footprint: plan.shell, floors: plan.floors.map((f, floor) => ({
-    floor, doors: f.doors.map(d => ({ from: d.from === null ? null : idOf.get(d.from) ?? d.from, to: idOf.get(d.room) ?? d.room })),
+    floor, doors: f.doors.filter(d => !d.exit).map(d => ({ from: d.from === null ? null : idOf.get(d.from) ?? d.from, to: idOf.get(d.room) ?? d.room })),
     spaces: f.rooms.map((r): LaidSpace => {
       const open = r.outside || r.kind === 'parking' || r.kind === 'garden' || r.kind === 'pool';
       return { id: idOf.get(r.id) ?? r.id, name: r.name, role: idOf.has(r.id) ? 'room' : open ? 'open' : r.kind === 'stairs' ? 'stairs' : /^(Passage|Corridor)/i.test(r.name) ? 'passage' : 'other', rect: { x: r.x, y: r.y, w: r.w, h: r.h }, clear: r.inner, windows: windowSidesOf(plan, floor, r), ...(r.outdoor ? { openAir: true } : {}) };
@@ -132,7 +132,7 @@ function matchOf(request: SolveRequest, plan: Plan, rooms: Map<string, Room>): M
   for (const r of request.rooms) {
     const room = rooms.get(r.id)!, want = r.target!.width * r.target!.length, gap = areaGap(room.area, want), sides = windowSidesOf(plan, r.floor, room);
     // The compass area is that of the house, as in the Vastu review, also where the house is smaller than the ground it may stand on.
-    zone(r.name, r.floor, r.zones![0], room.vz);
+    zone(r.name, r.floor, r.zones![0], room.zone);
     score += WEIGHT.size * Math.max(0, 1 - gap); mark(sizes, gap <= SIZE_CLOSE, { room: r.name, floor: r.floor, kind: 'size', want: String(Math.round(want)), got: String(Math.round(room.area)) });
     if (r.windowSides?.length) { const have = r.windowSides.filter(s => sides.includes(s)); score += WEIGHT.window * have.length / r.windowSides.length; mark(windows, have.length === r.windowSides.length, { room: r.name, floor: r.floor, kind: 'window', want: r.windowSides.filter(s => !have.includes(s)).join(', '), got: '' }); }
   }

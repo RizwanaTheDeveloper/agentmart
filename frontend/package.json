@@ -18,7 +18,7 @@
     "test:nearby-map": "node --experimental-strip-types --test scripts/test-nearby-map.cjs",
     "test:calculators": "node --experimental-strip-types --test scripts/test-calculators.cjs",
     "test:solver": "node --experimental-strip-types --test scripts/test-solver-layout.cjs",
-    "test:planner": "node --experimental-strip-types --test scripts/test-planner.cjs scripts/test-planner-design.cjs scripts/test-planner-pinch.cjs",
+    "test:planner": "node --experimental-strip-types --test scripts/test-planner.cjs scripts/test-planner-design.cjs scripts/test-planner-pinch.cjs scripts/test-planner-outside-stairs.cjs scripts/test-planner-vastu.cjs",
     "build:studio": "node scripts/build-planner-studio.mjs",
     "typecheck:studio": "tsc -p planner-studio",
     "test:currency": "node --experimental-strip-types --test scripts/test-currency.cjs",

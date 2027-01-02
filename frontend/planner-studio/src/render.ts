@@ -3,12 +3,14 @@ import { CATALOG_BY_ID } from '../../buyer/src/planner/catalog.ts';
 import { bounds, centroid, compoundGates, dist, gardenTrees, GATE, roadEdge, floorWalls, formatArea, formatLength, isRect, isWalled, pointInPolygon, railings, roomClear, type DocDim, type DocFloor, type DocItem, type DocOpening, type DocRoom, type Pt, type WallSeg } from '../../buyer/src/planner/model.ts';
 import { FURN_LINE as FURN, symbolOf } from '../../buyer/src/planner/symbols.ts';
 import { doorZones, isFlat, itemBoxes } from '../../buyer/src/planner/validate.ts';
-import { roomStairs, type StairPlan } from '../../buyer/src/planner/stairs.ts';
+import { roomStairs, type StairRect } from '../../buyer/src/planner/stairs.ts';
+import { outsideStairs } from '../../buyer/src/planner/outside-stairs.ts';
 import { buildingDims, dimOffset, entity, itemCorners, itemRotateHandle, labelBox, roomHandles, type AutoDim } from './ops.ts';
 import { floor, toScreen, type Studio } from './state.ts';
+import { drawSigns, drawZones } from './vastu-view.ts';
 
 export const BRAND = '#6534DC';
-const INK = '#2E2A3D', SOFT = '#8C87A0', WALL = '#34304A';
+const INK = '#2E2A3D', SOFT = '#8C87A0', WALL = '#34304A', EXIT = '#0B7A45';
 const ROOM_FILL: Record<string, string> = {
   bed: '#EFE9FD', living: '#F4F0FF', hall: '#F1ECFC', unit: '#EEE8FD', kitchen: '#FFF4E3', bath: '#E4F1FC', pooja: '#FFF8E2', stairs: '#ECEEF3',
   lift: '#E3E4EA', parking: '#EDEDF0', open: '#F6F5F8', room: '#F8F6FC', garden: '#E2F3E0', pool: '#D5ECFA',
@@ -31,7 +33,15 @@ export function render(ctx: CanvasRenderingContext2D, st: Studio, dpr: number) {
     ctx.setLineDash([]);
   }
   for (const r of f.rooms) { path(ctx, r.pts); ctx.fillStyle = roomFill(r); ctx.fill(); if (r.walls === false || r.outdoor) { ctx.setLineDash([px(5), px(4)]); ctx.strokeStyle = r.outdoor ? '#7DB37A' : SOFT; ctx.lineWidth = px(1.2); ctx.stroke(); ctx.setLineDash([]); } }
-  for (const r of f.rooms) { const sp = roomStairs(st.doc, st.fi, r); if (sp) drawStairs(ctx, sp, px); }
+  drawZones(ctx, st, px);
+  for (const r of f.rooms) { const sp = roomStairs(st.doc, st.fi, r); if (sp) drawStairs(ctx, { steps: sp.steps, landings: sp.landing ? [sp.landing] : [], up: sp.up }, px); }
+  // Stairs outside the house: this floor's flights, on their whole footprint.
+  const outer = outsideStairs(st.doc);
+  if (outer) {
+    const q = outer.rect, here = <T extends { storey: number }>(list: T[]) => list.filter(p => p.storey === st.fi);
+    ctx.fillStyle = PAVED; ctx.fillRect(q.x, q.y, q.w, q.h); ctx.strokeStyle = '#8C8FA0'; ctx.lineWidth = px(1); ctx.strokeRect(q.x, q.y, q.w, q.h);
+    drawStairs(ctx, { steps: here(outer.steps), landings: here(outer.landings), up: outer.ups[st.fi] ?? [] }, px);
+  }
   const segs = floorWalls(f);
   ctx.lineCap = 'square';
   for (const w of segs) { ctx.strokeStyle = w.manual ? '#4A4566' : WALL; ctx.lineWidth = w.t; ctx.beginPath(); ctx.moveTo(w.a.x, w.a.y); ctx.lineTo(w.b.x, w.b.y); ctx.stroke(); }
@@ -52,16 +62,17 @@ export function render(ctx: CanvasRenderingContext2D, st: Studio, dpr: number) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   for (const r of f.rooms) roomText(ctx, st, f, r, segs, lines);
   if (st.snapAt) { const p = toScreen(st, st.snapAt); ctx.strokeStyle = BRAND; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, Math.PI * 2); ctx.stroke(); }
+  drawSigns(ctx, st);
   draftText(ctx, st);
   scaleBar(ctx, st);
   compass(ctx, st);
 }
 
 // The stair's treads and half landing (the same geometry the 3D view builds), with the walking line and an arrow going up.
-function drawStairs(ctx: CanvasRenderingContext2D, sp: StairPlan, px: (n: number) => number) {
+function drawStairs(ctx: CanvasRenderingContext2D, sp: { steps: StairRect[]; landings: StairRect[]; up: Pt[] }, px: (n: number) => number) {
   ctx.lineWidth = px(1); ctx.strokeStyle = '#8C8FA0'; ctx.fillStyle = '#E4E6EC';
   for (const s of sp.steps) { ctx.fillRect(s.x, s.y, s.w, s.h); ctx.strokeRect(s.x, s.y, s.w, s.h); }
-  if (sp.landing) { const l = sp.landing; ctx.fillStyle = '#EDEEF2'; ctx.fillRect(l.x, l.y, l.w, l.h); ctx.strokeRect(l.x, l.y, l.w, l.h); }
+  for (const l of sp.landings) { ctx.fillStyle = '#EDEEF2'; ctx.fillRect(l.x, l.y, l.w, l.h); ctx.strokeRect(l.x, l.y, l.w, l.h); }
   const u = sp.up; if (u.length < 2) return;
   ctx.strokeStyle = INK; ctx.lineWidth = px(1.3); ctx.beginPath(); u.forEach((p, k) => k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
   const a = u[u.length - 2], b = u[u.length - 1], ang = Math.atan2(b.y - a.y, b.x - a.x), hd = px(9);
@@ -75,13 +86,14 @@ function path(ctx: CanvasRenderingContext2D, pts: Pt[]) { ctx.beginPath(); pts.f
 function distToSeg(p: Pt, a: Pt, b: Pt) { const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0; return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t); }
 
 function drawPlot(ctx: CanvasRenderingContext2D, st: Studio, px: (n: number) => number) {
-  const { w, h, setbacks: sb, road } = st.doc.plot, roadW = 300;
-  // Road along its side of the plot.
+  const { w, h, setbacks: sb } = st.doc.plot, roadW = 300;
+  // The road along its side of the plot, and the second one of a corner plot.
+  for (const road of [st.doc.plot.road, st.doc.plot.road2]) { if (!road) continue;
   ctx.fillStyle = '#D9D6E3';
   const r = road === 'N' ? [0, -roadW - 60, w, roadW] : road === 'S' ? [0, h + 60, w, roadW] : road === 'E' ? [w + 60, 0, roadW, h] : [-roadW - 60, 0, roadW, h];
   ctx.fillRect(r[0], r[1], r[2], r[3]);
   ctx.save(); ctx.translate(r[0] + r[2] / 2, r[1] + r[3] / 2); if (road === 'E' || road === 'W') ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = '#77738A'; ctx.font = `600 ${px(12)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ROAD', 0, 0); ctx.restore();
+  ctx.fillStyle = '#77738A'; ctx.font = `600 ${px(12)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ROAD', 0, 0); ctx.restore(); }
   const pts = st.doc.plot.pts, inset = st.doc.plot.inset;
   ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#B9B4CC'; ctx.lineWidth = px(1.5);
   if (pts) { path(ctx, pts); ctx.fill(); ctx.stroke(); } else { ctx.fillRect(0, 0, w, h); ctx.strokeRect(0, 0, w, h); }
@@ -171,6 +183,7 @@ function drawOpening(ctx: CanvasRenderingContext2D, o: DocOpening, t: number, px
     // No door: the edge of the floor finish across the gap.
     ctx.lineWidth = px(1); ctx.setLineDash([px(4), px(4)]); ctx.beginPath(); for (const y of [-t / 2, t / 2]) { ctx.moveTo(-half, y); ctx.lineTo(half, y); } ctx.stroke(); ctx.setLineDash([]);
   } else {
+    if (o.style === 'exit') ctx.strokeStyle = EXIT;
     const dir = o.flip ? -1 : 1, leaves = o.style === 'double' || o.style === 'main' ? 2 : 1;
     if (o.style === 'sliding') { ctx.lineWidth = px(2.5); ctx.beginPath(); ctx.moveTo(-half, -t / 4); ctx.lineTo(half * 0.1, -t / 4); ctx.moveTo(-half * 0.1, t / 4); ctx.lineTo(half, t / 4); ctx.stroke(); }
     else {
@@ -183,6 +196,13 @@ function drawOpening(ctx: CanvasRenderingContext2D, o: DocOpening, t: number, px
       };
       if (leaves === 2) { leaf(-half, half, 1); leaf(half, half, -1); }
       else if (o.hingeEnd) leaf(half, o.width, -1); else leaf(-half, o.width, 1);
+    }
+    if (o.style === 'exit') {
+      // The EXIT sign, on the side of the wall away from the leaf and the right way up.
+      const sign = 'EXIT'; ctx.setLineDash([]); ctx.font = `700 ${px(10)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const w = ctx.measureText(sign).width + px(10), h = px(15);
+      ctx.translate(0, -dir * (t / 2 + px(3) + h / 2)); if (Math.cos(o.angle * Math.PI / 180) < -0.01) ctx.rotate(Math.PI);
+      ctx.fillStyle = EXIT; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.fillStyle = '#FFFFFF'; ctx.fillText(sign, 0, px(0.5));
     }
   }
   ctx.restore();
@@ -339,6 +359,7 @@ function scaleBar(ctx: CanvasRenderingContext2D, st: Studio) {
 function compass(ctx: CanvasRenderingContext2D, st: Studio) {
   const x = st.width - 30, y = 30;
   ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(x, y, 18, 0, Math.PI * 2); ctx.fill();
+  ctx.save(); ctx.translate(x, y); ctx.rotate((st.doc.north ?? 0) * Math.PI / 180); ctx.translate(-x, -y); // true north
   ctx.fillStyle = BRAND; ctx.beginPath(); ctx.moveTo(x, y - 13); ctx.lineTo(x + 6, y + 4); ctx.lineTo(x, y); ctx.lineTo(x - 6, y + 4); ctx.closePath(); ctx.fill();
-  ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('N', x, y + 11);
+  ctx.font = '700 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('N', x, y + 11); ctx.restore();
 }

@@ -1,7 +1,7 @@
 // Furniture and fittings the house planner can place. Sizes are centimetres (width × depth × height).
 // `shape` picks the top-view symbol drawn in 2D. `model`: the low-poly 3D model (Kenney Furniture/Nature Kit, CC0, in
 // frontend/planner-studio/models), stretched to the item's size; without one the 3D view draws a simple block.
-export type Shape = 'bed' | 'sofa' | 'chair' | 'table' | 'dining' | 'round' | 'wc' | 'basin' | 'shower' | 'tub' | 'counter' | 'stove' | 'fridge' | 'sink' | 'wardrobe' | 'desk' | 'shelf' | 'tv' | 'plant' | 'car' | 'pooja' | 'washer' | 'rug' | 'seats' | 'screen' | 'reception' | 'bay' | 'cubicle' | 'gym' | 'bench' | 'box';
+export type Shape = 'bed' | 'sofa' | 'chair' | 'table' | 'dining' | 'round' | 'wc' | 'basin' | 'shower' | 'tub' | 'counter' | 'stove' | 'fridge' | 'sink' | 'wardrobe' | 'desk' | 'shelf' | 'tv' | 'plant' | 'car' | 'pooja' | 'washer' | 'rug' | 'seats' | 'screen' | 'reception' | 'bay' | 'cubicle' | 'gym' | 'bench' | 'sump' | 'tank' | 'fountain' | 'box';
 export type CatalogItem = { id: string; name: string; group: 'Bedroom' | 'Living' | 'Dining' | 'Kitchen' | 'Bathroom' | 'Office' | 'Business' | 'Outdoor'; shape: Shape; w: number; d: number; h: number; model?: string; color?: string; retired?: boolean }; // color: of the plain block drawn when there is no model
 
 export const CATALOG: CatalogItem[] = [
@@ -47,6 +47,10 @@ export const CATALOG: CatalogItem[] = [
   { id: 'treadmill', name: 'Treadmill', group: 'Business', shape: 'gym', w: 80, d: 180, h: 130, color: '#5A6072' },
   { id: 'gym-bench', name: 'Weight bench', group: 'Business', shape: 'bench', w: 60, d: 130, h: 50, color: '#5A6072' },
   { id: 'massage-table', name: 'Massage table', group: 'Business', shape: 'bench', w: 75, d: 190, h: 70, color: '#C9DCD2' },
+  { id: 'tank-under', name: 'Underground water tank', group: 'Outdoor', shape: 'sump', w: 200, d: 150, h: 3, color: '#8FC4E8' },
+  { id: 'tank-over', name: 'Overhead water tank', group: 'Outdoor', shape: 'tank', w: 130, d: 130, h: 150, color: '#2F3540' }, // in 3D it stands on the roof
+  { id: 'electric-panel', name: 'Electrical panel', group: 'Outdoor', shape: 'box', w: 60, d: 25, h: 120, color: '#9AA3B2' },
+  { id: 'fountain', name: 'Fountain', group: 'Outdoor', shape: 'fountain', w: 150, d: 150, h: 70, color: '#C9CCD6' },
   { id: 'car', name: 'Car', group: 'Outdoor', shape: 'car', w: 180, d: 450, h: 150 },
   { id: 'tree', name: 'Tree', group: 'Outdoor', shape: 'plant', w: 200, d: 200, h: 450, model: 'outdoor_tree_oak' },
   { id: 'palm', name: 'Palm tree', group: 'Outdoor', shape: 'plant', w: 220, d: 220, h: 600, model: 'outdoor_tree_palm' },

@@ -324,6 +324,13 @@ const cellWidth = (c: Cell) => c.guest ? Math.min(20, Math.max(c.parts[0].w, c.p
 // Vastu in mind from the start. These are wishes, weighed against wall lines and room sizes in the same unit (a foot of a room's length), never rules.
 export type Compass = (r: Rect4, house: Rect4) => CompassZone;
 type Rect4 = { x: number; y: number; w: number; h: number };
+// What the whole building loses by its directions, in points of the Vastu score (engine.ts): for buildings whose floors need not stand on the walls below.
+export type Rate = (floors: LRoomP[][], shell: Rect4) => number;
+// Changes to the usual arrangement. main: the main bedroom stands at the road beside the entry, its bath behind it. order: the groups of each floor's two stacks.
+type Tune = { main?: boolean; order?: number[][][] };
+const TRIES = 60;
+const TIGHT = 40; // for a room that comes out narrower than it can be used
+const tight = (floors: LRoomP[][]) => floors.reduce((n, f) => n + f.filter(r => { const m = r.outside || r.outdoor ? null : minimumFor(r)?.min; return m && (Math.min(r.w, r.h) - 1.15 < m.w || (r.w - 1.15) * (r.h - 1.15) < m.area); }).length, 0);
 const LONGER = 1.25; // for a foot of the house's depth, when arrangements are compared
 const CENTRE = 40; // for filling the middle ninth of a floor with kitchen or bathrooms
 // against: outside the good and the acceptable zones; fair: in an acceptable one, or for a room without any, outside its good ones.
@@ -348,14 +355,31 @@ const HOMES = new Set<BuildingType>(['house', 'villa', 'mansion']); // whose upp
 // a front row along the road (entry in the middle), a stack of rooms on each side of the corridor, and on the ground floor
 // side lawns and a back garden with the outdoor spaces. Every floor shares the same outline so the walls stack.
 // The rooms are first tried in related groups; when only a plainer arrangement fits the plot, that one is used.
-export function layoutProgram(i: PlanInput, spaces: Space[], W: number, D: number, mirror: boolean, reverse: boolean, compass?: Compass) {
+export function layoutProgram(i: PlanInput, spaces: Space[], W: number, D: number, mirror: boolean, reverse: boolean, compass?: Compass, rate?: Rate) {
   let best: ReturnType<typeof arrange> | null = null;
   let whole: ReturnType<typeof arrange> | null = null;
   // Ways to share the rooms out over the floors.
   const home = HOMES.has(i.type || 'house'), shares: Share[] = [{}, ...(home && i.levels > 2 ? [{ swap: true }] : []), ...(home && compass && i.levels > 1 && spaces.some(isGarage) ? [{ back: true }] : [])];
+  // Floors that stand for themselves: the rooms change places beside the corridor while that raises the score. (A theatre's hall, stage and stores keep their order.)
+  const free = rate && compass && !(home && i.levels > 1) && i.type !== 'theatre' ? rate : null, fit = (q: ReturnType<typeof arrange>) => q.scale >= 0.999 && !q.dropped;
+  const settle = (how: Grouping, share: Share, main: boolean) => {
+    const at = (order?: number[][][]) => { const q = arrange(i, spaces, W, D, mirror, reverse, how, share, compass, { main, order }); return Object.assign(q, { cost: fit(q) ? free!(q.floors, q.shell) + TIGHT * tight(q.floors) + LONGER * q.shell.h : Infinity }); };
+    const first = at(), ids = first.order[0].flat(), starts = [first];
+    // One floor: every way to share its groups over the two sides is tried, and the best three are improved.
+    if (i.levels === 1 && first.order[0][1].length && ids.length <= 6) for (let m = 1; m < (1 << ids.length) - 1; m++) starts.push(at([[ids.filter((_, k) => m >> k & 1), ids.filter((_, k) => !(m >> k & 1))]]));
+    const climb = (now: typeof first) => {
+      for (let again = fit(now), tries = 0; again && tries < TRIES;) {
+        again = false;
+        for (const order of changes(now.order, now.alike)) { if (++tries > TRIES) break; const q = at(order); if (q.cost < now.cost - 0.2) { now = q; again = true; break; } }
+      }
+      return now;
+    };
+    return starts.sort((a, b) => a.cost - b.cost).slice(0, 3).map(climb).reduce((a, b) => b.cost < a.cost ? b : a);
+  };
   for (const how of compass ? BY_COMPASS : GROUPINGS) for (const share of shares) {
     if (!how.bands && compass && whole?.stacked) continue; // small rooms on their own are long strips, whatever their direction
-    const lay = arrange(i, spaces, W, D, mirror, reverse, how, share, compass);
+    let lay = free ? settle(how, share, false) : arrange(i, spaces, W, D, mirror, reverse, how, share, compass);
+    if (free && home) { const other = settle(how, share, true);  if (fit(other) && (!fit(lay) || other.cost < lay.cost)) lay = other; }
     // The first that fits, unless another also puts the rooms upstairs on the walls below.
     if (lay.scale >= 0.999 && !lay.dropped) {
       if (compass) { if (lay.stacked && (!whole?.stacked || lay.cost < whole.cost - 1e-6)) whole = lay; else whole ??= lay; } // by direction: the best of them all
@@ -365,17 +389,28 @@ export function layoutProgram(i: PlanInput, spaces: Space[], W: number, D: numbe
   }
   return whole ?? best!;
 }
-function arrange(i: PlanInput, spaces: Space[], W: number, D: number, mirror: boolean, reverse: boolean, how: Grouping, share: Share = {}, compass?: Compass) {
+// Every order one step away: two groups of a floor change places, or one moves to the other side of the corridor.
+function* changes(order: number[][][], alike: string[][]): Generator<number[][][]> {
+  const with_ = (f: number, sides: number[][]) => order.map((o, k) => k === f ? sides : o);
+  for (let f = 0; f < order.length; f++) {
+    const all = order[f].flatMap((ids, s) => ids.map((id, p) => ({ id, s, p })));
+    for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) if (alike[f][all[a].id] !== alike[f][all[b].id]) { const s = order[f].map(q => [...q]); s[all[a].s][all[a].p] = all[b].id; s[all[b].s][all[b].p] = all[a].id; yield with_(f, s); }
+    if (order[f][1].length) for (const x of all) if (order[f][x.s].length > 1) { const s = order[f].map(q => q.filter(id => id !== x.id)); s[1 - x.s].splice(Math.min(x.p, s[1 - x.s].length), 0, x.id); yield with_(f, s); }
+  }
+}
+function arrange(i: PlanInput, spaces: Space[], W: number, D: number, mirror: boolean, reverse: boolean, how: Grouping, share: Share = {}, compass?: Compass, tune: Tune = {}) {
   const type = i.type || 'house', meta = BUILDING_TYPES[type], L = Math.max(1, Math.round(i.levels)), c = meta.corridor, notes: { level: 'warn' | 'error'; message: string }[] = [];
   const floors = expand(spaces, L, meta, HOMES.has(type), share), edge0 = meta.spine === 'edge' || W - c < 18, limit = edge0 ? 1 : 2;
   // Shops and car porches on the ground floor open to the road; every other front room needs a door from the entry beside it.
   const own = (x: Inst, f: number) => f === 0 && (x.kind === 'unit' || x.kind === 'parking');
   const parts = floors.map((list, f) => {
     const entry = list.find(x => x.entry)!, front = list.filter(x => x.zone === 'front' && !x.entry), stack = list.filter(x => x.zone === 'side' || x.zone === 'back');
+    // The main bedroom at the road: the other rooms there but the living room go beside the corridor, and no room takes their place.
+    const lead = !!tune.main && f === 0 && !edge0 && stack.some(isMain); if (lead) for (const x of front.filter(x => x.kind !== 'living' && !isStrip(x) && !own(x, f))) { front.splice(front.indexOf(x), 1); stack.push(x); }
     const strip = front.find(isStrip) ?? null; if (strip) front.splice(front.indexOf(strip), 1);
     while (front.filter(x => !own(x, f)).length > limit) { const x = [...front].reverse().find(q => !own(q, f))!; front.splice(front.indexOf(x), 1); stack.unshift(x); }
     // A front row with room to spare takes a room from beside the corridor, so the entry or landing is not stretched over it.
-    for (;;) {
+    for (; !lead;) {
       const spare = W - entry.w - front.reduce((n, x) => n + x.w, 0);
       if (front.filter(x => !own(x, f)).length >= limit || spare < 9) break;
       const can = (x: Inst) => x.zone === 'side' && !x.pass && !isSmall(x) && !isCore(x) && !isMain(x) && !isGuest(x) && x.w <= spare + 1.5 && x.l <= entry.l * 1.5 + 4;
@@ -392,17 +427,24 @@ function arrange(i: PlanInput, spaces: Space[], W: number, D: number, mirror: bo
   const wideGarage = L > 1 && HOMES.has(type) && parts[0].front.some(isGarage);
   const sortGroups = (gs: Group[]) => { const side = gs.filter(g => !g.core && !g.back).sort((a, b) => a.order - b.order); return [...gs.filter(g => g.core).sort((a, b) => a.order - b.order), ...(reverse ? side.reverse() : side), ...gs.filter(g => !g.core && g.back).sort((a, b) => a.order - b.order)]; };
   const groupLen = (g: Group) => g.cells.reduce((n, x) => n + cellLength(x, S0, 0.5), 0);
-  const groups = parts.map(p => {
-    const all = groupRooms(p.stack, S0, how, type === 'theatre');
+  const made: Group[][] = [], leads: (Group | null)[] = [];
+  const groups = parts.map((p, f) => {
+    const all = groupRooms(p.stack, S0, how, type === 'theatre'); made.push(all);
+    // The main bedroom at the road stands in front of its own small rooms, the first of the left stack.
+    let lead: Group | null = null;
+    if (tune.main && f === 0 && !edge) for (const g of all) { const k = g.cells.findIndex(q => q.parts.length === 1 && isMain(q.parts[0])); if (k >= 0) { p.front.unshift(...g.cells.splice(k, 1)[0].parts); lead = g; break; } }
+    leads.push(lead);
+    const order = tune.order?.[f], head = all.filter(g => g.core || g === lead);
+    if (order) return [[...head, ...order[0].map(k => all[k])], order[1].map(k => all[k])];
     if (edge) return [all, [] as Group[]];
     const left: Group[] = [], right: Group[] = []; let a = 0, b = 0;
-    for (const g of all.filter(g => g.core)) { left.push(g); a += groupLen(g); }
-    for (const g of all.filter(g => !g.core).sort((p1, p2) => groupLen(p2) - groupLen(p1))) if (a <= b) { left.push(g); a += groupLen(g); } else { right.push(g); b += groupLen(g); }
+    for (const g of head) { left.push(g); a += groupLen(g); }
+    for (const g of all.filter(g => !head.includes(g)).sort((p1, p2) => groupLen(p2) - groupLen(p1))) if (a <= b) { left.push(g); a += groupLen(g); } else { right.push(g); b += groupLen(g); }
     return [left, right];
   });
   if (!edge && groups.every(s => s[1].length === 0)) edge = true;
-  const cellsOf = (gs: Group[]) => sortGroups(gs).flatMap(g => g.cells);
-  const stacks = groups.map(s => edge ? [cellsOf([...s[0], ...s[1]]), [] as Cell[]] : [cellsOf(s[0]), cellsOf(s[1])]);
+  const inOrder = groups.map((s, f) => { const sort = (gs: Group[]) => { if (tune.order) return gs; const q = sortGroups(gs), l = leads[f]; return l && q.includes(l) ? [l, ...q.filter(g => g !== l)] : q; }; return edge ? [sort([...s[0], ...s[1]]), [] as Group[]] : [sort(s[0]), sort(s[1])]; });
+  const stacks = inOrder.map(s => s.map(gs => gs.flatMap(g => g.cells)));
   const widest = (k: 0 | 1) => Math.max(0, ...stacks.map(s => Math.max(0, ...s[k].map(cellWidth))));
   let SL = Math.max(stacks.some(s => s[0].length) ? 8 : 0, widest(0)), SR = edge ? 0 : Math.max(8, widest(1)), lawn = 0, wscale = 1;
   if (SL + SR === 0) SL = Math.max(8, W - c);
@@ -574,7 +616,8 @@ function arrange(i: PlanInput, spaces: Space[], W: number, D: number, mirror: bo
   const frontEdges = [...new Set([0, x0, corX, corX + c, x0 + Wb, W].map(fx).map(v => Math.round(v * 1000) / 1000))].sort((p1, p2) => p1 - p2);
   const ground = out[0].filter(r => !r.outside && r.x === Math.min(...out[0].filter(q => q.kind !== 'open' && !q.outside && q.y >= fd - 1e-6).map(q => q.x)));
   const depthEdges = [...new Set([0, fd, Db, D, ...ground.flatMap(r => [r.y, r.y + r.h])].map(v => Math.round(v * 1000) / 1000))].filter(v => v <= D).sort((p1, p2) => p1 - p2);
-  return { floors: out, shell: { x: x0, y: 0, w: Wb, h: Db }, frontEdges, depthEdges, notes, scale: Math.min(k, wscale), dropped, cost: (level?.cost ?? 0) + LONGER * Db, stacked: !!level || L === 1 || !HOMES.has(type) };
+  return { floors: out, shell: { x: x0, y: 0, w: Wb, h: Db }, frontEdges, depthEdges, notes, scale: Math.min(k, wscale), dropped, cost: (level?.cost ?? 0) + LONGER * Db, stacked: !!level || L === 1 || !HOMES.has(type),
+    order: inOrder.map((s, f) => s.map(gs => gs.filter(g => !g.core && g !== leads[f]).map(g => made[f].indexOf(g)))), alike: made.map(gs => gs.map(g => g.cells.map(q => q.parts.map(x => `${x.base} ${x.w} ${x.l}`).join('+')).join('|'))) };
 }
 
 // The smallest clear width a room of this name and kind may have (rooms.ts), plus the walls on both sides.

@@ -14,7 +14,7 @@ export function confirmDiscard(title: string, message: string, onDiscard: () => 
 }
 
 // Full-screen 2D editor for a project's design. Done hands the edited document back; back asks before dropping changes.
-export default function PlanEditor({ doc, title, mode = '2d', onDone, onCancel }: { doc: PlanDoc; title: string; mode?: '2d' | '3d'; onDone: (doc: PlanDoc) => void; onCancel: () => void }) {
+export default function PlanEditor({ doc, title, mode = '2d', vastu, onDone, onCancel }: { doc: PlanDoc; title: string; mode?: '2d' | '3d'; vastu?: boolean; onDone: (doc: PlanDoc) => void; onCancel: () => void }) {
   const latest = useRef(doc), [changed, setChanged] = useState(false), [error, setError] = useState('');
   const channel = `planner-studio-${useId()}`; // messages from any other page are ignored
   const onChange = useCallback((d: PlanDoc) => { latest.current = d; setChanged(true); }, []);
@@ -27,7 +27,7 @@ export default function PlanEditor({ doc, title, mode = '2d', onDone, onCancel }
       <Pressable accessibilityRole="button" onPress={() => (changed ? onDone(latest.current) : onCancel())} style={s.done}><Ionicons name="checkmark" size={18} color="#fff" /><Text style={s.doneText}>Done</Text></Pressable>
     </View>
     {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-    <View style={s.stage}><StudioView doc={doc} channel={channel} mode={mode} onChange={onChange} onError={setError} /></View>
+    <View style={s.stage}><StudioView doc={doc} channel={channel} mode={mode} vastu={vastu} onChange={onChange} onError={setError} /></View>
   </View>;
 }
 

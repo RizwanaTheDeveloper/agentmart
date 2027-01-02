@@ -105,3 +105,23 @@ button, input, select { font: inherit; color: inherit; }
 .spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #E2DCF3; border-top-color: #6534DC; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 760px) { #studio.mode-3d .actions { width: auto; } }
+@media (max-width: 400px) { .actions { gap: 2px; justify-content: space-between; } .actions .sep { display: none; } .actions .icon { min-width: 0; } }
+
+/* Vastu mode */
+.icon.vastu-btn { position: sticky; right: 0; margin-left: auto; flex: none; box-shadow: 0 0 0 5px #FAF9FE; width: auto; padding: 0 12px; display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; }
+.compass3d { position: absolute; right: 12px; top: 12px; width: 56px; height: 56px; pointer-events: none; filter: drop-shadow(0 2px 6px rgba(46, 42, 61, .25)); }
+.vscore { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 16px; background: linear-gradient(135deg, #F4F0FE, #FDF1F8); }
+.vscore > div:last-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.vscore span { font-size: 12px; color: #5B5670; }
+.vring { flex: none; width: 74px; height: 74px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: radial-gradient(closest-side, #fff 78%, transparent 80%), conic-gradient(#6534DC calc(var(--p) * 1%), #E2DAF7 0); }
+.vring b { font-size: 24px; line-height: 1; color: #4B2BB0; }
+.vring i { font-style: normal; font-size: 10px; color: #77738A; }
+.finding.vastu b { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #2E2A3D; }
+.vmore { margin: 8px 0; border: 1px solid #ECE8F6; border-radius: 12px; padding: 0 10px; background: #FBFAFE; }
+.vmore summary { cursor: pointer; padding: 10px 0; font-weight: 700; font-size: 13px; color: #4B2BB0; }
+.vmore[open] { padding-bottom: 10px; }
+.vparts { width: 100%; border-collapse: collapse; font-size: 12px; }
+.vparts th { text-align: left; color: #77738A; font-weight: 600; padding: 4px 0; }
+.vparts td { border-top: 1px solid #ECE8F6; padding: 5px 0; }
+.vparts th:not(:first-child), .vparts td:not(:first-child) { text-align: right; white-space: nowrap; padding-left: 8px; }
+.panel input[type=range] { width: 100%; accent-color: #6534DC; }

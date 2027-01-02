@@ -3,7 +3,7 @@
 // The server side is backend/src/routes/buyer.ts ("AI planning advice") and backend/src/lib/architectural-schema.ts.
 import { ApiError } from '../api-error.ts';
 import type { SharedRoomType } from '../../../shared/room-rules.ts';
-import type { Plan, PlanInput, Room } from './engine.ts';
+import { isTurned, type Plan, type PlanInput, type Room } from './engine.ts';
 import { presetOf } from './rooms.ts';
 
 export type VastuChoice = 'off' | 'preferred' | 'strict';
@@ -37,7 +37,7 @@ const TYPE_OF: Partial<Record<string, RoomType>> = {
   living: 'living', dining: 'dining', kitchen: 'kitchen', utility: 'utility', master: 'master_bedroom', children: 'bedroom', guest: 'guest_bedroom',
   attachedBath: 'attached_bathroom', commonBath: 'common_bathroom', balcony: 'balcony',
 };
-export const defaultChoices = (i: PlanInput): ArchitectChoices => ({ vastu: i.vastu === false ? 'off' : 'preferred', cars: i.parking ? 1 : 0, twoWheelers: 0, airflow: false, notes: '' });
+export const defaultChoices = (i: PlanInput): ArchitectChoices => ({ vastu: i.vastu === false || isTurned(i) ? 'off' : 'preferred', cars: i.parking ? 1 : 0, twoWheelers: 0, airflow: false, notes: '' });
 
 // What the AI calls each room of a floor. Rooms without a type (the AI has no rules for a gym or a pool) are named in `skipped`; stairs, parking,
 // passages and open ground are neither. Attached bathrooms come last.
@@ -80,7 +80,7 @@ export function architectRequestOf(i: PlanInput, plan: Plan, choices: ArchitectC
       setbacks: { front: round2(i.front), rear: round2(i.rear), left: round2(i.left), right: round2(i.right) },
       floors: plan.floors.length, rooms,
       parking: { cars: choices.cars, twoWheelers: choices.twoWheelers },
-      ventilation: { level: choices.airflow ? 'high' : 'standard', cross: choices.airflow }, vastu: choices.vastu, ...(notes ? { notes } : {}),
+      ventilation: { level: choices.airflow ? 'high' : 'standard', cross: choices.airflow }, vastu: isTurned(i) ? 'off' : choices.vastu, ...(notes ? { notes } : {}),
     },
   };
 }

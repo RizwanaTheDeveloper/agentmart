@@ -6,9 +6,10 @@ import { History } from './ops.ts';
 import { render } from './render.ts';
 import { createStudio, fitView, type Tool } from './state.ts';
 import { buildUI, type UI } from './ui.ts';
+import type { ReportInfo } from './three/report.ts';
 import type { CardInfo } from './three/share.ts';
 
-type Msg = { channel?: string; type?: string; doc?: unknown; mode?: string; code?: string; info?: CardInfo };
+type Msg = { channel?: string; type?: string; doc?: unknown; mode?: string; vastu?: boolean; code?: string; info?: CardInfo; report?: ReportInfo };
 type Viewer = ReturnType<NonNullable<Window['Studio3D']>['createViewer']>;
 declare global { interface Window { ReactNativeWebView?: { postMessage(s: string): void }; studioReceive?: (m: Msg) => void; STUDIO_CHANNEL?: string; /* The app's translation of a text (buyer/src/planner/studio/document.ts). */ STUDIO_TR?: (s: string) => string } }
 
@@ -38,7 +39,7 @@ const redraw = () => { if (!frame) frame = requestAnimationFrame(() => { frame =
 const notify = () => { st.doc.updatedAt = new Date().toISOString(); send('change', { doc: st.doc }); };
 const app: App = {
   st, canvas, redraw,
-  changed() { ui.refresh(); redraw(); notify(); },
+  changed() { ui.refresh(); ui.afterEdit(); redraw(); notify(); },
   selectionChanged() { ui.refresh(); redraw(); },
   edit(fn) { const before = JSON.stringify(st.doc); fn(); if (JSON.stringify(st.doc) !== before) { st.history.record(before); app.changed(); } },
   setTool(t: Tool) { if (st.tool !== t) { st.draft = t === 'dim' ? { kind: 'dim', a: null, hover: null } : null; st.snapAt = null; if (t !== 'select') st.sel = new Set(); } st.tool = t; ui.refresh(); redraw(); },
@@ -50,7 +51,7 @@ const app: App = {
     st.mode = m; st.draft = null; st.snapAt = null; st.sel = new Set();
     ui.refresh(); if (m === '3d') open3d(); else redraw();
   },
-  update3d() { if (viewer && st.mode === '3d') viewer.update(st.doc, st.view3d); },
+  update3d() { if (viewer && st.mode === '3d') viewer.update(st.doc, { ...st.view3d, vastu: st.vastu }); },
   camera3d(view) { viewer?.resetCamera(view); },
 };
 // ---- 3D: three.js and the models are a separate bundle the app hands over the first time 3D is opened ----
@@ -62,7 +63,7 @@ function open3d() {
 }
 function mount3d() {
   st.loading3d = false;
-  try { if (!viewer) viewer = window.Studio3D!.createViewer(ui.view3d); viewer.update(st.doc, st.view3d); viewer.resize(); }
+  try { if (!viewer) viewer = window.Studio3D!.createViewer(ui.view3d, (floor, room) => { st.vastu.pick = room ? { floor, room } : null; app.update3d(); ui.refresh(); }); viewer.update(st.doc, { ...st.view3d, vastu: st.vastu }); viewer.resize(); }
   catch { ui.toast('3D is not available on this device.'); st.mode = '2d'; }
   ui.refresh();
 }
@@ -84,6 +85,13 @@ async function makeCard(raw: unknown, info: CardInfo | undefined) {
   try { send('card', { image: await (await studio3d()).shareCard(doc, info) }); }
   catch (e) { send('cardError', { message: e instanceof Error ? e.message : 'The picture could not be made.' }); }
 }
+// The Vastu report, made the same way. The answer is `report` with a PDF data URL, or `reportError`.
+async function makeReport(raw: unknown, info: ReportInfo | undefined) {
+  const doc = normalizeDoc(raw);
+  if (!doc || !info) { send('reportError', { message: 'This plan could not be read.' }); return; }
+  try { send('report', { pdf: await (await studio3d()).vastuReport(doc, info) }); }
+  catch (e) { send('reportError', { message: e instanceof Error ? e.message : 'The report could not be made.' }); }
+}
 function restore(json: string) { st.doc = JSON.parse(json) as PlanDoc; st.fi = Math.min(st.fi, st.doc.floors.length - 1); st.draft = null; app.changed(); app.update3d(); }
 ui = buildUI(root, app, canvas);
 attachInput(app);
@@ -103,13 +111,14 @@ function load(raw: unknown) {
   const doc = normalizeDoc(raw); if (!doc) { ui.toast('This plan could not be opened.'); return; }
   st.doc = doc; st.fi = 0; st.sel = new Set(); st.draft = null; st.history = new History();
   fitView(st); ui.refresh(); redraw();
-  if (viewer) viewer.update(st.doc, st.view3d);
+  if (viewer) viewer.update(st.doc, { ...st.view3d, vastu: st.vastu });
 }
 function receive(m: Msg) {
   if (!m || m.channel !== channel) return;
-  if (m.type === 'load') { load(m.doc); if (m.mode === '3d') app.setMode('3d'); }
+  if (m.type === 'load') { if (m.vastu) st.vastu.on = true; load(m.doc); if (m.mode === '3d') app.setMode('3d'); }
   else if (m.type === 'code3d' && typeof m.code === 'string') run3d(m.code);
   else if (m.type === 'card') void makeCard(m.doc, m.info);
+  else if (m.type === 'report') void makeReport(m.doc, m.report);
 }
 window.studioReceive = receive;
 // Only the page that holds this frame may load a plan into it.

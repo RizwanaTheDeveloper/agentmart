@@ -7,11 +7,14 @@ import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Pol
 import { AppText as Text } from '../AppText';
 import { ScrollLock } from '../scroll-lock';
 import { colors } from '../theme';
+import { cleanNorth } from './compass';
+import Compass from './CompassRose';
 import { planToDoc } from './convert';
-import { plotLabel, type ArchStyle, type Door, type Floor, type Opening, type Plan, type PlanInput, type Room } from './engine';
+import { plotLabel, secondRoad, type ArchStyle, type Door, type Floor, type Opening, type Plan, type PlanInput, type Room } from './engine';
 import { bounds, CM_PER_FT, floorWalls, gardenTrees, railings, type DocItem, type PlanDoc } from './model';
 import { drawnSize, follow, maxDrawnZoom, redrawAt, settle, wholePlan, zoomOf, type Frame, type Gesture, type PlanView } from './pinch';
 import { roomStairs } from './stairs';
+import { outsideStairs } from './outside-stairs';
 import { FURN_LINE as FURN, symbolOf } from './symbols';
 import { boxCorners, isFlat, itemBoxes } from './validate';
 
@@ -24,7 +27,7 @@ const PALETTES: Record<ArchStyle, Record<Room['kind'], string>> = {
   traditional: { room: '#FBF1E4', bath: '#E3EEF0', bed: '#F6E2CC', kitchen: '#F9D9C0', pooja: '#FFE08A', stairs: '#E8D7C3', open: '#FFFFFF', living: '#F7E6D3', parking: '#EFE9E2', hall: '#F3DFC8', unit: '#F5E9DA', lift: '#E8D7C3', ...OUTSIDE },
 };
 const SHORT: Record<string, string> = { 'Main bedroom': 'Master', 'Dining / lounge': 'Dining', 'Living room': 'Living', 'Family lounge': 'Lounge', 'Lounge / study': 'Lounge', 'Foyer / sit-out': 'Foyer', 'Foyer / living': 'Foyer', 'Foyer / family room': 'Foyer', 'Study / store': 'Study', 'Study / sit-out': 'Study', 'Family room': 'Family', 'Front balcony': 'Balcony', 'Linen store': 'Store', Bedroom: 'Bed' };
-const WALL = '#2E2945', DOOR = '#C923C3';
+const WALL = '#2E2945', DOOR = '#C923C3', EXIT = '#0B7A45';
 // The rooms keep their light colours in the dark theme (it is a drawing on paper), so what is drawn on them stays dark too.
 const PAPER_INK = '#2E2945', PAPER_MUTED = '#5E5872', PAPER_DANGER = '#AA354D';
 const WALL_BY_STYLE: Record<ArchStyle, string> = { modern: '#2B3340', contemporary: WALL, traditional: '#6B4A33' };
@@ -71,14 +74,23 @@ function piece(it: Pick<DocItem, 'cat' | 'x' | 'y' | 'rot' | 'w' | 'd'>, key: st
 const Contents = memo(function Contents({ doc, level, k }: { doc: PlanDoc; level: number; k: number }) {
   const f = doc.floors[level], line = 0.7 / k;
   if (!f) return null;
-  const segs = floorWalls(f);
+  const segs = floorWalls(f), outer = outsideStairs(doc);
+  const arrow = (up: { x: number; y: number }[]) => {
+    const a = up[up.length - 2], b = up[up.length - 1], ang = a && b ? Math.atan2(b.y - a.y, b.x - a.x) : 0, hd = 6 / k;
+    return !!a && !!b && <G><Polyline points={up.map(q => `${q.x},${q.y}`).join(' ')} fill="none" stroke={PAPER_INK} strokeWidth={1 / k} /><Polygon points={[[b.x, b.y], [b.x - hd * Math.cos(ang - 0.4), b.y - hd * Math.sin(ang - 0.4)], [b.x - hd * Math.cos(ang + 0.4), b.y - hd * Math.sin(ang + 0.4)]].map(q => q.join(',')).join(' ')} fill={PAPER_INK} /></G>;
+  };
   return <G>
+    {/* Stairs outside the house: this floor's flights, on their whole footprint. */}
+    {!!outer && <G>
+      <Rect x={outer.rect.x} y={outer.rect.y} width={outer.rect.w} height={outer.rect.h} fill={PAVED} stroke={FURN} strokeWidth={line} />
+      {[...outer.landings, ...outer.steps].filter(q => q.storey === level).map((q, n) => <Rect key={n} x={q.x} y={q.y} width={q.w} height={q.h} fill="#fff" stroke={FURN} strokeWidth={line} />)}
+      {arrow(outer.ups[level] ?? [])}
+    </G>}
     {f.rooms.map(r => {
       const sp = roomStairs(doc, level, r); if (!sp) return null;
-      const up = sp.up, a = up[up.length - 2], b = up[up.length - 1], ang = a && b ? Math.atan2(b.y - a.y, b.x - a.x) : 0, hd = 6 / k;
       return <G key={r.id}>
         {[...sp.steps, ...(sp.landing ? [sp.landing] : [])].map((q, n) => <Rect key={n} x={q.x} y={q.y} width={q.w} height={q.h} fill="none" stroke={FURN} strokeWidth={line} />)}
-        {!!a && !!b && <G><Polyline points={up.map(q => `${q.x},${q.y}`).join(' ')} fill="none" stroke={PAPER_INK} strokeWidth={1 / k} /><Polygon points={[[b.x, b.y], [b.x - hd * Math.cos(ang - 0.4), b.y - hd * Math.sin(ang - 0.4)], [b.x - hd * Math.cos(ang + 0.4), b.y - hd * Math.sin(ang + 0.4)]].map(q => q.join(',')).join(' ')} fill={PAPER_INK} /></G>}
+        {arrow(sp.up)}
       </G>;
     })}
     {f.rooms.filter(r => r.kind === 'lift').map(r => { const b = bounds(r.pts), m = f.int; return <G key={r.id}><Line x1={b.x + m} y1={b.y + m} x2={b.x + b.w - m} y2={b.y + b.h - m} stroke={FURN} strokeWidth={line} /><Line x1={b.x + b.w - m} y1={b.y + m} x2={b.x + m} y2={b.y + b.h - m} stroke={FURN} strokeWidth={line} /></G>; })}
@@ -88,7 +100,7 @@ const Contents = memo(function Contents({ doc, level, k }: { doc: PlanDoc; level
   </G>;
 });
 
-// Compass-aligned drawing generated from the plan geometry: north is always up. Plot, margins, road, walls with thickness,
+// Compass-aligned drawing generated from the plan geometry: north is up unless the plot is turned (input.north). Plot, margins, road, walls with thickness,
 // doors with their swing, windows, dimension chains, clear room sizes, compass and scale bar.
 // scale: pixels per foot. Memoised, because drawing it is slow: a pinch enlarges the drawing it has and draws once at the end.
 const Drawing = memo(function Drawing({ plan, input, doc, floor, scale }: { plan: Plan; input: PlanInput; doc: PlanDoc; floor: Floor; scale: number }) {
@@ -97,10 +109,11 @@ const Drawing = memo(function Drawing({ plan, input, doc, floor, scale }: { plan
   const pad = PAD, drawW = pad * 2 + plan.plotE * scale;
   const sx = (v: number) => pad + v * scale, sy = (v: number) => pad + v * scale;
   const plotW = plan.plotE * scale, plotH = plan.plotN * scale, height = pad * 2 + plotH + FOOT;
-  const roadRect = road === 'N' ? { x: pad, y: 4, w: plotW, h: 14 } : road === 'S' ? { x: pad, y: pad + plotH + 28, w: plotW, h: 14 }
-    : road === 'W' ? { x: 4, y: pad, w: 14, h: plotH } : { x: pad + plotW + 28, y: pad, w: 14, h: plotH };
+  const bandOf = (side: typeof road) => side === 'N' ? { x: pad, y: 4, w: plotW, h: 14 } : side === 'S' ? { x: pad, y: pad + plotH + 28, w: plotW, h: 14 }
+    : side === 'W' ? { x: 4, y: pad, w: 14, h: plotH } : { x: pad + plotW + 28, y: pad, w: 14, h: plotH };
+  const roadRect = bandOf(road), road2 = secondRoad(input), band2 = road2 && bandOf(road2), north = cleanNorth(input.north);
   // Dimension chains go on the sides that do not carry the road band.
-  const chainTop = road !== 'N', chainLeft = road !== 'W';
+  const chainTop = road !== 'N' && road2 !== 'N', chainLeft = road !== 'W' && road2 !== 'W';
   const yChain = (level: number) => chainTop ? pad - 10 - level * 14 : pad + plotH + 10 + level * 14;
   const xChain = (level: number) => chainLeft ? pad - 10 - level * 14 : pad + plotW + 10 + level * 14;
   const margin = (v: number) => `${ft(v)} ft`;
@@ -119,6 +132,12 @@ const Drawing = memo(function Drawing({ plan, input, doc, floor, scale }: { plan
     {textWidth(label, size) < (y2 - y1) * scale - 2 && <SvgText x={x - 3} y={(sy(y1) + sy(y2)) / 2} fontSize={size} fill={ink} textAnchor="middle" transform={`rotate(-90 ${x - 3} ${(sy(y1) + sy(y2)) / 2})`}>{label}</SvgText>}
   </G>;
 
+  // The EXIT sign beside the emergency exit, just outside the wall.
+  const exitSign = (d: Door, cx: number, cy: number, w: number, thick: number) => {
+    const text = t('EXIT'), long = textWidth(text, 8) + 10, high = 12, flat = d.wall === 'h', out = (flat ? d.y < b.y + b.h / 2 : d.x < b.x + b.w / 2) ? -1 : 1;
+    const end = (flat ? cx : cy) + w / 2 + 3 + long <= (flat ? sx(b.x + b.w) : sy(b.y + b.h)) ? 1 : -1, along = end * (w / 2 + 3 + long / 2), off = out * (thick / 2 + 2 + high / 2), x = cx + (flat ? along : off), y = cy + (flat ? off : along);
+    return <G transform={flat ? undefined : `rotate(-90 ${x} ${y})`}><Rect x={x - long / 2} y={y - high / 2} width={long} height={high} rx={3} fill={EXIT} /><SvgText x={x} y={y + 3} fontSize={8} fontWeight="700" fill="#fff" textAnchor="middle">{text}</SvgText></G>;
+  };
   const doorEl = (d: Door) => {
     const t = d.t * scale, w = d.width * scale, cx = sx(d.x), cy = sy(d.y), horizontal = d.wall === 'h';
     const slides = drawn?.openings[floor.doors.findIndex(q => q.id === d.id)]?.style === 'sliding';
@@ -136,11 +155,12 @@ const Drawing = memo(function Drawing({ plan, input, doc, floor, scale }: { plan
     const closed = horizontal ? { x: cx - sign * w / 2, y: cy } : { x: cx, y: cy - sign * w / 2 };
     const leaf = { x: hinge.x + d.swing.x * w, y: hinge.y + d.swing.y * w };
     const v1 = { x: leaf.x - hinge.x, y: leaf.y - hinge.y }, v2 = { x: closed.x - hinge.x, y: closed.y - hinge.y };
-    const sweep = v1.x * v2.y - v1.y * v2.x > 0 ? 1 : 0;
+    const sweep = v1.x * v2.y - v1.y * v2.x > 0 ? 1 : 0, line = d.exit ? EXIT : PAPER_INK;
     return <G key={d.id}>
       {plain}
-      <Line x1={hinge.x} y1={hinge.y} x2={leaf.x} y2={leaf.y} stroke={PAPER_INK} strokeWidth={1.1} />
-      <Path d={`M ${leaf.x} ${leaf.y} A ${w} ${w} 0 0 ${sweep} ${closed.x} ${closed.y}`} stroke={PAPER_INK} strokeWidth={0.7} strokeDasharray="2 2" fill="none" opacity={0.75} />
+      <Line x1={hinge.x} y1={hinge.y} x2={leaf.x} y2={leaf.y} stroke={line} strokeWidth={d.exit ? 2 : 1.1} />
+      <Path d={`M ${leaf.x} ${leaf.y} A ${w} ${w} 0 0 ${sweep} ${closed.x} ${closed.y}`} stroke={line} strokeWidth={0.7} strokeDasharray="2 2" fill="none" opacity={0.75} />
+      {d.exit && exitSign(d, cx, cy, w, t)}
     </G>;
   };
   const windowEl = (o: Opening) => {
@@ -186,11 +206,12 @@ const Drawing = memo(function Drawing({ plan, input, doc, floor, scale }: { plan
   });
   const barFt = plan.plotE >= 40 ? 10 : 5;
 
-  return <Svg width={drawW} height={height} accessibilityLabel={t('Floor plan, {v0}, north up, road on the {v1} side', { v0: floor.label, v1: input.facing.toLowerCase() })}>
+  return <Svg width={drawW} height={height} accessibilityLabel={north ? t('Floor plan, {v0}, north turned {v2}°, road on the {v1} side', { v0: floor.label, v1: input.facing.toLowerCase(), v2: north }) : t('Floor plan, {v0}, north up, road on the {v1} side', { v0: floor.label, v1: input.facing.toLowerCase() })}>
           <Defs><LinearGradient id="plot" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#EFE7FB" /><Stop offset="1" stopColor="#FDE6F3" /></LinearGradient></Defs>
           {plan.outline ? <G><Polygon points={poly(plan.outline)} fill="url(#plot)" stroke="#B9A4E6" strokeWidth={1.2} />{!!plan.buildOutline?.length && <Polygon points={poly(plan.buildOutline)} fill="none" stroke="#E0A3B8" strokeDasharray="5 4" />}</G>
             : <Rect x={pad} y={pad} width={plotW} height={plotH} fill="url(#plot)" stroke="#B9A4E6" strokeDasharray="5 4" />}
           <Rect x={roadRect.x} y={roadRect.y} width={roadRect.w} height={roadRect.h} rx={3} fill={colors.deep} />
+          {band2 && <><Rect x={band2.x} y={band2.y} width={band2.w} height={band2.h} rx={3} fill={colors.deep} /><SvgText x={band2.x + band2.w / 2} y={band2.y + band2.h / 2 + 3} fontSize={9} fill="#fff" textAnchor="middle" transform={road2 === 'E' || road2 === 'W' ? `rotate(${road2 === 'E' ? 90 : -90} ${band2.x + band2.w / 2} ${band2.y + band2.h / 2})` : undefined}>{t('SECOND ROAD').toUpperCase()}</SvgText></>}
           <SvgText x={roadRect.x + roadRect.w / 2} y={roadRect.y + roadRect.h / 2 + 3} fontSize={9} fill="#fff" textAnchor="middle" transform={road === 'E' || road === 'W' ? `rotate(${road === 'E' ? 90 : -90} ${roadRect.x + roadRect.w / 2} ${roadRect.y + roadRect.h / 2})` : undefined}>{t('ROAD · {v0} FACING', { v0: input.facing }).toUpperCase()}</SvgText>
           {marks.map(s => {
             const v = plan.setbacks[s], horizontal = s === 'N' || s === 'S';
@@ -231,7 +252,7 @@ function Legend({ floor, arch, scale }: { floor: Floor; arch: ArchStyle; scale: 
   const small = numbered(floor, scale), wall = WALL_BY_STYLE[arch], muted = colors.muted;
   return <View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-      {[['Door (swing shown)', DOOR], ['Window', '#4A90D9'], ['Wall', wall], ['Furniture (indicative)', FURN], ...(floor.rooms.some(r => r.outside) ? [['Garden / open', '#A8DDB0']] : [])].map(([label, c]) => <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 12, height: 5, borderRadius: 2, backgroundColor: c, borderWidth: 0.5, borderColor: colors.muted }} /><Text style={{ fontSize: 11, color: muted }}>{label}</Text></View>)}
+      {[['Door (swing shown)', DOOR], ...(floor.doors.some(d => d.exit) ? [['Emergency exit', EXIT]] : []), ['Window', '#4A90D9'], ['Wall', wall], ['Furniture (indicative)', FURN], ...(floor.rooms.some(r => r.outside) ? [['Garden / open', '#A8DDB0']] : [])].map(([label, c]) => <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><View style={{ width: 12, height: 5, borderRadius: 2, backgroundColor: c, borderWidth: 0.5, borderColor: colors.muted }} /><Text style={{ fontSize: 11, color: muted }}>{label}</Text></View>)}
     </View>
     {small.length > 0 && <Text style={{ fontSize: 11, color: muted, marginTop: 4 }}>{small.map((r, k) => `${k + 1} = ${t(r.name)}`).join(' · ')}</Text>}
   </View>;
@@ -244,8 +265,6 @@ function Controls({ setZoom, onExpand }: { setZoom: (f: (z: number) => number) =
   if (onExpand) btns.push(['expand-outline', onExpand, 'Open full screen']);
   return <>{btns.map(([icon, onPress, label]) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={t(label)} onPress={onPress} style={iconBtn()}><Ionicons name={icon} size={18} color={colors.ink} /></Pressable>)}</>;
 }
-
-const Compass = () => <Svg width={44} height={44} viewBox="-22 -22 44 44" accessibilityLabel={t('Compass, north is up')}><Circle cx={0} cy={2} r={14} fill="#fff" stroke={PAPER_INK} strokeWidth={0.8} /><Path d="M0 -9 L4 4 L0 1 L-4 4 Z" fill={PAPER_INK} /><Path d="M0 13 L4 0 L0 3 L-4 0 Z" fill="#CFC6E8" /><SvgText x={0} y={-12} fontSize={8} fontWeight="700" fill={colors.ink} textAnchor="middle">N</SvgText></Svg>;
 
 // The zoom and place of a plan in its window. During a gesture only the drawing's position and size change; when the fingers
 // lift it is drawn once more, sharp, at the zoom reached.
@@ -299,7 +318,7 @@ function FullScreen({ plan, input, doc, startFloor, onClose }: { plan: Plan; inp
   return <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.line }}>
-        <Compass />
+        <Compass north={cleanNorth(input.north)} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink }} numberOfLines={1}>{`Floor plan · ${floor.label}`}</Text>
           <Text style={{ fontSize: 11, color: colors.muted }} numberOfLines={1}>{`${Math.round(pane.zoom * 100)}% · pinch or use +/− · drag to pan`}</Text>
@@ -326,7 +345,7 @@ export default function FloorPlan({ plan, input, floor }: { plan: Plan; input: P
   const frame = useMemo(() => { const f = frameOf(plan, width, 0); return { ...f, h: Math.ceil(drawnSize(f, 1).h) }; }, [plan, width]), pane = usePlanView(frame, plan);
   return <View style={{ gap: 8 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Compass />
+      <Compass north={cleanNorth(input.north)} />
       <Text style={{ flex: 1, fontSize: 12, color: colors.muted }} numberOfLines={2}>{`${Math.round(pane.zoom * 100)}% · pinch or use +/− · drag to pan`}</Text>
       <Controls setZoom={pane.setZoom} onExpand={() => setFull(true)} />
     </View>

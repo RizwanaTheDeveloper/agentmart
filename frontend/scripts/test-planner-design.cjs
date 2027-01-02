@@ -107,6 +107,23 @@ test('theatre: the seats drawn are the seats counted, they face the screen, with
     const ways = p.floors[0].doors.filter(d => d.room === p.floors[0].rooms.find(r => /^Auditorium/.test(r.name)).id && !d.open); assert.ok(ways.length >= 2, `${tag}: ${ways.length} doors to the hall`);
   }
 });
+test('emergency exit: one marked door to the open air, away from the main door, for every building type but the house', async () => {
+  const { e, c, m } = await load();
+  for (const [type, width, depth] of [['villa', 40, 60], ['mansion', 80, 110], ['apartment', 60, 80], ['shop', 50, 70], ['theatre', 70, 110], ['house', 30, 40]]) for (const facing of FACINGS) for (const levels of [1, 2]) {
+    const i = { ...e.defaultInput(), type, width, depth, levels, facing, bedrooms: 3, bathrooms: 3 }, p = e.buildPlan(i), g = p.floors[0], tag = `${type} ${width}x${depth} ${facing} ${levels}`, exits = p.floors.flatMap(f => f.doors.filter(d => d.exit));
+    assert.equal(exits.length, type === 'house' ? 0 : 1, `${tag}: exits`);
+    if (!exits.length) continue;
+    const d = exits[0], main = g.doors.find(q => q.entry), room = g.rooms.find(r => r.id === d.room);
+    assert.ok(g.doors.includes(d), `${tag}: on the ground floor`);
+    assert.ok(!['bed', 'bath', 'unit', 'lift', 'stairs'].includes(room.kind), `${tag}: opens from ${room.name}`);
+    assert.ok(Math.hypot(d.x - main.x, d.y - main.y) >= Math.hypot(p.shell.w, p.shell.h) / 3, `${tag}: beside the main door`);
+    const doc = c.planToDoc(p, i), o = doc.floors[0].openings.filter(q => q.style === 'exit'); assert.equal(o.length, 1, `${tag}: drawn once`);
+    // One side of the door is the room, the other is outside every walled room.
+    const a = o[0].angle * Math.PI / 180, sides = [60, -60].map(k => doc.floors[0].rooms.filter(r => m.isWalled(r) && m.pointInPolygon({ x: o[0].x - Math.sin(a) * k, y: o[0].y + Math.cos(a) * k }, r.pts)).length);
+    assert.deepEqual(sides.sort(), [0, 1], `${tag}: leads outside`);
+    if (type === 'theatre') { const hall = g.rooms.find(r => /^Auditorium/.test(r.name)), ways = g.doors.filter(q => q.room === hall.id && !q.open); assert.deepEqual([ways.filter(q => q.exit).length, ways.filter(q => !q.exit).length], [1, 1], `${tag}: one passage door and the exit`); }
+  }
+});
 test('lifts: a shaft of usual size behind a lift hall, over itself on every floor, with stairs in line too', async () => {
   const { e } = await load(); let lifts = 0;
   for (const [type, width, depth, levels] of [['mansion', 80, 100, 2], ['mansion', 120, 150, 3], ['resort', 100, 150, 3], ['apartment', 60, 80, 4]]) for (const facing of FACINGS) {

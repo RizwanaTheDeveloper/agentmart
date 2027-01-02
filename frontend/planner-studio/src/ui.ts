@@ -1,27 +1,16 @@
 // The Planner Studio's toolbar, floor tabs, properties panel, furniture palette, toast and text dialog.
 import { CATALOG, CATALOG_BY_ID, CATALOG_GROUPS } from '../../buyer/src/planner/catalog.ts';
 import { bounds, dist, floorAreas, formatArea, formatLength, isRect, polygonArea, roomClear, type DocDim, type DocItem, type DocLabel, type DocOpening, type DocRoom, type DocWall } from '../../buyer/src/planner/model.ts';
+import { outsideStairs } from '../../buyer/src/planner/outside-stairs.ts';
 import type { RoomKind } from '../../buyer/src/planner/engine.ts';
 import { validateDoc, type Finding } from '../../buyer/src/planner/validate.ts';
 import { copy, entity, floorAbove, paste, remove, rotateItems, setRoomSize } from './ops.ts';
 import { itemPreview } from './render.ts';
 import { fitView, floor, zoomAt, type Studio, type Tool } from './state.ts';
+import { h, type Child } from './dom.ts';
 import type { App } from './input.ts';
-
-type Child = Node | string | null | undefined | false;
-export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, unknown> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === undefined || v === null || v === false) continue;
-    if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v as EventListener);
-    else if (k === 'class') el.className = String(v);
-    else if (k === 'html') el.innerHTML = String(v);
-    else if (k in el && typeof v !== 'string') (el as unknown as Record<string, unknown>)[k] = v;
-    else el.setAttribute(k, v === true ? '' : String(v));
-  }
-  for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(c);
-  return el;
-}
+import { movedNote, roomVastu, vastuPanel } from './vastu-panel.ts';
+import { reviewVastu, type VastuFinding, type VastuReview } from '../../buyer/src/planner/vastu.ts';
 
 // Line icons, 24×24, drawn with the current text colour.
 const ICON: Record<string, string> = {
@@ -41,6 +30,7 @@ const ICON: Record<string, string> = {
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',
   rotate: '<path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/>',
+  vastu: '<circle cx="12" cy="12" r="9"/><path d="M12 6l2.5 6L12 18l-2.5-6z"/>',
   multi: '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><path d="M13 7h3v3M8 13v3h3"/>',
 };
 export const icon = (name: string) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[name] || ''}</svg>`;
@@ -54,10 +44,10 @@ const HINT: Record<Tool, string> = {
   door: 'Tap on a wall to add a door', window: 'Tap on a wall to add a window', item: 'Pick a piece, then tap where it goes', label: 'Tap where the label goes', dim: 'Tap two points to measure',
 };
 const KINDS: [RoomKind, string][] = [['living', 'Living / hall'], ['bed', 'Bedroom'], ['kitchen', 'Kitchen'], ['bath', 'Bathroom / toilet'], ['pooja', 'Pooja'], ['stairs', 'Stairs'], ['lift', 'Lift'], ['parking', 'Parking'], ['open', 'Open area / passage'], ['hall', 'Large hall'], ['unit', 'Flat / shop unit'], ['garden', 'Garden / lawn'], ['pool', 'Pool'], ['room', 'Other room']];
-const DOOR_STYLES: [string, string][] = [['single', 'Single'], ['double', 'Double'], ['main', 'Main door'], ['sliding', 'Sliding'], ['opening', 'Opening (no door)']];
+const DOOR_STYLES: [string, string][] = [['single', 'Single'], ['double', 'Double'], ['main', 'Main door'], ['exit', 'Emergency exit'], ['sliding', 'Sliding'], ['opening', 'Opening (no door)']];
 const WINDOW_STYLES: [string, string][] = [['standard', 'Standard'], ['sliding', 'Sliding'], ['fixed', 'Fixed glass'], ['french', 'French (full height)']];
 
-export type UI = { refresh(): void; refreshTools(): void; toast(m: string): void; askText(title: string, value?: string): Promise<string | null>; confirm(title: string, ok: string): Promise<boolean>; view3d: HTMLElement };
+export type UI = { refresh(): void; afterEdit(): void; refreshTools(): void; toast(m: string): void; askText(title: string, value?: string): Promise<string | null>; confirm(title: string, ok: string): Promise<boolean>; view3d: HTMLElement };
 
 export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement): UI {
   const st = app.st;
@@ -69,6 +59,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
   const multiBtn = h('button', { class: 'icon only-2d', title: 'Select several', 'aria-label': 'Select several', html: icon('multi'), onclick: () => { st.multi = !st.multi; refreshTools(); toast(st.multi ? 'Tap items to add them to the selection' : 'Single selection'); } });
   const panelBtn = h('button', { class: 'icon only-narrow', title: 'Show or hide details', 'aria-label': 'Details panel', html: icon('panel'), onclick: () => root.classList.toggle('panel-closed') });
   const zoom = (k: number) => { zoomAt(st, st.width / 2, st.height / 2, k); app.redraw(); };
+  const vastuBtn = h('button', { class: 'icon vastu-btn', title: 'Vastu mode', 'aria-label': 'Vastu mode', html: `${icon('vastu')}<span>Vastu</span>`, onclick: () => { st.vastu.on = !st.vastu.on; st.vastu.pick = null; lastReview = st.vastu.on ? reviewVastu(st.doc, true) : null; if (st.vastu.on) { st.sel = new Set(); root.classList.remove('panel-closed'); } refresh(); app.redraw(); app.update3d(); panel.scrollTop = 0; } });
   const btn2d = h('button', { class: 'seg', onclick: () => app.setMode('2d') }, '2D'), btn3d = h('button', { class: 'seg', onclick: () => app.setMode('3d') }, '3D');
   const modeSeg = h('div', { class: 'modes', role: 'group', 'aria-label': 'View' }, btn2d, btn3d);
   const actions = h('div', { class: 'actions' }, modeSeg, h('span', { class: 'sep' }), undoBtn, redoBtn, h('span', { class: 'sep only-2d' }),
@@ -76,6 +67,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
     h('button', { class: 'icon only-2d', title: 'Fit plot', 'aria-label': 'Fit plot to screen', html: icon('fit'), onclick: () => { fitView(st); app.redraw(); } }),
     h('button', { class: 'icon only-2d', title: 'Zoom in', 'aria-label': 'Zoom in', html: icon('plus'), onclick: () => zoom(1.25) }),
     h('span', { class: 'sep only-2d' }), multiBtn, panelBtn);
+  let lastReview: VastuReview | null = null;
   const hint = h('div', { class: 'hint' });
   const done = h('button', { class: 'chip primary', onclick: () => { st.draft = null; st.snapAt = null; app.setTool('select'); } }, 'Done');
   const floors = h('div', { class: 'floors', role: 'tablist', 'aria-label': 'Floors' });
@@ -199,6 +191,14 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
       length('Offset from the line', Math.abs(d.off), v => change(() => { d.off = Math.sign(d.off || 1) * v; }), 0),
       actionsRow(btn('Flip side', 'rotate', () => change(() => { d.off = -d.off || -40; })), btn('Delete', 'trash', delSel, 'danger'))];
   }
+  // Stairs outside the house, up to the roof: worked out from the plan (outside-stairs.ts), so they follow every change to it.
+  const outsideCheck = () => check('Outside stairs to the roof', !!outsideStairs(st.doc), v => {
+    if (v && !outsideStairs({ ...st.doc, outsideStairs: true })) { toast('No outer wall has enough open space beside it for the stairs. Keep 3 ft clear along a wall, or 6 ft for taller homes.'); refreshPanel(); return; }
+    change(() => { st.doc.outsideStairs = v; }); app.update3d();
+  });
+  const vastuTools = { select, check, refresh: () => refreshPanel(), show: (x: VastuFinding) => { if (st.mode === '3d') { st.vastu.pick = x.room ? { floor: x.floor, room: x.room } : null; if (x.floor !== st.view3d.floor && st.doc.floors.length > 1) st.view3d.floor = x.floor; app.update3d(); } else { st.fi = x.floor; st.draft = null; st.sel = new Set([x.room ?? x.item].filter((id): id is string => !!id)); app.redraw(); } refresh(); } };
+  // After an edit in Vastu mode: says how the room that was moved rates now.
+  function afterEdit() { if (!st.vastu.on) return; const now = reviewVastu(st.doc, true), note = st.vastu.auto ? movedNote(lastReview, now) : null; lastReview = now; if (note) toast(note); }
   function floorPanel() {
     const f = floor(st), a = floorAreas(f), sq = (v: number) => unit() === 'm' ? `${(v * 0.092903).toFixed(1)} m²` : `${Math.round(v).toLocaleString('en-IN')} sq ft`;
     return [h('h3', {}, 'Plan'), text('Plan name', st.doc.name, v => change(() => { st.doc.name = v; })),
@@ -208,6 +208,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
       length('Floor height', f.height, v => change(() => { f.height = v; }), 200),
       h('div', { class: 'row two' }, num('Outer walls', toThick(f.ext), thickUnit(), v => change(() => { f.ext = fromThick(v); }), 2, 0.5), num('Inner walls', toThick(f.int), thickUnit(), v => change(() => { f.int = fromThick(v); }), 2, 0.5)),
       ...(st.doc.floors.some(q => q.rooms.length) ? checkPanel() : []),
+      outsideCheck(),
       h('h3', {}, 'Drawing'),
       select('Units', unit(), [['ft', 'Feet'], ['m', 'Metres']], v => { st.doc.unit = v as 'ft' | 'm'; st.doc.grid = v === 'm' ? 10 : 15.24; app.changed(); }),
       check('Snap to grid and corners', st.snap, v => { st.snap = v; }),
@@ -226,8 +227,8 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
         actionsRow(btn('Duplicate', 'copy', dupSel), btn('Delete', 'trash', delSel, 'danger'))];
     } else if (ids.length === 1) {
       const e = entity(f, ids[0])!;
-      body = 'pts' in e ? [...roomPanel(e), ...checkPanel(e.id)] : 'cat' in e ? [...itemPanel(e), ...checkPanel(e.id)] : 'kind' in e ? openingPanel(e) : 'text' in e ? labelPanel(e) : 'off' in e ? dimPanel(e) : wallPanel(e as DocWall);
-    } else body = floorPanel();
+      body = 'pts' in e ? [...roomPanel(e), ...(st.vastu.on ? roomVastu(app, e, vastuTools) : []), ...checkPanel(e.id)] : 'cat' in e ? [...itemPanel(e), ...checkPanel(e.id)] : 'kind' in e ? openingPanel(e) : 'text' in e ? labelPanel(e) : 'off' in e ? dimPanel(e) : wallPanel(e as DocWall);
+    } else body = st.vastu.on ? [...vastuPanel(app, vastuTools), ...floorPanel()] : floorPanel();
     if (st.mode === '3d') body = panel3d();
     panel.replaceChildren(...body.filter((x): x is Node | string => !!x));
   }
@@ -235,11 +236,13 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
   // ---- The 3D view's options ----
   function panel3d(): Child[] {
     const v = st.view3d, set = (fn: () => void) => { fn(); app.update3d(); refreshPanel(); };
-    return [h('h3', {}, '3D view'),
+    const pick = st.vastu.on && st.vastu.pick, room = pick && st.doc.floors[pick.floor]?.rooms.find(r => r.id === pick.room);
+    return [...(room ? [h('h3', {}, room.name), ...roomVastu(app, room, vastuTools).slice(1)] : []), ...(st.vastu.on ? [...vastuPanel(app, vastuTools), h('p', { class: 'help' }, 'Tap a room in the picture to see its Vastu analysis.')] : []), h('h3', {}, '3D view'),
       h('p', { class: 'help' }, 'Drag to turn around the house · pinch or scroll to zoom · two fingers (or right-drag) to move.'),
       actionsRow(btn('Corner view', 'fit', () => app.camera3d('corner')), btn('From above', 'room', () => app.camera3d('top'))),
       check('Show furniture', v.furniture, x => set(() => { v.furniture = x; })),
       check('Show the roof', v.roof, x => set(() => { v.roof = x; })),
+      outsideCheck(),
       h('p', { class: 'help' }, 'Pick a floor above to look inside it; the floors over it are hidden. Switch to 2D to change the plan.'),
       h('p', { class: 'help' }, 'Furniture models: Kenney Furniture and Nature Kits (CC0). A concept view, not a construction drawing.')];
   }
@@ -250,7 +253,7 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
       // In 3D the tabs choose how far up the building is shown.
       const pick = (f: number | 'all') => { st.view3d.floor = f; app.update3d(); refreshFloors(); };
       floors.replaceChildren(h('button', { class: `tab${st.view3d.floor === 'all' ? ' on' : ''}`, onclick: () => pick('all') }, 'Whole building'),
-        ...st.doc.floors.map((f, k) => h('button', { class: `tab${st.view3d.floor === k ? ' on' : ''}`, onclick: () => pick(k) }, st.doc.floors.length > 1 ? `Up to ${f.name}` : f.name)));
+        ...st.doc.floors.map((f, k) => h('button', { class: `tab${st.view3d.floor === k ? ' on' : ''}`, onclick: () => pick(k) }, st.doc.floors.length > 1 ? `Up to ${f.name}` : f.name)), vastuBtn);
       return;
     }
     const tabs = st.doc.floors.map((f, k) => h('button', { class: `tab${k === st.fi ? ' on' : ''}`, role: 'tab', 'aria-selected': String(k === st.fi), onclick: () => { st.fi = k; st.sel = new Set(); st.draft = null; refresh(); app.redraw(); } }, f.name));
@@ -264,13 +267,13 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
       const k = st.fi; change(() => { st.doc.floors.splice(k, 1); st.doc.floors.forEach((f, j) => { f.level = j; }); });
       st.fi = Math.max(0, k - 1); st.sel = new Set(); refresh(); app.redraw();
     } }, 'Delete floor') : null;
-    floors.replaceChildren(...tabs, add, ...(del ? [del] : []));
+    floors.replaceChildren(...tabs, add, ...(del ? [del] : []), vastuBtn);
   }
 
   function refreshTools() {
     for (const [t, b] of toolBtns) { b.classList.toggle('on', t === st.tool); b.setAttribute('aria-pressed', String(t === st.tool)); }
     undoBtn.disabled = !st.history.canUndo; redoBtn.disabled = !st.history.canRedo;
-    multiBtn.classList.toggle('on', st.multi);
+    multiBtn.classList.toggle('on', st.multi); vastuBtn.classList.toggle('on', st.vastu.on); vastuBtn.setAttribute('aria-pressed', String(st.vastu.on));
     hint.textContent = st.tool === 'item' ? `${HINT.item} · ${CATALOG_BY_ID.get(st.itemCat)?.name ?? ''}` : HINT[st.tool];
     done.style.display = st.tool === 'select' ? 'none' : '';
     palette.classList.toggle('open', st.tool === 'item');
@@ -282,5 +285,5 @@ export function buildUI(root: HTMLElement, app: App, canvas: HTMLCanvasElement):
     if (st.mode === '3d') { hint.textContent = 'Drag to turn · pinch to zoom · switch to 2D to edit'; done.style.display = 'none'; palette.classList.remove('open'); }
   }
   function refresh() { refreshTools(); refreshFloors(); refreshPanel(); }
-  return { refresh, refreshTools, toast, askText, confirm, view3d };
+  return { refresh, afterEdit, refreshTools, toast, askText, confirm, view3d };
 }

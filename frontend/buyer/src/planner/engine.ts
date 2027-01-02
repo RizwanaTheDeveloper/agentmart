@@ -3,7 +3,11 @@
 // Pure functions, no UI. All lengths are feet internally; x runs east, y runs south (north is up).
 // Concept only: not a construction drawing, approval or promise of any outcome.
 import { checkCapacity, requiredRooms } from './capacity.ts';
+import { cleanNorth, frameOf, sideFaces, zoneAt, zoneShares } from './compass.ts';
+import { cleanPrefs, type VastuPrefs } from './vastu-rules.ts';
+import { reviewVastu, type VastuDoc } from './vastu.ts';
 import { isWalledRoom, sideContact, zoneOfRect, type Contact } from './walls.ts';
+import { emergencyExit } from './exit-door.ts';
 import { ENTRANCE_RULE, SHARED_ROOM_RULES, SHARED_STAIR_RULE } from '../../../shared/room-rules.ts';
 import { isSavedLayout, type SavedLayout } from './solver/saved.ts';
 import { belowMinimum, houseMinimum, minimumFor } from './rooms.ts';
@@ -39,6 +43,12 @@ export type PlanInput = {
   // Room-list options for houses, villas and mansions: balcony (upstairs, or a front sit-out on one floor), a utility / wash room,
   // stairs to the roof terrace on a single-storey home, and a duplex (family bedrooms upstairs, guest bedroom downstairs).
   balcony?: boolean; utilityRoom?: boolean; terraceStairs?: boolean; duplex?: boolean;
+  // Stairs outside the house, from the ground to the roof terrace, drawn where a margin has room for them (outside-stairs.ts).
+  // false: none. Turning them on in the planner widens a margin when that is needed (fit-stairs.ts).
+  outsideStairs?: boolean;
+  north?: number; // degrees true north is turned clockwise from straight up when the plot is drawn square (compass.ts); none: square to the compass
+  corner?: 'left' | 'right'; // a corner plot: the side, seen facing the road, with a second road
+  vastuPrefs?: VastuPrefs; // how the person wants the Vastu rules read
   variant?: number; // a layout arrangement the person picked from planVariants; none means the best one
   vastu?: boolean; // false: lay the automatic house out without weighing Vastu (the review is still shown)
   solved?: SavedLayout; // a layout of the OR-Tools solver the person chose (solver/plan.ts). Used only while the plot and rooms are those it was made for
@@ -88,8 +98,11 @@ export function normalizeInput(raw: Partial<PlanInput> | null | undefined): Plan
   if (old.pooja && !isProgram(out)) delete out.variant;
   delete old.pooja;
   if (out.program) out.program = out.program.filter(s => s.kind !== 'pooja');
-  for (const k of ['balcony', 'utilityRoom', 'terraceStairs', 'duplex'] as const) if (k in out) { if (typeof out[k] === 'boolean') continue; delete out[k]; }
+  for (const k of ['balcony', 'utilityRoom', 'terraceStairs', 'duplex', 'outsideStairs'] as const) if (k in out) { if (typeof out[k] === 'boolean') continue; delete out[k]; }
   if ('vastu' in out && typeof out.vastu !== 'boolean') delete out.vastu;
+  const north = cleanNorth(out.north); if (north) out.north = north; else delete out.north;
+  if (out.corner !== 'left' && out.corner !== 'right') delete out.corner;
+  const prefs = cleanPrefs(out.vastuPrefs); if (prefs) out.vastuPrefs = prefs; else delete out.vastuPrefs;
   if ('solved' in out && !isSavedLayout(out.solved)) delete out.solved;
   if ('variant' in out && !(Number.isInteger(out.variant) && out.variant! >= 0 && out.variant! < 100000)) delete out.variant;
   return out;
@@ -124,7 +137,7 @@ export type RoomCat = 'habitable' | 'service' | 'circulation';
 // transit: people walk through it (corridor, entry, courtyard). outdoor: open to the sky. outside: outside the building walls (lawn, pool).
 // attach: the bedroom an attached bathroom or dressing area opens from. common: a bathroom opening only from a hall or passage.
 export type Room = { id: string; name: string; zone: Zone; vz: Zone; kind: RoomKind; cat: RoomCat; x: number; y: number; w: number; h: number; inner: Rect; area: number; transit?: boolean; outdoor?: boolean; outside?: boolean; entry?: boolean; attach?: string; common?: boolean };
-export type Door = { id: string; room: string; from: string | null; x: number; y: number; wall: 'h' | 'v'; width: number; t: number; swing: { x: number; y: number }; hinge: 'lo' | 'hi'; entry?: boolean; open?: boolean }; // open: an opening with no door leaf
+export type Door = { id: string; room: string; from: string | null; x: number; y: number; wall: 'h' | 'v'; width: number; t: number; swing: { x: number; y: number }; hinge: 'lo' | 'hi'; entry?: boolean; open?: boolean; exit?: boolean }; // open: an opening with no door leaf. exit: the emergency exit
 export type Opening = { id: string; room: string; x: number; y: number; wall: 'h' | 'v'; width: number; t: number; type: 'window' | 'vent' };
 export type FloorArea = { gross: number; usable: number; circulation: number; walls: number };
 export type Floor = { label: string; rooms: Room[]; doors: Door[]; windows: Opening[]; area: FloorArea };
@@ -173,6 +186,15 @@ export function setbackSides(facing: Facing, i: Pick<PlanInput, 'front' | 'rear'
   sb[s.front] = i.front; sb[s.rear] = i.rear; sb[s.left] = i.left; sb[s.right] = i.right;
   return sb;
 }
+// A plot turned so far that its sides face between the compass points. The layout search and the AI on the server read directions square to
+// the compass, so for such a plot they are asked without Vastu; the planner's own arrangements and the Vastu review follow the true north.
+export const isTurned = (i: Pick<PlanInput, 'north'>) => Math.abs(cleanNorth(i.north)) >= 22.5;
+// Where the rectangle r lies in the building b, by true north. Square to the compass this is zoneOfRect.
+const cornersOf = (r: Rect) => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }];
+export const zoneOn = (r: Rect, b: Rect, north = 0): Zone => north ? zoneShares(cornersOf(r), frameOf(cornersOf(b), north))[0]?.zone ?? 'C' : zoneOfRect(r, b);
+// The direction the plot faces in words, by true north: an east road with north turned 45° is a north-east facing plot.
+export const roadOf = (facing: Facing): Side => SETBACK_SIDES[facing].front;
+export const secondRoad = (i: Pick<PlanInput, 'facing' | 'corner'>): Side | undefined => i.corner && SETBACK_SIDES[i.facing][i.corner];
 // An irregular plot's outline in the local frame (plot.ts), or null for a rectangle or sides that do not close.
 export function outlineOf(i: Pick<PlanInput, 'width' | 'shape'>): Outline | null {
   if (!i.shape) return null;
@@ -188,6 +210,8 @@ function plotPoint(i: Pick<PlanInput, 'width' | 'depth' | 'facing' | 'shape'>, p
   const road = SIDE[i.facing], { plotE, plotN } = plotExtent(i);
   return road === 'N' ? { x: plotE - p.x, y: p.y } : road === 'E' ? { x: plotE - p.y, y: plotN - p.x } : road === 'S' ? { x: p.x, y: plotN - p.y } : { x: p.y, y: p.x };
 }
+// The building types that get stairs outside the house.
+export const hasOutsideStairs = (i: Pick<PlanInput, 'type' | 'outsideStairs'>) => i.outsideStairs !== false && ['house', 'villa', 'mansion'].includes(i.type || 'house');
 // An irregular plot: its outline and the area inside the setbacks in plot feet, and the largest rectangle square to the road
 // in that area (the buildable rectangle the house is laid out in). Kept for the last few inputs: the layout asks often.
 const shapeCache = new Map<string, { outline: { x: number; y: number }[]; inset: { x: number; y: number }[]; rect: Rect } | null>();
@@ -268,8 +292,10 @@ function localFrame(i: PlanInput) {
 }
 // Entrance: which third of the road wall a door at fraction t (west to east, or north to south) sits in, and whether Vastu
 // counts that third as good or bad for this road side.
-function entranceZone(road: Side, t: number): Zone {
+const doorSets = (road: Side, north = 0) => { const f = sideFaces(road, north); return f in ENTRANCE_RULE ? ENTRANCE_RULE[f as Side] : { NE: { good: ['N', 'NE', 'E'], bad: [] }, SE: { good: ['E', 'S'], bad: [] }, SW: { good: ['S', 'W'], bad: ['SW'] }, NW: { good: ['N', 'W'], bad: [] } }[f as 'NE'] as { good: Zone[]; bad: Zone[] }; };
+function entranceZone(road: Side, t: number, north = 0): Zone {
   const third = t < 1 / 3 ? 0 : t < 2 / 3 ? 1 : 2, horizontal = road === 'N' || road === 'S';
+  if (north) return zoneAt(road === 'N' ? { x: t, y: 0 } : road === 'S' ? { x: t, y: 1 } : road === 'E' ? { x: 1, y: t } : { x: 0, y: t }, frameOf(cornersOf({ x: 0, y: 0, w: 1, h: 1 }), north));
   return horizontal ? (road === 'N' ? (['NW', 'N', 'NE'] as Zone[]) : (['SW', 'S', 'SE'] as Zone[]))[third] : (road === 'E' ? (['NE', 'E', 'SE'] as Zone[]) : (['NW', 'W', 'SW'] as Zone[]))[third];
 }
 const layoutConfig = (cfg: PlanConfig): LayoutConfig => ({ extWall: cfg.extWall, intWall: cfg.intWall, door: cfg.door, bathDoor: cfg.bathDoor, mainDoor: cfg.mainDoor, bayW: cfg.bayW, bayLen: cfg.bayLen });
@@ -277,14 +303,14 @@ const layoutInputOf = (i: PlanInput): LayoutInput => ({ bedrooms: i.bedrooms, ba
 // Every arrangement of the automatic house for this plot, best first (layout.ts), with Vastu answered in compass terms.
 export function candidatesFor(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): HouseCandidate[] {
   const { road, W, D, pt, toWorld } = localFrame(i), horizontal = road === 'N' || road === 'S';
-  const zoneOf = (r: Rect, house: Rect) => zoneOfRect(toWorld(r), toWorld(house));
-  const doorZone = (x: number, house: Rect) => { const hw = toWorld(house), p = pt(x, 0), z = entranceZone(road, horizontal ? (p.X - hw.x) / hw.w : (p.Y - hw.y) / hw.h); return { good: ENTRANCE_RULE[road].good.includes(z), bad: ENTRANCE_RULE[road].bad.includes(z) }; };
-  return houseCandidates(layoutInputOf(i), layoutConfig(cfg), W, D, zoneOf, doorZone, i.facing);
+  const north = cleanNorth(i.north), sets = doorSets(road, north), zoneOf = (r: Rect, house: Rect) => zoneOn(toWorld(r), toWorld(house), north);
+  const doorZone = (x: number, house: Rect) => { const hw = toWorld(house), p = pt(x, 0), z = entranceZone(road, horizontal ? (p.X - hw.x) / hw.w : (p.Y - hw.y) / hw.h, north); return { good: sets.good.includes(z), bad: sets.bad.includes(z) }; };
+  return houseCandidates(layoutInputOf(i), layoutConfig(cfg), W, D, zoneOf, doorZone, `${i.facing}${north || ''}`);
 }
 
 // ---- Vastu review from the actual room rectangles ----
 // The same review for every plan, whoever arranged its rooms (solver/plan.ts uses it too).
-export function vastuReview(p: Pick<Plan, 'floors' | 'shell' | 'build' | 'program' | 'roadSide'> & { facing: Facing; door: Door | null }): { checks: Check[]; entrance: Zone } {
+export function vastuReview(p: Pick<Plan, 'floors' | 'shell' | 'build' | 'program' | 'roadSide'> & { facing: Facing; door: Door | null; north?: number }): { checks: Check[]; entrance: Zone } {
   const { floors, shell, build, program, door: entryDoor } = p, road = p.roadSide, checks: Check[] = [], center = { x: shell.x + shell.w / 3, y: shell.y + shell.h / 3, w: shell.w / 3, h: shell.h / 3 };
   const rateRooms = (list: { f: Floor; r: Room }[], ok: Zone[], soft: Zone[]) => {
     const bad = list.filter(({ r }) => !ok.includes(r.vz) && !soft.includes(r.vz)), warn = list.filter(({ r }) => soft.includes(r.vz));
@@ -304,9 +330,9 @@ export function vastuReview(p: Pick<Plan, 'floors' | 'shell' | 'build' | 'progra
   // Entrance: where the actual door sits along the road wall, and what room it opens into.
   if (entryDoor) {
     const door = entryDoor, horizontal = road === 'N' || road === 'S', t = horizontal ? (door.x - shell.x) / shell.w : (door.y - shell.y) / shell.h;
-    const zoneAlong = entranceZone(road, t);
+    const zoneAlong = entranceZone(road, t, p.north);
     entrance = zoneAlong;
-    const into = floors[0].rooms.find(r => r.id === door.room)!, sets = ENTRANCE_RULE[road], ok = sets.good.includes(zoneAlong), bad = sets.bad.includes(zoneAlong);
+    const into = floors[0].rooms.find(r => r.id === door.room)!, sets = doorSets(road, p.north), ok = sets.good.includes(zoneAlong), bad = sets.bad.includes(zoneAlong);
     const wrongRoom = into.kind === 'kitchen' || into.kind === 'bath' || into.kind === 'bed';
     checks.push({ id: 'entrance', title: 'Entrance position on the road side', tag: `${zoneAlong} of ${p.facing.toLowerCase()} wall`, status: wrongRoom || bad ? 'fail' : ok ? 'pass' : 'warn', detail: `The ${p.facing.toLowerCase()} entry door sits in the ${dirWord(zoneAlong)} third of the wall and opens into the ${into.name.toLowerCase()}. Exact pada needs expert review.` });
     const onRoad = (road === 'N' && near(door.y, build.y)) || (road === 'S' && near(door.y, build.y + build.h)) || (road === 'W' && near(door.x, build.x)) || (road === 'E' && near(door.x, build.x + build.w));
@@ -319,10 +345,24 @@ export function vastuReview(p: Pick<Plan, 'floors' | 'shell' | 'build' | 'progra
   return { checks, entrance };
 }
 
+// The Vastu score of a plan by the usual rules (vastu.ts), before it has furniture: for comparing arrangements. The person's own
+// reading of the rules is left out, so changing the review never moves a room.
+type Bare = { label?: string; rooms: (Rect & { id?: string; name: string; kind: RoomKind; outdoor?: boolean; outside?: boolean })[]; doors: Door[] };
+export function vastuScore(p: { floors: Bare[] } & Pick<Plan, 'plotE' | 'plotN' | 'roadSide'>, i: PlanInput): number {
+  const rect = (r: Rect) => cornersOf(r).map(q => ({ x: q.x * FT_CM, y: q.y * FT_CM }));
+  const doc: VastuDoc = {
+    plot: { w: p.plotE * FT_CM, h: p.plotN * FT_CM, road: p.roadSide }, north: cleanNorth(i.north), source: i,
+    floors: p.floors.map(f => ({ name: f.label ?? '', walls: [], ext: 23, int: 11.5, items: [], rooms: f.rooms.map((r, k) => ({ id: r.id ?? `r${k}`, name: r.name, kind: r.kind, pts: rect(r), ...(r.outdoor || r.outside ? { outdoor: true } : {}), ...(r.outside || r.kind === 'parking' ? { walls: false } : {}) })),
+      openings: f.doors.map((d, k) => ({ id: `d${k}`, kind: 'door' as const, style: d.entry ? 'main' as const : 'single' as const, x: d.x * FT_CM, y: d.y * FT_CM, angle: d.wall === 'h' ? 0 : 90, width: d.width * FT_CM, height: 210 })) })),
+  };
+  return reviewVastu(doc, true).score;
+}
+const FT_CM = 30.48;
+
 // One plan: a room-list layout with variant v, or the automatic house from one arrangement (cand) of layout.ts.
 function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: HouseCandidate): Plan {
   const { plotE, plotN } = plotExtent(i), { road, sb, build, frontAlongX, W, D, pt, toWorld } = localFrame(i);
-  const te = cfg.extWall, ti = cfg.intWall;
+  const te = cfg.extWall, ti = cfg.intWall, north = cleanNorth(i.north);
   const floors: Floor[] = [], issues: Issue[] = [];
   const issue = (id: string, level: Issue['level'], message: string) => { if (!issues.some(x => x.id === id)) issues.push({ id, level, message }); };
   const program = isProgram(i), type: BuildingType = i.type || 'house';
@@ -334,7 +374,8 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
   };
   if (program) {
     // Rooms from the programme (counts and sizes); mirroring and reversing the order are the variants tried for Vastu.
-    const lay = layoutProgram(i, programOf(i), W, D, !!v?.privRight, !!v?.masterRear, v?.vastu ? (r, house) => zoneOfRect(toWorld(r), toWorld(house)) : undefined);
+    const lay = layoutProgram(i, programOf(i), W, D, !!v?.privRight, !!v?.masterRear, v?.vastu ? (r, house) => zoneOn(toWorld(r), toWorld(house), north) : undefined,
+      v?.vastu ? floors => 100 - vastuScore({ floors: floors.map(rooms => ({ rooms: rooms.map(r => ({ ...r, ...toWorld(r) })), doors: [] })), plotE, plotN, roadSide: road }, i) : undefined);
     lay.floors.forEach((list, level) => addFloor(level, list));
     shell = toWorld(lay.shell); frontEdges = lay.frontEdges; depthEdges = lay.depthEdges;
     for (const n of lay.notes) issue(`scale-${issues.length}`, n.level, n.message);
@@ -364,7 +405,7 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
       const l = cut(e.W), rt = cut(e.E), tp = cut(e.N), bt = cut(e.S);
       r.inner = { x: r.x + l, y: r.y + tp, w: Math.max(0, r.w - l - rt), h: Math.max(0, r.h - tp - bt) };
       if (!isWalledRoom(r)) r.inner = { x: r.x, y: r.y, w: r.w, h: r.h }; // an open car porch, lawn or courtyard has no walls of its own: the rooms around it do
-      r.area = r.inner.w * r.inner.h; r.vz = zoneOfRect(r, shell); r.zone = r.vz;
+      r.area = r.inner.w * r.inner.h; r.vz = zoneOn(r, shell, north); r.zone = zoneOfRect(r, shell);
     }
     const inside = f.rooms.filter(r => !r.outside), sum = (cat: RoomCat[]) => inside.filter(r => cat.includes(r.cat)).reduce((n, r) => n + r.area, 0);
     const clear = inside.reduce((n, r) => n + r.area, 0);
@@ -385,7 +426,8 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
   };
   const doorWidth = (r: Room) => r.kind === 'bath' || r.kind === 'pooja' ? cfg.bathDoor : cfg.door;
   // Openings beyond each room's own door, for buildings used by the public: the stage front an audience looks through, an open
-  // reception, the kitchen's service door to the restaurant, a guest room's entry, and a second way out of a large hall.
+  // reception, the kitchen's service door to the restaurant, a guest room's entry, and a second way out of a large hall
+  // that has no emergency exit of its own.
   const extraOpenings = (f: Floor) => {
     const add = (id: string, a: Room, b: Room, width: number, open: boolean, at = 0.5) => {
       const s = shared(a, b); if (!s) return;
@@ -403,7 +445,7 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
       if (a?.entry && /^(Reception|Ticket counter)/.test(b.name)) { const s = shared(a, b)!; d.open = true; d.width = Math.min(8, s.hi - s.lo - 1.5); }
     }
     // A hall for more than about 50 people gets two doors far apart; a family's home theatre keeps one.
-    for (const r of f.rooms) if (r.kind === 'hall' && r.w * r.h > 400 && !/^(Screen|Home theatre)/.test(r.name)) {
+    for (const r of f.rooms) if (r.kind === 'hall' && r.w * r.h > 400 && !/^(Screen|Home theatre)/.test(r.name) && !f.doors.some(d => d.exit && d.room === r.id)) {
       const d = f.doors.find(q => q.room === r.id && !q.open), way = d && f.rooms.find(q => q.id === d.from), s = way && shared(way, r);
       if (!d || !s || s.hi - s.lo < 14) continue;
       const off = cfg.door / 2 + 1.5; // the first door moves to one end of the wall, the second stands at the other
@@ -449,9 +491,11 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
         // In the middle of the wall, or slid towards one end when only then is there room for a window beside it (the room
         // needs daylight); among those, in a good third of the road wall for Vastu, then nearest the middle.
         const centre = (lo + hi) / 2, windowFits = (c: number) => Math.max(c - w / 2 - 0.75 - (lo + te), hi - te - (c + w / 2 + 0.75)) >= 3.5;
-        const zoneRank = (c: number) => { const z = entranceZone(road, horizontal ? (c - shell.x) / shell.w : (c - shell.y) / shell.h); return ENTRANCE_RULE[road].good.includes(z) ? 0 : ENTRANCE_RULE[road].bad.includes(z) ? 2 : 1; };
-        const spots = [centre, lo + te + 0.5 + w / 2, hi - te - 0.5 - w / 2].filter(c => c - w / 2 >= lo + te - 1e-9 && c + w / 2 <= hi - te + 1e-9);
-        spots.sort((p1, p2) => Number(windowFits(p2)) - Number(windowFits(p1)) || zoneRank(p1) - zoneRank(p2) || Math.abs(p1 - centre) - Math.abs(p2 - centre));
+        const zoneRank = (c: number) => { const z = entranceZone(road, horizontal ? (c - shell.x) / shell.w : (c - shell.y) / shell.h, north), sets = doorSets(road, north); return sets.good.includes(z) ? 0 : sets.bad.includes(z) ? 2 : 1; };
+        // A door near the edge of a third counts as the poorer of the two it stands by.
+        const near_ = (horizontal ? shell.w : shell.h) * 0.03, rankAt = (c: number) => Math.max(zoneRank(c - near_), zoneRank(c), zoneRank(c + near_));
+        const spots = [centre, lo + te + 0.5 + w / 2, hi - te - 0.5 - w / 2, ...(hi - lo > 20 ? [lo + (hi - lo) * 0.3, lo + (hi - lo) * 0.7] : [])].filter(c => c - w / 2 >= lo + te - 1e-9 && c + w / 2 <= hi - te + 1e-9);
+        spots.sort((p1, p2) => Number(windowFits(p2)) - Number(windowFits(p1)) || rankAt(p1) - rankAt(p2) || Math.abs(p1 - centre) - Math.abs(p2 - centre));
         const mid = spots[0] ?? centre;
         const x = horizontal ? mid : road === 'W' ? shell.x : shell.x + shell.w, y = horizontal ? (road === 'N' ? shell.y : shell.y + shell.h) : mid;
         const inward = { x: road === 'W' ? 1 : road === 'E' ? -1 : 0, y: road === 'N' ? 1 : road === 'S' ? -1 : 0 };
@@ -472,6 +516,8 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
       const side = s.wall === 'v' ? (r.x >= s.at - EPS ? 1 : -1) : (r.y >= s.at - EPS ? 1 : -1);
       f.doors.push({ id: `d-${r.id}`, room: r.id, from: p.id, x: s.wall === 'v' ? s.at : mid, y: s.wall === 'v' ? mid : s.at, wall: s.wall, width: w, t: ti, swing: s.wall === 'v' ? { x: side, y: 0 } : { x: 0, y: side }, hinge });
     }
+    const exit = ground ? emergencyExit({ type, rooms: f.rooms, doors: f.doors, shell, plotE, plotN, road, width: cfg.door, extWall: te }) : null;
+    if (exit) f.doors.push(exit);
     if (program) extraOpenings(f);
   }
   // ---- Every room against its Indian room preset (rooms.ts): smallest clear width and area. A bathroom whose door opens
@@ -536,7 +582,7 @@ function buildOnce(i: PlanInput, cfg: PlanConfig, v: Variant | null, cand?: Hous
     } else issue('parking', 'warn', program ? 'There is no room left for car parking on this plot.' : 'There is no room for a car porch on this plot.');
   }
 
-  const { checks, entrance } = vastuReview({ floors, shell, build, program, roadSide: road, facing: i.facing, door: entryDoor });
+  const { checks, entrance } = vastuReview({ floors, shell, build, program, roadSide: road, facing: i.facing, door: entryDoor, north });
 
   // ---- Room fit: explain what does not fit and offer a valid alternative ----
   const plotArea = plotAreaOf(i), grossBuiltUp = footprint * i.levels, irr = irregularPlot(i);
@@ -577,6 +623,9 @@ export const bathsOverLiving = (floors: Pick<Floor, 'rooms'>[]): number => floor
 const LEAK = 12, STRIP = 3; // for each of them, and for each bathroom more than 2.5 times as long as wide, when arrangements are compared
 const stripBaths = (floors: Pick<Floor, 'rooms'>[]) => floors.reduce((n, f) => n + f.rooms.filter(r => r.kind === 'bath' && Math.max(r.w, r.h) > 2.5 * Math.min(r.w, r.h)).length, 0);
 const STACKED = 90, stackScore = (i: PlanInput, p: Plan) => i.levels > 1 && ['house', 'villa', 'mansion'].includes(i.type || 'house') ? 0.5 * Math.max(0, STACKED - wallsOver(p.floors)) + LEAK * bathsOverLiving(p.floors) + STRIP * stripBaths(p.floors) : 0;
+// What each point missing from the Vastu score costs an arrangement when they are compared. Set when Vastu is not wanted: nothing.
+// A staircase in the north-east or the centre costs more on its own: it is the one heavy part that cannot be moved later.
+const VASTU_POINT = 0.5, HEAVY = 8, vastuCost = (i: PlanInput, p: Plan) => i.vastu === false ? 0 : VASTU_POINT * (100 - vastuScore(p, i)) + (p.checks.some(c => c.id === 'stairs' && c.status === 'fail') ? HEAVY : 0);
 export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
   const program = isProgram(i);
   i = { ...i, utility: false, levels: Math.max(1, Math.min(program ? BUILDING_TYPES[i.type || 'house'].maxLevels : 3, Math.round(i.levels) || 1)) }; // no utility room (or upstairs linen store) in the 2D design
@@ -586,11 +635,11 @@ export function buildPlan(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG): Plan {
   let chosen: HouseCandidate | null = null;
   if (program) {
     const allowed = allowedVariants(i), picked = i.variant !== undefined && allowed.includes(i.variant) ? [i.variant] : allowed;
-    for (const k of picked) { const p = buildOnce(i, cfg, VARIANTS[k]), sc = planScore(p) + stackScore(i, p); if (sc < bestScore - 1e-9) { best = p; bestScore = sc; } }
+    for (const k of picked) { const p = buildOnce(i, cfg, VARIANTS[k]), sc = planScore(p) + stackScore(i, p) + vastuCost(i, p); if (sc < bestScore - 1e-9) { best = p; bestScore = sc; } }
   } else {
     // The automatic house: the arrangement the person picked, or the best few from layout.ts built and compared in full.
     const cands = candidatesFor(i, cfg), mine = i.variant !== undefined ? cands.filter(c => c.id === i.variant) : [], ok = cands.filter(c => c.fits);
-    for (const c of mine.length ? mine : ok.length ? ok.slice(0, 2 * HOUSE_OPTIONS) : cands.slice(0, 3)) { const p = buildOnce(i, cfg, null, c), sc = planScore(p) + c.score; if (sc < bestScore - 1e-9) { best = p; bestScore = sc; chosen = c; } }
+    for (const c of mine.length ? mine : ok.length ? ok.slice(0, 2 * HOUSE_OPTIONS) : cands.slice(0, 3)) { const p = buildOnce(i, cfg, null, c), sc = planScore(p) + c.score + vastuCost(i, p); if (sc < bestScore - 1e-9) { best = p; bestScore = sc; chosen = c; } }
   }
   const plan = best!;
   plan.score = bestScore;
@@ -620,7 +669,7 @@ function allowedVariants(i: PlanInput, cfg: PlanConfig = PLAN_CONFIG) { return a
 // The arrangements that can be asked for as PlanInput.variant, the planner's favourites first (ai-layout.ts looks further down the list).
 export function arrangementIds(i: PlanInput, max: number, cfg: PlanConfig = PLAN_CONFIG): number[] {
   if (!isProgram(i)) return candidatesFor({ ...i, levels: Math.max(1, Math.min(3, Math.round(i.levels) || 1)) }, cfg).filter(c => c.fits).slice(0, max).map(c => c.id);
-  const byVastu = i.vastu !== false && i.levels > 1 && ['house', 'villa', 'mansion'].includes(i.type || 'house');
+  const byVastu = i.vastu !== false && i.type !== 'resort';
   return VARIANTS.flatMap((v, k) => v.vastu && !byVastu ? [] : [k]);
 }
 // buildPlan without the search for a smaller home when the rooms do not fit: for comparing many arrangements quickly.
@@ -643,8 +692,7 @@ export function planVariants(i: PlanInput, max = 4, cfg: PlanConfig = PLAN_CONFI
     .filter(x => fits(x.plan)).sort((a, b) => a.score - b.score);
   for (const x of built) {
     const sig = signature(x.plan); if (seen.has(sig)) continue; seen.add(sig);
-    const passed = x.plan.checks.filter(c => c.status === 'pass').length, applicable = x.plan.checks.filter(c => c.status !== 'na').length;
-    out.push({ variant: x.k, title: out.length === 0 ? 'Recommended' : `Option ${String.fromCharCode(65 + out.length)}`, detail: `${describeVariant(base, x.k)} · Vastu ${passed}/${applicable}`, input: x.input, plan: x.plan, score: x.score });
+    out.push({ variant: x.k, title: out.length === 0 ? 'Recommended' : `Option ${String.fromCharCode(65 + out.length)}`, detail: describeVariant(base, x.k), input: x.input, plan: x.plan, score: x.score });
     if (out.length >= max) break;
   }
   return out;
@@ -686,7 +734,7 @@ export const presetInput = (key: PresetKey, from: PlanInput): PlanInput => {
 // Every room meets its National Building Code minimum (rooms.ts), with a door, light and air (layout.ts).
 // The planner tests check that each still fits and is still the smallest.
 export const PRESET_PLOTS: Partial<Record<PresetKey, { width: number; depth: number }>> = {
-  '1bhk': { width: 20, depth: 30 }, '2bhk': { width: 25, depth: 35 }, '3bhk': { width: 30, depth: 50 }, '4bhk': { width: 40, depth: 45 }, villa: { width: 35, depth: 65 }, duplex: { width: 35, depth: 50 },
+  '1bhk': { width: 20, depth: 30 }, '2bhk': { width: 25, depth: 35 }, '3bhk': { width: 30, depth: 50 }, '4bhk': { width: 35, depth: 50 }, villa: { width: 35, depth: 65 }, duplex: { width: 35, depth: 50 },
 };
 
 // ---- Common plot sizes for each building type (frontage × depth, ft). Choosing a type sets its `standard` size ----
@@ -868,12 +916,12 @@ export const lakh = (value: number) => value >= 10000000 ? `₹${(value / 100000
 export const dim = (w: number, h: number) => `${r1(Math.max(w, h))} × ${r1(Math.min(w, h))} ft`;
 export const sqftOf = (w: number, h: number) => `${r1(w * h)} ft²`;
 
-export function summaryText(i: PlanInput, plan: Plan, e: Estimate) {
+export function summaryText(i: PlanInput, plan: Plan, e: Estimate, vastu?: number) { // vastu: the score of the Vastu tab
   const passed = plan.checks.filter(c => c.status === 'pass').length, total = plan.checks.filter(c => c.status !== 'na').length, review = plan.checks.filter(c => c.status === 'warn' || c.status === 'fail').length;
   return [`${i.name} — iSmart Realty Home Planner`, `${i.city ? i.city + ' · ' : ''}${plotLabel(i)}, ${i.facing}-facing plot (${Math.round(plan.plotArea)} sq ft)`,
     `${BUILDING_TYPES[i.type || 'house'].label} · ${ARCH_STYLES[i.arch || 'contemporary'].label} style`,
     plan.program ? `${i.levels} level${i.levels > 1 ? 's' : ''}, ${plan.floors.reduce((n, f) => n + f.rooms.filter(r => !r.outside && r.kind !== 'open').length, 0)} spaces` : `${i.levels} level${i.levels > 1 ? 's' : ''}, ${i.bedrooms} bedroom${i.bedrooms > 1 ? 's' : ''} and ${i.bathrooms} bathroom${i.bathrooms > 1 ? 's' : ''} per floor`,
     `Gross built-up: ${Math.round(plan.grossBuiltUp)} sq ft at ${inr(i.rate)}/sq ft`, `Indicative total: ${lakh(e.total)} (planning range ${lakh(e.range[0])} – ${lakh(e.range[1])})`,
     `Estimated build time: about ${timeline(plan).months} months`,
-    `Vastu placement review: ${passed} of ${total} selected checks passed${review ? `, ${review} need review` : ""}`, 'Concept only. Not a construction drawing, approval or guarantee; an architect must review the design.'].join('\n');
+    vastu !== undefined ? `Vastu score: ${vastu} of 100 (traditional preferences)` : `Vastu placement review: ${passed} of ${total} selected checks passed${review ? `, ${review} need review` : ""}`, 'Concept only. Not a construction drawing, approval or guarantee; an architect must review the design.'].join('\n');
 }

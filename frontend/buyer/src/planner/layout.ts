@@ -37,6 +37,8 @@ const S = {
   bed: (name: string, key: PresetKey): Spec => ({ name, key, kind: 'bed', flex: key === 'master' ? 2.5 : 2 }),
   bath: (name: string, attach?: string): Spec => ({ name, key: attach ? 'attachedBath' : 'commonBath', kind: 'bath', flex: 0, attach, common: !attach }),
   porch: (): Spec => ({ name: 'Car porch', key: 'parking', kind: 'parking', flex: 0, porch: true }),
+  // The passage the main door opens into, with the kitchen or living room on one side of it and the bedrooms on the other.
+  foyer: (): Spec => ({ name: 'Foyer', key: 'passage', kind: 'open', flex: 0.2, transit: true, passage: true, entry: true }),
   passage: (): Spec => ({ name: 'Passage', key: 'passage', kind: 'open', flex: 0, transit: true, passage: true }),
   stairs: (): Spec => ({ name: 'Stairs', key: 'stairs', kind: 'stairs', flex: 0, transit: true }),
   // A dressing area behind an attached bathroom, opening from the same bedroom: it takes the length a bathroom beside a
@@ -67,10 +69,15 @@ function bedrooms(i: LayoutInput) {
 // lobby: (back row, bathroom not beside the bedroom) the bathroom and a lobby at the front of the pair, the bedroom behind.
 // frontSolo: (rows, one bedroom) the bedroom in the front row beside the living room, the kitchen and dining behind: the main
 // bedroom in the south-west on a south- or west-facing plot. Its bathroom is on the living room side, the bedroom at the corner.
-type Opt = { topo: 'rows' | 'side'; mirror: boolean; dining: boolean; passage: boolean; kitchen: 'outer' | 'inner' | 'back' | 'front'; frontSolo?: boolean; frontBed: boolean; pair: boolean; masterFirst: boolean; unitAcross: boolean; dress: boolean; stack: boolean; lobby: boolean; porchEnd: boolean };
+// foyer (topo): the main door opens into a passage running the depth of the house, the bedrooms along one side of it and the kitchen at
+// the front of the other, the living room behind. On a south- or west-facing plot that puts the main bedroom in the south-west, the
+// kitchen in the south-east or north-west and the living room to the east or north. stack: the living room last, not in the middle.
+type Opt = { topo: 'rows' | 'side' | 'foyer'; mirror: boolean; dining: boolean; passage: boolean; kitchen: 'outer' | 'inner' | 'back' | 'front'; frontSolo?: boolean; frontBed: boolean; pair: boolean; masterFirst: boolean; unitAcross: boolean; dress: boolean; stack: boolean; lobby: boolean; porchEnd: boolean };
 
 function unitNode(bed: Spec, bath: Spec | null, bathFirst: boolean, across: boolean, dress: boolean, lobby = false): Node {
-  if (lobby && bath && !across) return split('y', [split('x', bathFirst ? [leaf(S.lobby()), leaf(bath)] : [leaf(bath), leaf(S.lobby())]), leaf(bed)])!;
+  // Beside the bedroom: a bathroom and a lobby to the passage, so that the bedroom itself keeps the outer wall.
+  if (lobby && bath && across) return split('x', [leaf(bed), split('y', bathFirst ? [leaf(S.lobby()), leaf(bath)] : [leaf(bath), leaf(S.lobby())])])!;
+  if (lobby && bath) return split('y', [split('x', bathFirst ? [leaf(S.lobby()), leaf(bath)] : [leaf(bath), leaf(S.lobby())]), leaf(bed)])!;
   // Beside the bedroom the bathroom shares its column with a dressing area, so it keeps a bathroom's size.
   const b = bath && (across && dress && bath.attach ? split('y', [leaf(bath), leaf(S.dress(bath.name.replace('Bath', 'Dress'), bath.attach))]) : leaf(bath));
   return split(across ? 'x' : 'y', b ? (bathFirst ? [b, leaf(bed)] : [leaf(bed), b]) : [leaf(bed)])!;
@@ -97,6 +104,11 @@ function groundTree(i: LayoutInput, o: Opt): Node | null {
     if (kitchenBack) backUnits.push(kitchenCol()!);
     return split('y', [frontRow, middle, o.passage && leaf(S.passage()), split('x', backUnits)]);
   }
+  if (o.topo === 'foyer') {
+    const beds = split('y', [i.parking && !o.porchEnd && leaf(S.porch()), ...ordered.map((u, k) => unitNode(u.bed, u.bath, o.pair ? k % 2 === 1 : false, o.unitAcross, false, o.lobby))]);
+    const dining = o.dining && leaf(S.dining()), living = leaf(S.living(!o.dining, false)), rest = [stairs, common.length > 0 && split('x', common.map(leaf))];
+    return split('x', [beds, leaf(S.foyer()), split('y', [i.parking && o.porchEnd && leaf(S.porch()), kitchenCol(), dining, ...(o.stack ? [...rest, living] : [living, ...rest])])]);
+  }
   // Side column: the bedrooms one behind another along one side, opening onto a passage beside them; the living room at the
   // front of the other side, then dining and kitchen. A car porch takes the front of the bedroom side.
   const stack = split('y', ordered.map((u, k) => unitNode(u.bed, u.bath, o.pair ? k % 2 === 1 : false, o.unitAcross, o.dress)));
@@ -110,6 +122,12 @@ function groundTree(i: LayoutInput, o: Opt): Node | null {
 function* options(i: LayoutInput): Generator<Opt> {
   yield* optionPass(i);
   if (Math.round(i.bedrooms) <= 1) yield* optionPass(i, true);
+  if (i.vastu !== false) yield* foyerPass(i);
+}
+function* foyerPass(i: LayoutInput): Generator<Opt> {
+  const several = Math.round(i.bedrooms) >= 2, b = [false, true], rest = i.levels > 1 || i.terraceStairs || i.bathrooms > i.bedrooms;
+  for (const mirror of b) for (const dining of i.openPlan ? [false] : b) for (const pair of several ? b : [false]) for (const masterFirst of several ? b : [true]) for (const lobby of b) for (const porchEnd of i.parking ? b : [false]) for (const stack of rest ? b : [false])
+    yield { topo: 'foyer', mirror, dining, passage: true, kitchen: 'front', frontBed: false, pair, masterFirst, unitAcross: lobby, dress: false, stack, lobby, porchEnd };
 }
 function* optionPass(i: LayoutInput, frontSolo = false): Generator<Opt> {
   const beds = Math.min(4, Math.max(1, Math.round(i.bedrooms))), b = [false, true];
@@ -127,7 +145,7 @@ function* optionPass(i: LayoutInput, frontSolo = false): Generator<Opt> {
 
 function describe(o: Opt): string {
   const side = (left: boolean) => (left !== o.mirror ? 'left' : 'right');
-  const parts = o.topo === 'rows'
+  const parts = o.topo === 'foyer' ? [`Bedrooms along the ${side(true)} side`, 'kitchen at the front', 'living room behind it'] : o.topo === 'rows'
     ? [o.kitchen === 'front' ? 'Living room and kitchen at the front' : 'Living room at the front', o.kitchen === 'back' ? 'kitchen at the back' : o.kitchen === 'front' ? (o.dining ? 'dining in the middle' : '') : o.dining ? 'kitchen and dining in the middle' : 'kitchen in the middle', o.passage ? 'bedrooms off a passage at the back' : 'bedrooms at the back', ...(o.frontBed || o.frontSolo ? ['one bedroom beside the living room'] : [])]
     : [`Bedrooms along the ${side(true)} side`, 'living room at the front', o.dining ? 'dining and kitchen behind it' : 'kitchen behind it'];
   if (o.topo === 'rows' && !o.unitAcross) parts.push(o.lobby ? 'each bedroom through a lobby beside its bathroom' : 'bathrooms behind the bedrooms');
@@ -144,7 +162,7 @@ function leafRange(s: Spec, a: Axis, cfg: LayoutConfig, bump: Bump, id: number) 
   let lo: number, want: number, hi: number;
   // A car porch at least 10 ft across: a car with its doors open, and the width of the car gate in front of it.
   if (s.porch) { lo = a === 'x' ? cfg.bayW + 1 : cfg.bayLen; want = a === 'x' ? 10.5 : 16; hi = a === 'x' ? 12.5 : 18; }
-  else if (s.passage) { lo = ROOM_PRESETS.passage.min.w + ti; want = lo; hi = lo + 0.75; }
+  else if (s.passage) { lo = s.entry ? cfg.mainDoor + 1.5 : ROOM_PRESETS.passage.min.w + ti; want = lo; hi = lo + 0.75; }
   else if (s.dress || s.store) { lo = DRESS.w + ti; want = 4.5 + ti; hi = 7 + ti; }
   else {
     const p = s.key ? ROOM_PRESETS[s.key] : null, min = p ? p.min : HABITABLE_MIN;
@@ -367,6 +385,14 @@ function upperFloor(ground: Placed[], cfg: LayoutConfig, i: LayoutInput): { plac
   for (const p of ground) {
     const s = p.spec, keep = (spec: Partial<Spec>) => out.push({ ...p, spec: { ...s, ...spec } });
     if (s.porch) { out.push({ ...p, spec: { name: 'Open terrace', key: null, kind: 'garden', flex: 0, outdoor: true } }); continue; }
+    if (s.passage && s.entry) { keep({ name: 'Passage' }); continue; }
+    if (s.key === 'living' && !s.entry) {
+      // A living room at the back has its balcony there.
+      const end = Math.max(...ground.map(q => q.r.y + q.r.h)), at = p.r.y + p.r.h;
+      if (i.balcony !== false && at > end - 1e-6 && p.r.h >= 4.5 + cfg.extWall + cfg.intWall + Math.max(ROOM_PRESETS.living.min.w, ROOM_PRESETS.living.min.area / Math.max(1, p.r.w - cfg.extWall - cfg.intWall))) out.push({ ...p, r: { ...p.r, y: at - 4.5, h: 4.5 }, spec: { name: 'Balcony', key: 'balcony', kind: 'room', flex: 0, outdoor: true, attach: 'Family lounge' } }, { ...p, r: { ...p.r, h: p.r.h - 4.5 }, spec: { ...s, name: 'Family lounge' } });
+      else keep({ name: 'Family lounge' });
+      continue;
+    }
     if (s.entry) {
       // The front of the family lounge becomes a balcony when the lounge stays a usable size.
       if (i.balcony !== false && p.r.y < 1e-6 && p.r.h >= 4.5 + ROOM_PRESETS.living.min.w + cfg.extWall + cfg.intWall) {

@@ -37,8 +37,8 @@ export const heightOf = (it: DocItem) => it.h ?? CATALOG_BY_ID.get(it.cat)?.h ??
 // The floor a piece takes: itself and the chairs drawn round it.
 export const itemBoxes = (it: DocItem): Box[] => [it, ...chairsOf(it)];
 // A rug lies flat under other things; a hob or sink sits on the counter.
-// A wheelchair space is a marking on the floor.
-const flat = (it: DocItem) => shapeOf(it) === 'rug' || shapeOf(it) === 'bay';
+// A wheelchair space is a marking on the floor; a water tank is below the ground or on the roof.
+const flat = (it: DocItem) => ['rug', 'bay', 'sump', 'tank'].includes(shapeOf(it) ?? '');
 export { flat as isFlat };
 // Pieces that stand under a high window without harm: a shower, a toilet cubicle.
 export const coversGlass = (it: DocItem) => heightOf(it) > 110 && shapeOf(it) !== 'shower' && shapeOf(it) !== 'cubicle';

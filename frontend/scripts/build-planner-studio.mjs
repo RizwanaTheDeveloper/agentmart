@@ -47,7 +47,7 @@ mkdirSync(outDir, { recursive: true });
 // The texts the editor can show, so the app can hand it their translations (buyer/src/planner/studio/document.ts).
 // Values inside a sentence become {v0}, {v1}. Room and furniture names come from the planner's own files.
 const ts = createRequire(join(root, 'package.json'))('typescript');
-const strings = new Set(['north', 'east', 'south', 'west']);
+const strings = new Set(['north', 'east', 'south', 'west', 'north-east', 'north-west', 'south-east', 'south-west', 'centre', 'North', 'East', 'South', 'West', 'North-east', 'North-west', 'South-east', 'South-west', 'Centre']);
 const addText = text => { const s = text.replace(/\s+/g, ' ').trim(); if (/[A-Za-z]{2}/.test(s.replace(/\{v\d\}/g, '')) && (/^[A-Z{+]/.test(s) || / /.test(s)) && !/[<>=]|system-ui|px\b|https?:/.test(s)) strings.add(s); };
 const collect = file => {
   const visit = node => {

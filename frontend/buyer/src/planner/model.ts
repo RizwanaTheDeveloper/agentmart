@@ -4,12 +4,14 @@
 // room is an external wall) plus any walls drawn by hand. Doors and windows sit on a wall at a point, so moving a room
 // can carry them along. The format is versioned: add optional fields only, so older saves still open.
 import type { PlanInput, RoomKind } from './engine.ts';
+import { cleanPrefs, type VastuPrefs } from './vastu-rules.ts';
+import { cleanNorth } from './compass.ts';
 
 export type Pt = { x: number; y: number };
 export type Side = 'N' | 'E' | 'S' | 'W';
 export type DocRoom = { id: string; name: string; kind: RoomKind; pts: Pt[]; outdoor?: boolean; walls?: boolean }; // walls: false = no walls (porch, lawn)
 export type DocWall = { id: string; a: Pt; b: Pt; t: number };
-export type DoorStyle = 'single' | 'double' | 'sliding' | 'opening' | 'main';
+export type DoorStyle = 'single' | 'double' | 'sliding' | 'opening' | 'main' | 'exit'; // exit: the emergency exit
 export type WindowStyle = 'standard' | 'sliding' | 'fixed' | 'french';
 // angle: direction of the wall in degrees (0 = east-west, 90 = north-south). The door leaf swings to the wall's left
 // (normal = (-sin, cos)) unless flip; it is hinged at the wall's start unless hingeEnd.
@@ -20,8 +22,11 @@ export type DocDim = { id: string; a: Pt; b: Pt; off: number };
 export type DocFloor = { id: string; name: string; level: number; height: number; ext: number; int: number; rooms: DocRoom[]; walls: DocWall[]; openings: DocOpening[]; items: DocItem[]; labels: DocLabel[]; dims: DocDim[] };
 // pts: an irregular plot's boundary (w × h is then its extent), with one edge on the road side; inset: its area inside the
 // setbacks. A rectangular plot has neither.
-export type DocPlot = { w: number; h: number; setbacks: Record<Side, number>; road: Side; pts?: Pt[]; inset?: Pt[] };
-export type PlanDoc = { kind: 'ismart-house-plan'; version: 1; name: string; unit: 'ft' | 'm'; plot: DocPlot; floors: DocFloor[]; grid: number; source?: PlanInput; updatedAt?: string };
+export type DocPlot = { w: number; h: number; setbacks: Record<Side, number>; road: Side; road2?: Side; pts?: Pt[]; inset?: Pt[] }; // road2: the second road of a corner plot
+export type PlanDoc = { kind: 'ismart-house-plan'; version: 1; name: string; unit: 'ft' | 'm'; plot: DocPlot; floors: DocFloor[]; grid: number; source?: PlanInput; updatedAt?: string;
+  outsideStairs?: boolean; // stairs outside the house up to the roof terrace, where a wall has room beside it (outside-stairs.ts)
+  north?: number; // degrees true north is turned clockwise from the top of the drawing (compass.ts); none: north is up
+  vastu?: VastuPrefs }; // how the person wants the Vastu rules read (vastu-rules.ts)
 
 export const CM_PER_FT = 30.48;
 export const SQCM_PER_SQFT = CM_PER_FT * CM_PER_FT;
@@ -67,12 +72,16 @@ export function normalizeDoc(raw: unknown): PlanDoc | null {
       dims: arr(x.dims, v => { const q = v as DocDim, a = pt(q?.a), b = pt(q?.b); return a && b ? { id: str(q.id, newId('d')), a, b, off: num(q.off, 0) } : null; }),
     };
   });
-  return {
+  const out: PlanDoc = {
     ...r, kind: 'ismart-house-plan', version: 1, name: str(r.name, base.name), unit: r.unit === 'm' ? 'm' : 'ft', grid: num(r.grid, base.grid),
     plot: { w: Math.max(100, num(plot.w, base.plot.w)), h: Math.max(100, num(plot.h, base.plot.h)), road: SIDES.includes(plot.road) ? plot.road : 'E', setbacks: { N: num(plot.setbacks?.N, 0), E: num(plot.setbacks?.E, 0), S: num(plot.setbacks?.S, 0), W: num(plot.setbacks?.W, 0) },
+      ...(SIDES.includes(plot.road2 as Side) && plot.road2 !== plot.road ? { road2: plot.road2 } : {}),
       ...(outline(plot.pts) ? { pts: outline(plot.pts)! } : {}), ...(outline(plot.pts) && outline(plot.inset) ? { inset: outline(plot.inset)! } : {}) },
     floors: floors.length ? floors : base.floors,
   };
+  const north = cleanNorth(r.north); if (north) out.north = north; else delete out.north;
+  const prefs = cleanPrefs(r.vastu); if (prefs) out.vastu = prefs; else delete out.vastu;
+  return out;
 }
 
 // ---- Geometry ----

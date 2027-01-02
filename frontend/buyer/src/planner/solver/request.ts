@@ -5,7 +5,7 @@ import { SOLVER_LIMITS } from '../../../../shared/layout-solver-rules.ts';
 import { SHARED_LIFT_RULE, SHARED_ROOM_RULES, SHARED_STAIR_RULE, sharedRoomMinimum, type SharedRoomType } from '../../../../shared/room-rules.ts';
 import { laidOut } from '../ai-layout.ts';
 import { typedRooms } from '../architect.ts';
-import { PLAN_CONFIG, arrangementIds, isProgram, probePlan, programOf, zoneOfRect, type Plan, type PlanInput, type Rect, type Room } from '../engine.ts';
+import { PLAN_CONFIG, arrangementIds, isProgram, isTurned, probePlan, programOf, zoneOfRect, type Plan, type PlanInput, type Rect, type Room } from '../engine.ts';
 import { NEIGHBOURS, SOLVER_TYPES, STAND_INS, isSpareRoom, typicalSize, wishedZones } from './rules.ts';
 import type { RoomLook, SavedLayout } from './saved.ts';
 
@@ -23,7 +23,7 @@ export type Asked = Pick<SavedLayout, 'looks' | 'outside' | 'ground'> & { reques
 export type AskedResult = ({ ok: true } & Asked) | { ok: false; reason: NotForSolver };
 
 // Everything that shapes the layout. A saved solver layout is only used while this stays the same.
-export const solvedKey = (i: PlanInput) => JSON.stringify([i.width, i.depth, i.shape, i.facing, i.front, i.rear, i.left, i.right, i.levels, i.bedrooms, i.bathrooms, i.parking, i.style, i.type, i.arch, i.customSizes, i.program, i.balcony, i.utilityRoom, i.terraceStairs, i.duplex, i.vastu, i.variant].map(v => v ?? null));
+export const solvedKey = (i: PlanInput) => JSON.stringify([i.width, i.depth, i.shape, i.facing, i.front, i.rear, i.left, i.right, i.levels, i.bedrooms, i.bathrooms, i.parking, i.style, i.type, i.arch, i.customSizes, i.program, i.balcony, i.utilityRoom, i.terraceStairs, i.duplex, i.vastu, i.variant, ...(i.north ? [i.north] : [])].map(v => v ?? null));
 // Whether the planner screen offers the search at all for this kind of building.
 export const solverPlans = (i: PlanInput) => SOLVER_TYPES[i.type || 'house'].solver;
 
@@ -73,7 +73,7 @@ export function askedOf(input: PlanInput, drawnPlan: Plan): AskedResult {
   if (!solverPlans(input)) return no('type');
   if (input.shape) return no('shape');
   if (plan.floors.length > SOLVER_LIMITS.floors) return no('floors');
-  const program = isProgram(input) ? programOf(input) : [], vastu = input.vastu !== false, road = plan.roadSide;
+  const program = isProgram(input) ? programOf(input) : [], vastu = input.vastu !== false && !isTurned(input), road = plan.roadSide;
   // A garage is planned for the cars it was drawn for, never for fewer.
   const space = (name: string) => Number(/\((\d+) cars\)/.exec(name)?.[1] ?? 1), spaces = program.filter(s => s.kind === 'parking' && s.zone !== 'outdoor').reduce((n, s) => n + s.count * space(s.name), 0);
   const cars = Math.max(spaces, ...plan.floors[0].rooms.filter(r => r.kind === 'parking' && !r.outside).map(r => space(r.name)), input.parking ? 1 : 0), lifts = plan.floors[0].rooms.filter(r => r.kind === 'lift').length;

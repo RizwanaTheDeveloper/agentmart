@@ -43,6 +43,9 @@ export function symbolOf(it: Pick<DocItem, 'cat' | 'w' | 'd'>): Mark[] {
     case 'cubicle': box(x, y, w, d); box(-18, y + 4, 36, 18, 3); oval(0, y + 42, 17, 23); line(x, y + d, x + w, y + d, { heavy: true }); break;
     case 'gym': box(x, y, w, d, 8); box(x + 12, y + 34, w - 24, d - 42, 4, { fill: '#ECEAF3' }); line(x + 8, y + 18, x + w - 8, y + 18, { heavy: true }); break;
     case 'bench': box(x, y, w, d, 10); box(x + 10, y + 8, w - 20, 26, 8); break;
+    case 'sump': box(x, y, w, d, 4, { fill: '#DCEEFA', stroke: '#3F86B5', dash: true }); oval(0, 0, Math.min(w, d) * 0.16, undefined, { stroke: '#3F86B5' }); break;
+    case 'tank': oval(0, 0, w / 2, d / 2, { fill: '#DDE1EA', dash: true }); oval(0, 0, w * 0.16, d * 0.16); break;
+    case 'fountain': oval(0, 0, w / 2, d / 2, { fill: '#E9EBF1' }); oval(0, 0, w * 0.38, d * 0.38, { fill: '#D5ECFA', stroke: '#3F86B5' }); oval(0, 0, w * 0.1, d * 0.1); break;
     default: box(x, y, w, d, 3);
   }
   return out;

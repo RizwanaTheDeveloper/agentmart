@@ -7,16 +7,20 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import models from 'virtual:models';
 import { CATALOG_BY_ID, CHAIR, chairsOf } from '../../../buyer/src/planner/catalog.ts';
 import { bounds, compoundGates, dist, floorWalls, gardenTrees, GATE, isRect, RAILING, railings, roadEdge, pointInPolygon, projectOnSegment, roomClear, type DocFloor, type DocItem, type DocOpening, type DocRoom, type PlanDoc, type Pt, type WallSeg } from '../../../buyer/src/planner/model.ts';
-import { roomStairs, type StairPlan } from '../../../buyer/src/planner/stairs.ts';
+import { roomStairs, type StairPlan, type StairRail, type StairRect } from '../../../buyer/src/planner/stairs.ts';
+import { outsideStairs, PLINTH, type OutsideStairs } from '../../../buyer/src/planner/outside-stairs.ts';
+import { cellPts } from '../../../buyer/src/planner/compass.ts';
+import { buildingFrame, reviewVastu, zoneCells } from '../../../buyer/src/planner/vastu.ts';
+import { LEVEL_COLOR, ZONE_COLOR, roomLevels, type VastuMode } from '../vastu-view.ts';
 import { walkStart, walkStep, walkWorld, type WalkWorld } from '../walk.ts';
 
 // walk: look round at eye level and walk through the floor picked (floor), instead of turning round the model.
-export type View3DOptions = { floor: number | 'all'; furniture: boolean; roof: boolean; walk?: boolean };
+export type View3DOptions = { floor: number | 'all'; furniture: boolean; roof: boolean; walk?: boolean; vastu?: VastuMode };
 // loaded: resolves once every furniture model of the last update is in the scene. capture: draws now and returns the canvas
 // (read it at once: the drawing buffer is not kept), for the share picture.
 export type Viewer3D = { update(doc: PlanDoc, opts: View3DOptions): void; resize(): void; resetCamera(view?: 'corner' | 'top'): void; loaded(): Promise<void>; capture(): HTMLCanvasElement; dispose(): void };
 
-const PLINTH = 45, SLAB = 15; // ground floor raised 1½ ft; floor slabs 6 in thick
+const SLAB = 15; // floor slabs 6 in thick
 const EYE = 155, WALK_SPEED = 140, TURN_SPEED = 1.6; // eye height (cm), walking speed (cm/s), turning speed (rad/s)
 
 // Colours by the house's look (from the plan's source settings), so the 3D view matches the 2D one.
@@ -42,7 +46,8 @@ function template(name: string): Promise<THREE.Object3D | null> {
   return templates.get(name)!;
 }
 
-export function createViewer(container: HTMLElement): Viewer3D {
+// onRoom: a tap on a room while Vastu mode is on.
+export function createViewer(container: HTMLElement, onRoom?: (floor: number, room: string | null) => void): Viewer3D {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -66,7 +71,13 @@ export function createViewer(container: HTMLElement): Viewer3D {
 
   let root = new THREE.Group(); scene.add(root);
   let doc: PlanDoc | null = null, generation = 0, frame = 0, pending: Promise<unknown>[] = [];
-  const render = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; renderer.render(scene, camera); }); };
+  const render = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; renderer.render(scene, camera); turnCompass(); }); };
+  // The compass over the picture: it turns with the view, so its arrow always points to true north.
+  const rose = document.createElement('div'); rose.className = 'compass3d'; rose.setAttribute('role', 'img'); rose.setAttribute('aria-label', 'Compass');
+  rose.innerHTML = '<svg viewBox="-24 -24 48 48" width="56" height="56"><circle r="22" fill="rgba(255,255,255,.92)"/><path d="M0 -13L5 3L0 0L-5 3Z" fill="#6534DC"/><path d="M0 13L5 -3L0 0L-5 -3Z" fill="#CFC6E8"/><g font-family="system-ui,sans-serif" font-weight="800" font-size="8" text-anchor="middle" fill="#2E2A3D"><text y="-14">N</text><text x="17.5" y="3">E</text><text y="20">S</text><text x="-17.5" y="3">W</text></g></svg>';
+  container.appendChild(rose);
+  function turnCompass() { const flat = camera.getWorldDirection(new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion)); // right from above as well as from the side
+    rose.style.transform = `rotate(${(-Math.atan2(flat.x, -flat.z) * 180 / Math.PI + (doc?.north ?? 0)).toFixed(1)}deg)`; }
   controls.addEventListener('change', render);
   // Two fingers move the 3D view; a third is kept from the controls, which would otherwise stop the pinch or jump to it.
   // When the second lands, the point the view turns about is put on the floor in the middle of the picture (nothing on screen
@@ -114,21 +125,26 @@ export function createViewer(container: HTMLElement): Viewer3D {
     const walk = !!opts.walk, wf = Math.min(next.floors.length - 1, opts.floor === 'all' ? 0 : opts.floor);
     // Walking: every floor and the roof are built, so each room has its ceiling.
     if (walk) opts = { ...opts, floor: 'all', roof: true };
-    const gen = generation;
+    const gen = generation; picking = null;
     scene.remove(root); dispose3(root); root = new THREE.Group(); scene.add(root);
     const look = LOOK[next.source?.arch || 'contemporary'] || LOOK.contemporary;
     buildGround(root, next);
     // Floors stack: each starts at the top of the one below.
     let elev = PLINTH;
     const levels = next.floors.map(f => { const e = elev; elev += f.height; return e; });
+    const outer = outsideStairs(next);
+    if (outer) root.add(outsideMesh(outer, opts.floor === 'all' ? next.floors.length - 1 : opts.floor));
     next.floors.forEach((f, k) => {
       if (opts.floor !== 'all' && k > opts.floor) return;
       const g = new THREE.Group(); g.position.y = levels[k]; root.add(g);
       buildFloor(g, next, k, look);
-      if (opts.furniture) placeItems(g, f, gen, k === 0);
+      if (opts.furniture) placeItems(g, f, gen, k === 0, k === next.floors.length - 1 ? f.height : -1);
+      // A tank for the roof belongs to the top of the building, whichever floor it was drawn on.
+      if (opts.furniture && k === next.floors.length - 1) for (const it of next.floors.slice(0, -1).flatMap(q => q.items)) if (it.cat === 'tank-over') { const t = builtPiece(it, 'tank', it.h ?? 150, '#2F3540')!; t.position.y += f.height; g.add(t); }
       // The roof over the top floor shown, unless the person looks inside.
       const top = opts.floor === 'all' ? k === next.floors.length - 1 : k === opts.floor;
-      if (top && opts.roof) buildRoof(g, next, k, look);
+      if (top && opts.vastu?.on) { g.add(vastuLayer(next, k, opts.vastu)); picking = { floor: k, y: levels[k] }; }
+      if (top && opts.roof) buildRoof(g, next, k, look, k === next.floors.length - 1 ? outer?.gate : undefined);
     });
     levelsY = levels;
     if (walk) enterWalk(next, wf); else if (walking) leaveWalk();
@@ -139,6 +155,16 @@ export function createViewer(container: HTMLElement): Viewer3D {
     if (first && !walk) resetCamera();
     render();
   }
+
+  // ---- Vastu mode: a tap on a room of the floor on top ----
+  let picking: { floor: number; y: number } | null = null, tap: { x: number; y: number } | null = null;
+  renderer.domElement.addEventListener('pointerdown', e => { tap = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
+  renderer.domElement.addEventListener('pointerup', e => {
+    const from = tap; tap = null; if (!from || !picking || !doc || !onRoom || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 6) return;
+    const box = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((e.clientX - box.left) / box.width * 2 - 1, 1 - (e.clientY - box.top) / box.height * 2), camera);
+    const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -picking.y), new THREE.Vector3()); if (!at) return;
+    onRoom(picking.floor, doc.floors[picking.floor].rooms.find(r => pointInPolygon({ x: at.x, y: at.z }, r.pts))?.id ?? null);
+  });
 
   // ---- Walking through ----
   // wFloor: the floor the walker is on (the stairs can take them to another); wTab: the floor last picked in the tabs; z: the
@@ -241,11 +267,12 @@ export function createViewer(container: HTMLElement): Viewer3D {
   window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey);
 
   // Furniture models arrive asynchronously; a later rebuild (generation) drops stale ones.
-  function placeItems(g: THREE.Group, f: DocFloor, gen: number, ground: boolean) {
+  function placeItems(g: THREE.Group, f: DocFloor, gen: number, ground: boolean, roofAt: number) {
     // On the ground floor, things in a lawn, porch or parking stand on the ground, below the raised floor.
     const low = ground ? f.rooms.filter(r => r.outdoor || r.walls === false) : [];
     for (const it of f.items) {
       const c = CATALOG_BY_ID.get(it.cat), h = it.h ?? c?.h ?? 80, y = low.some(r => pointInPolygon(it, r.pts)) ? -PLINTH + (r0(low, it)?.kind === 'parking' ? 6 : 3) : 0;
+      if (c?.shape === 'tank') { if (roofAt >= 0) { const k = builtPiece(it, 'tank', h, c.color!)!; k.position.y += roofAt; g.add(k); } continue; }
       // The kitchen platform, hob and sink are built here (granite top, shutters, upper cabinets), not stretched models.
       if (c && (c.shape === 'counter' || c.shape === 'stove' || c.shape === 'sink')) { const k = kitchenPiece(it, c.shape, h, f); k.position.y += y; g.add(k); continue; }
       // The fridge too: a stretched model of one looks bulky at the sizes people give it.
@@ -275,7 +302,25 @@ export function createViewer(container: HTMLElement): Viewer3D {
   const loaded = async () => { await Promise.all(pending); };
   const detach = () => { for (const type of FINGER_EVENTS) container.removeEventListener(type, onFinger, true); window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onKey); pad.remove(); if (ticking) cancelAnimationFrame(ticking); };
   const capture = () => { if (frame) { cancelAnimationFrame(frame); frame = 0; } renderer.render(scene, camera); return renderer.domElement; };
-  return { update, resize, resetCamera, loaded, capture, dispose() { detach(); ro.disconnect(); controls.dispose(); dispose3(scene); renderer.dispose(); renderer.domElement.remove(); } };
+  return { update, resize, resetCamera, loaded, capture, dispose() { detach(); ro.disconnect(); controls.dispose(); dispose3(scene); renderer.dispose(); renderer.domElement.remove(); rose.remove(); } };
+}
+
+// The zones and the rooms' ratings as thin tinted sheets just over the floor, with the lines of the grid.
+function vastuLayer(doc: PlanDoc, k: number, m: VastuMode) {
+  const g = new THREE.Group(), frame = buildingFrame(doc); if (!frame) return g;
+  const sheet = (pts: Pt[], color: string, opacity: number, y: number) => { const geo = new THREE.ShapeGeometry(shapeOf(pts)); geo.rotateX(Math.PI / 2); const s = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false })); s.position.y = y; g.add(s); };
+  const line = (pts: Pt[], y: number, opacity: number) => g.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p.x, y, p.y))), new THREE.LineBasicMaterial({ color: '#6534DC', transparent: true, opacity })));
+  if (m.colours === 'zones') for (const z of zoneCells(frame)) sheet(z.pts, ZONE_COLOR[z.zone], 0.45, 4);
+  const levels = roomLevels(reviewVastu(doc, true), k);
+  for (const r of doc.floors[k].rooms) { const x = levels.get(r.id); if (m.colours === 'rooms' && x) sheet(r.pts, LEVEL_COLOR[x.level], 0.5, 4); if (m.pick?.floor === k && m.pick.room === r.id) { sheet(r.pts, '#6534DC', 0.3, 5); for (const y of [6, 60, 120]) line(r.pts, y, 1); } }
+  if (m.grid) { for (let n = 0; n < m.grid * m.grid; n++) line(cellPts(frame, m.grid, n % m.grid, Math.floor(n / m.grid)), 7, m.grid === 9 ? 0.45 : 0.9); const top = doc.floors[k].height + 30; for (const z of zoneCells(frame)) { const c = { x: z.pts.reduce((n, p) => n + p.x, 0) / 4, y: z.pts.reduce((n, p) => n + p.y, 0) / 4 }, s = zoneSign(z.zone === 'C' ? 'Centre' : z.zone, ZONE_COLOR[z.zone]); s.position.set(c.x, top, c.y); g.add(s); } }
+  return g;
+}
+function zoneSign(name: string, color: string) {
+  const c = document.createElement('canvas'), x = c.getContext('2d')!, text = window.STUDIO_TR?.(name) ?? name; c.width = 192; c.height = 80;
+  x.fillStyle = 'rgba(46,42,61,.86)'; x.beginPath(); if (x.roundRect) x.roundRect(4, 8, 184, 64, 32); else x.rect(4, 8, 184, 64); x.fill(); x.fillStyle = color; x.beginPath(); x.arc(38, 40, 12, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#FFFFFF'; x.font = '800 32px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 112, 42, 120);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); s.scale.set(150, 62, 1); s.renderOrder = 5; return s;
 }
 
 // ---- Scene pieces ----
@@ -302,14 +347,14 @@ function slab(pts: Pt[], thick: number, color: string | THREE.Material, holes: P
 }
 
 function buildGround(g: THREE.Group, doc: PlanDoc) {
-  const { w, h, road } = doc.plot, size = Math.max(w, h);
+  const { w, h } = doc.plot, size = Math.max(w, h);
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(size * 6, size * 6), mat('#A9C98F')); grass.rotation.x = -Math.PI / 2; grass.position.set(w / 2, -1, h / 2); grass.receiveShadow = true; g.add(grass);
   // The plot itself (its own outline when it is not a rectangle).
   const plotGeo = doc.plot.pts ? new THREE.ShapeGeometry(shapeOf(doc.plot.pts)) : new THREE.PlaneGeometry(w, h);
   if (doc.plot.pts) plotGeo.rotateX(Math.PI / 2); // plan (x, y) → scene (x, z), facing up
   const plot = new THREE.Mesh(plotGeo, mat('#D8CFBF', { side: THREE.DoubleSide })); if (!doc.plot.pts) { plot.rotation.x = -Math.PI / 2; plot.position.set(w / 2, 0, h / 2); } plot.receiveShadow = true; g.add(plot);
-  const R = 900, r = road === 'N' ? [w / 2, -R / 2 - 60, w * 3, R] : road === 'S' ? [w / 2, h + R / 2 + 60, w * 3, R] : road === 'E' ? [w + R / 2 + 60, h / 2, R, h * 3] : [-R / 2 - 60, h / 2, R, h * 3];
-  const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(r[2], r[3]), mat('#6E6F76')); roadMesh.rotation.x = -Math.PI / 2; roadMesh.position.set(r[0], 0.5, r[1]); roadMesh.receiveShadow = true; g.add(roadMesh);
+  const R = 900; for (const road of [doc.plot.road, doc.plot.road2]) { if (!road) continue; const r = road === 'N' ? [w / 2, -R / 2 - 60, w * 3, R] : road === 'S' ? [w / 2, h + R / 2 + 60, w * 3, R] : road === 'E' ? [w + R / 2 + 60, h / 2, R, h * 3] : [-R / 2 - 60, h / 2, R, h * 3];
+  const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(r[2], r[3]), mat('#6E6F76')); roadMesh.rotation.x = -Math.PI / 2; roadMesh.position.set(r[0], 0.5, r[1]); roadMesh.receiveShadow = true; g.add(roadMesh); }
   // A low compound wall. On the road side it opens for the gates (compoundGates: the car gate in front of the car porch, the
   // walk-in gate by the main door), with a pillar each side; the car gate is shown slid open, the walk-in gate swung open.
   const cw = mat('#CFC6B8'), pillarMat = mat('#B9AE9C'), iron = mat('#3E424C', { metalness: 0.5, roughness: 0.45 });
@@ -397,7 +442,7 @@ function buildWall(g: THREE.Group, s: WallSeg, openings: DocOpening[], H: number
       g.add(alongSeg(s.a, s.b, c.from, c.to, sill - 4, 4, s.t + 4, mat(trim))); // sill ledge
     } else if (c.o.style !== 'opening') {
       // Closed door leaf in the middle of the wall; the main door is darker and panelled.
-      const leaf = alongSeg(s.a, s.b, c.from + 2, c.to - 2, 0, top - 1, 5, mat(c.o.style === 'main' ? '#5A3620' : c.o.style === 'sliding' ? '#B9D7EC' : '#9B6B43', c.o.style === 'sliding' ? { transparent: true, opacity: 0.5 } : {}));
+      const leaf = alongSeg(s.a, s.b, c.from + 2, c.to - 2, 0, top - 1, 5, mat(c.o.style === 'main' ? '#5A3620' : c.o.style === 'exit' ? '#0B7A45' : c.o.style === 'sliding' ? '#B9D7EC' : '#9B6B43', c.o.style === 'sliding' ? { transparent: true, opacity: 0.5 } : {}));
       g.add(leaf);
       // The main and double doors have two leaves: a dark line where they meet.
       if (c.o.style === 'main' || c.o.style === 'double') g.add(alongSeg(s.a, s.b, (c.from + c.to) / 2 - 0.6, (c.from + c.to) / 2 + 0.6, 0, top - 1, 5.6, mat('#2A1A10')));
@@ -417,18 +462,35 @@ const overlap = (a: { x: number; y: number; w: number; h: number }, b: typeof a)
 // The stair from the shared stair geometry (stairs.ts, the same one the 2D plan draws): an RCC stair, steps on a stepped
 // waist slab (the space under it left open, as for an under-stair store), the half landing, and a steel handrail with
 // balusters along the open edges.
-function stairMesh(sp: StairPlan) {
+const stairMesh = (sp: StairPlan) => flights(sp.steps, sp.landing ? [sp.landing] : [], sp.rails, sp.rise);
+// The stairs outside the house, up to the last floor shown, with posts under the landings.
+function outsideMesh(s: OutsideStairs, upTo: number) {
+  const here = <T extends { storey: number }>(list: T[]) => list.filter(p => p.storey <= upTo), landings = here(s.landings), g = flights(here(s.steps), landings, here(s.rails), s.rise), P = 20;
+  const flat = s.side === 'N' || s.side === 'S', outer = s.side === 'S' || s.side === 'E';
+  // A post at each outer corner of the landings (one under a straight run's landings), down to the ground.
+  const posts = new Map<string, { x: number; y: number; top: number }>();
+  for (const l of landings) {
+    const across = flat ? l.h : l.w; if (Math.min(l.w, l.h) < 50) continue;
+    for (const end of s.kind === 'straight' ? [0.5] : [0, 1]) {
+      const run = (flat ? l.w : l.h) - P, a = (flat ? l.x : l.y) + P / 2 + run * end, c = (flat ? l.y : l.x) + (outer ? across - P / 2 : P / 2), x = flat ? a : c, y = flat ? c : a, key = `${Math.round(x)}/${Math.round(y)}`;
+      posts.set(key, { x, y, top: Math.max(l.top - 15, posts.get(key)?.top ?? 0) });
+    }
+  }
+  for (const q of posts.values()) { const b = boxAt(P, q.top, P, mat('#BDB5A8')); b.position.set(q.x, q.top / 2, q.y); g.add(b); }
+  return g;
+}
+function flights(steps: (StairRect & { top: number })[], landings: (StairRect & { top: number })[], rails: StairRail[], rise: number) {
   const g = new THREE.Group(), stone = mat('#CFC8BC'), edge = mat('#A39C90'), steel = mat('#6E737C', { metalness: 0.6, roughness: 0.35 }), WAIST = 15;
-  for (const st of sp.steps) {
-    const y0 = Math.max(0, st.top - sp.rise - WAIST), hh = st.top - y0;
+  for (const st of steps) {
+    const y0 = Math.max(0, st.top - rise - WAIST), hh = st.top - y0;
     const b = boxAt(st.w, hh, st.h, stone); b.position.set(st.x + st.w / 2, y0 + hh / 2, st.y + st.h / 2); g.add(b);
     const n = boxAt(st.w + 0.2, 1.2, st.h + 0.2, edge); n.position.set(st.x + st.w / 2, st.top - 0.6, st.y + st.h / 2); n.receiveShadow = true; g.add(n); // the tread finish
   }
-  if (sp.landing) {
-    const l = sp.landing, y0 = l.top - WAIST, hh = l.top - y0;
+  for (const l of landings) {
+    const y0 = l.top - WAIST, hh = l.top - y0;
     const b = boxAt(l.w, hh, l.h, stone); b.position.set(l.x + l.w / 2, y0 + hh / 2, l.y + l.h / 2); g.add(b);
   }
-  for (const r of sp.rails) {
+  for (const r of rails) {
     const A = new THREE.Vector3(r.a.x, r.za + 90, r.a.y), B = new THREE.Vector3(r.b.x, r.zb + 90, r.b.y);
     g.add(rod(A, B, 5, steel));
     const len = dist(r.a, r.b), n = Math.max(1, Math.round(len / 30));
@@ -467,7 +529,7 @@ function addTiles(g: THREE.Group, f: DocFloor, r: DocRoom, segs: WallSeg[], H: n
   }
 }
 
-function buildRoof(g: THREE.Group, doc: PlanDoc, k: number, look: typeof LOOK.modern) {
+function buildRoof(g: THREE.Group, doc: PlanDoc, k: number, look: typeof LOOK.modern, gate?: OutsideStairs['gate']) {
   const f = doc.floors[k], H = f.height;
   for (const r of f.rooms) {
     if (r.outdoor || r.walls === false) continue;
@@ -476,8 +538,12 @@ function buildRoof(g: THREE.Group, doc: PlanDoc, k: number, look: typeof LOOK.mo
     const m = slab(r.pts, SLAB, look.roof, sp ? [sp.well] : []); m.position.y = H; g.add(m); // the roof slab's top is the floor height
     if (sp) addHeadroom(g, r, sp, H, f.int, look);
   }
-  // A parapet on the outer walls.
-  for (const s of floorWalls(f)) if (s.ext) g.add(alongSeg(s.a, s.b, -s.t / 2, dist(s.a, s.b) + s.t / 2, H, 90, s.t, mat(look.wallExt)));
+  // A parapet on the outer walls, open where the outside stairs arrive.
+  for (const s of floorWalls(f)) if (s.ext) {
+    const len = dist(s.a, s.b), from = -s.t / 2, to = len + s.t / 2, part = (a: number, b: number) => { if (b - a > 0.5) g.add(alongSeg(s.a, s.b, a, b, H, 90, s.t, mat(look.wallExt))); };
+    const ends = gate && [gate.a, gate.b].map(p => projectOnSegment(p, s.a, s.b));
+    if (ends && ends.every(q => q.d <= s.t / 2 + 4) && Math.abs(ends[0].t - ends[1].t) * len > 20) { const [lo, hi] = ends.map(q => q.t * len).sort((p, q) => p - q); part(from, lo); part(hi, to); } else part(from, to);
+  }
 }
 
 // The stair headroom on the terrace: walls 7½ ft high round the stair room with a door where the stair arrives, and a slab.
@@ -510,6 +576,9 @@ function builtPiece(it: DocItem, shape: string, h: number, color: string): THREE
   if (shape === 'reception') { add(it.w, h - 4, it.d - 22, 0, 0, 5, color); add(it.w + 6, 4, it.d, 0, h - 4, 0, mat('#EFE8DD', { roughness: 0.3 })); return g; }
   if (shape === 'cubicle') { const p = mat(color); add(3, h - 15, it.d, -it.w / 2 + 1.5, 15, 0, p); add(3, h - 15, it.d, it.w / 2 - 1.5, 15, 0, p); add(it.w - 8, h - 15, 3, 0, 15, it.d / 2 - 1.5, '#9FB2C2'); const w = mat('#FAFAFA', { roughness: 0.25 }); add(36, 38, 17, 0, 40, -it.d / 2 + 10, w); add(34, 40, 46, 0, 0, -it.d / 2 + 41, w); return g; }
   if (shape === 'gym') { add(it.w, 16, it.d, 0, 0, 0, color); add(it.w - 22, 2, it.d - 34, 0, 16, 12, '#22242B'); for (const s of [-1, 1]) add(5, h - 16, 5, s * (it.w / 2 - 5), 16, -it.d / 2 + 18, '#8D929E'); add(it.w - 6, 18, 6, 0, h - 18, -it.d / 2 + 18, '#22242B'); return g; }
+  if (shape === 'tank') { for (const s of [-1, 1]) add(14, 30, it.d * 0.8, s * it.w * 0.3, 0, 0, '#9A9385'); const t = new THREE.Mesh(new THREE.CylinderGeometry(it.w / 2, it.w / 2, h - 45, 28), mat(color, { roughness: 0.5 })); t.position.y = 30 + (h - 45) / 2; t.castShadow = true; const lid = new THREE.Mesh(new THREE.CylinderGeometry(it.w * 0.2, it.w * 0.42, 15, 28), mat(color)); lid.position.y = h - 8; g.add(t, lid); return g; }
+  if (shape === 'sump') { add(it.w, h, it.d, 0, 0, 0, mat(color, { roughness: 0.3 })); add(60, 3, 60, 0, h, 0, '#6B7080'); return g; }
+  if (shape === 'fountain') { const ring = (r: number, y: number, t: number, c: THREE.Material) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, t, 32), c); m.position.y = y + t / 2; m.castShadow = true; m.receiveShadow = true; g.add(m); }; const stone = mat(color), water = mat('#5EB6E6', { roughness: 0.15 }); ring(it.w / 2, 0, 30, stone); ring(it.w * 0.43, 30, 1, water); ring(it.w * 0.06, 30, h - 42, stone); ring(it.w * 0.2, h - 12, 10, stone); ring(it.w * 0.17, h - 2, 2, water); return g; }
   if (shape === 'bench') { add(it.w - 8, 10, it.d, 0, h - 10, 0, color); for (const s of [-1, 1]) add(it.w - 20, h - 10, 6, 0, 0, s * (it.d / 2 - 18), '#6B7080'); return g; }
   return null;
 }

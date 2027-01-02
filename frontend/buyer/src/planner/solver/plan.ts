@@ -4,7 +4,8 @@
 import { LINK_WALL, checkLayout, sharedWall, type LayoutRect, type SolveRequest, type SolvedLayout } from '../../../../shared/layout-contract.ts';
 import { SIZE_CLOSE, layoutOf, zoneStep } from '../ai-layout.ts';
 import { planToDoc } from '../convert.ts';
-import { ARCH_STYLES, PLAN_CONFIG, SIDE_OF, buildableRect, catOf, isDarkRoom, isProgram, isWalledRoom, plotAreaOf, plotExtent, setbackSides, sideContact, validate, vastuReview, zoneOfRect, type Door, type Floor, type Opening, type Plan, type PlanInput, type Rect, type Room } from '../engine.ts';
+import { emergencyExit } from '../exit-door.ts';
+import { ARCH_STYLES, PLAN_CONFIG, SIDE_OF, buildableRect, catOf, isDarkRoom, isProgram, isWalledRoom, plotAreaOf, plotExtent, setbackSides, sideContact, validate, vastuReview, zoneOfRect, zoneOn, type Door, type Floor, type Opening, type Plan, type PlanInput, type Rect, type Room } from '../engine.ts';
 import { validateDoc } from '../validate.ts';
 import { solvedKey } from './request.ts';
 import type { SavedLayout } from './saved.ts';
@@ -49,7 +50,7 @@ function floorOf(saved: SavedLayout, input: PlanInput, level: number): Floor {
   for (const r of rooms) {
     const e = sideContact(r, rooms), cut = (c: string) => c === 'outer' ? te : c === 'partial' ? te / 2 : ti / 2;
     if (isWalledRoom(r)) r.inner = { x: r.x + cut(e.W), y: r.y + cut(e.N), w: Math.max(0, r.w - cut(e.W) - cut(e.E)), h: Math.max(0, r.h - cut(e.N) - cut(e.S)) };
-    r.area = sizeOf(r.inner); r.zone = r.vz = zoneOfRect(r, shell);
+    r.area = sizeOf(r.inner); r.vz = zoneOn(r, shell, input.north); r.zone = zoneOfRect(r, shell);
   }
   const at = new Map(rooms.map(r => [r.id, r]));
   const doors = f.doors.map((d): Door => {
@@ -67,6 +68,8 @@ function floorOf(saved: SavedLayout, input: PlanInput, level: number): Floor {
     const [a, b] = s.wall === 'v' ? [r.y, r.y + r.h] : [r.x, r.x + r.w], side = (s.wall === 'v' ? r.x : r.y) >= s.at - EPS ? 1 : -1;
     return { id: `d-${r.id}`, room: r.id, from: d.from, x: s.wall === 'v' ? s.at : c, y: s.wall === 'v' ? c : s.at, wall: s.wall, width: w, t: ti, swing: s.wall === 'v' ? { x: side, y: 0 } : { x: 0, y: side }, hinge: c - w / 2 - a <= b - c - w / 2 ? 'lo' : 'hi' };
   });
+  const exit = level ? null : emergencyExit({ type: input.type, rooms, doors, shell, ...plotExtent(input), road, width: C.door, extWall: te });
+  if (exit) doors.push(exit);
   // A window in every side with enough free wall: clear of the corners, of the walls that meet the side and of doors. As wide as the style wants.
   const windows: Opening[] = [], glass = ARCH_STYLES[input.arch || 'contemporary'].window;
   for (const r of rooms) {
@@ -98,7 +101,7 @@ const garageFits = (p: Rect, cars: number, flat: boolean) => cars > 1 ? (flat ? 
 // The chosen layout as a Plan, with everything the screens read from one. Throws when the rectangles do not join up.
 function draw(saved: SavedLayout, input: PlanInput): Plan {
   const { request, layout } = saved, build = buildableRect(input), shell = { ...layout.footprint }, road = SIDE_OF[input.facing], program = isProgram(input), { plotE, plotN } = plotExtent(input);
-  const floors = layout.floors.map((_, level) => floorOf(saved, input, level)), door = floors[0].doors.find(d => d.entry) ?? null, { checks, entrance } = vastuReview({ floors, shell, build, program, roadSide: road, facing: input.facing, door });
+  const floors = layout.floors.map((_, level) => floorOf(saved, input, level)), door = floors[0].doors.find(d => d.entry) ?? null, { checks, entrance } = vastuReview({ floors, shell, build, program, roadSide: road, facing: input.facing, door, north: input.north });
   const footprint = sizeOf(shell), plotArea = plotAreaOf(input), porch = floors[0].rooms.find(r => r.kind === 'parking'), total = (k: 'walls' | 'usable' | 'circulation') => sum(floors.map(f => f.area[k]));
   // Dimension chains: the rooms along the road, and those along the side of the house.
   const ground = floors[0].rooms.filter(r => !r.outside), flat = road === 'N' || road === 'S', edges = (list: Room[], k: 'x' | 'y') => [...new Set(list.flatMap(r => [r[k], r[k] + (k === 'x' ? r.w : r.h)]).map(v => Math.round(v * 1000) / 1000))].sort((a, b) => a - b);
@@ -137,7 +140,7 @@ function tightDoors(plan: Plan): string[] {
   return plan.floors.flatMap(f => f.doors.filter(d => {
     const v = d.wall === 'v', at = v ? d.x : d.y, c = v ? d.y : d.x, span = (q: Rect) => v ? [q.y, q.y + q.h] : [q.x, q.x + q.w], on = f.rooms.filter(q => !q.outside && (v ? [q.x, q.x + q.w] : [q.y, q.y + q.h]).some(n => near(n, at)) && span(q)[0] < c && span(q)[1] > c);
     const free = Math.min(c - d.width / 2 - Math.max(...on.map(q => span(q)[0])), Math.min(...on.map(q => span(q)[1])) - c - d.width / 2);
-    return on.length < (d.entry ? 1 : 2) || free < (on.some(q => q.outdoor) ? C.extWall : 0.5) - EPS;
+    return on.length < (d.entry || d.exit ? 1 : 2) || free < (on.some(q => q.outdoor) ? C.extWall : 0.5) - EPS;
   }).map(d => `door:${d.id}`));
 }
 
@@ -167,7 +170,7 @@ const WEIGHT = { zone: 3, size: 1.5, link: 1, vastu: 1.5 };
 export function ratePlan(request: SolveRequest, plan: Plan, rooms: Map<string, Room>): Rating {
   const count = (): Count => ({ met: 0, of: 0 }), zones = count(), sizes = count(), links = count();
   let score = 0;
-  const mark = (c: Count, ok: boolean) => { c.of++; if (ok) c.met++; }, zone = (r: Room, want: Room['vz']) => { const step = zoneStep(r.vz, want); score += WEIGHT.zone * (step === 0 ? 1 : step === 1 ? 0.4 : 0); mark(zones, step === 0); };
+  const mark = (c: Count, ok: boolean) => { c.of++; if (ok) c.met++; }, zone = (r: Room, want: Room['vz']) => { const step = zoneStep(r.zone, want); score += WEIGHT.zone * (step === 0 ? 1 : step === 1 ? 0.4 : 0); mark(zones, step === 0); };
   for (const r of request.rooms) {
     const room = rooms.get(r.id)!, want = r.target!.width * r.target!.length, gap = Math.abs(room.area - want) / want;
     zone(room, r.zones![0]); score += WEIGHT.size * Math.max(0, 1 - gap); mark(sizes, gap <= SIZE_CLOSE);

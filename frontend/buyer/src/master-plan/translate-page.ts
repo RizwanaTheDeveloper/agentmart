@@ -29,14 +29,14 @@ export const pageTranslator = String.raw`(function(D){
   var prefixes=keys.filter(function(k){return /\s$/.test(k)}).sort(function(a,b){return b.length-a.length});
   var patterns=keys.filter(function(k){return /\{\w+\}/.test(k)}).map(function(k){
     var names=[],source=k.split(/(\{\w+\})/).map(function(p){var m=/^\{(\w+)\}$/.exec(p);if(m){names.push(m[1]);return '(.+?)'}return p.replace(/[.*+?^$()|\[\]\\{}]/g,'\\$&')}).join('');
-    return {re:new RegExp('^'+source+'$'),out:D[k],names:names}});
+    return {re:new RegExp('^'+source+'$'),out:D[k],names:names}}).sort(function(a,b){return b.re.source.length-a.re.source.length});
   var memo={},count=0;
   function tr(s){var k='='+s;if(!(k in memo)){if(++count>3000){memo={};count=0}memo[k]=find(s)}return memo[k]}
   window.STUDIO_TR=tr;
   function find(s){
     var t=s.replace(/\s+/g,' ').trim();if(!t)return s;
     var r=Object.prototype.hasOwnProperty.call(D,t)?D[t]:undefined;
-    if(r===undefined)for(var i=0;i<patterns.length;i++){var m=patterns[i].re.exec(t);if(m){r=patterns[i].out;patterns[i].names.forEach(function(n,j){r=r.replace('{'+n+'}',function(){var w=m[j+1];return Object.prototype.hasOwnProperty.call(D,w)?D[w]:w})});break}}
+    if(r===undefined)for(var i=0;i<patterns.length;i++){var m=patterns[i].re.exec(t);if(m){r=patterns[i].out;patterns[i].names.forEach(function(n,j){r=r.replace('{'+n+'}',function(){var w=m[j+1],all=w.split(', ');return all.every(function(q){return Object.prototype.hasOwnProperty.call(D,q)})?all.map(function(q){return D[q]}).join(', '):w})});break}}
     if(r!==undefined){var a=s.length-s.trimStart().length,b=s.trimEnd().length;return s.slice(0,a)+r+s.slice(b)}
     for(var p=0;p<prefixes.length;p++)if(s.indexOf(prefixes[p])===0)return D[prefixes[p]]+s.slice(prefixes[p].length);
     if(s.indexOf(' · ')>0)return s.split(' · ').map(find).join(' · ');
@@ -44,7 +44,7 @@ export const pageTranslator = String.raw`(function(D){
   }
   var attrs=['placeholder','aria-label','title','alt'];
   function walk(root){
-    if(root.nodeType===3){var v=root.nodeValue,n=tr(v);if(n!==v)root.nodeValue=n;return}
+    if(root.nodeType===3){if(root.parentNode&&/^(SCRIPT|STYLE)$/.test(root.parentNode.tagName))return;var v=root.nodeValue,n=tr(v);if(n!==v)root.nodeValue=n;return}
     if(root.nodeType!==1||/^(SCRIPT|STYLE)$/.test(root.tagName))return;
     attrs.forEach(function(a){var v=root.getAttribute(a);if(v){var n=tr(v);if(n!==v)root.setAttribute(a,n)}});
     for(var c=root.firstChild;c;c=c.nextSibling)walk(c);

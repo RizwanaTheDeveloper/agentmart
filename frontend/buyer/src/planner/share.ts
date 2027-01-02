@@ -9,14 +9,16 @@ export type ShareResult = 'shared' | 'downloaded' | 'text';
 // Text that goes with the picture: the summary, then an invitation to the app.
 export const PROMO = 'Plan your own home free with the iSmart Realty app: Vastu layout, 2D & 3D design and budget in minutes. iSmart Realty · Real Estate. All in One.';
 
-const fileName = (title: string) => `${title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'home-design'}-iSmart-Realty.jpg`;
+const fileName = (title: string, ending = '-iSmart-Realty.jpg') => `${title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'home-design'}${ending}`;
 
 export async function shareDesign(dataUrl: string, title: string, message: string): Promise<ShareResult> {
-  const name = fileName(title), base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+  // The picture is a JPEG; the Vastu report is a PDF.
+  const pdf = dataUrl.startsWith('data:application/pdf'), type = pdf ? 'application/pdf' : 'image/jpeg', name = fileName(title, pdf ? '-Vastu-report.pdf' : undefined), base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
   if (Platform.OS === 'web') {
-    const blob = await (await fetch(dataUrl)).blob(), file = new globalThis.File([blob], name, { type: 'image/jpeg' });
+    const blob = await (await fetch(dataUrl)).blob(), file = new globalThis.File([blob], name, { type });
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-    if (nav.share && nav.canShare?.({ files: [file] })) {
+    // A report is for keeping: it is downloaded.
+    if (!pdf && nav.share && nav.canShare?.({ files: [file] })) {
       try { await nav.share({ files: [file], title, text: message }); return 'shared'; }
       catch (e) { if (e instanceof DOMException && e.name === 'AbortError') return 'shared'; }
     }
@@ -32,7 +34,7 @@ export async function shareDesign(dataUrl: string, title: string, message: strin
   // expo-sharing is a native module: an app build made before it was added cannot share files, so the text goes instead.
   try {
     const Sharing = await import('expo-sharing');
-    if (await Sharing.isAvailableAsync()) { await Sharing.shareAsync(out.uri, { mimeType: 'image/jpeg', dialogTitle: title }); return 'shared'; }
+    if (await Sharing.isAvailableAsync()) { await Sharing.shareAsync(out.uri, { mimeType: type, ...(pdf ? { UTI: 'com.adobe.pdf' } : {}), dialogTitle: title }); return 'shared'; }
   } catch { /* fall through to the text */ }
   await Share.share({ message, title });
   return 'text';

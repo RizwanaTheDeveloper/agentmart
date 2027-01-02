@@ -49,7 +49,9 @@ export function createLookup(table: Table) {
     return counted === undefined ? undefined : fillTemplate(counted, values);
   };
   // A word used inside a sentence is translated too when it has a translation of its own; names stay as they are.
-  const part = (text: string): string => simple(text) ?? (text.startsWith(' ') ? ` ${part(text.slice(1))}` : text);
+  const part = (text: string): string => simple(text) ?? (text.startsWith(' ') ? ` ${part(text.slice(1))}` : words(text));
+  // A list of such words: "south, east, south-east".
+  const words = (text: string) => { const each = text.split(', ').map(simple); return each.length > 1 && !each.includes(undefined) ? each.join(', ') : text; };
 
   function find(key: string, depth: number): string | undefined {
     const direct = simple(key);

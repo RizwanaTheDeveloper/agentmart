@@ -4,7 +4,7 @@ import { AppText as Text } from '../AppText';
 import { colors } from '../theme';
 
 // Circular score: how many placement checks passed.
-export function ScoreRing({ passed, total, size = 84 }: { passed: number; total: number; size?: number }) {
+export function ScoreRing({ passed, total, size = 84, text }: { passed: number; total: number; size?: number; text?: string }) {
   const r = (size - 12) / 2, c = 2 * Math.PI * r, frac = total ? passed / total : 0;
   return <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
     <Svg width={size} height={size} style={{ position: 'absolute' }}>
@@ -12,7 +12,7 @@ export function ScoreRing({ passed, total, size = 84 }: { passed: number; total:
       <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(255,255,255,0.28)" strokeWidth={8} fill="none" />
       <Circle cx={size / 2} cy={size / 2} r={r} stroke="url(#ring)" strokeWidth={8} fill="none" strokeLinecap="round" strokeDasharray={`${c * frac} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
     </Svg>
-    <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>{passed}/{total}</Text>
+    <Text style={{ color: '#fff', fontSize: text ? 27 : 20, fontWeight: '800' }}>{text ?? `${passed}/${total}`}</Text>
   </View>;
 }
 
