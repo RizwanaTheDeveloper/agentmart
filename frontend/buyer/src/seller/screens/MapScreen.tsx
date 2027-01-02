@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { ESRI_IMAGERY_TILE_TEMPLATE, GOOGLE_MAPS_SEARCH_URL } from '../../../../seller/lib/constants';
-import type { WorkspaceData } from '../../../../seller/lib/model';
+import { ESRI_IMAGERY_TILE_TEMPLATE, GOOGLE_MAPS_SEARCH_URL } from '../../../../shared/seller-lib/constants';
+import type { WorkspaceData } from '../../../../shared/seller-lib/model';
 import { ARCGIS_STREET_TILE_TEMPLATE } from '../../constants';
 import PageHeading from '../components/PageHeading';
 import TileMap from '../components/TileMap';

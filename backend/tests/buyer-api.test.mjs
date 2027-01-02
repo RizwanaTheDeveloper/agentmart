@@ -158,7 +158,7 @@ const credentials = { name: 'Buyer One', email: 'one@example.test', password: 'a
 before(async () => {
   mf = startHarness();
   db = mf.db;
-  for (const file of ['scripts/sql/bootstrap-seller.sql', '../frontend/seller/lib/render-schema.sql']) {
+  for (const file of ['scripts/sql/bootstrap-seller.sql', '../frontend/shared/seller-lib/render-schema.sql']) {
     const sql = readFileSync(new URL(file, root), 'utf8').replace(/^--.*$/gm, '').replaceAll('--> statement-breakpoint', '');
     await db.batch(sql.split(';').map(s => s.trim()).filter(Boolean).map(s => db.prepare(s)));
   }
@@ -1545,7 +1545,7 @@ test('accepting an enquiry and planning a follow-up keep their own dates when mo
 });
 
 test('PostgreSQL: JSON fields are read through a table alias too', async () => {
-  const { postgresSql } = await import('../../frontend/seller/lib/render-postgres.mjs');
+  const { postgresSql } = await import('../../frontend/shared/seller-lib/render-postgres.mjs');
   const sql = postgresSql("SELECT json_extract(v.payload,'$.status') FROM seller_records v WHERE json_extract(payload,'$.buyerId')=?");
   assert.ok(!/json_extract/i.test(sql), sql); assert.match(sql, /v\.payload/); assert.match(sql, /\$1/);
 });

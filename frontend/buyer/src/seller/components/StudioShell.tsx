@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { router, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import type { WorkspaceData } from '../../../../seller/lib/model';
+import type { WorkspaceData } from '../../../../shared/seller-lib/model';
 import { colors } from '../../palette';
 import ChromeBars from './ChromeBars';
 import type { Chrome } from '../lib/slot';

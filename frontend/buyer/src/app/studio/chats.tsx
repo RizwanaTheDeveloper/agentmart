@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { canWrite, isAdmin } from '../../../../seller/lib/access';
-import { loadTranslations, translateText } from '../../../../seller/lib/seller-i18n';
+import { canWrite, isAdmin } from '../../../../shared/seller-lib/access';
+import { loadTranslations, translateText } from '../../../../shared/seller-lib/seller-i18n';
 import ChatScreen from '../../seller/screens/ChatScreen';
 import ChatsScreen from '../../seller/screens/ChatsScreen';
 import StudioPage, { type Page } from '../../seller/components/StudioPage';

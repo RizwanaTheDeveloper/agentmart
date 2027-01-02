@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
-import { loadTranslations, translateText } from '../../../../seller/lib/seller-i18n';
+import { loadTranslations, translateText } from '../../../../shared/seller-lib/seller-i18n';
 import { pickPhoto } from '../lib/pick-photo';
 import { font, palettes } from '../lib/theme';
 

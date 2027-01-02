@@ -1,7 +1,7 @@
 // The advertisement slideshow of seller/app/seller-ad.tsx: the same banners, link, timing and card positions.
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
-import { ONE_ACRE_BUY_LAND_URL } from '../../../../seller/lib/constants';
+import { ONE_ACRE_BUY_LAND_URL } from '../../../../shared/seller-lib/constants';
 import { font, palettes } from '../lib/theme';
 
 const banners = [['/ads/apartments-banner.jpg', 'Find your next home'], ['/ads/homes-banner.jpg', 'Space to live more'], ['/ads/plots-banner.jpg', 'Land for your plans'], ['/ads/commercial-banner.jpg', 'Room for your business']];

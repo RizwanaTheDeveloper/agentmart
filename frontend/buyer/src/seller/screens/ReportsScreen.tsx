@@ -6,10 +6,10 @@ import { Feather } from '@expo/vector-icons';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import Svg, { Defs, LinearGradient, Stop, Text as SvgText } from 'react-native-svg';
-import { loadTranslations, translateText } from '../../../../seller/lib/seller-i18n';
+import { loadTranslations, translateText } from '../../../../shared/seller-lib/seller-i18n';
 import { formatMoney, type Rates } from '../../../../shared/currency-math';
 import { stages } from '../../../../../backend/src/lib/constants';
-import type { Item, WorkspaceData } from '../../../../seller/lib/model';
+import type { Item, WorkspaceData } from '../../../../shared/seller-lib/model';
 import { font, palettes } from '../lib/theme';
 
 type Props = { data: WorkspaceData; theme: 'light' | 'dark'; language: string; currency: string; rates: Rates | null };

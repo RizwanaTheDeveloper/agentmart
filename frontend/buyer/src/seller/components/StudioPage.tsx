@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getAppPrefs } from '../../app-preferences';
 import { cachedRates, getRates } from '../../currency';
 import { isDarkTheme } from '../../theme';
-import type { WorkspaceData } from '../../../../seller/lib/model';
+import type { WorkspaceData } from '../../../../shared/seller-lib/model';
 import type { Rates } from '../../../../shared/currency-math';
 import StudioShell from './StudioShell';
 import { useSellerWorkspace, type Perform } from '../hooks/useSellerWorkspace';

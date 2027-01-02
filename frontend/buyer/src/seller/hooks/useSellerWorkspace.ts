@@ -3,28 +3,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { fetch } from 'expo/fetch';
 import { useAuth } from '../../auth/AuthProvider';
 import { authClient } from '../../auth/client';
-import type { WorkspaceData } from '../../../../seller/lib/model';
+import type { WorkspaceData } from '../../../../shared/seller-lib/model';
 import { keepWallet, keptWallet } from '../../wallet-cache';
 import { sellerAddress } from '../config';
 
-export const sellerOrigin = () => { const { url } = sellerAddress(); return url ? new URL(url).origin : ''; };
+// The seller screens talk to the API server (EXPO_PUBLIC_API_URL), the same server as the buyer API.
+export const sellerOrigin = () => { try { const base = process.env.EXPO_PUBLIC_API_URL || sellerAddress().url; return base ? new URL(base).origin : ''; } catch { return ''; } };
 
 // The server refuses a session cookie left by another account on this phone.
 const accountHeader = (account: string): Record<string, string> => account ? { 'X-Agentmart-Account': account } : {};
 
-// Any call to the Seller server as this account, signing in to it again if its cookie has run out.
+// Any call to the API server as this account, with the app's own sign-in token (refreshed when it is close to expiry).
 export async function sellerFetch(origin: string, account: string, path: string, init: { method?: string; body?: string } = {}) {
-  const call = () => fetch(`${origin}${path}`, { ...init, credentials: 'include', headers: { ...(init.body ? { 'content-type': 'application/json' } : {}), ...accountHeader(account) } });
-  let reply = await call();
-  if (reply.status === 401) {
-    // The Seller server keeps its own session cookie, made from the app's sign-in.
-    const token = await authClient.freshToken();
-    if (token) {
-      await fetch(`${origin}/api/app-session`, { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
-      reply = await call();
-    }
-  }
-  return reply;
+  const token = await authClient.freshToken();
+  return fetch(`${origin}${path}`, { ...init, headers: { ...(init.body ? { 'content-type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...accountHeader(account) } });
 }
 
 async function loadWorkspace(origin: string, account: string): Promise<WorkspaceData> {

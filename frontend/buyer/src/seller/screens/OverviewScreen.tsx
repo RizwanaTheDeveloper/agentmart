@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { loadTranslations, translateText } from '../../../../seller/lib/seller-i18n';
-import { canWrite } from '../../../../seller/lib/access';
+import { loadTranslations, translateText } from '../../../../shared/seller-lib/seller-i18n';
+import { canWrite } from '../../../../shared/seller-lib/access';
 import { formatMoney, type Rates } from '../../../../shared/currency-math';
-import type { WorkspaceData } from '../../../../seller/lib/model';
+import type { WorkspaceData } from '../../../../shared/seller-lib/model';
 import PageHeading from '../components/PageHeading';
 import PropertyGrid, { extra } from '../components/PropertyGrid';
 import { scrollMemory } from '../lib/kept';

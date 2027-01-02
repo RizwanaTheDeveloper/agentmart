@@ -1,8 +1,8 @@
 // Properties with no web page underneath. Adding and editing a listing still open the current Seller screen.
 import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import type { WorkspaceData } from '../../../../seller/lib/model';
-import { loadTranslations, translateText } from '../../../../seller/lib/seller-i18n';
+import type { WorkspaceData } from '../../../../shared/seller-lib/model';
+import { loadTranslations, translateText } from '../../../../shared/seller-lib/seller-i18n';
 import PropertiesScreen from '../../seller/screens/PropertiesScreen';
 import PropertySheet from '../../seller/components/PropertySheet';
 import StudioPage, { type Page } from '../../seller/components/StudioPage';

@@ -1,11 +1,6 @@
 const { getDefaultConfig } = require('expo/metro-config');
-const { ensureSellerService } = require('./scripts/seller-service.cjs');
 
 module.exports = async () => {
-  // Exports and other config reads must not start a development server.
-  if (process.argv.includes('start') && process.env.AGENTMART_SELLER_MANAGED !== '1') {
-    await ensureSellerService();
-  }
   const config = getDefaultConfig(__dirname);
   const workletsVersion = require('react-native-worklets/package.json').version;
   // A dependency change must invalidate transforms produced by the old plugin.

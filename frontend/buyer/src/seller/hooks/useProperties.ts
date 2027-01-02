@@ -1,6 +1,6 @@
 // The Properties page's searching, filtering and sorting (seller/app/studio.tsx), done in the app.
 import { useState } from 'react';
-import { types, type WorkspaceData } from '../../../../seller/lib/model';
+import { types, type WorkspaceData } from '../../../../shared/seller-lib/model';
 import {
   activeFilterCount, bhkOptions, buildContext, categoryOptions, emptyFilters, matchesFilters, typeOptions, type PropertyFilters,
 } from '../../../../shared/property-filters';

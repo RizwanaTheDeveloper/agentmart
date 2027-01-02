@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { dateLocale } from '../../i18n';
-import { loadTranslations, translateText } from '../../../../seller/lib/seller-i18n';
+import { loadTranslations, translateText } from '../../../../shared/seller-lib/seller-i18n';
 import { keepWallet, keptWallet, restoreWallet } from '../../wallet-cache';
 import type { Wallet } from '../lib/slot';
 import { useCoinStore } from './coin-store';

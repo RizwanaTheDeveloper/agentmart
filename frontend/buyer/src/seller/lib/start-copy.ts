@@ -1,6 +1,6 @@
 // What the instant Seller Overview is drawn from while Seller Studio loads (see start-view.ts). No imports of the
 // phone's own modules here, so the tests can load it.
-import type { WorkspaceData } from '../../../../seller/lib/model';
+import type { WorkspaceData } from '../../../../shared/seller-lib/model';
 
 const words = (source: any, names: string[]) => Object.fromEntries(names.filter(name => source?.[name] !== undefined).map(name => [name, source[name]]));
 // Photos kept inside the record itself are too large to store; the drawn placeholder shows until the page is ready.

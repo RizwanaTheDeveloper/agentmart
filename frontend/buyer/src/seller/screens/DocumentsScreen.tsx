@@ -7,9 +7,9 @@ import { fetch as nativeFetch } from 'expo/fetch';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { loadTranslations, translateText } from '../../../../seller/lib/seller-i18n';
-import { isAdmin } from '../../../../seller/lib/access';
-import type { Item, WorkspaceData } from '../../../../seller/lib/model';
+import { loadTranslations, translateText } from '../../../../shared/seller-lib/seller-i18n';
+import { isAdmin } from '../../../../shared/seller-lib/access';
+import type { Item, WorkspaceData } from '../../../../shared/seller-lib/model';
 import { font, palettes } from '../lib/theme';
 
 type Props = { data: WorkspaceData; origin: string; theme: 'light' | 'dark'; language: string; onUpload: () => void; onDelete: (row: number) => void };

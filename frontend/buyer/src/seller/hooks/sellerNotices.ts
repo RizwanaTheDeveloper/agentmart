@@ -2,7 +2,7 @@
 // (seller/lib/seller-preferences.ts). The bars and the Settings page read them from here.
 import { useEffect, useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { defaultSellerPrefs, type SellerPrefs } from '../../../../seller/lib/seller-preferences';
+import { defaultSellerPrefs, type SellerPrefs } from '../../../../shared/seller-lib/seller-preferences';
 
 type Kept = { prefs: SellerPrefs; seen: string };
 const empty: Kept = { prefs: defaultSellerPrefs, seen: '' };

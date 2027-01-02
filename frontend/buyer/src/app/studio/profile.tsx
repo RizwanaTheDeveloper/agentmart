@@ -1,7 +1,7 @@
 // Profile with no web page underneath: photo, switching to the Buyer account and signing out.
 import { useState } from 'react';
 import { router, type Href } from 'expo-router';
-import { translateText } from '../../../../seller/lib/seller-i18n';
+import { translateText } from '../../../../shared/seller-lib/seller-i18n';
 import { useAuth } from '../../auth/AuthProvider';
 import { showMessage } from '../../dialogs';
 import { t as appText } from '../../i18n';

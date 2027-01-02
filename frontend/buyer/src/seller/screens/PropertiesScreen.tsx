@@ -4,10 +4,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { loadTranslations, translateText } from '../../../../seller/lib/seller-i18n';
-import { canWrite } from '../../../../seller/lib/access';
-import { types } from '../../../../seller/lib/model';
-import type { WorkspaceData } from '../../../../seller/lib/model';
+import { loadTranslations, translateText } from '../../../../shared/seller-lib/seller-i18n';
+import { canWrite } from '../../../../shared/seller-lib/access';
+import { types } from '../../../../shared/seller-lib/model';
+import type { WorkspaceData } from '../../../../shared/seller-lib/model';
 import { formatMoney, type Rates } from '../../../../shared/currency-math';
 import FilterPanel from '../components/FilterPanel';
 import PageHeading from '../components/PageHeading';

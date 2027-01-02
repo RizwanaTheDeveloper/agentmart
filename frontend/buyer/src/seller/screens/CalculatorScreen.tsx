@@ -5,7 +5,7 @@ import { Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { requireOptionalNativeModule } from 'expo';
 import { areaUnits, computeAppreciation, computeCommission, computeFutureValue, computeProfit, computeSelling, convertArea, formatInr, formatNumber, formatPercent, parseNumber, totalFromRate, type AreaUnitId, type SellingCharge } from '../../../../shared/calculators-math';
-import { loadTranslations, translateText } from '../../../../seller/lib/seller-i18n';
+import { loadTranslations, translateText } from '../../../../shared/seller-lib/seller-i18n';
 import PageHeading from '../components/PageHeading';
 import Select, { inputColors } from '../components/Select';
 import { forget, useKept } from '../lib/kept';

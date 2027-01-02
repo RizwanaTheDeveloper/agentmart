@@ -1,5 +1,5 @@
 // What Seller Studio (DOM) tells the app when a page has a React Native screen: where to draw it and with what.
-import type { WorkspaceData } from '../../../../seller/lib/model';
+import type { WorkspaceData } from '../../../../shared/seller-lib/model';
 import type { Rates } from '../../../../shared/currency-math';
 
 export const MODULE_PREFIX = 'agentmart:module:';

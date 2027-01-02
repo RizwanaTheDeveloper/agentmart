@@ -1,7 +1,7 @@
 // The Chats page of seller/app/studio.tsx: the list, one conversation, sending, accept or decline and read
 // marks, all against the Seller server.
 import { useEffect, useRef, useState } from 'react';
-import type { WorkspaceData } from '../../../../seller/lib/model';
+import type { WorkspaceData } from '../../../../shared/seller-lib/model';
 import type { ChatActions, ListActions } from '../lib/chat-actions';
 import type { Chat, ChatList } from '../lib/slot';
 import type { Perform } from './useSellerWorkspace';

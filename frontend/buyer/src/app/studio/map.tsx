@@ -2,8 +2,8 @@
 // so "Add location" opens the current Seller screen.
 import { useEffect, useState } from 'react';
 import { router } from 'expo-router';
-import { canWrite } from '../../../../seller/lib/access';
-import { loadTranslations, translateText } from '../../../../seller/lib/seller-i18n';
+import { canWrite } from '../../../../shared/seller-lib/access';
+import { loadTranslations, translateText } from '../../../../shared/seller-lib/seller-i18n';
 import MapScreen from '../../seller/screens/MapScreen';
 import PropertySheet from '../../seller/components/PropertySheet';
 import StudioPage from '../../seller/components/StudioPage';

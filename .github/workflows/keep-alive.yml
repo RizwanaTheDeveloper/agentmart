@@ -14,7 +14,6 @@ jobs:
       - name: Ping services
         run: |
           for url in \
-            https://agentmart-api-vn05.onrender.com/api/v1/health \
-            https://agentmart-seller-wem2.onrender.com/api/health; do
+            https://agentmart-api-vn05.onrender.com/api/v1/health; do
             curl -fsS --max-time 90 --retry 2 -o /dev/null -w "$url %{http_code} %{time_total}s\n" "$url" || echo "$url failed"
           done

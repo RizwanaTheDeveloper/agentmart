@@ -1,3 +1,4 @@
+import { planningHandler } from './planning';
 // Standalone HTTP server for the native apps: the buyer routes, the seller workspace and the research lookup.
 // It replaces the Next.js seller web app, which used to host the same shared handlers.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -44,6 +45,7 @@ export function createSellerApi(config: SellerApiConfig) {
   async function route(request: Request): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/health') return Response.json({ ok: true });
+    if (pathname === '/api/planning') return planningHandler(request);
     const notFound = () => Response.json({ error: 'Not found.' }, { status: 404 });
     if (pathname === '/api/buyer' || pathname.startsWith('/api/buyer/')) return (await buyer(request)) ?? notFound();
     if (pathname === '/api/workspace') return (request.method === 'POST' ? await workspace.POST(request) : await workspace.GET()) ?? notFound();

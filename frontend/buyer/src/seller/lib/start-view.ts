@@ -2,7 +2,7 @@
 // Kept in memory and on this device for the signed-in account only, and removed when nobody is signed in.
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { WorkspaceData } from '../../../../seller/lib/model';
+import type { WorkspaceData } from '../../../../shared/seller-lib/model';
 import type { Chrome } from './slot';
 import { readReply, startCopy } from './start-copy';
 

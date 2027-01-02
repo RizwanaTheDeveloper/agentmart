@@ -28,10 +28,7 @@ export function ChangePassword({ theme, t, origin, account, onDone }: Common & {
     if (busy || !ready) return;
     setBusy(true); setError('');
     try {
-      const token = await authClient.freshToken();
-      const reply = await sellerFetch(origin, account, '/api/app-auth/password', { method: 'POST', body: JSON.stringify({ currentPassword: current, newPassword: next, ...(token ? { token } : {}) }) });
-      const result = await reply.json().catch(() => ({})) as { error?: string };
-      if (!reply.ok) throw Error(result.error || t('Could not change your password.'));
+      await authClient.changePassword(current, next);
       setCurrent(''); setNext(''); setConfirm(''); setDone(true);
     } catch (cause) { setError((cause as Error).message || t('Could not change your password.')); }
     finally { setBusy(false); }
