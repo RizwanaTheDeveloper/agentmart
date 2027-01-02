@@ -1,16 +1,13 @@
 # Open and run in Visual Studio Code
 
-To run **Seller in Expo**, use `npm run seller:expo` from the root or `frontend/`. It starts the seller web server and the Expo app in `frontend/seller/expo/` together. Scan its QR code in Expo Go; use `npm run seller:expo:web` for the browser. For the combined AgentMart app, run `npx.cmd expo start` directly in the parent `frontend` folder. It starts the seller service and displays one Expo QR code.
+Seller Studio and the buyer app run as one AgentMart Expo app. Use `npm run dev` from the root or `frontend/`. It starts the seller service and displays one Expo QR code. Scan it in Expo Go, or press `w` for the browser.
 
 Open `AgentMart-Seller.code-workspace`. Expand **frontend**, then **seller** or **buyer** in the Explorer.
 
 | Folder | What it contains |
 | --- | --- |
-| `frontend/seller/app/` | Seller pages, screens, styles and API routes |
-| `frontend/seller/components/` | Reusable UI components |
-| `frontend/seller/lib/` | Models, validation and access rules |
-| `frontend/seller/lib/render-schema.sql` | Seller/buyer workspace tables (PostgreSQL) |
-| `frontend/seller/mobile/` | Capacitor Android and iOS projects |
+| `backend/src/seller-api/` | The one API server: buyer routes, seller workspace, research, PostgreSQL adapter |
+| `backend/src/seller-api/render-schema.sql` | Seller/buyer workspace tables (PostgreSQL) |
 | `frontend/buyer/src/app/(tabs)/` | Discover, Saved, Compare and Drafts screens |
 | `frontend/buyer/src/app/property/[id].tsx` | Property details and enquiry draft form |
 | `frontend/buyer/src/components.tsx` | Shared native UI components |
@@ -23,4 +20,4 @@ From the root terminal run `npm run seller` for http://127.0.0.1:5173, `npm run 
 
 **Terminal > Run Task** contains Seller and Buyer commands. F5 starts seller debugging in Edge. Ctrl+Shift+B builds the seller. The Buyer export task bundles Android, iOS and web.
 
-On a new computer run `npm run install:all` and follow `frontend/seller/README.md` for local database setup. Native seller tasks also require `npm run seller:mobile:install`. Android needs Android Studio; iOS needs a Mac with Xcode. Seller document keys remain in its ignored `.dev.vars` file.
+On a new computer run `npm run install:all` and follow `backend/README.md` for local database setup. Android needs Android Studio; iOS needs a Mac with Xcode. Seller document keys live in the ignored `backend/.env` file.

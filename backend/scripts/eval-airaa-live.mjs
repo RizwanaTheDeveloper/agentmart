@@ -1,13 +1,13 @@
 // Live check of Airaa: Gemini writes every reply, with the app's FAQ and knowledge excerpts as its reference.
 // Usage: node scripts/eval-airaa-live.mjs
-// The Gemini key is read from frontend/seller/.env.local (GEMINI_API_KEY) and is never printed.
+// The Gemini key is read from backend/.env (GEMINI_API_KEY) and is never printed.
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
 const root = new URL('../', import.meta.url);
-const envFile = new URL('../../frontend/seller/.env.local', import.meta.url);
+const envFile = new URL('../.env', import.meta.url);
 const keyLine = readFileSync(envFile, 'utf8').split(/\r?\n/).find(line => line.startsWith('GEMINI_API_KEY='));
-if (!keyLine?.slice('GEMINI_API_KEY='.length).trim()) throw new Error('GEMINI_API_KEY is missing from frontend/seller/.env.local');
+if (!keyLine?.slice('GEMINI_API_KEY='.length).trim()) throw new Error('GEMINI_API_KEY is missing from backend/.env');
 process.env.GEMINI_API_KEY = keyLine.slice('GEMINI_API_KEY='.length).trim();
 
 // The files are joined into one module with their imports removed.

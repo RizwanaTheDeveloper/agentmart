@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { sellerAddress } from '../seller/config';
+import { devServerHost } from '../seller/config';
 import { authStorage } from './storage';
 
 export type AccountUser = { id: string; name: string; email: string; role: 'BUYER' | 'SELLER'; phone?: string | null };
@@ -27,8 +27,10 @@ function address(path: string) {
   const configured = process.env.EXPO_PUBLIC_AUTH_API_URL;
   if (configured) return `${configured.replace(/\/$/, '')}/${full}${query ? `?${query}` : ''}`;
   if (!__DEV__) throw new Error('The account service is not configured for this build.');
-  const base = new URL(sellerAddress().url);
-  base.port = '4000'; base.pathname = `/api/v1/${full}`; base.search = query ? `?${query}` : ''; base.hash = '';
+  const host = devServerHost();
+  if (!host) throw new Error('Set EXPO_PUBLIC_AUTH_API_URL for local development (the account service, for example http://<your-computer>:4000/api/v1).');
+  const base = new URL(`http://${host}:4000`);
+  base.pathname = `/api/v1/${full}`; base.search = query ? `?${query}` : ''; base.hash = '';
   return base.toString();
 }
 

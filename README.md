@@ -15,7 +15,6 @@ AgentMart/
 │   │   ├── lib/                  Models, validation and access rules
 │   │   ├── lib/                  Node.js runtime and PostgreSQL storage
 │   │   ├── mobile/               Capacitor Android and iOS projects
-│   │   ├── expo/                 Seller Expo shell for Android, iOS and web
 │   │   ├── public/               Icons and static assets
 │   │   ├── scripts/              Seller build and verification tools
 │   │   └── package.json          Seller dependencies and commands
@@ -40,7 +39,7 @@ The seller's framework runs its frontend and API together. Backend handlers, sch
 
 ## Run
 
-For **Seller in Expo**, use `npm run seller:expo` from this root or `frontend/`. This launches the seller web/API server and the Expo shell together. Scan the QR code with Expo Go supporting SDK 58; see [seller Expo setup](frontend/seller/expo/README.md) for local phone previews and hosted sign-in.
+Seller Studio and the buyer app are one AgentMart Expo app. Run `npm run dev` from this root or `frontend/` to start the seller web/API server and the combined Expo app together. Scan the QR code with Expo Go supporting SDK 58.
 
 To run the **complete frontend together**, use `npm run dev` from this root or from `frontend/`. This starts the seller service on port 5173 and the combined AgentMart Expo app on port 8081. You can also run `npx.cmd expo start` directly from `frontend/`; it starts the seller service automatically. Press Ctrl+C to stop both. `Start-Frontend.cmd` is the equivalent Windows launcher.
 
@@ -49,7 +48,6 @@ Requires Node.js 22.13 or newer. Dependencies are already present in this checko
 | Application | Root command | Opens |
 | --- | --- | --- |
 | Seller web | `npm run seller` | http://127.0.0.1:5173 |
-| Seller Expo | `npm run seller:expo` | Seller web server and Expo QR code on port 8082 |
 | Buyer Expo | `npm run buyer` | Metro and a QR code for Expo Go supporting SDK 58 |
 | Buyer web | `npm run buyer:web` | Expo's browser preview |
 | Buyer Android | `npm run buyer:android` | Connected Android device/emulator |
@@ -71,6 +69,6 @@ Native projects and bundles require physical-device validation and signing befor
 
 ## Verify
 
-`npm run typecheck` checks the seller web app and both Expo apps. `npm run build` builds Seller Studio and exports buyer and seller Expo Android/iOS/web bundles. `npm run buyer:lint` and `npm run seller:expo:lint` check their Expo sources. With each application's local server running, use `npm run seller:verify` or `npm run buyer:verify` for browser checks. See the application READMEs for test URL configuration and native setup.
+`npm run typecheck` checks the seller web app and the combined Expo app. `npm run build` builds Seller Studio and exports the combined Expo app for Android, iOS and web. `npm run buyer:lint` checks the Expo sources. With each application's local server running, use `npm run seller:verify` or `npm run buyer:verify` for browser checks. See the application READMEs for test URL configuration and native setup.
 
 Detailed guides: [frontend map](frontend/README.md), [seller](frontend/seller/README.md), [buyer](frontend/buyer/README.md), [VS Code](docs/OPEN-IN-VISUAL-STUDIO-CODE.md).

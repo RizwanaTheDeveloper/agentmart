@@ -8,7 +8,7 @@
 // Every demo account uses the password below; never run this against a production database with real users.
 import { PrismaClient } from '@prisma/client';
 import { Algorithm, hash } from '@node-rs/argon2';
-import { createPool } from '../../frontend/seller/lib/render-postgres.mjs';
+import { createPool } from '../src/seller-api/render-postgres.mjs';
 
 const DEMO_PASSWORD = 'Demo@12345';
 if (!process.env.DATABASE_URL?.trim()) throw new Error('Set DATABASE_URL before seeding.');
@@ -174,7 +174,7 @@ try {
   }
 
   // ===== Workspace tables the apps read (public schema) =====================================================
-  // Seller Studio identifies a seller who signed in through the app as 'app_' + account id (frontend/seller/app/api/app-session),
+  // Seller Studio identifies a seller who signed in through the app as 'app_' + account id (the former seller web session),
   // so workspace members, assignments and seller chat messages use that form. Buyer data keeps the plain account id.
   const studioId = userId => 'app_' + userId;
   const sellerIds = new Set([owner.id, agent.id]);

@@ -120,7 +120,7 @@ async function fromEstanexa(source: LandmarkServer, radius: number, outer?: Abor
   outer?.addEventListener('abort', abort, { once: true });
   const timer = setTimeout(abort, 35000);
   try {
-    const url = new URL('/api/buyer/landmarks', source.base);
+    const url = new URL(`${source.base.replace(/\/+$/, '')}/api/buyer/landmarks`);
     url.searchParams.set('id', source.propertyId); url.searchParams.set('radius', String(radius));
     const response = await fetch(url.toString(), { signal: controller.signal, credentials: 'omit' });
     const data = await response.json().catch(() => ({})) as { places?: unknown; error?: unknown };

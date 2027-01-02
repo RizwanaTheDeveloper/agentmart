@@ -4,7 +4,7 @@ import {PropertyArt} from './ui';
 import type {Item} from '../lib/model';
 
 // The property's pictures as slides you swipe sideways, with the video (if any) as the last slide, like a card after the photos.
-const videoSrc=(v:string)=>v.startsWith('agentmart-video:')?'/api/buyer/video?token='+encodeURIComponent(v.slice(16)):v;
+const videoSrc=(v:string)=>v.startsWith('agentmart-video:')?(process.env.NEXT_PUBLIC_BASE_PATH||'')+'/api/buyer/video?token='+encodeURIComponent(v.slice(16)):v;
 export default function DetailGallery({p}:{p:Item}){
   const photos:string[]=Array.isArray(p.photos)&&p.photos.length?p.photos:p.photo?[p.photo]:[];
   const video:string=typeof p.video==='string'?p.video:'';

@@ -1,9 +1,8 @@
-import { createPool, PostgresDatabase } from '../../frontend/seller/lib/render-postgres.mjs';
+import { createPool, PostgresDatabase } from '../src/seller-api/render-postgres.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import nextEnv from '../../frontend/seller/node_modules/@next/env/dist/index.js';
 
-nextEnv.loadEnvConfig(fileURLToPath(new URL('../../frontend/seller/', import.meta.url)), true);
+try { process.loadEnvFile(new URL("../.env", import.meta.url)); } catch {}
 
 // Stores the buyer sample properties as published records in the database (seller_records), so the
 // buyer app reads them from the API like any seller listing. Safe to run repeatedly: existing rows are

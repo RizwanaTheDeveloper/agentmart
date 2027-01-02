@@ -11,6 +11,13 @@ export type BuyerSession = { token: string; user: BuyerUser; expires: number };
 export type EnquiryMessage = { from: 'buyer' | 'seller'; body: string; at: string };
 export type BuyerEnquiry = { id: string; propertyId: string; message: string; created: string; status: string; stage: string; updated?: string; messages?: EnquiryMessage[]; followUp?: string; statusAt?: string; followUpAt?: string; sellerSeenAt?: string; buyerSeenAt?: string };
 export { ApiError };
+// The seller screens' name for the same error class.
+export const SellerApiError = ApiError;
+export type ApiOptions = { method?: string; token?: string; body?: unknown; signal?: AbortSignal };
+// Seller and shared routes on the API server (for example 'workspace' or 'research'), sent with the same retry and timeout rules.
+export function sellerApi<T>(route: string, options: ApiOptions = {}): Promise<T> {
+  return apiRequest<T>(route, options);
+}
 // The free seller server sleeps when idle and can take about a minute to wake, so wait longer and retry a read once.
 export async function buyerApi<T>(path: string, options: { method?: string; token?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   try { return await buyerRequest<T>(path, options); }
@@ -31,13 +38,16 @@ export function warmBuyerApi() {
     void fetch(new URL('/api/health', base).toString(), { signal: controller.signal }).catch(() => { warmedAt = 0; }).finally(() => clearTimeout(timer));
   } catch { /* Not configured: nothing to wake. */ }
 }
-async function buyerRequest<T>(path: string, options: { method?: string; token?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+async function buyerRequest<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  return apiRequest<T>(`buyer/${path}`, options);
+}
+async function apiRequest<T>(route: string, options: ApiOptions = {}): Promise<T> {
   const controller = new AbortController(), cancel = () => controller.abort(); // signal: the person cancelled
   options.signal?.addEventListener('abort', cancel);
   const timer = setTimeout(() => controller.abort(), 60000);
   try {
     const base = process.env.EXPO_PUBLIC_API_URL || sellerAddress().url;
-    const response = await fetch(new URL(`/api/buyer/${path}`, base).toString(), {
+    const response = await fetch(new URL(`/api/${route}`, base).toString(), {
       method: options.method || 'GET', signal: controller.signal,
       headers: { ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}) },
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),

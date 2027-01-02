@@ -34,7 +34,8 @@
           "enforceContrast": false
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-sharing"
     ],
     "version": "1.1.0",
     "orientation": "default",
@@ -76,6 +77,9 @@
         "projectId": "5b76aa89-f53d-45d7-90d8-504bfa8fd9e0"
       }
     },
-    "owner": "kavyasriallam"
+    "owner": "kavyasriallam",
+    "experiments": {
+      "baseUrl": "/buyer"
+    }
   }
 }

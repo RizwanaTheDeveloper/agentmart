@@ -11,7 +11,7 @@ export type CoinPurchase = {
   buy: (productId: string) => void;
 };
 
-export function useCoinPurchase(_options: { token: string; productIds: string[]; onCredited: () => void }): CoinPurchase {
+export function useCoinPurchase(_options: { token: string; productIds: string[]; onCredited: () => void; creditPath?: string }): CoinPurchase {
   const [error, setError] = useState('');
   return {
     status: 'unavailable',

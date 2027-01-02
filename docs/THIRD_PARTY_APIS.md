@@ -14,7 +14,7 @@ No third-party API and no key. It calls the AgentMart server at `/api/buyer/list
 
 The buyer app and Seller Studio call `POST /api/buyer/chat`. Gemini writes every reply, using only the conversation, the place names from the listings and its own general knowledge; no FAQ text or law excerpts are added. When someone asks to find properties, Gemini also returns the search filters (city, locality, type, price, BHK, facing). [chatbot-search.ts](backend/src/lib/chatbot-search.ts) applies them to the published listings, and the matches are shown as cards. The earlier rule-based engine (keyword matching, its own Telugu and Hindi word lists, and the EMI and area calculators) has been removed. Gemini answers in the language the person writes in, and in the app language otherwise.
 
-**AI (required for Airaa).** Every message is answered by an AI model ([chatbot-ai.ts](backend/src/lib/chatbot-ai.ts)). Without a key Airaa says it could not answer right now. The key is set in `frontend/seller/.env.local`, or in the environment of the `agentmart-seller` service on Render, because that server runs `/api/buyer`:
+**AI (required for Airaa).** Every message is answered by an AI model ([chatbot-ai.ts](backend/src/lib/chatbot-ai.ts)). Without a key Airaa says it could not answer right now. The key is set in `backend/.env`, or in the environment of the `agentmart-api` service on Render, because that server runs `/api/buyer`:
 
 | Key | Service | Cost |
 |---|---|---|
@@ -24,9 +24,9 @@ The buyer app and Seller Studio call `POST /api/buyer/chat`. Gemini writes every
 
 Each address gets 40 AI answers a day (`CHAT_AI_IP_DAILY_LIMIT` changes it; local testing shares one address, so it may need a higher value there) and all users together get `CHAT_AI_DAILY_LIMIT` (default 500). `GEMINI_MODEL`, `OPENROUTER_MODEL` and `HF_MODEL` change the model. The service receives the message, up to six earlier messages and the cities with listings; mobile numbers, Aadhaar numbers, PANs and email addresses are removed first. When someone wants properties, the AI only names the search and the server runs it on the listings, so listings and prices stay real. AI answers are labelled in the chat. If the limit is reached or the service fails, the chat says it could not answer right now.
 
-Both assistants have a mic button for voice typing in English, Telugu and Hindi, with no API key. It uses the speech recognition built into the phone (`expo-speech-recognition`) or browser, which may send the audio to its provider, usually Google or Apple. AgentMart never receives the audio, only the text, and only once the user presses send. The small EN / తె / हि button picks the spoken language. The button is hidden where speech recognition is unavailable, such as Firefox and app builds made before it was added. Inside the phone app, Seller Studio asks the app to listen with `agentmart:voice:` messages ([voice-input.ts](frontend/buyer/src/voice-input.ts) and [its Seller Studio side](frontend/seller/lib/voice-input.ts)).
+Both assistants have a mic button for voice typing in English, Telugu and Hindi, with no API key. It uses the speech recognition built into the phone (`expo-speech-recognition`) or browser, which may send the audio to its provider, usually Google or Apple. AgentMart never receives the audio, only the text, and only once the user presses send. The small EN / తె / हि button picks the spoken language. The button is hidden where speech recognition is unavailable, such as Firefox and app builds made before it was added. Inside the phone app, Seller Studio asks the app to listen with `agentmart:voice:` messages ([voice-input.ts](frontend/buyer/src/voice-input.ts)).
 
-Each reply has a speaker button that reads it aloud with the phone's (`expo-speech`) or browser's own voices, with no API key. Some browser voices work online, so the browser may send the text to its provider. If the device has no voice for the language, a note says so. Inside the phone app, Seller Studio asks the app to read with `agentmart:speak:` messages ([speak.ts](frontend/buyer/src/speak.ts) and [its Seller Studio side](frontend/seller/lib/speak.ts)).
+Each reply has a speaker button that reads it aloud with the phone's (`expo-speech`) or browser's own voices, with no API key. Some browser voices work online, so the browser may send the text to its provider. If the device has no voice for the language, a note says so. Inside the phone app, Seller Studio asks the app to read with `agentmart:speak:` messages ([speak.ts](frontend/buyer/src/speak.ts)).
 
 In Seller Studio, tapping a listing card opens the seller's own listing in Properties. Another seller's listing opens on the buyer property page: inside the AgentMart app, Seller Studio sends `agentmart:open-property:<id>` to the app, which opens `/property/<id>`. When Seller Studio is opened directly in a browser, set `NEXT_PUBLIC_BUYER_APP_URL` (the buyer web app address) to open the page in a new tab; without it those cards cannot be tapped.
 
@@ -76,11 +76,11 @@ Each refusal is recorded in the workspace activity as `photo.rejected` or `video
 |---|---|---|
 | Google Map Tiles API | `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` (`frontend/.env`) | Google map background on the landmarks map |
 | Google Places API | `GOOGLE_PLACES_API_KEY` (`backend/.env`) | Extra landmarks on the server |
-| India Property Register API (paid, ₹0.40 a call) | `INDIAPROPERTYREGISTER_API_KEY` (`frontend/seller/.env.local`, the server that runs `/api/buyer`) | "Government records" on a property (RERA check, government land rate, land record of the listed survey number) and the Bank auctions screen |
+| India Property Register API (paid, ₹0.40 a call) | `INDIAPROPERTYREGISTER_API_KEY` (`backend/.env`, the server that runs `/api/buyer`) | "Government records" on a property (RERA check, government land rate, land record of the listed survey number) and the Bank auctions screen |
 
 ### India Property Register
 
-- Sign up at indiapropertyregister.com (₹50 free credit), create a key under Account → API keys, put it in `frontend/seller/.env.local` as `INDIAPROPERTYREGISTER_API_KEY=...` and restart Seller Studio. Without a key, the property card and the Bank auctions menu item stay hidden.
+- Sign up at indiapropertyregister.com (₹50 free credit), create a key under Account → API keys, put it in `backend/.env` as `INDIAPROPERTYREGISTER_API_KEY=...` and restart Seller Studio. Without a key, the property card and the Bank auctions menu item stay hidden.
 - Prepaid wallet: ₹0.40 per successful call, top-ups from ₹500 + GST. When the wallet is empty, the app shows "Government records are unavailable" and the server log says why.
 - Calls go only from the server (`backend/src/lib/property-register.ts`, routes `register/*` in `backend/src/routes/buyer.ts`). Each answer is kept in `seller_records` (kind `register`, workspace `register-cache`): places and rates 30 days, RERA 7 days, land records 1 day, auctions 12 hours. One property viewed by many buyers costs a few calls a week.
 - Works for all states and union territories, using the listing's own state. How much is loaded differs by state: see `https://indiapropertyregister.com/coverage`. A listing whose state is not recognised shows no records.
@@ -94,7 +94,7 @@ Each refusal is recorded in the workspace activity as `photo.rejected` or `video
 
 ### eCourtsIndia (court case status)
 
-- A private service (ecourtsindia.com), not the government eCourts site. Set `ECOURTSINDIA_API_KEY` (starts `eci_live_`) in `frontend/seller/.env.local`, or on the `agentmart-seller` service on Render. Without a key the buyer app hides the card, and Seller Studio says it is not set up.
+- A private service (ecourtsindia.com), not the government eCourts site. Set `ECOURTSINDIA_API_KEY` (starts `eci_live_`) in `backend/.env`, or on the `agentmart-api` service on Render. Without a key the buyer app hides the card, and Seller Studio says it is not set up.
 - Buyer app → Legal and Seller Studio → Research → Legal search → **Court case status**, by 16-character CNR number (`court/case`, [ecourts.ts](backend/src/lib/ecourts.ts)). Signed-in buyers and sellers only.
 - About ₹1.50 + GST per successful call (pay as you go; check the current price). Answers are kept for a day. Each person gets 10 new lookups a day and everyone together `COURT_CASE_DAILY_LIMIT` (default 30).
 - Cases and search results show the details eCourtsIndia sends, including the names of the two sides, their advocates and the judge, to signed-in people only. Kept answers are removed by the first new lookup after their day is over. In search results and the Disputed land list a case loads only when tapped.

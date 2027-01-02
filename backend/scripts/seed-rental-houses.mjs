@@ -1,4 +1,4 @@
-import { createPool, PostgresDatabase } from '../../frontend/seller/lib/render-postgres.mjs';
+import { createPool, PostgresDatabase } from '../src/seller-api/render-postgres.mjs';
 import { readFileSync } from 'node:fs';
 
 // Adds two published rental houses, with advance and commission terms, to the seller workspace that already holds the properties.

@@ -3,9 +3,8 @@ import pg from 'pg';
 // Adapter for the small prepared-statement API used by the existing workspace handlers.
 // Keep values parameterized; only the known SQLite syntax is translated.
 export function postgresSql(source) {
-  // The column may carry a table alias (v.payload) when a query joins two tables.
-  let sql = source.replace(/json_extract\(((?:\w+\.)?payload),'\$\.published'\)=1/g, "($1::jsonb ->> 'published')='true'")
-    .replace(/json_extract\(((?:\w+\.)?payload),'\$\.([a-zA-Z_]+)'\)/g, "($1::jsonb ->> '$2')");
+  let sql = source.replace(/json_extract\(payload,'\$\.published'\)=1/g, "(payload::jsonb ->> 'published')='true'")
+    .replace(/json_extract\(payload,'\$\.([a-zA-Z_]+)'\)/g, "(payload::jsonb ->> '$1')");
   if (/^INSERT OR IGNORE INTO /i.test(sql)) sql = sql.replace(/^INSERT OR IGNORE INTO /i, 'INSERT INTO ') + ' ON CONFLICT DO NOTHING';
   let parameter = 0, quoted = false, result = '';
   for (let index = 0; index < sql.length; index++) {
@@ -69,8 +68,8 @@ export class PostgresDocuments {
 }
 
 export function createPool(connectionString) {
-  // The database is a long way off, so give a new connection longer, keep idle ones for a minute (reconnecting costs over a second), and keep live ones alive.
-  const pool = new pg.Pool({ connectionString, max: 5, connectionTimeoutMillis: 20000, idleTimeoutMillis: 60000, keepAlive: true, keepAliveInitialDelayMillis: 5000 });
+  // The database is a long way off, so give a new connection longer, drop idle ones before the network does, and keep live ones alive.
+  const pool = new pg.Pool({ connectionString, max: 5, connectionTimeoutMillis: 20000, idleTimeoutMillis: Number(process.env.SELLER_DB_IDLE_MS || 240000), keepAlive: true, keepAliveInitialDelayMillis: 5000 });
   pool.on('error', error => console.warn('Database connection dropped:', error.message));
   return pool;
 }

@@ -50,8 +50,11 @@ function money(value: number) {
   return `₹${Math.round(value).toLocaleString('en-IN')}`;
 }
 
-export default function AssistantChat({ children, bottomOffset = 16, minBottom, hideButton = false }: PropsWithChildren<{ bottomOffset?: number; /* Keeps the round button above a page's own bottom buttons, wherever it was dragged. */ minBottom?: number; hideButton?: boolean }>) {
-  const [open, setOpen] = useState(false), [area, setArea] = useState({ width: 0, height: 0 });
+// seller: the Seller Studio's Airaa. startOpen opens it straight away (a screen of its own); onClose runs when it closes.
+export default function AssistantChat({ children, bottomOffset = 16, minBottom, hideButton = false, seller = false, startOpen = false, onClose }: PropsWithChildren<{ bottomOffset?: number; /* Keeps the round button above a page's own bottom buttons, wherever it was dragged. */ minBottom?: number; hideButton?: boolean; seller?: boolean; startOpen?: boolean; onClose?: () => void }>) {
+  void seller;
+  const [open, setOpen] = useState(startOpen), [area, setArea] = useState({ width: 0, height: 0 });
+  const closeChat = () => { setOpen(false); onClose?.(); };
   const [messages, setMessages] = useState<Message[]>(() => [{ id: 0, from: 'bot', text: t(welcome) }]);
   const [suggestions, setSuggestions] = useState(() => starters.map(x => t(x)));
   const [draft, setDraft] = useState('');
@@ -221,7 +224,7 @@ export default function AssistantChat({ children, bottomOffset = 16, minBottom, 
 
   function openListing(id: string) {
     // The full-screen assistant would cover the property page, so close it first. The conversation is kept.
-    setOpen(false);
+    closeChat();
     router.push({ pathname: '/property/[id]', params: { id } });
   }
 
@@ -229,7 +232,7 @@ export default function AssistantChat({ children, bottomOffset = 16, minBottom, 
     <View style={s.content} onLayout={event => { const { width, height } = event.nativeEvent.layout; setArea({ width, height }); }}>{children}
     {!open && !hideButton && <ChatButton area={area} bottomOffset={bottomOffset} minBottom={minBottom} onPress={() => setOpen(true)} />}
     </View>
-    <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)} supportedOrientations={['portrait', 'landscape']}>
+    <Modal visible={open} animationType="slide" onRequestClose={() => closeChat()} supportedOrientations={['portrait', 'landscape']}>
       {/* A Modal is its own window, so it needs its own keyboard provider. */}
       <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
         <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: brand }}><SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.surface }}><View style={[s.panel, { flex: 1 }]}>{chat()}</View></SafeAreaView></SafeAreaView>
@@ -245,7 +248,7 @@ export default function AssistantChat({ children, bottomOffset = 16, minBottom, 
     return <Root style={{ flex: 1 }} {...(Platform.OS === 'web' ? {} : { behavior: 'padding', keyboardVerticalOffset: insets.top })}>
             <CoinConfirm message={paidQuestion?.text ?? null} onCancel={() => setPaidQuestion(null)} onConfirm={() => { const q = paidQuestion; setPaidQuestion(null); if (q) void ask(q.message, true); }} />
             <View style={s.header}><View style={[s.column, s.headerRow]}>
-              <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={6} onPress={() => setOpen(false)} style={({ pressed }) => [s.back, pressed && { opacity: 0.7 }]}><Ionicons name="arrow-back" size={22} color="white" /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={t('Back')} hitSlop={6} onPress={() => closeChat()} style={({ pressed }) => [s.back, pressed && { opacity: 0.7 }]}><Ionicons name="arrow-back" size={22} color="white" /></Pressable>
               <View style={s.avatar}><MaterialCommunityIcons name="robot-outline" size={28} color={brand} /></View>
               <View style={{ flex: 1 }}>
                 <Text accessibilityRole="header" style={s.title}>{t('Airaa')}</Text>

@@ -24,6 +24,19 @@ export function mapImageUrl(id: string, bbox: number[], width: number, height: n
   return `${root}${layer.service}/export?${parameters}`;
 }
 
+// The APCRDA server answers in ArcGIS JSON (its GeoJSON output is not available), so convert the features here.
+function arcgisToGeoJson(data: any) {
+  if (!data || !Array.isArray(data.features)) return data;
+  const features = data.features.map((feature: any) => {
+    const g = feature.geometry;
+    let geometry = null;
+    if (g?.rings) geometry = { type: 'Polygon', coordinates: g.rings };
+    else if (g?.paths) geometry = { type: 'MultiLineString', coordinates: g.paths };
+    else if (typeof g?.x === 'number' && typeof g?.y === 'number') geometry = { type: 'Point', coordinates: [g.x, g.y] };
+    return { type: 'Feature', geometry, properties: feature.attributes || {} };
+  });
+  return { type: 'FeatureCollection', features, exceededTransferLimit: Boolean(data.exceededTransferLimit) };
+}
 async function sourceJson(url: string, signal?: AbortSignal) {
   const response = await fetch(url, { signal, credentials: 'omit', redirect: 'error' });
   if (!response.ok) throw Error(`APCRDA source is unavailable (HTTP ${response.status}). Try again.`);
@@ -58,7 +71,7 @@ export async function planningRequest(input: Record<string, unknown>, signal?: A
     return { entries: entries.slice(0, 100).filter(item => item.contentType === 'image/png' && /^[A-Za-z0-9+/=]+$/.test(item.imageData) && item.imageData.length < 100000).map(item => ({ label: item.label || layer.name, image: `data:image/png;base64,${item.imageData}` })) };
   }
   let plotCode = '', partialMatch = false;
-  const parameters = new URLSearchParams({ f: 'geojson', outFields: layer.fields.join(','), returnGeometry: 'true', outSR: '4326', resultRecordCount: '10' });
+  const parameters = new URLSearchParams({ f: 'json', outFields: layer.fields.join(','), returnGeometry: 'true', outSR: '4326', resultRecordCount: '10' });
   if (input.action === 'plot') {
     // APCRDA plot codes are hyphenated, for example 13-535-2974-11-C18. Accept spaces, slashes, dots and underscores too.
     const code = (typeof input.code === 'string' ? input.code : '').trim().replace(/[\s/\\_.,]+/g, '-').replace(/^-+|-+$/g, '').toUpperCase();
@@ -73,11 +86,11 @@ export async function planningRequest(input: Record<string, unknown>, signal?: A
   } else throw Error('Unsupported planning request.');
   // Some APCRDA layers (the trunk roads) refuse a record limit, so a failed query is tried once more without it. Only the first 10 results are kept below.
   const query = async () => {
-    try { return await sourceJson(`${url}/query?${parameters}`, signal); }
+    try { return arcgisToGeoJson(await sourceJson(`${url}/query?${parameters}`, signal)); }
     catch (error) {
       if (signal?.aborted || !parameters.has('resultRecordCount')) throw error;
       parameters.delete('resultRecordCount');
-      return sourceJson(`${url}/query?${parameters}`, signal);
+      return arcgisToGeoJson(await sourceJson(`${url}/query?${parameters}`, signal));
     }
   };
   let data = await query();

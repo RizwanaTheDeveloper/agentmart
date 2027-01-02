@@ -329,7 +329,7 @@ export default function PropertyDetails() {
                 return;
               }
               if (!signedIn) {
-                router.push({ pathname: '/login', params: { workspace: 'buyer', mode: 'login' } });
+                router.push({ pathname: '/login', params: { workspace: 'buyer' } });
                 return;
               }
               // This property's conversation if there is one, otherwise a new chat with its seller.
