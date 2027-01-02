@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
@@ -13,7 +14,7 @@ import { deleteCloudPlan, listCloudPlans, openCloudPlan, saveCloudPlan, type Clo
 import { colors, gradients, themed } from '../../theme';
 import { isDarkTheme } from '../../palette';
 import FloorPlan, { MiniPlan } from '../../planner/FloorPlan';
-import { CuteHouse, PlotSketch } from '../../planner/HomeArt';
+import { BuildingIcon, CuteHouse, MarginSketch, PlotSizeArt, PlotSketch, StyleArt } from '../../planner/HomeArt';
 import { Donut, ScoreRing } from '../../planner/Charts';
 import { ARCH_STYLES, BUILDING_TYPES, CHECKLIST, ROOM_CATALOG, STYLE_ORDER, TYPE_ORDER, buildPlan, buildableRect, emi, isProgram, layoutOptions, materials, newSpace, normalizeInput, planVariants, plotAreaOf, plotLabel, plotOutline, plotSizeOf, withPlotSize, withTypeSize, CORNER_WORDS, PLOT_SIZES, PRESETS, presetInput, recommendedPlot, type PlotSize, type PresetKey, programArea, programOf, suggestedRate, timeline, defaultInput, dim, estimate, fromFeet, inr, lakh, sqftOf, sqftToSqm, sqftToSqyd, summaryText, toFeet, validate, type ArchStyle, type BuildingType, type Facing, type Plan, type PlanInput, type PlotCorner, type PlotShape, type Quality, type Space } from '../../planner/engine';
 import SolverLayout from '../../SolverLayout';
@@ -215,14 +216,28 @@ function Num({ label, value, onChange, suffix, flex = 1 }: { label: string; valu
   const [text, setText] = useState(String(value));
   return <View style={{ flex, gap: 6 }}><Text style={st.label}>{label}</Text><View style={st.inputBox}><TextInput accessibilityLabel={t(label)} keyboardType="decimal-pad" value={text} onChangeText={v => { const clean = v.replace(/[^\d.]/g, ''); setText(clean); onChange(Number(clean) || 0); }} style={st.input} placeholderTextColor={colors.muted} />{suffix ? <Text style={st.suffix}>{suffix}</Text> : null}</View></View>;
 }
-function Stepper({ label, hint, value, min, max, onChange }: { label: string; hint: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
-  return <View style={st.rowBetween}><View><Text style={st.label}>{label}</Text><Text style={st.note}>{hint}</Text></View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-    <Pressable accessibilityRole="button" accessibilityLabel={t('Less {label}', { label })} onPress={() => onChange(Math.max(min, value - 1))} style={st.stepBtn}><Ionicons name="remove" size={18} color={colors.ink} /></Pressable><Text style={st.stepValue}>{value}</Text>
-    <Pressable accessibilityRole="button" accessibilityLabel={t('More {label}', { label })} onPress={() => onChange(Math.min(max, value + 1))} style={st.stepBtn}><Ionicons name="add" size={18} color={colors.ink} /></Pressable></View></View>;
+type RoomIcon = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+function RowIcon({ icon, k }: { icon: RoomIcon; k: number }) {
+  const [bg, ink] = pastel(k);
+  return <View style={[st.typeIcon, { backgroundColor: bg }]}><MaterialCommunityIcons name={icon} size={21} color={ink} /></View>;
 }
-function Toggle({ label, hint, value, onChange }: { label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
-  return <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={st.rowBetween}><View style={{ flex: 1 }}><Text style={st.label}>{label}</Text><Text style={st.note}>{hint}</Text></View><View style={[st.switch, value && { backgroundColor: colors.fill }]}><View style={[st.knob, value && { alignSelf: 'flex-end' }]} /></View></Pressable>;
+function Stepper({ icon, k, label, hint, value, min, max, onChange }: { icon: RoomIcon; k: number; label: string; hint: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
+  return <View style={st.choiceRow}><RowIcon icon={icon} k={k} /><View style={{ flex: 1, minWidth: 0 }}><Text style={st.label}>{label}</Text><Text style={st.note}>{hint}</Text></View><View style={st.countBox}>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('Less {label}', { label })} accessibilityState={{ disabled: value <= min }} hitSlop={4} onPress={() => onChange(Math.max(min, value - 1))} style={({ pressed }) => [st.countBtn, value <= min && { opacity: 0.4 }, pressed && st.pressed]}><Ionicons name="remove" size={18} color={colors.green} /></Pressable><Text style={[st.stepValue, { minWidth: 26, fontSize: 17, fontWeight: '800' }]}>{value}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={t('More {label}', { label })} accessibilityState={{ disabled: value >= max }} hitSlop={4} onPress={() => onChange(Math.min(max, value + 1))} style={({ pressed }) => [st.countBtn, st.countMore, value >= max && { opacity: 0.4 }, pressed && st.pressed]}><Ionicons name="add" size={18} color="#fff" /></Pressable></View></View>;
 }
+function Toggle({ icon, k, label, hint, value, onChange }: { icon: RoomIcon; k: number; label: string; hint: string; value: boolean; onChange: (v: boolean) => void }) {
+  return <Pressable accessibilityRole="switch" accessibilityState={{ checked: value }} onPress={() => onChange(!value)} style={({ pressed }) => [st.choiceRow, value && st.choiceOn, pressed && { opacity: 0.9 }]}><RowIcon icon={icon} k={k} /><View style={{ flex: 1, minWidth: 0 }}><Text style={st.label}>{label}</Text><Text style={st.note}>{hint}</Text></View><View style={[st.switch, value && { backgroundColor: colors.fill, backgroundImage: gradients.primary }]}><View style={[st.knob, value && { alignSelf: 'flex-end' }]} /></View></Pressable>;
+}
+// One line of the budget: what it is for on the left, the amount on the right, and a large amount again in lakh or crore.
+function MoneyRow({ icon, k, label, value, suffix, onChange, strong }: { icon: RoomIcon; k: number; label: string; value: number; suffix: string; onChange: (n: number) => void; strong?: boolean }) {
+  const [text, setText] = useState(String(value)), narrow = useResponsive().width < 390;
+  return <View style={[st.choiceRow, narrow && { gap: 8 }, strong && st.choiceOn]}><RowIcon icon={icon} k={k} /><View style={{ flex: 1, minWidth: 0 }}><Text style={st.label}>{label}</Text>{suffix === '₹' && value >= 100000 && <Text style={[st.note, { color: colors.green, fontWeight: '700' }]}>{lakh(value)}</Text>}</View>
+    <View style={[st.moneyBox, narrow && { width: 112, paddingHorizontal: 9 }]}><TextInput accessibilityLabel={t(label)} keyboardType="decimal-pad" value={text} onChangeText={v => { const clean = v.replace(/[^\d.]/g, ''); setText(clean); onChange(Number(clean) || 0); }} style={[st.moneyInput, narrow && { fontSize: 14 }]} /><Text style={st.suffix}>{suffix}</Text></View></View>;
+}
+// The parts of the estimate in the colours of its bar, which sit on the purple card in both themes.
+const costParts = (e: ReturnType<typeof estimate>): [string, number, string][] => ([['Construction', e.construction, '#FFFFFF'], ['External works', e.external, '#FFC95C'], ['Interiors allowance', e.interiors, '#8FE8C8'], ['Contingency', e.contingency, '#FFA8D8'], ['Land cost', e.land, '#9FD0FF']] as [string, number, string][]).filter(x => x[1] > 0);
+const QUALITY_LOOK: Record<Quality, [RoomIcon, number]> = { economy: ['piggy-bank-outline', 3], standard: ['home-heart', 0], premium: ['crown-outline', 4] };
 type ShapeKind = 'rect' | 'four' | 'cut' | 'notch';
 // The plan for these inputs, worked out just after the screen has updated (laying out a house can take a moment on a phone)
 // and only while a step shows it. Quick changes, such as typing a size, wait for a short pause. Until the new plan is ready
@@ -250,6 +265,15 @@ function SizeInput({ label, value, onChange, suffix }: { label: string; value: n
 const LEVEL_TAG: Record<Space['level'], string> = { ground: 'Ground floor', upper: 'Each upper floor', all: 'Every floor', any: 'Any floor' };
 const ZONE_TAG: Record<Space['zone'], string> = { front: 'front', side: '', back: 'back', outdoor: 'outdoors' };
 
+// The icon and pastel colour of a room, from its name first and then its kind: [words in the name, icon, colour].
+const ROOM_LOOKS: [RegExp, RoomIcon, number][] = [
+  [/bed|guest room/i, 'bed-double-outline', 0], [/wardrobe/i, 'hanger', 1], [/toilet/i, 'toilet', 2], [/bath/i, 'shower', 2], [/kitchen/i, 'stove', 4], [/dining|restaurant/i, 'silverware-fork-knife', 4], [/caf|snack/i, 'coffee-outline', 4],
+  [/utility|laundry/i, 'washing-machine', 2], [/store|pantry/i, 'package-variant-closed', 4], [/meter|generator/i, 'flash-outline', 4], [/security/i, 'shield-home-outline', 2], [/stairs/i, 'stairs', 0], [/lift/i, 'elevator-passenger-outline', 2],
+  [/parking|porch|drop-off/i, 'car-outline', 2], [/pool/i, 'pool', 2], [/garden|courtyard|play/i, 'tree-outline', 3], [/balcony|sit-out/i, 'balcony', 3], [/gym/i, 'dumbbell', 1], [/theatre|screen|stage|auditorium/i, 'theater', 1], [/projection/i, 'projector', 1], [/ticket/i, 'ticket-confirmation-outline', 1],
+  [/library|study/i, 'bookshelf', 3], [/office|staff|reception/i, 'briefcase-outline', 0], [/shop/i, 'storefront-outline', 4], [/flat/i, 'home-city-outline', 1], [/spa/i, 'flower-tulip-outline', 1], [/entrance|foyer/i, 'door-open', 3], [/living|lounge|hall/i, 'sofa-outline', 1],
+];
+const roomLook = (name: string): [RoomIcon, number] => { const look = ROOM_LOOKS.find(([words]) => words.test(name)); return look ? [look[1], look[2]] : ['floor-plan', 0]; };
+
 // Every room with how many and its width × length; the layout is drawn from these sizes. Starts from a suggestion for the plot.
 function RoomsEditor({ input, onChange }: { input: PlanInput; onChange: (program: Space[] | undefined) => void }) {
   const list = useMemo(() => programOf(input), [input]), edited = !!input.program?.length;
@@ -258,21 +282,24 @@ function RoomsEditor({ input, onChange }: { input: PlanInput; onChange: (program
   const remove = (id: string) => onChange(list.filter(s => s.id !== id));
   const add = (c: Omit<Space, 'id' | 'count'>) => { const same = list.find(s => s.name === c.name && s.zone === c.zone && s.level === c.level); onChange(same ? list.map(s => s === same ? { ...s, count: s.count + 1 } : s) : [...list, newSpace(c)]); };
   const b = buildableRect(input), avail = Math.max(0, b.w) * Math.max(0, b.h) * input.levels, need = programArea(list, input.levels), pct = avail ? need / avail : 0;
+  const full = pct > 0.92 ? '#C2334D' : pct > 0.8 ? '#B86E00' : '#187D68'; // dark enough for the white figure, in both themes
   const levelsNote = (s: Space) => input.levels > 1 || s.level === 'ground' ? LEVEL_TAG[s.level] : 'Ground floor';
   return <View style={st.card}>
     <View style={st.rowBetween}><SectionTitle icon="resize-outline" title="Rooms and sizes" sub="How many of each room, and its width × length." />{edited && <Pressable accessibilityRole="button" onPress={() => onChange(undefined)} style={st.ghostBtn}><Ionicons name="refresh" size={14} color={colors.green} /><Text style={st.ghostText}>Suggest again</Text></Pressable>}</View>
-    <View style={{ gap: 6 }}>
-      <View style={st.rowBetween}><Text style={st.label}>{Math.round(need).toLocaleString('en-IN')} sq ft of rooms</Text><Text style={st.note}>{Math.round(avail).toLocaleString('en-IN')} sq ft can be built ({input.levels} floor{input.levels > 1 ? 's' : ''})</Text></View>
-      <View style={st.bar}><View style={{ width: `${Math.min(100, pct * 100)}%`, height: 4, borderRadius: 2, backgroundColor: pct > 0.92 ? colors.danger : pct > 0.8 ? '#D98E04' : colors.emerald }} /></View>
+    {/* How much of the floor space the rooms take. */}
+    <View style={st.fillBox}>
+      <View style={st.rowBetween}><View style={{ flex: 1, minWidth: 0 }}><Text style={st.areaMain}>{Math.round(need).toLocaleString('en-IN')} sq ft of rooms</Text><Text style={st.note}>{Math.round(avail).toLocaleString('en-IN')} sq ft can be built ({input.levels} floor{input.levels > 1 ? 's' : ''})</Text></View>
+        <View style={[st.fillBadge, { backgroundColor: full }]}><Text style={st.fillBadgeText}>{Math.round(pct * 100)}%</Text></View></View>
+      <View style={st.fillBar}><View style={{ width: `${Math.min(100, pct * 100)}%`, height: 10, borderRadius: 5, backgroundColor: full }} /></View>
       <Text style={st.note}>{pct > 0.92 ? 'More than the plot can take with corridors and walls: rooms will be drawn smaller. Remove rooms, add a floor or reduce sizes.' : pct < 0.5 ? 'Plenty of space: the rest of the plot becomes lawn and open space.' : 'Fits the plot. Corridors, walls and gardens use the rest.'}{edited ? '' : ' Suggested for your plot — edit anything.'}</Text>
     </View>
     {list.map(s => <View key={s.id} style={st.roomRow}>
-      <View style={st.rowBetween}>
-        <View style={{ flex: 1, minWidth: 0 }}><Text style={st.label} numberOfLines={1}>{s.name}</Text><Text style={st.note}>{[levelsNote(s), ZONE_TAG[s.zone]].filter(Boolean).join(' · ')} · {Math.round(s.w * s.l * s.count).toLocaleString('en-IN')} sq ft{s.count > 1 ? ` (${s.count} × ${Math.round(s.w * s.l)})` : ''}</Text></View>
-        {!s.entry && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('Fewer {v0}', { v0: s.name })} onPress={() => s.count > 1 ? update(s.id, { count: s.count - 1 }) : remove(s.id)} style={st.miniBtn}><Ionicons name={s.count > 1 ? 'remove' : 'trash-outline'} size={15} color={s.count > 1 ? colors.ink : colors.danger} /></Pressable>
-          <Text style={st.stepValue}>{s.count}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('More {v0}', { v0: s.name })} onPress={() => update(s.id, { count: Math.min(99, s.count + 1) })} style={st.miniBtn}><Ionicons name="add" size={15} color={colors.ink} /></Pressable>
+      <View style={st.rowBetween}><RowIcon icon={roomLook(s.name)[0]} k={roomLook(s.name)[1]} />
+        <View style={{ flex: 1, minWidth: 0 }}><Text style={st.label}>{s.name}</Text><Text style={st.note}>{[levelsNote(s), ZONE_TAG[s.zone]].filter(Boolean).join(' · ')} · {Math.round(s.w * s.l * s.count).toLocaleString('en-IN')} sq ft{s.count > 1 ? ` (${s.count} × ${Math.round(s.w * s.l)})` : ''}</Text></View>
+        {!s.entry && <View style={st.countBox}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Fewer {v0}', { v0: s.name })} onPress={() => s.count > 1 ? update(s.id, { count: s.count - 1 }) : remove(s.id)} hitSlop={4} style={({ pressed }) => [st.miniBtn, pressed && st.pressed]}><Ionicons name={s.count > 1 ? 'remove' : 'trash-outline'} size={16} color={s.count > 1 ? colors.green : colors.danger} /></Pressable>
+          <Text style={[st.stepValue, { minWidth: 22 }]}>{s.count}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('More {v0}', { v0: s.name })} onPress={() => update(s.id, { count: Math.min(99, s.count + 1) })} hitSlop={4} style={({ pressed }) => [st.miniBtn, st.countMore, pressed && st.pressed]}><Ionicons name="add" size={16} color="#fff" /></Pressable>
         </View>}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -282,12 +309,13 @@ function RoomsEditor({ input, onChange }: { input: PlanInput; onChange: (program
       </View>
     </View>)}
     <Text style={st.label}>Add a room</Text>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{ROOM_CATALOG.map(c => <Pressable key={c.name} accessibilityRole="button" accessibilityLabel={t('Add {v0}', { v0: c.name })} onPress={() => add(c)} style={st.addChip}><Ionicons name="add" size={13} color={colors.green} /><Text style={st.addChipText}>{c.name}</Text></Pressable>)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{ROOM_CATALOG.map(c => { const [icon, k] = roomLook(c.name), [bg, ink] = pastel(k); return <Pressable key={c.name} accessibilityRole="button" accessibilityLabel={t('Add {v0}', { v0: c.name })} onPress={() => add(c)} style={({ pressed }) => [st.addChip, { backgroundColor: bg, borderColor: ink + '33' }, pressed && st.pressed]}><MaterialCommunityIcons name={icon} size={17} color={ink} /><Text style={[st.addChipText, { color: colors.ink }]}>{c.name}</Text><Ionicons name="add" size={15} color={ink} /></Pressable>; })}</View>
   </View>;
 }
 
 function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: PlanInput; editing: boolean; step: number; onBack: () => void; onCreate: (input: PlanInput) => void }) {
   const [i, setI] = useState<PlanInput>(initial), [step, setStep] = useState(start), [error, setError] = useState(''), [presetNote, setPresetNote] = useState(''), [preset, setPreset] = useState<PresetKey | null>(null), [plotHint, setPlotHint] = useState<{ width: number; depth: number } | null | 'none'>(null);
+  const { compact, width: screenWidth } = useResponsive(), compactTiles = screenWidth < 390; // three tiles across need smaller words there
   const [sized, setSized] = useState(0); // counts the times the app, not the person, set the plot size
   const set = <K extends keyof PlanInput>(key: K, v: PlanInput[K]) => setI(old => ({ ...old, [key]: v }));
   const unitSuffix = i.unit === 'ft' ? 'ft' : 'm', shown = (ft: number) => Math.round(fromFeet(ft, i.unit) * 10) / 10;
@@ -318,7 +346,7 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   // A new building type starts from its usual plot size, a fresh room suggestion, a floor count it allows and its own rate.
   const pickType = (type: BuildingType) => { setPreset(null); setPresetNote(''); setPlotHint(null); setSized(n => n + 1); setI(old => {
     const meta = BUILDING_TYPES[type], next = { ...withTypeSize(old, type), program: undefined, levels: Math.min(type === 'house' && !old.customSizes ? 3 : meta.maxLevels, type === 'apartment' && old.type !== 'apartment' ? 4 : old.levels) };
-    return { ...next, bedrooms: type === 'mansion' ? Math.max(old.bedrooms, 5) : old.bedrooms, rate: suggestedRate(next, old.quality) };
+    return { ...next, bedrooms: type === 'mansion' ? Math.max(old.bedrooms, 5) : type === 'apartment' ? Math.min(old.bedrooms, 4) : old.bedrooms, rate: suggestedRate(next, old.quality) };
   }); };
   const pickSize = (size: PlotSize) => { setPreset(null); setPresetNote(''); setPlotHint(null); setSized(n => n + 1); setI(old => withPlotSize(old, size)); };
   const sizes = i.plotId ? undefined : PLOT_SIZES[i.type || 'house'], sizeOn = plotSizeOf(i); // a listed plot keeps its own size
@@ -335,36 +363,46 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
   const setOption = (key: 'balcony' | 'utilityRoom' | 'terraceStairs' | 'duplex', v: boolean) => setI(old => ({ ...old, [key]: v, program: undefined, variant: undefined }));
   const program = isProgram(i), meta = BUILDING_TYPES[i.type || 'house'], maxLevels = program ? meta.maxLevels : 3;
   const roomsLabel = i.type === 'apartment' ? 'Bedrooms per flat' : 'Bedrooms', roomsHint = i.type === 'apartment' ? 'BHK of each flat' : program ? 'In the whole building' : 'Per floor';
-  const showBeds = meta.residential, showBaths = meta.residential && i.type !== 'apartment';
-  return <Screen>
-    <View style={st.headCard}><Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={step === 0 ? onBack : () => setStep(step - 1)} style={st.iconBtn}><Ionicons name="arrow-back" size={22} color={colors.ink} /></Pressable><View style={st.headBubble}><Ionicons name={editing ? 'create' : 'home'} size={20} color="#fff" /></View><View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" numberOfLines={1} style={st.h1}>{editing ? 'Edit project' : 'New home project'}</Text><Text style={st.sub}>A home, thoughtfully planned</Text></View></View>
-    {/* Steps: numbered bubbles joined by a line; finished steps show a tick. */}
-    <View style={st.stepRow}>{['Plot', 'Spaces', 'Budget'].map((label, k) => { const done = k < step, on = k === step; return <Fragment key={label}>
-      {k > 0 && <View style={[st.stepLine, k <= step && st.stepLineOn]} />}
-      <View style={st.stepItem2}><View style={[st.stepBubble, (done || on) && st.stepBubbleOn, on && st.stepBubbleNow]}>{done ? <Ionicons name="checkmark" size={15} color="#fff" /> : <Text style={[st.stepNum, on && { color: '#fff' }]}>{k + 1}</Text>}</View><Text style={[st.stepLabel, (done || on) && { color: colors.green, fontWeight: '800' }]}>{label}</Text></View>
-    </Fragment>; })}</View>
+  const maxBeds = i.type !== 'apartment' && program ? 12 : 4, showBeds = meta.residential, showBaths = meta.residential && i.type !== 'apartment';
+  // Each step opens at its top.
+  return <Screen key={step}>
+    {/* Header: where you are (finished steps show a tick) over a drawing that grows with the floors chosen. */}
+    <View style={st.wizHero}><View style={st.orbA} /><View style={st.orbB} />
+      <View style={st.wizArt}><CuteHouse ink="#FF9F5A" floors={i.levels} width={compact ? 88 : 108} /></View>
+      <View style={[st.header, { paddingRight: compact ? 84 : 104, minHeight: 72 }]}><Pressable accessibilityRole="button" accessibilityLabel={t('Back')} onPress={step === 0 ? onBack : () => setStep(step - 1)} style={({ pressed }) => [st.wizBack, pressed && st.pressed]}><Ionicons name="arrow-back" size={22} color="#fff" /></Pressable>
+        <View style={{ flex: 1, minWidth: 0 }}><Text accessibilityRole="header" numberOfLines={2} style={st.wizTitle}>{editing ? 'Edit project' : 'New home project'}</Text><Text numberOfLines={2} style={st.wizSub}>A home, thoughtfully planned</Text></View></View>
+      <View style={st.stepRow}>{['Plot', 'Spaces', 'Budget'].map((label, k) => { const done = k < step, on = k === step; return <Fragment key={label}>
+        {k > 0 && <View style={[st.stepLine, k <= step && st.stepLineOn]} />}
+        <View style={st.stepItem2}><View style={[st.stepBubble, (done || on) && st.stepBubbleOn, on && st.stepBubbleNow]}>{done ? <Ionicons name="checkmark" size={17} color="#6534DC" /> : <Text style={[st.stepNum, on && { color: '#6534DC' }]}>{k + 1}</Text>}</View><Text style={[st.stepLabel, (done || on) && { opacity: 1, fontWeight: '800' }]}>{label}</Text></View>
+      </Fragment>; })}</View>
+    </View>
     {step === 0 && <>
       {!editing && <View style={st.card}>
         <SectionTitle icon="flash-outline" title="Quick start" sub="Pick a common home to fill in the rooms and a plot that fits. Change anything afterwards." />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{PRESETS.map(p => { const on = preset === p.key; return <Pressable key={p.key} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t(p.label)}: ${t(p.sub)}`} onPress={() => applyPreset(p.key)} style={[st.seg, { flexGrow: 1, flexBasis: 96, alignItems: 'center' }, on && st.typeTileOn]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>{on && <Ionicons name="checkmark-circle" size={16} color="#fff" />}<Text style={[st.segText, on && { color: '#fff' }]}>{p.label}</Text></View>
-          <Text style={[st.note, { textAlign: 'center' }, on && { color: '#fff', opacity: 0.9 }]} numberOfLines={2}>{p.sub}</Text></Pressable>; })}</View>
+        <View style={st.typeGrid}>{PRESETS.map((p, k) => { const on = preset === p.key, [bg, ink] = pastel(k), own = p.key === 'custom'; return <Pressable key={p.key} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t(p.label)}: ${t(p.sub)}`} onPress={() => applyPreset(p.key)} style={({ pressed }) => [own ? st.presetOwn : st.presetTile, on && st.typeTileOn, pressed && st.pressed]}>
+          {own ? <View style={[st.typeIcon, { backgroundColor: on ? 'rgba(255,255,255,0.22)' : bg }]}><Ionicons name="options-outline" size={20} color={on ? '#fff' : ink} /></View>
+            : <View style={[st.presetArt, { backgroundColor: on ? 'rgba(255,255,255,0.2)' : bg }]}><CuteHouse ink={on ? '#FF9F5A' : ink} floors={p.input.levels ?? 1} width={76} /></View>}
+          <View style={own ? { flex: 1, minWidth: 0 } : st.presetText}><Text numberOfLines={1} style={[st.typeLabel, on && { color: '#fff' }]}>{p.label}</Text><Text style={[st.typeSub, !own && { textAlign: 'center' }, on && { color: '#fff', opacity: 0.92 }]}>{p.sub}</Text></View>
+          {own && !on && <Ionicons name="chevron-forward" size={18} color={colors.muted} />}{on && <View style={own ? undefined : st.tick}><Ionicons name="checkmark-circle" size={20} color="#fff" /></View>}</Pressable>; })}</View>
         {!!presetNote && <Text style={[st.note, { color: colors.emerald, fontWeight: '700' }]}>{presetNote}</Text>}
       </View>}
       <View style={st.card}>
         <SectionTitle icon="business-outline" title="What are you building?" sub="The layout, rooms and rates follow your choice and your plot size." />
-        <View style={st.typeGrid}>{TYPE_ORDER.map(t => { const m = BUILDING_TYPES[t], on = (i.type || 'house') === t; return <Pressable key={t} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${m.label}: ${m.sub}`} onPress={() => pickType(t)} style={[st.typeTile, on && st.typeTileOn]}>
-          <Ionicons name={m.icon as 'home-outline'} size={22} color={on ? '#fff' : colors.green} /><Text style={[st.typeLabel, on && { color: '#fff' }]}>{m.label}</Text><Text style={[st.typeSub, on && { color: '#fff', opacity: 0.9 }]} numberOfLines={2}>{m.sub}</Text>
+        <View style={st.typeGrid}>{TYPE_ORDER.map((type, k) => { const m = BUILDING_TYPES[type], on = (i.type || 'house') === type, [bg, ink] = pastel(k); return <Pressable key={type} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t(m.label)}: ${t(m.sub)}`} onPress={() => pickType(type)} style={({ pressed }) => [st.typeTile, compactTiles && { paddingHorizontal: 9 }, on && st.typeTileOn, pressed && st.pressed]}>
+          <View style={[st.typeIcon, { backgroundColor: on ? 'rgba(255,255,255,0.22)' : bg }]}><BuildingIcon type={type} size={type === 'villa' || type === 'mansion' ? 24 : 21} color={on ? '#fff' : ink} /></View>
+          <Text style={[st.typeLabel, { marginTop: 5 }, compactTiles && { fontSize: 12 }, on && { color: '#fff' }]}>{m.label}</Text><Text style={[st.typeSub, on && { color: '#fff', opacity: 0.92 }]}>{m.sub}</Text>
+          {on && <View style={st.tick}><Ionicons name="checkmark-circle" size={20} color="#fff" /></View>}
         </Pressable>; })}</View>
         {sizes && <View style={{ gap: 8 }}><Text style={st.label}>Common plot sizes</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{sizes.map(z => { const on = sizeOn === z, dims = `${shown(z.width)} × ${shown(z.depth)} ${unitSuffix}`; return <Pressable key={z.label} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t(z.label)}: ${dims}`} onPress={() => pickSize(z)} style={[st.seg, { flexGrow: 1, flexBasis: 120, alignItems: 'center' }, on && st.segOn]}>
-            <Text style={[st.segText, on && { color: colors.green }]}>{z.label}</Text><Text style={st.note}>{dims}</Text></Pressable>; })}</View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{sizes.map((z, k) => { const on = sizeOn === z, dims = `${shown(z.width)} × ${shown(z.depth)} ${unitSuffix}`; return <Pressable key={z.label} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t(z.label)}: ${dims}`} onPress={() => pickSize(z)} style={[st.seg, { flexGrow: 1, flexBasis: 120, alignItems: 'center' }, on && st.segOn]}>
+            <PlotSizeArt type={i.type || 'house'} width={z.width} depth={z.depth} rank={k} of={sizes.length} color={on ? colors.green : pastel(k)[1]} />
+            <Text style={[st.segText, { textAlign: 'center' }, on && { color: colors.green }]}>{z.label}</Text><Text style={st.note}>{dims}</Text></Pressable>; })}</View>
           <Text style={st.note}>{sizeOn?.margins ? 'Side and rear margins are set to 0, as for a shop in a row. Change them below if yours differ.' : 'Frontage × depth. Pick one, or type your own size below.'}</Text></View>}
       </View>
       <View style={st.card}>
         <SectionTitle icon="location-outline" title="Start with your plot" sub="Tell us what you are building on." />
         <View style={{ gap: 6 }}><Text style={st.label}>Project name</Text><TextInput accessibilityLabel={t('Project name')} value={i.name} onChangeText={v => set('name', v)} style={st.inputBox2} placeholderTextColor={colors.muted} /></View>
-        <View style={st.rowBetween}><Text style={st.label}>Plot measurements</Text><Segments value={i.unit} options={[{ value: 'ft', label: 'Feet' }, { value: 'm', label: 'Metres' }]} onChange={v => set('unit', v)} /></View>
+        <View style={st.rowBetween}><Text style={[st.label, { flexShrink: 1 }]}>Plot measurements</Text><View style={st.unitBox}>{([['ft', 'Feet'], ['m', 'Metres']] as const).map(([unit, label]) => { const on = i.unit === unit; return <Pressable key={unit} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => set('unit', unit)} style={[st.unit, on && st.tabOn]}><Text style={[st.unitText, on && { color: '#fff' }]}>{label}</Text></Pressable>; })}</View></View>
         {!irregular ? <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage width', 'width')}{dimension('Plot depth', 'depth')}</View> : shapeKind === 'cut' || shapeKind === 'notch' ? <>
           <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Frontage (road side)', 'width')}{side('Plot depth', 'depth')}</View>
           {cornerPick}
@@ -378,45 +416,53 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
           <Text style={st.note}>Enter the four boundary lengths from your sale deed or survey sketch. Left and right are as you stand in the plot facing the road, the same as the margins below. One front corner is taken as square to the road; the house is laid out in the largest rectangle that fits inside the margins.</Text>
           {!!outlineProblem && <Text style={[st.note, { color: colors.danger }]}>{outlineProblem}</Text>}
         </>}
-        <View style={st.areaBox}><Ionicons name="expand-outline" size={22} color={colors.green} /><View style={{ flex: 1 }}><Text style={st.areaMain}>{outlineProblem ? '—' : `${(Math.round(plotArea * 10) / 10).toLocaleString('en-IN')} sq ft`}</Text><Text style={st.note}>{shapeKind === 'four' ? 'Plot area from the four sides' : shapeKind === 'cut' ? 'Frontage × depth less the corner cut' : shapeKind === 'notch' ? 'Frontage × depth less the notch' : 'Plot area = frontage × depth'}</Text></View><View><Text style={st.note}>{sqftToSqyd(plotArea).toFixed(1)} sq yd</Text><Text style={st.note}>{sqftToSqm(plotArea).toFixed(1)} sq m</Text></View></View>
-        <View style={{ gap: 8 }}><Text style={st.label}>Road / plot facing</Text><View style={{ flexDirection: 'row', gap: 8 }}>{FACINGS.map(f => <Pressable key={f} accessibilityRole="button" accessibilityState={{ selected: i.facing === f }} onPress={() => set('facing', f)} style={[st.facing, i.facing === f && st.facingOn]}><Ionicons name={f === 'North' ? 'arrow-up' : f === 'South' ? 'arrow-down' : f === 'East' ? 'arrow-forward' : 'arrow-back'} size={18} color={i.facing === f ? '#fff' : colors.green} /><Text style={[st.facingText, i.facing === f && { color: '#fff' }]}>{f}</Text></Pressable>)}</View><Text style={st.note}>Width is the frontage. Depth runs from the road to the rear.</Text></View>
+        {/* The plot as entered: its proportions, the side the road is on, and its area. */}
+        <View style={st.areaBox}><View style={st.areaArt}><PlotSketch width={i.width} depth={i.depth} facing={i.facing} ink={colors.green} size={compact ? 84 : 98} /></View><View style={{ flex: 1, minWidth: 0, gap: 3 }}><Text numberOfLines={1} adjustsFontSizeToFit style={st.areaMain}>{outlineProblem ? '—' : `${(Math.round(plotArea * 10) / 10).toLocaleString('en-IN')} sq ft`}</Text><Text style={st.note}>{shapeKind === 'four' ? 'Plot area from the four sides' : shapeKind === 'cut' ? 'Frontage × depth less the corner cut' : shapeKind === 'notch' ? 'Frontage × depth less the notch' : 'Plot area = frontage × depth'}</Text>
+          <View style={[st.chipRow, { marginTop: 5 }]}><View style={st.areaChip}><Text style={st.pillText}>{sqftToSqyd(plotArea).toFixed(1)} sq yd</Text></View><View style={st.areaChip}><Text style={st.pillText}>{sqftToSqm(plotArea).toFixed(1)} sq m</Text></View></View></View></View>
+        <View style={{ gap: 8 }}><Text style={st.label}>Road / plot facing</Text><View style={{ flexDirection: 'row', gap: 8 }}>{FACINGS.map(f => <Pressable key={f} accessibilityRole="button" accessibilityState={{ selected: i.facing === f }} onPress={() => set('facing', f)} style={[st.facing, i.facing === f && st.facingOn]}><View style={[st.facingIcon, i.facing === f && { backgroundColor: 'rgba(255,255,255,0.22)', backgroundImage: 'none' }]}><Ionicons name={f === 'North' ? 'arrow-up' : f === 'South' ? 'arrow-down' : f === 'East' ? 'arrow-forward' : 'arrow-back'} size={18} color={i.facing === f ? '#fff' : colors.green} /></View><Text style={[st.facingText, i.facing === f && { color: '#fff' }]}>{f}</Text></Pressable>)}</View><Text style={st.note}>Width is the frontage. Depth runs from the road to the rear.</Text></View>
       </View>
       <View style={st.card}>
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Text style={st.h2}>Open margins / setbacks</Text><View style={st.pill}><Text style={st.pillText}>User inputs</Text></View></View><Text style={st.sub}>Enter site-specific margins; these are not local approval rules.</Text>
-        <View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Front', 'front')}{dimension('Rear', 'rear')}</View><View style={{ flexDirection: 'row', gap: 12 }}>{dimension('Left', 'left')}{dimension('Right', 'right')}</View>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><Text style={[st.h2, { flexShrink: 1 }]}>Open margins / setbacks</Text><View style={st.pill}><Text style={st.pillText}>User inputs</Text></View></View><Text style={st.sub}>Enter site-specific margins; these are not local approval rules.</Text>
+        {/* Each box sits on its own side of the plot. The road is at the top, so left and right are as seen facing it. */}
+        <View style={st.margins}><View style={st.marginEnd}>{dimension('Front', 'front')}</View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>{dimension('Left', 'left')}<MarginSketch ink={colors.green} size={compact ? 76 : 96} />{dimension('Right', 'right')}</View>
+          <View style={st.marginEnd}>{dimension('Rear', 'rear')}</View></View>
       </View>
-      <View style={st.infoBox}><Ionicons name="compass-outline" size={20} color={colors.green} /><View style={{ flex: 1 }}><Text style={st.label}>Vastu checks are required</Text><Text style={st.note}>Room positions follow the compass, whatever the road facing.</Text></View></View>
+      <View style={[st.infoBox, { alignItems: 'center' }]}><View style={st.headBubble}><Ionicons name="compass-outline" size={22} color="#fff" /></View><View style={{ flex: 1 }}><Text style={st.label}>Vastu checks are required</Text><Text style={st.note}>Room positions follow the compass, whatever the road facing.</Text></View></View>
     </>}
     {step === 1 && <>
       <View style={st.card}>
         <SectionTitle icon="color-palette-outline" title="Choose a house style" sub={`${meta.label} · ${ARCH_STYLES[i.arch || 'contemporary'].label}`} />
-        <View style={{ flexDirection: 'row', gap: 8 }}>{STYLE_ORDER.map(a => { const on = (i.arch || 'contemporary') === a, s = ARCH_STYLES[a]; return <Pressable key={a} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => pickArch(a)} style={[st.seg, { flex: 1, paddingHorizontal: 10 }, on && st.segOn]}>
-          <Ionicons name={a === 'modern' ? 'cube-outline' : a === 'contemporary' ? 'home-outline' : 'library-outline'} size={18} color={colors.green} /><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[st.segText, on && { color: colors.green }]}>{s.label}</Text><Text style={st.note}>{s.sub}</Text>
+        <View style={st.typeGrid}>{STYLE_ORDER.map((a, k) => { const on = (i.arch || 'contemporary') === a, s = ARCH_STYLES[a], [bg, ink] = pastel([2, 0, 4][k]); return <Pressable key={a} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${t(s.label)}: ${t(s.sub)}`} onPress={() => pickArch(a)} style={({ pressed }) => [st.presetTile, on && st.typeTileOn, pressed && st.pressed]}>
+          <View style={[st.presetArt, { backgroundColor: on ? 'rgba(255,255,255,0.2)' : bg }]}><StyleArt arch={a} ink={on ? '#FF9F5A' : ink} width={compactTiles ? 74 : 84} /></View>
+          <View style={st.presetText}><Text style={[st.typeLabel, { textAlign: 'center' }, compactTiles && { fontSize: 12 }, on && { color: '#fff' }]}>{s.label}</Text><Text style={[st.typeSub, { textAlign: 'center' }, on && { color: '#fff', opacity: 0.92 }]}>{s.sub}</Text></View>
+          {on && <View style={st.tick}><Ionicons name="checkmark-circle" size={20} color="#fff" /></View>}
         </Pressable>; })}</View>
         <Text style={st.note}>Modern opens the kitchen to the dining area and widens the windows; old / traditional adds a verandah and an open courtyard; present-day keeps balanced, separate rooms. Colours in the drawing follow the style.</Text>
       </View>
       <View style={st.card}>
         <SectionTitle icon="bed-outline" title="Make room for your life" sub="Choose floors and rooms for your concept." />
-        <Stepper label="Floors" hint={i.levels === 1 ? 'Ground floor only' : `Ground + ${i.levels - 1}`} value={Math.min(i.levels, maxLevels)} min={1} max={maxLevels} onChange={v => set('levels', v)} />
-        {showBeds && <Stepper label={roomsLabel} hint={roomsHint} value={i.bedrooms} min={1} max={i.type === 'apartment' ? 4 : program ? 12 : 4} onChange={v => set('bedrooms', v)} />}
-        {showBaths && <Stepper label="Bathrooms" hint={program ? 'In the whole building' : 'Per floor'} value={i.bathrooms} min={1} max={program ? 12 : 4} onChange={v => set('bathrooms', v)} />}
-        {(i.type || 'house') === 'house' && <Toggle label="Set my own room sizes" hint={i.customSizes ? 'The plan is drawn from the sizes you enter below' : 'Off: an automatic Vastu layout fills the plot'} value={!!i.customSizes} onChange={v => setI(old => ({ ...old, customSizes: v, program: undefined }))} />}
+        <Stepper icon="layers-outline" k={0} label="Floors" hint={i.levels === 1 ? 'Ground floor only' : `Ground + ${i.levels - 1}`} value={Math.min(i.levels, maxLevels)} min={1} max={maxLevels} onChange={v => set('levels', v)} />
+        {showBeds && <Stepper icon="bed-double-outline" k={1} label={roomsLabel} hint={roomsHint} value={Math.min(i.bedrooms, maxBeds)} min={1} max={maxBeds} onChange={v => set('bedrooms', v)} />}
+        {showBaths && <Stepper icon="shower" k={2} label="Bathrooms" hint={program ? 'In the whole building' : 'Per floor'} value={i.bathrooms} min={1} max={program ? 12 : 4} onChange={v => set('bathrooms', v)} />}
+        {(i.type || 'house') === 'house' && <Toggle icon="ruler-square" k={3} label="Set my own room sizes" hint={i.customSizes ? 'The plan is drawn from the sizes you enter below' : 'Off: an automatic Vastu layout fills the plot'} value={!!i.customSizes} onChange={v => setI(old => ({ ...old, customSizes: v, program: undefined }))} />}
         {program && !!i.program?.length && <Text style={st.note}>Your edited room list is kept. Press “Suggest again” below to rebuild it from these choices.</Text>}
       </View>
       <View style={st.card}>
         <SectionTitle icon="star-outline" title="Everyday essentials" />
-        <Toggle label="Car parking" hint={program ? 'A car porch or parking at the front' : 'Outdoor bay; needs a 15 ft front margin'} value={i.parking} onChange={v => set('parking', v)} />
+        <Toggle icon="car-outline" k={2} label="Car parking" hint={program ? 'A car porch or parking at the front' : 'Outdoor bay; needs a 15 ft front margin'} value={i.parking} onChange={v => set('parking', v)} />
         {homeLike && program && <>
-          <Toggle label={i.levels > 1 ? 'Balcony upstairs' : 'Sit-out at the front'} hint={i.levels > 1 ? 'Facing the road, off the family lounge' : 'A covered seating space by the entrance'} value={i.levels > 1 ? i.balcony !== false : !!i.balcony} onChange={v => setOption('balcony', v)} />
-          {i.type !== 'villa' && <Toggle label="Utility / wash area" hint="Beside the kitchen, for the washing machine and drying" value={!!i.utilityRoom} onChange={v => setOption('utilityRoom', v)} />}
-          {i.levels === 1 ? <Toggle label="Stairs to the roof terrace" hint="Use the terrace now, build on it later" value={!!i.terraceStairs} onChange={v => setOption('terraceStairs', v)} />
-            : <Toggle label="Duplex" hint="Family bedrooms upstairs, a guest bedroom downstairs" value={!!i.duplex} onChange={v => setOption('duplex', v)} />}
+          <Toggle icon="balcony" k={3} label={i.levels > 1 ? 'Balcony upstairs' : 'Sit-out at the front'} hint={i.levels > 1 ? 'Facing the road, off the family lounge' : 'A covered seating space by the entrance'} value={i.levels > 1 ? i.balcony !== false : !!i.balcony} onChange={v => setOption('balcony', v)} />
+          {i.type !== 'villa' && <Toggle icon="washing-machine" k={0} label="Utility / wash area" hint="Beside the kitchen, for the washing machine and drying" value={!!i.utilityRoom} onChange={v => setOption('utilityRoom', v)} />}
+          {i.levels === 1 ? <Toggle icon="stairs-up" k={4} label="Stairs to the roof terrace" hint="Use the terrace now, build on it later" value={!!i.terraceStairs} onChange={v => setOption('terraceStairs', v)} />
+            : <Toggle icon="home-floor-g" k={1} label="Duplex" hint="Family bedrooms upstairs, a guest bedroom downstairs" value={!!i.duplex} onChange={v => setOption('duplex', v)} />}
         </>}
         {homeLike && !program && <Text style={st.note}>Stairs and an upstairs balcony come with extra floors. Turn on “Set my own room sizes” for a utility area, a sit-out, stairs to the terrace or a duplex.</Text>}
       </View>
       {!i.plotId && <View style={st.card}>
         <SectionTitle icon="resize-outline" title="Plot size check" sub={irregular ? `Your plot: ${plotLabel(i)}. The suggestion is a rectangular plot.` : `Your plot: ${i.width} × ${i.depth} ft (frontage × depth)`} />
-        <Pressable accessibilityRole="button" onPress={findPlot} style={st.outline}><Ionicons name="search-outline" size={18} color={colors.ink} /><Text style={st.outlineText}>Smallest plot for these rooms</Text></Pressable>
+        <View style={st.areaBox}><View style={st.areaArt}><PlotSketch width={i.width} depth={i.depth} facing={i.facing} ink={colors.green} size={72} /></View>
+          <Pressable accessibilityRole="button" onPress={findPlot} style={({ pressed }) => [st.findBtn, pressed && st.pressed]}><Ionicons name="search-outline" size={18} color={colors.green} /><Text style={[st.outlineText, { flexShrink: 1, textAlign: 'center' }]}>Smallest plot for these rooms</Text></Pressable></View>
         {plotHint === 'none' && <Text style={st.note}>No plot up to 300 × 400 ft fits these rooms with these margins. Reduce rooms or margins.</Text>}
         {plotHint && plotHint !== 'none' && <View style={st.rowBetween}><Text style={[st.label, { flex: 1 }]}>{plotHint.width} × {plotHint.depth} ft · {(plotHint.width * plotHint.depth).toLocaleString('en-IN')} sq ft</Text>
           <Pressable accessibilityRole="button" onPress={() => { setI(old => ({ ...old, width: plotHint.width, depth: plotHint.depth, shape: undefined, program: undefined })); setPlotHint(null); }} style={st.smallBtn}><Text style={st.smallBtnText}>Use this size</Text></Pressable></View>}
@@ -424,21 +470,34 @@ function Wizard({ initial, step: start, editing, onBack, onCreate }: { initial: 
       {program && <RoomsEditor input={i} onChange={p => setI(old => ({ ...old, program: p }))} />}
       {busy && <View style={st.infoBox}><ActivityIndicator size="small" color={colors.green} /><Text style={[st.note, { flex: 1 }]}>Checking that your rooms fit…</Text></View>}
       {plan && !busy && <FitNotice plan={plan} input={i} onUse={useOption} onApply={alt => setI(old => ({ ...old, bedrooms: alt.bedrooms, bathrooms: alt.bathrooms, utility: alt.utility, parking: alt.parking }))} />}
-      <View style={st.infoBox}><Ionicons name="shield-checkmark-outline" size={20} color={colors.green} /><View style={{ flex: 1 }}><Text style={st.label}>Vastu checks are required</Text><Text style={st.note}>SE kitchen · SW master bedroom. Checks cover the listed traditional placement rules. An architect must review the full design before construction.</Text></View></View>
+      <View style={[st.infoBox, { alignItems: 'center' }]}><View style={st.headBubble}><Ionicons name="shield-checkmark-outline" size={22} color="#fff" /></View><View style={{ flex: 1 }}><Text style={st.label}>Vastu checks are required</Text><Text style={st.note}>SE kitchen · SW master bedroom. Checks cover the listed traditional placement rules. An architect must review the full design before construction.</Text></View></View>
     </>}
     {step === 2 && <>
       <View style={st.card}>
         <SectionTitle icon="wallet-outline" title="Plan a comfortable budget" sub="Edit every rate to match your assumptions." />
         <Text style={st.label}>Construction quality</Text>
-        <Segments value={i.quality} options={(['economy', 'standard', 'premium'] as Quality[]).map(q => ({ value: q, label: q[0].toUpperCase() + q.slice(1), sub: `${inr(suggestedRate(i, q))}/${t('ft')}²` }))} onChange={pickQuality} />
+        <View style={st.typeGrid}>{(['economy', 'standard', 'premium'] as Quality[]).map(q => { const on = i.quality === q, [icon, k] = QUALITY_LOOK[q], [bg, ink] = pastel(k); return <Pressable key={q} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => pickQuality(q)} style={({ pressed }) => [st.qualityTile, on && st.typeTileOn, pressed && st.pressed]}>
+          <View style={[st.typeIcon, { backgroundColor: on ? 'rgba(255,255,255,0.22)' : bg }]}><MaterialCommunityIcons name={icon} size={23} color={on ? '#fff' : ink} /></View>
+          <Text style={[st.typeLabel, { marginTop: 5 }, compactTiles && { fontSize: 12 }, on && { color: '#fff' }]}>{q[0].toUpperCase() + q.slice(1)}</Text><Text style={[st.typeSub, on && { color: '#fff', opacity: 0.92 }]}>{`${inr(suggestedRate(i, q))}/${t('ft')}²`}</Text>
+          {on && <View style={st.tick}><Ionicons name="checkmark-circle" size={20} color="#fff" /></View>}
+        </Pressable>; })}</View>
         <Text style={st.note}>Illustrative rates • editable, not live quotations</Text>
-        <Num key={`rate-${i.quality}`} label="Construction rate / sq ft" value={i.rate} suffix="₹ / ft²" onChange={n => set('rate', n)} />
-        <View style={{ flexDirection: 'row', gap: 12 }}><Num label="Land cost" value={i.land} suffix="₹" onChange={n => set('land', n)} /><Num label="External works" value={i.external} suffix="₹" onChange={n => set('external', n)} /></View>
-        <View style={{ flexDirection: 'row', gap: 12 }}><Num label="Interiors allowance" value={i.interiors} suffix="₹" onChange={n => set('interiors', n)} /><Num label="Contingency" value={i.contingency} suffix="%" onChange={n => set('contingency', n)} /></View>
-        <Num label="Your total budget" value={i.budget} suffix="₹" onChange={n => set('budget', n)} /><Text style={st.note}>Include your land cost if it is entered above.</Text>
+        <MoneyRow key={`rate-${i.quality}`} icon="hammer-wrench" k={4} label="Construction rate / sq ft" value={i.rate} suffix="₹ / ft²" onChange={n => set('rate', n)} />
+        <MoneyRow icon="map-marker-radius-outline" k={3} label="Land cost" value={i.land} suffix="₹" onChange={n => set('land', n)} />
+        <MoneyRow icon="fence" k={2} label="External works" value={i.external} suffix="₹" onChange={n => set('external', n)} />
+        <MoneyRow icon="lamp-outline" k={1} label="Interiors allowance" value={i.interiors} suffix="₹" onChange={n => set('interiors', n)} />
+        <MoneyRow icon="umbrella-outline" k={0} label="Contingency" value={i.contingency} suffix="%" onChange={n => set('contingency', n)} />
+        <MoneyRow strong icon="wallet-outline" k={0} label="Your total budget" value={i.budget} suffix="₹" onChange={n => set('budget', n)} />
+        <Text style={st.note}>Include your land cost if it is entered above.</Text>
       </View>
-      {est && <View style={st.dark}><View style={{ flex: 1 }}><Text style={st.darkLabel}>{busy ? 'Indicative total budget · updating…' : 'Indicative total budget'}</Text><Text style={st.darkValue}>{lakh(est.total)}</Text><Text style={st.darkNote}>{est.sqft} sq ft gross built-up · {inr(i.rate)} / sq ft · {i.levels} level{i.levels > 1 ? 's' : ''}</Text></View><Ionicons name="calculator-outline" size={34} color="#fff" /></View>}
-      <View style={st.infoBox}><Ionicons name="document-text-outline" size={20} color={colors.green} /><Text style={[st.note, { flex: 1 }]}>The estimate uses gross footprint × levels × your rate, then adds external works, interiors and contingency. Land is separate. Verify labour, material, approvals and tax scope with your contractor.</Text></View>
+      {est && <View style={st.hero}><View style={st.orbA} /><View style={st.orbB} />
+        <View style={st.header}><View style={{ flex: 1, minWidth: 0 }}><Text style={st.darkLabel}>{busy ? 'Indicative total budget · updating…' : 'Indicative total budget'}</Text><Text style={[st.darkValue, { fontSize: 32, lineHeight: 40 }]}>{lakh(est.total)}</Text><Text style={st.darkNote}>{est.sqft} sq ft gross built-up · {inr(i.rate)} / sq ft · {i.levels} level{i.levels > 1 ? 's' : ''}</Text></View><View style={st.glassIcon}><Ionicons name="calculator-outline" size={20} color="#fff" /></View></View>
+        {/* Where the total comes from */}
+        <View style={st.costBar}>{costParts(est).map(([label, amount, color]) => <View key={label} style={{ flexGrow: amount, flexBasis: 0, minWidth: 4, backgroundColor: color }} />)}</View>
+        <View style={{ gap: 7 }}>{costParts(est).map(([label, amount, color]) => <View key={label} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} /><Text style={st.costText}>{label}</Text><Text numberOfLines={1} style={st.costAmount}>{lakh(amount)}</Text></View>)}</View>
+        {i.budget > 0 && <View style={st.verdict}><Ionicons name={est.vsBudget >= 0 ? 'checkmark-circle' : 'alert-circle'} size={20} color={est.vsBudget >= 0 ? '#187D68' : '#C2334D'} /><Text style={[st.verdictText, { color: est.vsBudget >= 0 ? '#187D68' : '#C2334D' }]}>{est.vsBudget >= 0 ? `${lakh(est.vsBudget)} within your budget` : `${lakh(-est.vsBudget)} over your budget`}</Text></View>}
+      </View>}
+      <View style={st.infoBox}><View style={st.headBubble}><Ionicons name="document-text-outline" size={20} color="#fff" /></View><Text style={[st.note, { flex: 1 }]}>The estimate uses gross footprint × levels × your rate, then adds external works, interiors and contingency. Land is separate. Verify labour, material, approvals and tax scope with your contractor.</Text></View>
     </>}
     {!!error && <Text style={st.error}>{error}</Text>}
     <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -614,27 +673,48 @@ const st = themed(() => StyleSheet.create({
   smallBtn: { minHeight: 38, paddingHorizontal: 16, borderRadius: 999, backgroundColor: colors.fill, backgroundImage: gradients.primary, alignItems: 'center', justifyContent: 'center' }, smallBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 }, iconBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.surface, boxShadow: '0 8px 18px -12px rgba(101,52,220,0.6)', borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   steps: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }, stepItem: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'center', justifyContent: 'center' }, stepLabel: { fontSize: 13, color: colors.muted },
+  stepDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'center', justifyContent: 'center' }, stepLabel: { fontSize: 13, color: '#fff', opacity: 0.85 },
   inputBox: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   inputBox2: { minHeight: 48, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, color: colors.ink, fontSize: 15 },
   input: { flex: 1, color: colors.ink, fontSize: 15, minWidth: 0 }, suffix: { color: colors.muted, fontSize: 12 },
-  areaBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.soft, backgroundImage: gradients.soft }, areaMain: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  areaBox: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: colors.soft, backgroundImage: gradients.soft }, areaMain: { fontSize: 21, fontWeight: '800', color: colors.ink },
   seg: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 2 }, segOn: { borderColor: colors.green, backgroundColor: colors.soft, backgroundImage: gradients.soft, boxShadow: '0 8px 18px -12px rgba(101,52,220,0.7)' }, segText: { fontSize: 14, fontWeight: '700', color: colors.ink },
-  stepBtn: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.soft, alignItems: 'center', justifyContent: 'center' }, stepValue: { fontSize: 16, fontWeight: '700', color: colors.ink, minWidth: 16, textAlign: 'center' },
+  stepValue: { fontSize: 16, fontWeight: '700', color: colors.ink, minWidth: 16, textAlign: 'center' },
   switch: { width: 46, height: 26, borderRadius: 13, backgroundColor: colors.line, padding: 3, justifyContent: 'center' }, knob: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff' },
   pill: { flexShrink: 0, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.soft, backgroundImage: gradients.soft }, pillText: { fontSize: 11, fontWeight: '700', color: colors.green },
   infoBox: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 18, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'flex-start' },
   warn: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 16, backgroundColor: colors.dangerSoft, alignItems: 'center' },
-  dark: { flexDirection: 'row', alignItems: 'center', padding: 20, borderRadius: 26, backgroundColor: colors.fill, backgroundImage: gradients.primary, gap: 12 },
   darkLabel: { color: '#fff', opacity: 0.85, fontSize: 11, fontWeight: '700', letterSpacing: 1 }, darkValue: { color: '#fff', fontSize: 26, fontWeight: '800' }, darkNote: { color: '#fff', opacity: 0.9, fontSize: 12 },
   emiBox: { borderRadius: 20, padding: 14, gap: 3, backgroundColor: colors.fill, backgroundImage: gradients.primary },
   tabs: { flexDirection: 'row', padding: 5, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, boxShadow: '0 8px 24px rgba(101,52,220,0.08)' }, tab: { flex: 1, minWidth: 0, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center', paddingVertical: 11, paddingHorizontal: 4, borderRadius: 999 }, tabOn: { backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 8px 18px -10px rgba(101,52,220,0.8)' }, tabText: { fontSize: 12.5, color: colors.muted, fontWeight: '600' },
   stat: { flex: 1, padding: 12, borderRadius: 18, backgroundColor: colors.sage, borderWidth: 1, borderColor: colors.line, gap: 2 }, statValue: { fontSize: 17, fontWeight: '900', color: colors.ink },
+  // The wizard's header and its picture tiles
+  wizHero: { padding: 16, paddingBottom: 14, gap: 14, borderRadius: 28, overflow: 'hidden', backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 16px 36px -10px rgba(101,52,220,0.45)' }, wizArt: { position: 'absolute', right: 10, top: 10 },
+  wizBack: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.2)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)' },
+  wizTitle: { color: '#fff', fontSize: 21, lineHeight: 26, fontWeight: '800' }, wizSub: { color: '#fff', opacity: 0.92, fontSize: 12.5, lineHeight: 18, marginTop: 2 },
+  pressed: { opacity: 0.9, transform: [{ scale: 0.97 }] }, tick: { position: 'absolute', right: 8, top: 8 },
+  presetTile: { width: '31%', flexGrow: 1, padding: 6, paddingBottom: 10, borderRadius: 22, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, presetArt: { alignItems: 'center', paddingTop: 8, paddingBottom: 2, borderRadius: 17 }, presetText: { alignItems: 'center', gap: 1, paddingTop: 8, paddingHorizontal: 2 },
+  presetOwn: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: 22, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+  // Spaces step: counters and switches with an icon, and how full the plot is
+  choiceRow: { flexDirection: 'row', alignItems: 'center', gap: 11, padding: 10, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, choiceOn: { backgroundColor: colors.soft, backgroundImage: gradients.soft, borderColor: 'transparent' },
+  countBox: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 3, borderRadius: 999, backgroundColor: colors.soft, backgroundImage: gradients.soft }, countBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }, countMore: { backgroundColor: colors.fill, backgroundImage: gradients.primary },
+  fillBox: { gap: 9, padding: 14, borderRadius: 20, backgroundColor: colors.soft, backgroundImage: gradients.soft }, fillBar: { height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: colors.surface }, fillBadge: { minWidth: 50, alignItems: 'center', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999 }, fillBadgeText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  // Budget step
+  qualityTile: { width: '31%', flexGrow: 1, padding: 11, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 2 },
+  moneyBox: { flexDirection: 'row', alignItems: 'center', gap: 4, width: 132, minHeight: 42, paddingHorizontal: 11, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, moneyInput: { flex: 1, minWidth: 0, paddingVertical: 0, color: colors.ink, fontSize: 15, fontWeight: '700', textAlign: 'right' },
+  costBar: { flexDirection: 'row', gap: 2, height: 12, borderRadius: 6, overflow: 'hidden' }, costText: { flex: 1, color: '#fff', fontSize: 13 }, costAmount: { flexShrink: 0, color: '#fff', fontSize: 13, fontWeight: '800' },
+  verdict: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 16, backgroundColor: '#fff' }, verdictText: { flex: 1, fontSize: 13.5, fontWeight: '800' },
+  findBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, minHeight: 50, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, backgroundColor: colors.surface },
+  typeIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  unitBox: { flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: colors.soft, backgroundImage: gradients.soft }, unit: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 999 }, unitText: { fontSize: 13, fontWeight: '700', color: colors.green },
+  areaArt: { borderRadius: 18, padding: 4, backgroundColor: colors.surface }, areaChip: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.surface },
+  facingIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.soft, backgroundImage: gradients.soft },
+  margins: { gap: 10 }, marginEnd: { width: 132, alignSelf: 'center' },
   typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, typeTile: { width: '31.5%', flexGrow: 1, padding: 12, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 3 }, typeTileOn: { backgroundColor: colors.fill, backgroundImage: gradients.primary, borderColor: 'transparent', boxShadow: '0 10px 22px -12px rgba(101,52,220,0.8)' }, typeLabel: { fontSize: 13.5, fontWeight: '800', color: colors.ink }, typeSub: { fontSize: 10.5, color: colors.muted, lineHeight: 14 },
   optionCard: { width: 200, padding: 12, borderRadius: 22, boxShadow: '0 14px 34px -18px rgba(101,52,220,0.45)', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 6 }, optionPreview: { alignItems: 'center', justifyContent: 'center', padding: 6, borderRadius: 16, backgroundColor: colors.soft, backgroundImage: gradients.soft, minHeight: 120 },
-  roomRow: { padding: 12, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, gap: 8 }, miniBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.soft, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  roomRow: { padding: 11, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, gap: 8 }, miniBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
   sizeBox: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 38, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }, sizeInput: { flex: 1, color: colors.ink, fontSize: 14, minWidth: 0 },
-  addChip: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: colors.soft, backgroundImage: gradients.soft }, addChipText: { fontSize: 12, fontWeight: '700', color: colors.green },
+  addChip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 38, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1 }, addChipText: { fontSize: 12, fontWeight: '700', color: colors.green },
   ghostBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: colors.green }, ghostText: { fontSize: 12, fontWeight: '700', color: colors.green },
   space: { width: '48%', padding: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.sage, gap: 2 },
   bar: { height: 6, borderRadius: 3, backgroundColor: colors.soft }, divider: { height: 1, backgroundColor: colors.line }, stageNo: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.soft, backgroundImage: gradients.soft, alignItems: 'center', justifyContent: 'center' },
@@ -661,12 +741,12 @@ const st = themed(() => StyleSheet.create({
   headBubble: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill, backgroundImage: gradients.primary, boxShadow: '0 8px 16px -8px rgba(214,58,189,0.7)' },
   stepRow: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 6 },
   stepItem2: { alignItems: 'center', gap: 6, width: 64 },
-  stepBubble: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.line },
-  stepBubbleOn: { backgroundColor: colors.fill, backgroundImage: gradients.primary, borderColor: 'transparent' },
-  stepBubbleNow: { boxShadow: '0 0 0 5px rgba(101,52,220,0.16), 0 8px 16px -8px rgba(214,58,189,0.7)' },
-  stepNum: { fontSize: 14, fontWeight: '800', color: colors.muted },
-  stepLine: { flex: 1, height: 3, marginTop: 16, borderRadius: 2, backgroundColor: colors.line },
-  stepLineOn: { backgroundColor: colors.fill, backgroundImage: gradients.primary },
+  stepBubble: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.45)' },
+  stepBubbleOn: { backgroundColor: '#fff', borderColor: '#fff' },
+  stepBubbleNow: { boxShadow: '0 0 0 5px rgba(255,255,255,0.25)' },
+  stepNum: { fontSize: 14, fontWeight: '800', color: '#fff' },
+  stepLine: { flex: 1, height: 3, marginTop: 16, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.3)' },
+  stepLineOn: { backgroundColor: '#fff' },
   cardRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   cardIcon: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

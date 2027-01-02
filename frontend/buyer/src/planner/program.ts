@@ -20,8 +20,8 @@ export type Space = { id: string; name: string; kind: RoomKind; w: number; l: nu
 export type TypeMeta = { label: string; icon: string; sub: string; residential: boolean; rate: number; corridor: number; spine: 'center' | 'edge'; lawns: boolean; maxLevels: number; landing: string };
 export const BUILDING_TYPES: Record<BuildingType, TypeMeta> = {
   house: { label: 'House', icon: 'home-outline', sub: 'Independent family home', residential: true, rate: 1, corridor: 4.5, spine: 'center', lawns: false, maxLevels: 3, landing: 'Landing' },
-  villa: { label: 'Villa', icon: 'leaf-outline', sub: 'Home with lawn and pool', residential: true, rate: 1.15, corridor: 5, spine: 'center', lawns: true, maxLevels: 3, landing: 'Landing' },
-  mansion: { label: 'Mansion', icon: 'diamond-outline', sub: 'Large luxury residence', residential: true, rate: 1.3, corridor: 6, spine: 'center', lawns: true, maxLevels: 4, landing: 'Upper hall' },
+  villa: { label: 'Villa', icon: 'home-outline', sub: 'Home with lawn and pool', residential: true, rate: 1.15, corridor: 5, spine: 'center', lawns: true, maxLevels: 3, landing: 'Landing' },
+  mansion: { label: 'Mansion', icon: 'home-outline', sub: 'Large luxury residence', residential: true, rate: 1.3, corridor: 6, spine: 'center', lawns: true, maxLevels: 4, landing: 'Upper hall' },
   apartment: { label: 'Apartment', icon: 'business-outline', sub: 'Flats on every floor', residential: true, rate: 1.05, corridor: 6, spine: 'center', lawns: false, maxLevels: 10, landing: 'Lift lobby' },
   shop: { label: 'Shops', icon: 'storefront-outline', sub: 'Shop or shopping complex', residential: false, rate: 0.95, corridor: 5, spine: 'center', lawns: false, maxLevels: 6, landing: 'Lobby' },
   theatre: { label: 'Theatre', icon: 'film-outline', sub: 'Cinema or auditorium', residential: false, rate: 1.35, corridor: 6, spine: 'edge', lawns: false, maxLevels: 3, landing: 'Upper foyer' },
