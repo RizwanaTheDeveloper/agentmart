@@ -19,7 +19,6 @@ import { st } from '../../seller/studio/styles';
 import { pageForPath, SellerStudioProvider, useSellerStudio } from '../../seller/SellerStudioContext';
 import SellerAssistant from '../../seller/SellerAssistant';
 import SellerEditor from '../../seller/SellerEditor';
-import SellerWebStudio from '../../seller/SellerWebStudio';
 
 // The pages that are not on the bottom bar: they open from the menu, the bell and the profile button.
 const hiddenPages = ['wallet', 'calculator', 'research', 'reports', 'documents', 'notifications', 'profile'] as const;
@@ -33,10 +32,7 @@ export default function SellerLayout() {
   if (auth.restoring) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background }}><ActivityIndicator color={colors.green} /></View>;
   // Seller Studio needs a signed-in account. A signed-out seller goes to the seller sign-in screen.
   if (!auth.session) return <Redirect href={{ pathname: '/login', params: { workspace: 'seller' } }} />;
-  // Android shows the seller web app (the Next.js UI) exactly as it is, in a WebView; the browser shows it in a frame (SellerWebStudio.web.tsx). iOS uses the native Studio.
-  // EXPO_PUBLIC_SELLER_UI=native in frontend/.env shows the native Studio on Android and the web too (restart Expo after changing it).
-  const showNextApp = (Platform.OS === 'android' || Platform.OS === 'web') && process.env.EXPO_PUBLIC_SELLER_UI !== 'native';
-  if (showNextApp) return <SellerWebStudio />;
+  // One seller app on every platform: the native Seller Studio (the same stack as the buyer app).
   return <SellerStudioProvider page={pageForPath(pathname)}><SellerShell /></SellerStudioProvider>;
 }
 
